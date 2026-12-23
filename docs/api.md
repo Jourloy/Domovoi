@@ -2337,6 +2337,8 @@ type Computer = {
 - A pause: the app does not start the runs it covers but shows them in the queue, and a person can start any of them by
   hand. With `stop` it stops the runs started before the pause's `createdAt`. After the pause a stopped run continues
   the same agent session. A run of a 3D model part (`DOM-12#2`) is covered by a pause of the issue `DOM-12`.
+- Pauses add up: a project may be paused while all work is, and stays paused when the rest is resumed. A run is stopped
+  if any of the pauses that cover it says `stop`.
 - A pause of the same target replaces the previous one: `stop` and `until` are taken from the new request, `createdAt`
   is the time of the replacement. An expired pause does not appear in responses. A project from another workspace gives
   400, an unknown issue 404.

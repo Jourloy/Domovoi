@@ -175,20 +175,24 @@ export function ComputerState({
 					`${running ? `Issues in progress: ${running}` : "Agents are waiting for issues"}.${some}${version}`
 				)}
 			</p>
-			{!automation || !ws.isOwner ? null : paused ? (
-				<Button
-					variant="outline"
-					size="sm"
-					disabled={busy}
-					aria-busy={busy || undefined}
-					onClick={() => void resume()}
-				>
-					<PlayIcon aria-hidden="true" strokeWidth={1.5} />
-					Resume
-				</Button>
-			) : (
-				<PauseButton onPaused={onChange} />
-			)}
+			{automation && ws.isOwner ? (
+				<>
+					{/* Also while all work is paused: a project paused now stays so after the rest is resumed. */}
+					<PauseButton onPaused={onChange} />
+					{paused ? (
+						<Button
+							variant="outline"
+							size="sm"
+							disabled={busy}
+							aria-busy={busy || undefined}
+							onClick={() => void resume()}
+						>
+							<PlayIcon aria-hidden="true" strokeWidth={1.5} />
+							Resume
+						</Button>
+					) : null}
+				</>
+			) : null}
 		</div>
 	);
 }

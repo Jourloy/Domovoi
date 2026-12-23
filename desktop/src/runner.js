@@ -526,8 +526,8 @@ class Runner extends EventEmitter {
     }
     // A pause that stops runs ends those started before it; one started by hand since goes on.
     for (const live of this.running.values()) {
-      const p = pauses.covering(paused, live, this.assets);
-      if (p?.stop && live.started < p.at) this.stop(live.id, PAUSED);
+      const stops = paused.filter((p) => p.stop && live.started < p.at);
+      if (pauses.covering(stops, live, this.assets)) this.stop(live.id, PAUSED);
     }
     clearTimeout(this.pauseEnds);
     const end = pauses.untilNextEnd([...paused, ...Object.values(this.state.limits)]);

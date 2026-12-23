@@ -1460,6 +1460,8 @@ test('a pause keeps its jobs in the queue and stops the runs started before it, 
     staged: async () => [],
   };
   const pause = { id: 'x', project: 'Farm', work: null, issue: null, stop: true, until: null, at };
+  // An older pause of the same work that lets runs finish does not stand in the way of the one that stops them.
+  const gentle = { id: 'y', project: null, work: null, issue: 'DOM-3', stop: false, until: null, at: at - 5000 };
   const earlier = { id: 'DOM-3', kind: 'work', project: 'Farm', projectId: 'p1', folder: '/farm', started: at - 1000 };
   const byHand = { id: 'DOM-4', kind: 'work', project: 'Farm', projectId: 'p1', folder: '/farm', started: at + 1000 };
   r.running.set(earlier.id, earlier).set(byHand.id, byHand);
@@ -1468,7 +1470,7 @@ test('a pause keeps its jobs in the queue and stops the runs started before it, 
     store.loadSettings = () => ({ account: { workspace: { slug: 'ws' } }, site: 'http://site' });
     r.state.site = store.home(store.loadSettings());
     Object.assign(r, { site, mine: { codex: 'x' }, readWork: async () => {}, follow: () => {}, ready: () => true, run: (s, project, job) => started.push(job.id),
-      settings: () => ({ ...settings, maxParallel: 5, pauses: [pause], agents: { codex: {} }, projects, paths: { Farm: [step('work', 'codex', 'Todo')], Shop: [step('work', 'codex', 'Todo')] } }) });
+      settings: () => ({ ...settings, maxParallel: 5, pauses: [gentle, pause], agents: { codex: {} }, projects, paths: { Farm: [step('work', 'codex', 'Todo')], Shop: [step('work', 'codex', 'Todo')] } }) });
     await r.tick();
     assert.equal(earlier.stopped, 'paused on the site');
     assert.equal(byHand.stopped, undefined);
