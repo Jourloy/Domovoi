@@ -1,0 +1,150 @@
+.competitors {
+	--row: minmax(0, 1.5fr) minmax(0, 2fr) 18px;
+	min-width: 0;
+}
+.competitors[data-rated="true"] {
+	--row: minmax(0, 1.5fr) repeat(4, minmax(104px, 0.6fr)) minmax(0, 2fr) 18px;
+}
+.competitors h2 {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-bottom: 12px;
+}
+.competitors h2 + p {
+	margin-bottom: 8px;
+}
+.head,
+.row summary {
+	display: grid;
+	grid-template-columns: var(--row);
+	gap: 8px 16px;
+}
+.head {
+	padding-block: 12px 8px;
+	color: var(--a00-muted);
+	font-size: 13px;
+	font-weight: 500;
+}
+.row {
+	border-top: 1px solid var(--a00-border);
+}
+.row:last-child {
+	border-bottom: 1px solid var(--a00-border);
+}
+.row summary {
+	align-items: center;
+	padding-block: 12px;
+	font-size: 14px;
+	line-height: 1.45;
+	cursor: pointer;
+}
+.row summary::-webkit-details-marker {
+	display: none;
+}
+.row summary:hover strong {
+	color: var(--a00-signature);
+}
+.row[open] summary > svg {
+	rotate: 180deg;
+}
+/* A competitor without a rating in a rated list: its text takes the place of the marks. */
+.competitors[data-rated="true"] .name + .difference {
+	grid-column: 2 / -2;
+}
+.name {
+	display: grid;
+	justify-items: start;
+	gap: 2px;
+}
+.name strong {
+	font-size: 16px;
+	font-weight: 550;
+}
+.name b {
+	font-weight: 500;
+}
+.name b[data-near="true"] {
+	color: var(--a00-danger);
+}
+.name span {
+	color: var(--a00-muted);
+}
+.level {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.level i {
+	flex: none;
+	width: 12px;
+	height: 12px;
+	border: 1px solid var(--a00-signature);
+}
+.level[data-level="2"] i {
+	background: var(--a00-signature);
+}
+.level[data-level="1"] i {
+	background: linear-gradient(to right, var(--a00-signature) 50%, transparent 50%);
+}
+.level[data-level="none"] {
+	color: var(--a00-muted);
+}
+.level[data-level="none"] i {
+	border: 1px dashed var(--a00-muted);
+}
+.axis {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+.more {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px 24px;
+	padding: 4px 34px 20px 0;
+	font-size: 15px;
+}
+.more a {
+	color: var(--a00-signature);
+}
+@container (max-width: 960px) {
+	.head {
+		display: none;
+	}
+	.row summary,
+	.competitors[data-rated="true"] .row summary {
+		grid-template-columns: repeat(2, minmax(0, 1fr)) 18px;
+	}
+	.row .name {
+		grid-column: 1 / 3;
+	}
+	.row summary > svg {
+		grid-area: 1 / 3;
+	}
+	.level:nth-child(odd) {
+		grid-column: 2 / -1;
+	}
+	.row .difference,
+	.competitors[data-rated="true"] .name + .difference {
+		grid-column: 1 / -1;
+	}
+	.axis {
+		display: block;
+		position: static;
+		width: auto;
+		height: auto;
+		clip-path: none;
+		white-space: normal;
+		color: var(--a00-muted);
+	}
+}
+@container (max-width: 680px) {
+	.more {
+		grid-template-columns: minmax(0, 1fr);
+		padding-right: 0;
+	}
+}

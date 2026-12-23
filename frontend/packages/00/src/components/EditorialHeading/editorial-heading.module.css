@@ -1,0 +1,81 @@
+.root {
+	--ink: #111111;
+	--ink-paper: #f2f0ed;
+	--ink-paper-light: #faf9f6;
+	--ink-graphite: #2b2b2b;
+	--ink-muted: #a8a29a;
+	--ink-accent: #b8644b;
+	--ed-ink: var(--ink, #111111);
+	--ed-paper: var(--ink-paper, #f2f0ed);
+	--ed-paper-light: var(--ink-paper-light, #faf9f6);
+	--ed-graphite: var(--ink-graphite, #2b2b2b);
+	--ed-muted: var(--ink-muted, #a8a29a);
+	--ed-accent: var(--ink-accent, #b8644b);
+	--ed-font-ui: var(--font-ui, var(--font-sans, ui-sans-serif, system-ui, sans-serif));
+	--ed-font-display: var(--font-display, var(--font-display-face, var(--font-ui, var(--font-sans, ui-sans-serif, system-ui, sans-serif))));
+	--ed-font-marker: var(--font-marker, "Caveat", cursive);
+	margin: 0;
+	color: var(--ed-ink);
+	font-family: var(--ed-font-display);
+	font-weight: 500;
+	text-wrap: wrap;
+}
+
+.root[data-balance="true"] {
+	text-wrap: balance;
+}
+
+.sizeDisplay,
+.sizeH1 {
+	font-size: clamp(52px, 6.8vw, 112px);
+	font-weight: 500;
+	letter-spacing: -0.02em;
+	line-height: 1;
+}
+
+.sizeH2 {
+	font-size: clamp(36px, 4.2vw, 68px);
+	font-weight: 600;
+	letter-spacing: -0.015em;
+	line-height: 1.05;
+}
+
+.sizeStatement {
+	font-size: clamp(28px, 3vw, 44px);
+	font-style: normal;
+	font-weight: 500;
+	line-height: 1.15;
+}
+
+.sizeH3 {
+	font-family: var(--ed-font-ui);
+	font-size: clamp(22px, 1.8vw, 28px);
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	line-height: 1.15;
+}
+
+.alignLeft {
+	text-align: left;
+}
+
+.alignCenter {
+	text-align: center;
+}
+
+.alignRight {
+	text-align: right;
+}
+
+.toneInk {
+	color: var(--ed-ink);
+}
+
+.tonePaper {
+	color: var(--ed-paper-light);
+}
+
+.root :global(em) {
+	font-style: italic;
+	font-weight: inherit;
+}

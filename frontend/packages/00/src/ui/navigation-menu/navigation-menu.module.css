@@ -1,0 +1,275 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.positioner {
+	composes: layerPopup from "../_internal/shared.module.css";
+}
+.popup {
+	composes: popup from "../_internal/shared.module.css";
+}
+@layer components {
+	/* ---------- Bar ---------- */
+	.root {
+		position: relative;
+		display: flex;
+		flex: 1;
+		align-items: center;
+		justify-content: center;
+		min-width: 0;
+		max-width: max-content;
+		color: var(--a00-ink, #181918);
+		font: 500 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	/* The list wraps: a bar of four triggers does not fit in 320px. */
+	.list {
+		display: flex;
+		flex: 1;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.item {
+		position: relative;
+	}
+
+	/* ---------- Link inside the content: a 44px row of radius md ---------- */
+	.link {
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 44px;
+		padding: 10px 12px;
+		border-radius: var(--a00-radius-md, 0);
+		color: var(--a00-ink, #181918);
+		font: 400 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-decoration: none;
+		overflow-wrap: anywhere;
+		outline: none;
+		-webkit-tap-highlight-color: transparent;
+		transition: background-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	.link svg {
+		flex: none;
+		width: 20px;
+		height: 20px;
+		stroke-width: 1.5;
+		pointer-events: none;
+	}
+	/* The current page: soft plate and weight 600, with aria-current="page" set by Base UI. */
+	.link[data-active] {
+		background: var(--a00-soft, #eaece6);
+		font-weight: 600;
+	}
+	/* The ring is inside the row; the doubled class lifts the rule above the theme's own ":focus-visible" rule. */
+	.link.link:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: -2px;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.link:hover {
+			background: var(--a00-soft, #eaece6);
+		}
+	}
+
+	/* ---------- Trigger plate. Declared after .link: a top-level link with this class wins the tie. ---------- */
+	.trigger {
+		position: relative;
+		box-sizing: border-box;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		width: max-content;
+		min-height: 44px;
+		margin: 0;
+		padding: 8px 12px;
+		border: 0;
+		border-radius: var(--a00-radius-md, 0);
+		color: var(--a00-ink, #181918);
+		background: transparent;
+		font: 500 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-decoration: none;
+		white-space: nowrap;
+		cursor: pointer;
+		user-select: none;
+		outline: none;
+		-webkit-tap-highlight-color: transparent;
+		transition: background-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	.trigger[data-popup-open],
+	.trigger[aria-expanded="true"],
+	.trigger[data-active] {
+		background: var(--a00-soft, #eaece6);
+	}
+	.trigger[data-active] {
+		font-weight: 600;
+	}
+	.trigger.trigger:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: -2px;
+	}
+	.trigger[data-disabled],
+	.trigger:disabled,
+	.trigger[aria-disabled="true"] {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.trigger:not([data-disabled], :disabled, [aria-disabled="true"]):hover {
+			background: var(--a00-soft, #eaece6);
+		}
+	}
+	.chevron {
+		flex: none;
+		width: 16px;
+		height: 16px;
+		pointer-events: none;
+		transition: rotate var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	.trigger[data-popup-open] .chevron,
+	.trigger[aria-expanded="true"] .chevron {
+		rotate: 180deg;
+	}
+
+	/* ---------- Indicator: a mark under the open item ---------- */
+	.indicator {
+		position: absolute;
+		inset-inline: 12px;
+		bottom: 2px;
+		display: block;
+		height: 2px;
+		overflow: hidden;
+		pointer-events: none;
+	}
+	.indicatorBar {
+		display: block;
+		width: 100%;
+		height: 100%;
+		background: var(--a00-ink, #181918);
+		scale: 0 1;
+		transition: scale var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	.indicator[data-popup-open] .indicatorBar {
+		scale: 1 1;
+	}
+
+	/* ---------- Shared panel ----------
+	   The positioner moves and resizes from trigger to trigger (Base UI sets --positioner-width/height), the popup is
+	   the shared surface (radius lg, border, shadow), the viewport clips the sliding content. */
+	.positioner {
+		box-sizing: border-box;
+		width: var(--positioner-width);
+		height: var(--positioner-height);
+		max-width: var(--available-width);
+		outline: none;
+		transition-property: top, left, right, bottom;
+		transition-duration: var(--a00-duration-ui, 320ms);
+		transition-timing-function: var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1));
+	}
+	.positioner[data-instant] {
+		transition: none;
+	}
+	/* An invisible bridge over the gap, so the pointer can travel from the trigger to the panel without closing it. */
+	.positioner::before {
+		content: "";
+		position: absolute;
+	}
+	.positioner[data-side="bottom"]::before {
+		top: -10px;
+		right: 0;
+		left: 0;
+		height: 10px;
+	}
+	.positioner[data-side="top"]::before {
+		right: 0;
+		bottom: -10px;
+		left: 0;
+		height: 10px;
+	}
+	.popup {
+		position: relative;
+		width: var(--popup-width);
+		height: var(--popup-height);
+		transform-origin: var(--transform-origin);
+		transition-property: opacity, translate, width, height;
+		transition-duration: calc(var(--a00-duration-ui, 320ms) * 0.75);
+		transition-timing-function: var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1));
+	}
+	.popup[data-starting-style],
+	.popup[data-ending-style] {
+		opacity: 0;
+		translate: 0 -4px;
+	}
+	.popup[data-side="top"][data-starting-style],
+	.popup[data-side="top"][data-ending-style] {
+		translate: 0 4px;
+	}
+	.viewport {
+		position: relative;
+		width: 100%;
+		height: 100%;
+		overflow: hidden;
+		border-radius: inherit;
+	}
+
+	/* ---------- Content of an item: slides 24px from the side the user came from ---------- */
+	.content {
+		box-sizing: border-box;
+		width: max-content;
+		max-width: calc(100vw - 48px);
+		height: 100%;
+		padding: 6px;
+		transition:
+			opacity calc(var(--a00-duration-ui, 320ms) * 0.5) ease,
+			translate calc(var(--a00-duration-ui, 320ms) * 0.75) var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1));
+	}
+	.content[data-starting-style],
+	.content[data-ending-style] {
+		opacity: 0;
+	}
+	.content[data-starting-style][data-activation-direction="left"],
+	.content[data-ending-style][data-activation-direction="right"] {
+		translate: -24px 0;
+	}
+	.content[data-starting-style][data-activation-direction="right"],
+	.content[data-ending-style][data-activation-direction="left"] {
+		translate: 24px 0;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.positioner,
+		.popup,
+		.content,
+		.trigger,
+		.link,
+		.chevron,
+		.indicatorBar {
+			transition: none;
+		}
+		.popup[data-starting-style],
+		.popup[data-ending-style] {
+			translate: 0;
+		}
+		.content[data-starting-style],
+		.content[data-ending-style] {
+			translate: 0;
+		}
+	}
+}

@@ -1,0 +1,100 @@
+@layer theme, base, components, utilities;
+@layer components {
+	/* Reduced motion and print: a static row. Only the first copy shows, it wraps onto as many lines as it needs, nothing is clipped
+	   or faded. */
+	.root {
+		--marquee-gap: 32px;
+		box-sizing: border-box;
+		min-width: 0;
+		max-width: 100%;
+		color: inherit;
+	}
+	.track {
+		display: block;
+	}
+	.copy {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px var(--marquee-gap);
+	}
+	.copy + .copy {
+		display: none;
+	}
+
+	/* Motion allowed: a strip that clips, fades at both ends, and a track of copies that slides by one copy. The
+	   copy carries the gap after its last item, so the join between copies is the same as between items, and the shift of
+	   exactly one copy (a share of the track's own width: translate in per cent) closes the loop without a seam. */
+	@media (prefers-reduced-motion: no-preference) {
+		.root {
+			overflow: hidden;
+			overflow: clip;
+		}
+		.root[data-fade] {
+			-webkit-mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%);
+			mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%);
+		}
+		.track {
+			display: flex;
+			width: max-content;
+			animation: marquee var(--marquee-duration, 40s) linear infinite;
+		}
+		.root[data-direction="end"] .track {
+			animation-direction: reverse;
+		}
+		.copy,
+		.copy + .copy {
+			display: flex;
+			flex: none;
+			flex-wrap: nowrap;
+			padding-inline-end: var(--marquee-gap);
+			white-space: nowrap;
+		}
+		/* Right to left: the start of the line is on the right, so the row moves the other way. */
+		[dir="rtl"] .track {
+			--marquee-sign: -1;
+		}
+		/* Under the pointer, with focus inside, off screen (the motion runtime marks it) and under the global pause the row stands still. */
+		.root:focus-within .track,
+		.root[data-a00-offscreen] .track,
+		[data-a00-motion="paused"] .track {
+			animation-play-state: paused;
+		}
+	}
+	@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+		.root[data-pause-hover]:hover .track {
+			animation-play-state: paused;
+		}
+	}
+	@keyframes marquee {
+		from {
+			translate: 0 0;
+		}
+		to {
+			translate: calc(var(--marquee-sign, 1) * -100% / var(--marquee-copies, 2)) 0;
+		}
+	}
+	/* A printed page shows the static row. */
+	@media print {
+		.root.root {
+			overflow: visible;
+		}
+		.root.root[data-fade] {
+			-webkit-mask-image: none;
+			mask-image: none;
+		}
+		.root .track {
+			display: block;
+			width: auto;
+			animation: none;
+		}
+		.root .copy {
+			flex-wrap: wrap;
+			padding-inline-end: 0;
+			white-space: normal;
+		}
+		.root .copy + .copy {
+			display: none;
+		}
+	}
+}

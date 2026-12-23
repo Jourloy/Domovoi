@@ -1,0 +1,42 @@
+@layer theme, base, components, utilities;
+@layer components {
+	/* 00.md contract table: --a00-soft, radius md. Soft is only about 1.1:1 against the page, so a slow light sweep
+	   (transform only) shows that the block is waiting. The sweep stops under reduced motion. */
+	.root {
+		position: relative;
+		overflow: hidden;
+		border-radius: var(--a00-radius-md, 0);
+		background: var(--a00-soft, #eaece6);
+	}
+	.root::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		background: linear-gradient(
+			90deg,
+			transparent 0%,
+			var(--a00-surface, #fafaf7) 50%,
+			transparent 100%
+		);
+		opacity: 0.8;
+		translate: -100% 0;
+		animation: sweep 1600ms var(--a00-ease-inout, ease-in-out) infinite;
+	}
+	/* Right to left the sweep runs the other way. The root spreads consumer props, so it may carry `dir` itself; both forms
+	   follow the DOM attribute (the :dir pseudo-class is lowered to :lang() by Turbopack, README 17.4). */
+	[dir="rtl"] .root::after,
+	.root[dir="rtl"]::after {
+		animation-direction: reverse;
+	}
+	@keyframes sweep {
+		to {
+			translate: 100% 0;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.root::after {
+			animation: none;
+			display: none;
+		}
+	}
+}

@@ -1,0 +1,149 @@
+.root {
+	--ink: #111111;
+	--ink-paper: #f2f0ed;
+	--ink-paper-light: #faf9f6;
+	--ink-graphite: #2b2b2b;
+	--ink-muted: #a8a29a;
+	--ink-accent: #b8644b;
+	--ed-ink: var(--ink, #111111);
+	--ed-paper: var(--ink-paper, #f2f0ed);
+	--ed-paper-light: var(--ink-paper-light, #faf9f6);
+	--ed-graphite: var(--ink-graphite, #2b2b2b);
+	--ed-muted: var(--ink-muted, #a8a29a);
+	--ed-accent: var(--ink-accent, #b8644b);
+	--ed-font-ui: var(--font-ui, var(--font-sans, ui-sans-serif, system-ui, sans-serif));
+	--ed-font-display: var(--font-display, var(--font-display-face, var(--font-ui, var(--font-sans, ui-sans-serif, system-ui, sans-serif))));
+	--ed-font-marker: var(--font-marker, "Caveat", cursive);
+	--ed-shell-max: 1440px;
+	--ed-shell-margin: clamp(20px, 3.4vw, 48px);
+	--ed-section-pad: 96px;
+	--ed-hairline: var(--ed-ink);
+	--ed-hairline-opacity: 1;
+	position: relative;
+	box-sizing: border-box;
+	padding-block: var(--ed-section-pad);
+	background: var(--ed-paper);
+	color: var(--ed-ink);
+	isolation: isolate;
+}
+
+.tonePaper {
+	background: var(--ed-paper);
+	color: var(--ed-ink);
+}
+
+.tonePaperLight {
+	background: var(--ed-paper-light);
+	color: var(--ed-ink);
+}
+
+.toneInk {
+	--ed-hairline: color-mix(in srgb, var(--ed-paper) 24%, transparent);
+	--ed-hairline-opacity: 1;
+	background: var(--ed-ink);
+	color: var(--ed-paper-light);
+}
+
+.shell {
+	position: relative;
+	z-index: 1;
+}
+
+.number {
+	position: absolute;
+	top: 50%;
+	z-index: 0;
+	max-width: 45%;
+	color: currentColor;
+	font-family: var(--ed-font-display);
+	font-size: clamp(160px, 24vw, 420px);
+	font-weight: 500;
+	letter-spacing: -0.08em;
+	line-height: 0.8;
+	opacity: 0.06;
+	pointer-events: none;
+	transform: translateY(-50%);
+}
+
+.root[data-number-align="left"] .number {
+	left: max(20px, calc((100% - var(--ed-shell-max)) / 2));
+}
+
+.root[data-number-align="right"] .number {
+	right: max(20px, calc((100% - var(--ed-shell-max)) / 2));
+}
+
+.ruleTop::before,
+.ruleBottom::after,
+.ruleBoth::before,
+.ruleBoth::after {
+	position: absolute;
+	left: 50%;
+	width: min(100% - 2 * var(--ed-shell-margin), var(--ed-shell-max));
+	height: 1px;
+	background: var(--ed-hairline);
+	content: "";
+	opacity: var(--ed-hairline-opacity);
+	transform: translateX(-50%);
+}
+
+.ruleTop::before,
+.ruleBoth::before {
+	top: 0;
+}
+
+.ruleBottom::after,
+.ruleBoth::after {
+	bottom: 0;
+}
+
+.ruleNone::before,
+.ruleNone::after {
+	display: none;
+}
+
+.root[data-pad="96"] {
+	--ed-section-pad: 96px;
+}
+
+.root[data-pad="120"] {
+	--ed-section-pad: 120px;
+}
+
+.root[data-pad="128"] {
+	--ed-section-pad: 128px;
+}
+
+.root[data-pad="160"] {
+	--ed-section-pad: 160px;
+}
+
+.root[data-pad="200"] {
+	--ed-section-pad: 200px;
+}
+
+@media (max-width: 1023px) {
+	.number {
+		display: none;
+	}
+
+	.root[data-pad="96"] {
+		--ed-section-pad: 58px;
+	}
+
+	.root[data-pad="120"] {
+		--ed-section-pad: 72px;
+	}
+
+	.root[data-pad="128"] {
+		--ed-section-pad: 77px;
+	}
+
+	.root[data-pad="160"] {
+		--ed-section-pad: 96px;
+	}
+
+	.root[data-pad="200"] {
+		--ed-section-pad: 120px;
+	}
+}

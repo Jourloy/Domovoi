@@ -1,0 +1,229 @@
+.stats {
+	display: grid;
+	gap: 12px;
+	min-width: 0;
+}
+.retry {
+	justify-self: start;
+}
+.head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 16px;
+}
+.about {
+	margin: 0;
+	color: var(--a00-muted);
+	font-size: 14px;
+	line-height: 1.5;
+}
+.actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-inline-start: auto;
+}
+.toggle > svg {
+	transition: rotate var(--a00-duration-ui) var(--a00-ease);
+}
+.toggle[aria-expanded="true"] > svg {
+	rotate: 180deg;
+}
+.warning {
+	margin: 0;
+	color: var(--a00-danger);
+	font-size: 14px;
+	line-height: 1.5;
+}
+.panel {
+	min-width: 0;
+	overflow: hidden;
+	border: 1px solid var(--a00-border);
+	background: var(--a00-surface);
+}
+/* Cells draw their left and top lines, the panel cuts off the outer ones: any number of rows has no double lines. */
+.metrics {
+	display: flex;
+	flex-wrap: wrap;
+	margin: -1px 0 0 -1px;
+}
+.metric {
+	display: grid;
+	flex: 1 1 140px;
+	grid-template-rows: 1fr auto;
+	gap: 4px 20px;
+	padding: 12px 16px;
+	border: 0 solid var(--a00-border);
+	border-width: 1px 0 0 1px;
+	background: none;
+	color: var(--a00-ink);
+	text-align: start;
+	cursor: pointer;
+}
+/* Only the cell with a sparkline has the second column: a metric of one day has nothing to draw. */
+.metric:has(.sparkline) {
+	flex: 2 1 280px;
+	grid-template-columns: auto minmax(0, 1fr);
+}
+/* From eight metrics on the cells are too narrow for a number and its note in one line: in all of them the note goes below. */
+.metrics:has(> :nth-child(8)) .metric {
+	flex-basis: 120px;
+}
+.metrics:has(> :nth-child(8)) .metric:has(.sparkline) {
+	flex-basis: 200px;
+}
+.metrics:has(> :nth-child(8)) .numbers {
+	flex-direction: column;
+}
+/* A number that opens nothing. */
+.still {
+	cursor: auto;
+}
+.still > dd {
+	margin: 0;
+}
+.metric[aria-expanded="true"] {
+	box-shadow: inset 0 -2px var(--a00-ink);
+}
+.metric:focus-visible {
+	outline: 2px solid var(--a00-accent);
+	outline-offset: -4px;
+}
+@media (hover: hover) and (pointer: fine) {
+	.metric:not(.still):hover {
+		background: var(--a00-soft);
+	}
+}
+.note {
+	color: var(--a00-muted);
+	font-size: 13px;
+	line-height: 1.4;
+}
+.numbers {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 8px;
+}
+.value {
+	font-size: 22px;
+	font-weight: 600;
+	line-height: 1.2;
+	white-space: nowrap;
+}
+.sparkline {
+	grid-area: 1 / 2 / 3 / 3;
+	align-self: center;
+	width: 100%;
+	height: 32px;
+	overflow: visible;
+	fill: none;
+	stroke: var(--a00-ink);
+	stroke-width: 1.5;
+}
+.details {
+	padding: 16px 16px 4px;
+	border-top: 1px solid var(--a00-border);
+}
+.figure {
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+	margin: 0;
+}
+.caption {
+	font-size: 14px;
+	font-weight: 500;
+}
+.chart {
+	width: 100%;
+	height: 200px;
+}
+.lane {
+	width: 100%;
+	height: 48px;
+}
+.legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 20px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	color: var(--a00-muted);
+	font-size: 13px;
+}
+.legend > li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.closed {
+	width: 10px;
+	height: 12px;
+	background: var(--a00-muted);
+}
+.published {
+	height: 14px;
+	border-inline-start: 1px dashed var(--a00-muted);
+}
+.events {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 4px;
+	max-width: 240px;
+	font-weight: 400;
+}
+.events > span:first-child {
+	font-weight: 500;
+}
+.events > span > span {
+	display: block;
+	overflow: hidden;
+	color: var(--a00-muted);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.more {
+	justify-self: start;
+	padding-inline: 0;
+	color: var(--a00-muted);
+	font-weight: 400;
+	text-decoration: none;
+}
+.more:hover {
+	color: var(--a00-ink);
+}
+.more[data-panel-open] > svg {
+	rotate: 180deg;
+}
+.values {
+	max-height: 320px;
+	overflow-y: auto;
+}
+.forget {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 40px;
+	font-size: 14px;
+	cursor: pointer;
+}
+@media (max-width: 640px) {
+	.actions {
+		margin-inline-start: 0;
+	}
+	/* The label starts at the edge of the heading: the padding and the border of a ghost button step out. */
+	.toggle {
+		margin-inline-start: -17px;
+	}
+	.metrics .metric:has(.sparkline) {
+		flex-basis: 100%;
+	}
+}
+/* Away from the two buttons that close the window. */
+.disconnect {
+	margin-right: auto;
+	color: var(--a00-danger);
+}

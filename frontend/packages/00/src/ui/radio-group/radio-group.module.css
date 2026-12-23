@@ -1,0 +1,96 @@
+@layer theme, base, components, utilities;
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.item {
+	composes: focusRing from "../_internal/shared.module.css";
+}
+@layer components {
+	/* shadcn: "grid w-full gap-2". The rows around the items carry the 44 px height. */
+	.group {
+		display: grid;
+		gap: 8px;
+		width: 100%;
+	}
+
+	/* Square 20 x 20 with the dot 8 px; neutral outline at rest, accent fill when selected (00.md 10.3). */
+	.item {
+		position: relative;
+		box-sizing: border-box;
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: 20px;
+		height: 20px;
+		margin: 0;
+		padding: 0;
+		border: 1px solid var(--a00-control-border, #82857e);
+		border-radius: 0;
+		color: var(--a00-on-accent, #fafaf7);
+		background: var(--a00-surface, #fafaf7);
+		cursor: pointer;
+		-webkit-tap-highlight-color: transparent;
+		transition:
+			background-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			border-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	.item::after {
+		content: "";
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: 44px;
+		height: 44px;
+		translate: -50% -50%;
+	}
+	.item[data-checked] {
+		background: var(--a00-accent, #181918);
+		border-color: var(--a00-accent, #181918);
+	}
+	.item[aria-invalid="true"],
+	.item[data-invalid] {
+		border-color: var(--a00-danger, #9a3547);
+	}
+	.item[data-disabled] {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+	.item[data-readonly] {
+		cursor: default;
+	}
+
+	.indicator {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		pointer-events: none;
+		transition:
+			opacity calc(var(--a00-duration-ui, 320ms) * 0.5) var(--a00-ease, ease-out),
+			scale calc(var(--a00-duration-ui, 320ms) * 0.5) var(--a00-ease, ease-out);
+	}
+	.indicator[data-starting-style],
+	.indicator[data-ending-style] {
+		opacity: 0;
+		scale: 0.4;
+	}
+	.dot {
+		display: block;
+		width: 8px;
+		height: 8px;
+		border-radius: 0;
+		background: currentColor;
+	}
+
+	@media (forced-colors: active) {
+		.item[data-checked] {
+			background: Highlight;
+			border-color: Highlight;
+			color: HighlightText;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.item,
+		.indicator {
+			transition: none;
+		}
+	}
+}

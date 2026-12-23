@@ -1,0 +1,1057 @@
+"use client";
+
+import Link from "next/link";
+import {ChevronDownIcon, CircleHelpIcon, PlayIcon} from "lucide-react";
+import {useCallback, useEffect, useId, useState, type FormEvent, type ReactNode} from "react";
+import {Badge} from "@jourloy/00/ui/badge";
+import {Button} from "@jourloy/00/ui/button";
+import {Checkbox} from "@jourloy/00/ui/checkbox";
+import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/ui/collapsible";
+import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
+import {Input} from "@jourloy/00/ui/input";
+import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {
+	Popover,
+	PopoverContent,
+	PopoverHeader,
+	PopoverTitle,
+	PopoverTrigger,
+} from "@jourloy/00/ui/popover";
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@jourloy/00/ui/select";
+import {toast} from "@jourloy/00/ui/toast";
+import {
+	api,
+	errorText,
+	type Automation,
+	type AutomationInput,
+	type Computer,
+	type PathStep,
+	type User,
+} from "@/lib/api";
+import {
+	backText,
+	commonReport,
+	computersOf,
+	computerTrouble,
+	effortName,
+	inputOf,
+	isUnchecked,
+	limitOf,
+	modeName,
+	sameInput,
+	type AutomationState,
+} from "@/lib/automation";
+import {ago} from "@/lib/format";
+import {PauseButton, PauseList} from "./agent-pauses";
+import {useIssuesChanged} from "./create-issue";
+import {Devices} from "./devices";
+import {UserAvatar} from "./icons";
+import {LabelMark} from "./label";
+import {kindName, TaskPath} from "./task-path";
+import {useWorkspace} from "./workspace";
+import app from "./app.module.css";
+import pauses from "./agent-pauses.module.css";
+import styles from "./automation.module.css";
+
+/** A computer that went silent sends no event, so the page asks on its own too. */
+const REFRESH_MS = 30_000;
+
+/** How agents work and what the computer has reported, kept fresh, and a way to read it again; null until it is read. */
+export function useAutomation(active = true): [AutomationState | null, () => Promise<void>] {
+	const {slug} = useWorkspace();
+	const [state, setState] = useState<AutomationState | null>(null);
+	const load = useCallback(async () => {
+		// What is on the screen stays while the service does not answer.
+		if (active) await api.automation(slug).then(setState, () => undefined);
+	}, [slug, active]);
+	useEffect(() => {
+		void load();
+		const timer = setInterval(load, REFRESH_MS);
+		return () => clearInterval(timer);
+	}, [load]);
+	useIssuesChanged(load);
+	return [state, load];
+}
+
+export function AutomationSettings() {
+	const ws = useWorkspace();
+	const [state, load] = useAutomation();
+	const {reload} = ws;
+	// The app may have added agents and their statuses since the workspace was read.
+	const automation = state?.automation;
+	const unknown =
+		automation?.agents.some(agent => !ws.member(agent.id)) ||
+		[automation?.path ?? [], ...Object.values(automation?.projectPaths ?? {})]
+			.flat()
+			.some(step => !ws.status(step.statusId));
+	useEffect(() => {
+		if (unknown) reload().catch(() => undefined);
+	}, [unknown, reload]);
+	if (!state) return null;
+	const computers = computersOf(state);
+	return (
+		<section className={app.stack} aria-labelledby="automation-title">
+			<h2 id="automation-title" className={app.h2}>
+				How agents work
+			</h2>
+			<p className={app.muted}>
+				The Domovoi app applies these settings on your computers. The app itself
+				keeps the sign-in, the project folders and the paths to agent programs.
+			</p>
+			<ComputerState automation={state.automation} computers={computers} onChange={load} />
+			<LimitList automation={state.automation} computers={computers} />
+			{state.automation ? <PauseList pauses={state.automation.pauses ?? []} onChange={load} /> : null}
+			{computers.length ? <Devices computers={computers} onChange={load} /> : null}
+			{state.automation ? (
+				<SettingsForm
+					key={ws.slug}
+					automation={state.automation}
+					computers={computers}
+					onSaved={load}
+				/>
+			) : null}
+		</section>
+	);
+}
+
+/** Whether the computers are on and what they are busy with, and the pause of all work. */
+export function ComputerState({
+	automation,
+	computers,
+	onChange,
+}: {
+	automation: Automation | null;
+	computers: Computer[];
+	onChange: () => Promise<void>;
+}) {
+	const ws = useWorkspace();
+	const online = computers.filter(computer => computer.online);
+	// The last one to be heard of, for when none is on.
+	const computer = online[0] ?? computers.toSorted((a, b) => (b.reportedAt ?? "").localeCompare(a.reportedAt ?? ""))[0];
+	const version = computers.length === 1 && computer?.version ? ` Domovoi ${computer.version}.` : "";
+	const paused = automation?.paused ?? false;
+	const [busy, setBusy] = useState(false);
+
+	// Resumes all work: the pause of everything goes, those of a project, a kind of work or an issue stay.
+	const resume = async () => {
+		setBusy(true);
+		try {
+			await api.pauseAgents(ws.slug, false);
+			await onChange();
+		} catch (cause) {
+			toast.add({title: errorText(cause, "Could not resume the work."), type: "error"});
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	const running = online
+		.flatMap(item => item.agents)
+		.reduce((sum, agent) => sum + agent.running.length, 0);
+	const some = !paused && automation?.pauses?.length ? " Some work is paused, see the list below." : "";
+	return (
+		<div className={styles.computer}>
+			<Badge variant={computer?.online ? (paused ? "warning" : "success") : "outline"}>
+				{!computer
+					? "Not connected"
+					: !computer.online
+						? "Offline"
+						: paused
+							? "Paused"
+							: "Online"}
+			</Badge>
+			<p>
+				{!computer?.reportedAt ? (
+					<>
+						The app has not reported on its agents yet. Install the latest version of Domovoi,
+						sign in there and wait for the first check.
+						{automation ? null : " The initial settings will appear here on their own."}
+					</>
+				) : !computer.online ? (
+					`Last report from the app: ${ago(computer.reportedAt)}. It will apply changes when it starts again.`
+				) : paused ? (
+					`Agents do not pick up new issues${running ? `, in progress: ${running}` : ""}.${version}`
+				) : (
+					`${running ? `Issues in progress: ${running}` : "Agents are waiting for issues"}.${some}${version}`
+				)}
+			</p>
+			{!automation || !ws.isOwner ? null : paused ? (
+				<Button
+					variant="outline"
+					size="sm"
+					disabled={busy}
+					aria-busy={busy || undefined}
+					onClick={() => void resume()}
+				>
+					<PlayIcon aria-hidden="true" strokeWidth={1.5} />
+					Resume
+				</Button>
+			) : (
+				<PauseButton onPaused={onChange} />
+			)}
+		</div>
+	);
+}
+
+/** The agents that wait for their subscription limits to reset, and what becomes of their issues. */
+function LimitList({automation, computers}: {automation: Automation | null; computers: Computer[]}) {
+	const ws = useWorkspace();
+	const waiting = (automation?.agents ?? []).flatMap(agent =>
+		computers.flatMap(computer => {
+			const user = ws.member(agent.id);
+			const limit = agent.enabled ? limitOf(computer, agent.id) : null;
+			return user && limit ? [{...agent, user, computer, limit}] : [];
+		})
+	);
+	if (!waiting.length) return null;
+	return (
+		<ul className={pauses.list} aria-label="Subscription limits reached">
+			{waiting.map(({id, user, computer, limit, fallbackId}) => {
+				const other = automation?.agents.find(agent => agent.id === fallbackId);
+				const stands =
+					other?.enabled && !computerTrouble(computer, other.id) && !limitOf(computer, other.id);
+				return (
+					<li key={`${computer.id} ${id}`} className={pauses.row}>
+						<Badge variant="warning">Limit</Badge>
+						<div className={pauses.what}>
+							<span className={styles.back}>
+								{user.name} {backText(limit)}
+								{computers.length > 1 ? ` on “${computer.name}”` : ""}
+							</span>
+							<span className={pauses.muted}>
+								The subscription limit is reached.{" "}
+								{stands
+									? `${ws.member(other.id)?.name ?? "Another agent"} picks up the issues for now.`
+									: "The agent's issues are waiting."}
+							</span>
+						</div>
+					</li>
+				);
+			})}
+		</ul>
+	);
+}
+
+/** A list of one choice. `none` adds an empty one. */
+function Choice({
+	label,
+	value,
+	options,
+	none,
+	note,
+	onChange,
+}: {
+	label: string;
+	value: string | null;
+	options: {value: string; label: string}[];
+	none?: string;
+	note?: ReactNode;
+	onChange: (value: string | null) => void;
+}) {
+	const id = useId();
+	// What is chosen stays in the list even if the computer does not offer it any more.
+	const known = !value || options.some(option => option.value === value);
+	const items = [
+		...(none !== undefined || !value ? [{value: "", label: none ?? "Select"}] : []),
+		...(known || !value ? [] : [{value, label: value}]),
+		...options,
+	];
+	return (
+		<Field>
+			<FieldLabel htmlFor={id}>{label}</FieldLabel>
+			<Select items={items} value={value ?? ""} onValueChange={next => onChange(next || null)}>
+				<SelectTrigger id={id}>
+					<SelectValue />
+				</SelectTrigger>
+				<SelectContent alignItemWithTrigger={false}>
+					{items.map(item => (
+						<SelectItem key={item.value} value={item.value}>
+							{item.label}
+						</SelectItem>
+					))}
+				</SelectContent>
+			</Select>
+			{note}
+		</Field>
+	);
+}
+
+/** A number that can be switched off: `null` is no limit. */
+function Limit({
+	label,
+	value,
+	max,
+	initial,
+	onChange,
+}: {
+	label: string;
+	value: number | null;
+	max: number;
+	initial: number;
+	onChange: (value: number | null) => void;
+}) {
+	const id = useId();
+	return (
+		<div>
+			<label className={styles.check} htmlFor={`${id}-on`}>
+				<Checkbox
+					id={`${id}-on`}
+					checked={value !== null}
+					onCheckedChange={on => onChange(on ? initial : null)}
+				/>
+				{label}
+			</label>
+			{value === null ? null : (
+				<Input
+					type="number"
+					min={1}
+					max={max}
+					required
+					aria-label={label}
+					value={value || ""}
+					onChange={event => onChange(Number(event.target.value))}
+				/>
+			)}
+		</div>
+	);
+}
+
+/** The groups of the form, each saved on its own: what it sends of the settings. */
+const PARTS = {
+	agents: ["agents"],
+	path: ["path", "projectPaths"],
+	projects: ["projects", "computerId", "projectComputers"],
+	limits: ["maxParallel", "maxHeavy", "heavyAuto", "heavyMinutes", "maxPerProject", "maxRunsPerDay"],
+} as const satisfies Record<string, readonly (keyof AutomationInput)[]>;
+type Part = keyof typeof PARTS;
+
+/** How a group saves what has been changed in it. */
+type Saving = {
+	dirty: boolean;
+	/** This group is being saved. */
+	busy: boolean;
+	/** Another group is: one at a time, so that neither sends the other's old settings. */
+	locked: boolean;
+	error: string | null;
+	onSave: () => void;
+	onCancel: () => void;
+};
+
+function SettingsForm({
+	automation,
+	computers,
+	onSaved,
+}: {
+	automation: Automation;
+	computers: Computer[];
+	onSaved: () => Promise<void>;
+}) {
+	const ws = useWorkspace();
+	const saved = inputOf(automation);
+	/** Only what has been changed here: the rest shows the saved settings, whoever changes them. */
+	const [draft, setDraft] = useState<Partial<AutomationInput>>({});
+	const [busy, setBusy] = useState<Part | null>(null);
+	const [errors, setErrors] = useState<Partial<Record<Part, string>>>({});
+
+	const input = {...saved, ...draft};
+	const change = (part: Partial<AutomationInput>) => setDraft(old => ({...old, ...part}));
+	const changeAgent = (agentId: string, part: Partial<AutomationInput["agents"][number]>) =>
+		change({
+			agents: input.agents.map(agent => (agent.id === agentId ? {...agent, ...part} : agent)),
+		});
+
+	const agents = input.agents.flatMap(agent => {
+		const user = ws.member(agent.id);
+		return user ? [{...agent, user}] : [];
+	});
+
+	/** The saved settings with the changes of one group. */
+	const withPart = (part: Part): AutomationInput => {
+		const changed = PARTS[part].filter(key => key in draft).map(key => [key, draft[key]]);
+		return {...saved, ...Object.fromEntries(changed)};
+	};
+	const drop = (part: Part) =>
+		setDraft(old =>
+			Object.fromEntries(
+				Object.entries(old).filter(([key]) => !(PARTS[part] as readonly string[]).includes(key)),
+			) as Partial<AutomationInput>,
+		);
+	const save = async (part: Part) => {
+		setBusy(part);
+		setErrors(old => ({...old, [part]: undefined}));
+		try {
+			await api.saveAutomation(ws.slug, withPart(part));
+			// An agent may have got a status of its own.
+			await Promise.all([onSaved(), ws.reload()]);
+			toast.add({title: "Agent settings saved"});
+			drop(part);
+		} catch (cause) {
+			setErrors(old => ({
+				...old,
+				[part]: errorText(cause, "Could not save the settings. Try again."),
+			}));
+		} finally {
+			setBusy(null);
+		}
+	};
+	const saving = (part: Part): Saving => ({
+		dirty: !sameInput(withPart(part), saved),
+		busy: busy === part,
+		locked: busy !== null && busy !== part,
+		error: errors[part] ?? null,
+		onSave: () => void save(part),
+		onCancel: () => drop(part),
+	});
+
+	return (
+		<div className={styles.form}>
+			<Group
+				title="Agents"
+				note="Who picks up issues and what they work with. The issue path sets where an agent takes issues and where it moves them."
+				saving={saving("agents")}
+			>
+				{agents.length ? (
+					<div className={styles.agents}>
+						{agents.map(({user, ...agent}) => (
+							<AgentCard
+								key={agent.id}
+								user={user}
+								others={agents.filter(other => other.id !== agent.id).map(other => other.user)}
+								agent={agent}
+								saved={saved.agents.find(item => item.id === agent.id)}
+								input={input}
+								computers={computers}
+								onChange={part => changeAgent(agent.id, part)}
+							/>
+						))}
+					</div>
+				) : (
+					<p className={app.muted}>
+						No agents yet. Sign in to the Domovoi app and it will add them.
+					</p>
+				)}
+			</Group>
+
+			<PathSettings input={input} agents={agents} saving={saving("path")} onChange={change} />
+
+			<Group
+				title="Projects"
+				note={`Agents take issues and videos only from the selected projects.${
+					computers.length > 1
+						? " One computer works on a project. If you hand the project to another one, its runs in progress stop. While the computer is offline, the issues of the project wait for it."
+						: ""
+				} If the Domovoi app has no path for a project, agents work in the user's home folder. Creating a new project does not start without a folder.`}
+				saving={saving("projects")}
+			>
+				<ProjectChecks input={input} computers={computers} onChange={change} />
+			</Group>
+
+			<LimitSettings input={input} several={computers.length > 1} saving={saving("limits")} onChange={change} />
+		</div>
+	);
+}
+
+/** A part of the settings under its own heading, saved with its own button. */
+function Group({
+	title,
+	note,
+	saving,
+	showSave = true,
+	children,
+}: {
+	title: ReactNode;
+	note?: ReactNode;
+	saving: Saving;
+	/** A folded group shows the button once it is open or has changes. */
+	showSave?: boolean;
+	children: ReactNode;
+}) {
+	const id = useId();
+	const submit = (event: FormEvent) => {
+		event.preventDefault();
+		saving.onSave();
+	};
+	return (
+		<form className={styles.group} aria-labelledby={id} onSubmit={submit}>
+			<div className={styles.groupHead}>
+				<h3 id={id} className={styles.groupTitle}>
+					{title}
+				</h3>
+				{note ? <p className={app.muted}>{note}</p> : null}
+			</div>
+			{children}
+			{showSave || saving.dirty ? <SaveBar {...saving} /> : null}
+		</form>
+	);
+}
+
+function SaveBar({dirty, busy, locked, error, onCancel}: Saving) {
+	return (
+		<div className={styles.save}>
+			{error ? <FieldError>{error}</FieldError> : null}
+			{dirty ? <p className={app.muted}>You have unsaved changes.</p> : null}
+			<div className={styles.saveActions}>
+				{dirty ? (
+					<Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
+						Cancel
+					</Button>
+				) : null}
+				<Button type="submit" disabled={!dirty || busy || locked} aria-busy={busy || undefined}>
+					Save
+				</Button>
+			</div>
+		</div>
+	);
+}
+
+function AgentCard({
+	user,
+	others,
+	agent,
+	saved,
+	input,
+	computers,
+	onChange,
+}: {
+	user: User;
+	/** The other agents of the workspace. */
+	others: User[];
+	agent: AutomationInput["agents"][number];
+	saved?: AutomationInput["agents"][number];
+	input: AutomationInput;
+	computers: Computer[];
+	onChange: (part: Partial<AutomationInput["agents"][number]>) => void;
+}) {
+	const ws = useWorkspace();
+	const id = useId();
+	const report = commonReport(computers, agent.id);
+	const troubles = computers.map(computer => ({computer, text: computerTrouble(computer, agent.id)}));
+	// One computer where the agent can work is enough for it to be ready.
+	const trouble = troubles.every(item => item.text);
+	const notes = troubles.filter(item => item.text && item.computer.online);
+	const limits = computers.flatMap(computer => {
+		const limit = limitOf(computer, agent.id);
+		return limit ? [{computer, limit}] : [];
+	});
+	// The same goes for a limit: an agent that can work on another computer is not out of it.
+	const limited = limits.length > 0 && troubles.every(item => item.text || limitOf(item.computer, agent.id));
+	const running = report?.running ?? [];
+	const defaultMode = report?.modes[0];
+
+	// Where the agent acts: in the common path, and in how many projects of their own.
+	const mine = (step: PathStep) => step.agentId === agent.id || step.memberIds.includes(agent.id);
+	const common = input.path.filter(mine);
+	const elsewhere = Object.values(input.projectPaths).filter(steps => steps.some(mine)).length;
+	const status = (statusId: string) => ws.status(statusId)?.name ?? "deleted status";
+
+	return (
+		<div className={styles.agent} role="group" aria-labelledby={`${id}-name`}>
+			<div className={styles.agentHead}>
+				<UserAvatar user={user} size="lg" />
+				<h4 id={`${id}-name`}>{user.name}</h4>
+				<Badge
+					className={styles.agentState}
+					variant={
+						running.length || (!trouble && !limited && saved?.enabled)
+							? "success"
+							: saved?.enabled
+								? "warning"
+								: "outline"
+					}
+				>
+					{running.length
+						? "Working"
+						: !saved?.enabled
+							? "Off"
+							: trouble
+								? "Unavailable"
+								: limited
+									? "Limit"
+									: "Ready"}
+				</Badge>
+			</div>
+			<label className={styles.check} htmlFor={`${id}-enabled`}>
+				<Checkbox
+					id={`${id}-enabled`}
+					checked={agent.enabled}
+					onCheckedChange={enabled => onChange({enabled})}
+				/>
+				Picks up issues
+			</label>
+			{/* The fields go first: cards side by side keep them on one line, whatever the notes below say. */}
+			{agent.enabled ? (
+				<div className={styles.agentFields}>
+					<Choice
+						label="Model"
+						value={agent.model}
+						options={(report?.models ?? []).map(model => ({value: model, label: model}))}
+						none={report?.defaultModel ? `Default: ${report.defaultModel}` : "Default"}
+						onChange={model => onChange({model: model ?? ""})}
+					/>
+					<Choice
+						label="Permission mode"
+						value={agent.mode}
+						options={(report?.modes ?? []).map(mode => ({
+							value: mode,
+							label: modeName(mode),
+						}))}
+						none={defaultMode ? `Default: ${modeName(defaultMode)}` : "Default"}
+						onChange={mode => onChange({mode: mode ?? ""})}
+					/>
+					{report?.efforts.length || agent.effort ? (
+						<Choice
+							label="Reasoning"
+							value={agent.effort}
+							options={(report?.efforts ?? []).map(effort => ({
+								value: effort,
+								label: effortName(effort),
+							}))}
+							none={
+								report?.defaultEffort
+									? `Default: ${effortName(report.defaultEffort)}`
+									: "Default"
+							}
+							onChange={effort => onChange({effort: effort ?? ""})}
+						/>
+					) : null}
+					{others.length ? (
+						<Choice
+							label="When the limit is reached, issues go to"
+							value={agent.fallbackId}
+							options={others.map(other => ({value: other.id, label: other.name}))}
+							none="No one, issues wait"
+							onChange={fallbackId => onChange({fallbackId})}
+						/>
+					) : null}
+				</div>
+			) : null}
+			{running.length ? (
+				<p className={app.muted}>
+					Working on:{" "}
+					{running.map((identifier, index) => (
+						<span key={identifier}>
+							{index ? ", " : ""}
+							{/^[a-f0-9-]{36}$/.test(identifier) ? (
+								<Link href={`/w/${ws.slug}/analysis/${identifier}`}>Analysis</Link>
+							) : (
+								<Link href={`/w/${ws.slug}/issue/${identifier}`}>{identifier}</Link>
+							)}
+						</span>
+					))}
+				</p>
+			) : null}
+			{notes.map(({computer, text}) => (
+				<p key={computer.id} className={app.muted}>
+					{computers.length > 1 ? `${computer.name}: ` : ""}
+					{text}
+				</p>
+			))}
+			{saved?.enabled
+				? limits.map(({computer, limit}) => (
+						<p key={computer.id} className={app.muted}>
+							{computers.length > 1 ? `${computer.name}: subscription` : "Subscription"} limit reached, the agent{" "}
+							{backText(limit)}.
+						</p>
+					))
+				: null}
+			{agent.enabled ? (
+				<>
+					<p className={app.muted}>
+						{common.length
+							? `In the common path: ${common.map(step => `${kindName(step.kind).toLowerCase()} from “${status(step.statusId)}”`).join(", ")}.`
+							: elsewhere
+								? "The common path has no steps for this agent."
+								: saved?.enabled
+									? "The issue path has no steps for this agent, so it picks up nothing. Add a step for it."
+									: `After you save, the common path gets the status “${user.name}” and a work step from it.`}
+						{elsewhere ? ` Projects whose own path includes this agent: ${elsewhere}.` : ""}
+					</p>
+					{isUnchecked(agent.mode) ? (
+						<p className={styles.warning}>
+							<strong>No checks.</strong> The agent can run any command on the computer
+							without asking anyone.
+						</p>
+					) : null}
+				</>
+			) : null}
+		</div>
+	);
+}
+
+/** The common path, or the path of one project: its own one, or the common one it follows. */
+function PathSettings({
+	input,
+	agents,
+	saving,
+	onChange,
+}: {
+	input: AutomationInput;
+	agents: (AutomationInput["agents"][number] & {user: User})[];
+	saving: Saving;
+	onChange: (part: Partial<AutomationInput>) => void;
+}) {
+	const ws = useWorkspace();
+	const id = useId();
+	/** The project whose path is shown; "" — the common one. */
+	const [scope, setScope] = useState("");
+	const projects = [...ws.projects].sort((a, b) => a.name.localeCompare(b.name, "en"));
+	const project = projects.find(item => item.id === scope);
+	const own = project ? input.projectPaths[project.id] : undefined;
+	const ownCount = Object.keys(input.projectPaths).length;
+	const pathAgents = agents.map(({id, user, enabled}) => ({id, user, enabled}));
+
+	const setOwn = (on: boolean) => {
+		if (!project) return;
+		const {[project.id]: dropped, ...rest} = input.projectPaths;
+		void dropped;
+		onChange({projectPaths: on ? {...input.projectPaths, [project.id]: input.path} : rest});
+	};
+
+	return (
+		<Group
+			title="Issue path"
+			note="What happens to an issue in each status: which agent picks it up and where it moves it. A person moves issues out of a status that has no step."
+			saving={saving}
+		>
+			<div className={styles.scope}>
+				<Field className={styles.scopeField}>
+					<FieldLabel htmlFor={`${id}-scope`}>Path for</FieldLabel>
+					<NativeSelect
+						id={`${id}-scope`}
+						value={scope}
+						onChange={event => setScope(event.target.value)}
+					>
+						<NativeSelectOption value="">
+							Common path{ownCount ? ` — projects without their own` : " — all projects"}
+						</NativeSelectOption>
+						{projects.map(item => (
+							<NativeSelectOption key={item.id} value={item.id}>
+								{item.name}
+								{input.projectPaths[item.id] ? " — own path" : ""}
+							</NativeSelectOption>
+						))}
+					</NativeSelect>
+				</Field>
+				{project ? (
+					<label className={styles.check} htmlFor={`${id}-own`}>
+						<Checkbox id={`${id}-own`} checked={Boolean(own)} onCheckedChange={setOwn} />The
+						project has its own path
+					</label>
+				) : null}
+			</div>
+			{project && !own ? (
+				<p className={app.muted}>
+					“{project.name}” follows the common path. Select “The project has its own path” to change
+					the path for this project only: it starts as a copy of the common one.
+				</p>
+			) : null}
+			{project ? (
+				<TaskPath
+					steps={own ?? input.path}
+					agents={pathAgents}
+					countIn={[project.id]}
+					onChange={
+						own
+							? steps =>
+									onChange({
+										projectPaths: {...input.projectPaths, [project.id]: steps},
+									})
+							: undefined
+					}
+				/>
+			) : (
+				<TaskPath
+					steps={input.path}
+					agents={pathAgents}
+					countIn={input.projects.filter(item => !input.projectPaths[item])}
+					onChange={path => onChange({path})}
+				/>
+			)}
+			{scope === "" && ownCount ? (
+				<p className={app.muted}>
+					Projects with their own path:{" "}
+					{projects
+						.filter(item => input.projectPaths[item.id])
+						.map(item => item.name)
+						.join(", ")}
+					. Changes to the common path do not affect them.
+				</p>
+			) : null}
+		</Group>
+	);
+}
+
+function ProjectChecks({
+	input,
+	computers,
+	onChange,
+}: {
+	input: AutomationInput;
+	computers: Computer[];
+	onChange: (part: Partial<AutomationInput>) => void;
+}) {
+	const ws = useWorkspace();
+	const id = useId();
+	if (!ws.projects.length)
+		return (
+			<p className={app.muted}>
+				No projects yet. <Link href={`/w/${ws.slug}/projects`}>Create project</Link>
+			</p>
+		);
+	const main = computers.find(item => item.id === input.computerId) ?? computers[0];
+	const several = computers.length > 1;
+	const give = (projectId: string, computerId: string) => {
+		const {[projectId]: dropped, ...rest} = input.projectComputers;
+		void dropped;
+		onChange({projectComputers: computerId ? {...rest, [projectId]: computerId} : rest});
+	};
+	const check = (project: (typeof ws.projects)[number]) => {
+		const computer = computers.find(item => item.id === input.projectComputers[project.id]) ?? main;
+		return (
+			<label key={project.id} className={styles.check} htmlFor={`${id}-${project.id}`}>
+				<Checkbox
+					id={`${id}-${project.id}`}
+					checked={input.projects.includes(project.id)}
+					onCheckedChange={on =>
+						onChange({
+							projects: on
+								? [...input.projects, project.id]
+								: input.projects.filter(item => item !== project.id),
+						})
+					}
+				/>
+				<LabelMark color={project.color} icon={project.icon} />
+				<span>
+					{project.name}
+					{input.projects.includes(project.id) &&
+					computer?.reportedAt &&
+					!computer.projects.includes(project.id) ? (
+						<span className={styles.checkNote}>
+							{" "}
+							— no path set, add it in the app
+						</span>
+					) : input.projectPaths[project.id] ? (
+						<span className={styles.checkNote}> — own path</span>
+					) : null}
+				</span>
+			</label>
+		);
+	};
+	const projects = [...ws.projects].sort((a, b) => a.name.localeCompare(b.name, "en"));
+	if (!several) return <div className={styles.checks}>{projects.map(check)}</div>;
+	return (
+		<>
+			<Field className={styles.scopeField}>
+				<FieldLabel htmlFor={`${id}-main`}>Main computer</FieldLabel>
+				<NativeSelect
+					id={`${id}-main`}
+					value={main.id}
+					aria-describedby={`${id}-main-note`}
+					onChange={event => onChange({computerId: event.target.value})}
+				>
+					{computers.map(item => (
+						<NativeSelectOption key={item.id} value={item.id}>
+							{item.name}
+						</NativeSelectOption>
+					))}
+				</NativeSelect>
+				<p id={`${id}-main-note`} className={app.muted}>
+					Takes new projects, projects with no computer chosen, and analyses of markets and ideas.
+				</p>
+			</Field>
+			<div className={styles.shares}>
+				{projects.map(project => (
+					<div key={project.id} className={styles.share}>
+						{check(project)}
+						{input.projects.includes(project.id) ? (
+							<NativeSelect
+								className={styles.shareDevice}
+								aria-label={`Computer for project ${project.name}`}
+								value={input.projectComputers[project.id] ?? ""}
+								onChange={event => give(project.id, event.target.value)}
+							>
+								<NativeSelectOption value="">Main: {main.name}</NativeSelectOption>
+								{computers.map(item => (
+									<NativeSelectOption key={item.id} value={item.id}>
+										{item.name}
+									</NativeSelectOption>
+								))}
+							</NativeSelect>
+						) : null}
+					</div>
+				))}
+			</div>
+		</>
+	);
+}
+
+/** How much agents run at once: rarely changed, so folded away with what is set shown under the title. */
+function LimitSettings({
+	input,
+	several,
+	saving,
+	onChange,
+}: {
+	input: AutomationInput;
+	/** There are several computers, and each counts its own runs. */
+	several: boolean;
+	saving: Saving;
+	onChange: (part: Partial<AutomationInput>) => void;
+}) {
+	const id = useId();
+	const [open, setOpen] = useState(false);
+	const summary = [
+		`issues at once: ${input.maxParallel}`,
+		`slots for heavy programs: ${input.heavyAuto ? "by load" : input.maxHeavy}`,
+		`heavy program up to ${input.heavyMinutes} min`,
+		input.maxPerProject === null ? null : `per project: ${input.maxPerProject}`,
+		input.maxRunsPerDay === null
+			? "unlimited runs per day"
+			: `runs per day: ${input.maxRunsPerDay}`,
+	].filter(Boolean);
+	return (
+		<Collapsible open={open} onOpenChange={setOpen}>
+			<Group
+				title={
+					<CollapsibleTrigger className={styles.groupTrigger}>
+						Run limits
+						<ChevronDownIcon aria-hidden="true" strokeWidth={1.5} />
+					</CollapsibleTrigger>
+				}
+				note={`${summary.join(", ").replace(/^./, letter => letter.toUpperCase())}.${
+					several ? " Each computer counts its own runs." : ""
+				}`}
+				saving={saving}
+				showSave={open}
+			>
+				<CollapsibleContent>
+					<div className={styles.limits}>
+						<div className={styles.fields}>
+							<Field>
+								<FieldLabel htmlFor={`${id}-parallel`}>Issues at once</FieldLabel>
+								<Input
+									id={`${id}-parallel`}
+									type="number"
+									min={1}
+									max={10}
+									required
+									value={input.maxParallel || ""}
+									onChange={event => onChange({maxParallel: Number(event.target.value)})}
+								/>
+							</Field>
+							<Field>
+								<div className={styles.labelRow}>
+									<FieldLabel htmlFor={`${id}-heavy`}>Slots for heavy programs</FieldLabel>
+									<HeavyHelp />
+								</div>
+								<Input
+									id={`${id}-heavy`}
+									type="number"
+									min={1}
+									max={4}
+									required
+									disabled={input.heavyAuto}
+									placeholder={input.heavyAuto ? "By load" : undefined}
+									value={input.heavyAuto ? "" : input.maxHeavy || ""}
+									onChange={event => onChange({maxHeavy: Number(event.target.value)})}
+								/>
+							</Field>
+							<Field>
+								<FieldLabel htmlFor={`${id}-minutes`}>Heavy program time, min</FieldLabel>
+								<Input
+									id={`${id}-minutes`}
+									type="number"
+									min={1}
+									max={240}
+									required
+									value={input.heavyMinutes || ""}
+									onChange={event => onChange({heavyMinutes: Number(event.target.value)})}
+								/>
+							</Field>
+						</div>
+						<div>
+							<label className={styles.check} htmlFor={`${id}-auto`}>
+								<Checkbox
+									id={`${id}-auto`}
+									checked={input.heavyAuto}
+									onCheckedChange={heavyAuto => onChange({heavyAuto})}
+								/>
+								Adjust the slots to the computer load
+							</label>
+							{input.heavyAuto ? (
+								<p className={app.muted}>
+									The app sets the number of slots by the processor and memory of the computer. If other programs use
+									them or the graphics card for more than half a minute, there are fewer slots, but always at least one. Once the
+									load has been low for two minutes, the slots come back. Programs that are already running do not stop.
+								</p>
+							) : null}
+						</div>
+						<div className={styles.optional}>
+							<Limit
+								label="Issues per project, at most"
+								value={input.maxPerProject}
+								max={10}
+								initial={1}
+								onChange={maxPerProject => onChange({maxPerProject})}
+							/>
+							<Limit
+								label="Runs per day, at most"
+								value={input.maxRunsPerDay}
+								max={500}
+								initial={20}
+								onChange={maxRunsPerDay => onChange({maxRunsPerDay})}
+							/>
+						</div>
+					</div>
+				</CollapsibleContent>
+			</Group>
+		</Collapsible>
+	);
+}
+
+/** What a heavy program is, behind a question mark: opens on hover, a tap or the keyboard. */
+function HeavyHelp() {
+	return (
+		<Popover>
+			<PopoverTrigger
+				openOnHover
+				delay={150}
+				className={styles.help}
+				aria-label="What heavy programs are"
+			>
+				<CircleHelpIcon aria-hidden="true" strokeWidth={1.5} />
+			</PopoverTrigger>
+			<PopoverContent side="top" align="start" className={styles.helpCard}>
+				<PopoverHeader>
+					<PopoverTitle>Heavy programs</PopoverTitle>
+				</PopoverHeader>
+				<p>
+					Anything that loads the processor, memory or graphics card for minutes or longer: building a game
+					or an app, exports, rendering, Blender, an engine without a window, long tests. The agent decides
+					whether a program is heavy and runs it through the Domovoi queue.
+				</p>
+				<p>
+					This sets how many slots for them one computer has. A slot is about 4 cores and 6 GB of
+					memory. An agent takes one or more: for example, one for Blender, two for the first full build
+					in Unreal Engine. If there are not enough slots, the program and its agent wait.
+				</p>
+				<p>
+					While an agent waits for a slot, the app starts the next issue instead: its agent has time
+					to prepare the work, for example to write a script for Blender. So there can be more runs than
+					“Issues at once” says: each waiting run makes room for one more issue.
+				</p>
+				<p>
+					When grooming the backlog, an agent decides whether an issue needs such programs. If the issue was not
+					groomed, the agent checks this before it starts. It marks an issue that does not need them as light: such an
+					issue never waits for a slot. If the issue turns out to be heavier, the agent
+					returns it to the queue as a regular one.
+				</p>
+				<p>
+					An agent runs a measurement or an export of a whole game on its own: until it ends, no other heavy
+					program starts, even if there is more than one slot. Domovoi stops a program that runs longer than
+					the set time.
+				</p>
+			</PopoverContent>
+		</Popover>
+	);
+}

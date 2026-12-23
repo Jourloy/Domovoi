@@ -1,0 +1,42 @@
+{
+  "model": [
+    {"name":"Silhouette and proportions","check":"Compare the outline, relative sizes, stance and recognisability with the accepted sheet in front, side, back and three-quarter views."},
+    {"name":"Shape of details","check":"Inspect close-ups of distinctive shapes, joints and transitions. Check whether details grow from the surface as drawn or are approximated by unrelated primitives."},
+    {"name":"Materials and textures","check":"Compare palette, finish, painted detail and sharpness under neutral lighting. Inspect UV seams, stretching and unwanted baked light."},
+    {"name":"Geometry","check":"Inspect the mesh, normals, holes, duplicate faces, shading, floating parts and unintended intersections from hidden angles."},
+    {"name":"Assembly and motion","check":"Check attachment of parts and stability in use. For a static object check contacts, balance and pivots. For requested motion check the rig, deformation, action range and loop seams."},
+    {"name":"Import readiness","check":"Check scale, axes, origin, naming, triangle and material budgets, packed dependencies and required export formats against the project and card."},
+    {"name":"Brief fulfilled","check":"Check function, required features and deliverables against the individual brief and owner corrections. Identify missing items or regressions."}
+  ],
+  "video": [
+    {"name":"Fit with the idea","check":"Check the audience, message and requested outcome against the idea, stage requirements, supplied files and owner corrections."},
+    {"name":"Opening and development","check":"Check what the viewer sees in the first two seconds, why they keep watching and how each shot leads to the ending."},
+    {"name":"Accuracy","check":"Verify concrete product claims, numbers and demonstrations against the project and supplied evidence. Identify unsupported promises."},
+    {"name":"Timing and platforms","check":"Sum shot durations, allow time to read and speak lines, and check length, aspect ratio and framing for the named platforms."},
+    {"name":"Ready to shoot","check":"Verify that scenes can be captured with available resources and that each shot specifies the action, framing, narration, sound and edit well enough to produce it."}
+  ],
+  "video_check": [
+    {"name":"Match with the brief","check":"Compare the actual story, claims and required shots with the idea, brief, source material and owner feedback. Identify omissions and regressions."},
+    {"name":"Editing and pace","check":"Watch the opening, cuts, pacing and ending. Check continuity, shot duration and the time available to follow the action and read text."},
+    {"name":"Picture and captions","check":"Inspect frames at cuts and throughout the file for visual defects, framing, legibility, spelling and cropped or misplaced captions."},
+    {"name":"Sound","check":"Inspect the audio track, speech clarity, music balance, sync and abrupt cuts. Respect intentional silence and any requirements for a silent video."},
+    {"name":"Format and export","check":"Verify that the file decodes through the ending. Check dimensions, orientation, duration, frame rate and encoding against the requested format and platforms."}
+  ],
+  "build": [
+    {"name":"Completeness","check":"Compare the implemented features and content with the project brief, accepted references and human feedback. List concrete omissions."},
+    {"name":"Main journey","check":"Launch the local project as a first-time user. Complete its main journey or gameplay loop and verify the outcome, including restart or persistence where applicable."},
+    {"name":"Appearance","check":"Compare real screens and assets with the approved references. Inspect hierarchy, typography, spacing, palette, visual artefacts and consistency."},
+    {"name":"Controls and accessibility","check":"Exercise applicable inputs, navigation, focus, feedback, readability and different viewport sizes or game controls on the target platforms."},
+    {"name":"Robustness","check":"Exercise realistic invalid, empty and interrupted flows, retries and recovery. Check logs for crashes, lost progress or broken state."},
+    {"name":"Technical readiness","check":"Verify local start, dependency and asset resolution, relevant builds and tests and responsiveness during typical use. Record reproducible failures."}
+  ],
+  "project": [
+    {"name":"Main journey","check":"As a first-time user, go through the main journey or gameplay loop to its real outcome, such as a purchase, a finished match or a saved result. Then repeat or resume it. Success is reaching the outcome without help or workarounds."},
+    {"name":"Completeness","check":"Compare what works with what the description, documentation and interface promise. List stubs, dead ends, placeholder content and features that are announced but missing."},
+    {"name":"Appearance","check":"Look at real screens or scenes. Inspect hierarchy, typography, spacing, palette, quality of art and visual defects, and whether all parts look like one product."},
+    {"name":"Ease of use","check":"Use the product with the inputs and screen sizes of its platforms. Check navigation, controls, feedback, readability, focus and whether each error says what to do next."},
+    {"name":"Robustness","check":"Try invalid, empty and interrupted flows, retries and lost connections that can really happen. Check logs for crashes, lost data and states without a way out."},
+    {"name":"Speed","check":"Measure start or first load, the response of the main actions and, for a game, the frame rate in a typical heavy scene. Name the figures and the slowest place."},
+    {"name":"Technical state","check":"Build from the repository, run the checks and tests it has and inspect the structure of the main parts. Look for failing checks, secrets in the code, unsafe access and code that makes changes risky."}
+  ]
+}

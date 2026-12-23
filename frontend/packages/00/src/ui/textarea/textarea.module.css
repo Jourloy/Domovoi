@@ -1,0 +1,26 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.root {
+	composes: control from "../_internal/shared.module.css";
+}
+@layer components {
+	/* The control box of AtmosphereTextarea (shared .control) with min-height 120 and a vertical grip. */
+	.root {
+		display: block;
+		min-width: 0;
+		min-height: 120px;
+		margin: 0;
+		resize: vertical;
+		/* shadcn: field-sizing-content. The box grows with the text where the browser supports it. */
+		field-sizing: content;
+	}
+	.root[readonly] {
+		background: var(--a00-soft, #eaece6);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.root {
+			transition: none;
+		}
+	}
+}

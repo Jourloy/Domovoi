@@ -1,0 +1,246 @@
+.rows {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	background: var(--a00-sheet);
+	border-block: 1px solid var(--a00-ink);
+}
+.row {
+	display: grid;
+	align-items: center;
+	gap: 8px 16px;
+	min-height: 60px;
+	padding: 8px 12px;
+	border-bottom: 1px solid var(--a00-border);
+	font-size: 14px;
+}
+.row:last-child {
+	border-bottom: 0;
+}
+.row:hover,
+.row:focus-within {
+	background: var(--a00-soft);
+}
+.contact {
+	grid-template-columns: minmax(0, 1fr) minmax(0, auto) 240px;
+}
+.conversation {
+	grid-template-columns: 16px minmax(0, 1fr) minmax(0, 160px) 168px 128px;
+}
+/* On the page of a contact the list shares the width with the side. */
+.short {
+	grid-template-columns: 16px minmax(0, 1fr) fit-content(112px) auto auto;
+}
+.main {
+	display: grid;
+	gap: 2px;
+	min-width: 0;
+}
+.name {
+	justify-self: start;
+	max-width: 100%;
+	color: var(--a00-ink);
+	font-weight: 500;
+	text-decoration: none;
+	overflow-wrap: anywhere;
+}
+.name:hover {
+	text-decoration: underline;
+}
+.name:focus-visible,
+.addresses a:focus-visible {
+	outline: 2px solid var(--a00-accent);
+	outline-offset: 2px;
+}
+.quiet {
+	color: var(--a00-muted);
+	font-size: 13px;
+}
+.line {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.times {
+	display: grid;
+}
+.marks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.badge {
+	justify-self: start;
+}
+@media (max-width: 899px) {
+	.contact {
+		grid-template-columns: minmax(0, 1fr) fit-content(136px);
+	}
+	.contact > .marks {
+		justify-content: flex-end;
+	}
+	.contact > :last-child {
+		grid-column: 1 / -1;
+	}
+	.conversation {
+		grid-template-columns: 16px minmax(0, 1fr) auto;
+	}
+	.conversation > .project {
+		display: none;
+	}
+	.conversation > .times {
+		grid-column: 2;
+	}
+	.conversation > .badge {
+		grid-column: 3;
+		grid-row: 1;
+	}
+}
+
+/* Dialogs */
+.links {
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.legend {
+	margin-bottom: 8px;
+	padding: 0;
+	font-size: 14px;
+	font-weight: 500;
+}
+.link {
+	display: grid;
+	grid-template-columns: 176px minmax(0, 1fr) auto;
+	gap: 8px;
+}
+/* The select is as wide as its longest name by itself. */
+.link > :first-child {
+	width: 100%;
+}
+.start {
+	justify-self: start;
+}
+.pair {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+}
+@media (max-width: 599px) {
+	.pair {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.link {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+	.link > :first-child {
+		grid-column: 1 / -1;
+	}
+	.link + .link {
+		margin-top: 8px;
+	}
+}
+
+/* The side of a contact and of a conversation */
+.addresses {
+	display: grid;
+	gap: 12px;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	font-size: 14px;
+}
+.addresses li,
+.address {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+}
+.addresses a,
+.address a {
+	color: var(--a00-ink);
+	text-underline-offset: 0.2em;
+}
+.addresses li > :last-child,
+.address > :last-child {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.sideActions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.value {
+	font-size: 14px;
+	overflow-wrap: anywhere;
+}
+.value a {
+	color: var(--a00-ink);
+	text-underline-offset: 0.2em;
+}
+
+/* The thread */
+.messages {
+	display: grid;
+	gap: 16px;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.message {
+	display: grid;
+	gap: 12px;
+	min-width: 0;
+	padding: 16px;
+	border: 1px solid var(--a00-border);
+	background: var(--a00-surface);
+}
+.out {
+	margin-left: 48px;
+}
+.in {
+	margin-right: 48px;
+	background: var(--a00-soft);
+}
+.unsent {
+	border-style: dashed;
+	border-color: var(--a00-ink);
+}
+.messageHead,
+.messageFoot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	font-size: 14px;
+}
+.author {
+	margin-left: auto;
+}
+/* The text of a letter as it came: other people's links and pictures do not open by themselves. */
+.body {
+	margin: 0;
+	font-size: 15px;
+	line-height: 1.6;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.status {
+	width: 160px;
+}
+.newMessage {
+	display: grid;
+	gap: 16px;
+	max-width: 760px;
+}
+@media (max-width: 599px) {
+	.out,
+	.in {
+		margin-inline: 0;
+	}
+}

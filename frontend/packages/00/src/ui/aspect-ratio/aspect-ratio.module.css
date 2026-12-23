@@ -1,0 +1,20 @@
+@layer theme, base, components, utilities;
+@layer components {
+	/* The ratio comes from the inline custom property --ratio (a number); 1 is the fallback for a missing value. */
+	.root {
+		position: relative;
+		box-sizing: border-box;
+		aspect-ratio: var(--ratio, 1);
+		overflow: hidden;
+		border-radius: var(--a00-radius-md, 0);
+	}
+	/* A media child fills the box; the tag list sits in :where(), so the rule weighs as much as one class. */
+	.root > :where(img, video, canvas, iframe) {
+		position: absolute;
+		inset: 0;
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+}

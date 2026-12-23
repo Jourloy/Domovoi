@@ -1,0 +1,12 @@
+@layer theme, base, components, utilities;
+@layer components {
+	.root {
+		display: block;
+		max-width: 100%;
+		height: auto;
+		font-family: var(
+			--a00-font,
+			var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+		);
+	}
+}

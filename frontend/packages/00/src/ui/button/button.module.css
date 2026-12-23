@@ -1,0 +1,246 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.root {
+	composes: focusRing from "../_internal/shared.module.css";
+}
+@layer components {
+	/* Base: the box of AtmosphereButton (48px, padding 12px 22px, radius md, Geist 14/500). */
+	.root {
+		position: relative;
+		box-sizing: border-box;
+		display: inline-flex;
+		flex-shrink: 0;
+		margin: 0;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		min-height: 48px;
+		max-width: 100%;
+		padding: 12px 22px;
+		border: 1px solid transparent;
+		border-radius: var(--a00-radius-control, var(--a00-radius-md, 0));
+		color: var(--a00-ink, #181918);
+		background: transparent;
+		font: 500 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-align: center;
+		text-decoration: none;
+		vertical-align: middle;
+		overflow-wrap: anywhere;
+		cursor: pointer;
+		user-select: none;
+		-webkit-tap-highlight-color: transparent;
+		transition:
+			translate 240ms var(--a00-spring, ease-out),
+			scale 240ms var(--a00-spring, ease-out),
+			background-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			border-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	/* The hit area is at least 44 x 44 px (00.md section 10.1) even where the visible box is smaller:
+	   an invisible layer centered on the button. */
+	.root::after {
+		content: "";
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: max(100%, 44px);
+		height: max(100%, 44px);
+		translate: -50% -50%;
+	}
+	.root svg {
+		flex: none;
+		width: 20px;
+		height: 20px;
+		pointer-events: none;
+	}
+	.root:has([data-icon="inline-start"]) {
+		padding-inline-start: 16px;
+	}
+	.root:has([data-icon="inline-end"]) {
+		padding-inline-end: 16px;
+	}
+	.root[aria-invalid="true"] {
+		border-color: var(--a00-danger, #9a3547);
+	}
+	.root:disabled,
+	.root[data-disabled] {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+	.root[aria-busy="true"] {
+		cursor: progress;
+	}
+
+	/* Shape `pill` (kept for API compatibility; the core is square since the "Окна" edition, so it renders square). Before the variants, so `link`,
+	   which has no box, keeps its own radius. */
+	.pill {
+		border-radius: 0;
+	}
+
+	/* ---------- Variants ---------- */
+	/* default = AtmosphereButton primary */
+	.default {
+		color: var(--a00-on-accent, #fafaf7);
+		background: var(--a00-primary-fill, var(--a00-accent, #181918));
+		border-color: var(--a00-accent, #181918);
+	}
+	/* outline = AtmosphereButton secondary */
+	.outline {
+		color: var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		border-color: var(--a00-ink, #181918);
+	}
+	.outline[aria-expanded="true"],
+	.outline[data-popup-open] {
+		background: var(--a00-soft, #eaece6);
+	}
+	.secondary {
+		color: var(--a00-ink, #181918);
+		background: var(--a00-soft, #eaece6);
+	}
+	.ghost {
+		color: var(--a00-ink, #181918);
+		background: transparent;
+	}
+	.ghost[aria-expanded="true"],
+	.ghost[data-popup-open] {
+		background: var(--a00-soft, #eaece6);
+	}
+	.destructive {
+		color: var(--a00-danger, #9a3547);
+		background: var(--a00-danger-soft, #f6e6e9);
+	}
+	.link {
+		min-height: 0;
+		padding-inline: 0;
+		border-radius: var(--a00-radius-xs, 0);
+		color: var(--a00-ink, #181918);
+		font-weight: 400;
+		text-decoration: underline;
+		text-decoration-color: rgba(var(--a00-tint-rgb, 48, 48, 48), 0.6);
+		text-underline-offset: 6px;
+	}
+
+	/* Hover (precise pointer only): filled and outlined variants rise 2px with stable colors,
+	   ghost gets the soft plate, link draws the underline in full ink. */
+	@media (hover: hover) and (pointer: fine) {
+		.default:not(:disabled, [data-disabled]):hover,
+		.outline:not(:disabled, [data-disabled]):hover,
+		.secondary:not(:disabled, [data-disabled]):hover,
+		.destructive:not(:disabled, [data-disabled]):hover {
+			translate: 0 -2px;
+		}
+		.ghost:not(:disabled, [data-disabled]):hover {
+			background: var(--a00-soft, #eaece6);
+		}
+		.link:not(:disabled, [data-disabled]):hover {
+			text-decoration-color: currentColor;
+		}
+	}
+	/* Active returns the button to its place; it comes after hover so it wins the tie. */
+	.root:not(:disabled, [data-disabled]):active {
+		translate: 0;
+	}
+
+	/* ---------- Sizes: visible heights from 00.md section 10.1, hit area kept at 44px by .root::after ---------- */
+	.sizeDefault {
+		min-height: 48px;
+	}
+	.sizeLg {
+		min-height: 54px;
+		padding: 14px 26px;
+	}
+	.sizeSm {
+		min-height: 40px;
+		padding: 8px 16px;
+	}
+	.sizeXs {
+		min-height: 32px;
+		padding: 4px 12px;
+		font-size: 13px;
+	}
+	.sizeSm svg,
+	.sizeXs svg {
+		width: 16px;
+		height: 16px;
+	}
+	.sizeLg:has([data-icon="inline-start"]) {
+		padding-inline-start: 20px;
+	}
+	.sizeLg:has([data-icon="inline-end"]) {
+		padding-inline-end: 20px;
+	}
+	.sizeSm:has([data-icon="inline-start"]) {
+		padding-inline-start: 12px;
+	}
+	.sizeSm:has([data-icon="inline-end"]) {
+		padding-inline-end: 12px;
+	}
+	.sizeXs:has([data-icon="inline-start"]) {
+		padding-inline-start: 8px;
+	}
+	.sizeXs:has([data-icon="inline-end"]) {
+		padding-inline-end: 8px;
+	}
+	.sizeIcon,
+	.sizeIconLg,
+	.sizeIconSm,
+	.sizeIconXs {
+		padding: 0;
+	}
+	.sizeIcon {
+		width: 48px;
+		min-height: 48px;
+	}
+	.sizeIconLg {
+		width: 54px;
+		min-height: 54px;
+	}
+	.sizeIconSm {
+		width: 40px;
+		min-height: 40px;
+	}
+	.sizeIconXs {
+		width: 32px;
+		min-height: 32px;
+	}
+	.sizeIconSm svg,
+	.sizeIconXs svg {
+		width: 16px;
+		height: 16px;
+	}
+	/* The link variant is text: it keeps its line height and has no side padding whatever the size and the icon. The size classes and
+	   their `:has([data-icon])` rules set the padding of a box and come after `.link`, so the link takes it back here, last and with two
+	   classes: a link starts at the edge of the text above it. */
+	.link.sizeDefault,
+	.link.sizeLg,
+	.link.sizeSm,
+	.link.sizeXs {
+		min-height: 0;
+		padding-block: 4px;
+		padding-inline: 0;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.root:not(:disabled, [data-disabled], [aria-busy="true"], [data-a00-motion="paused"] *):active {
+			scale: 0.96;
+			transition-duration: 65ms;
+		}
+	}
+	[data-a00-motion="paused"] .root.root { transition: none; translate: none; }
+	@media (prefers-reduced-motion: reduce) {
+		.root {
+			transition: none;
+		}
+		.default:not(:disabled, [data-disabled]):hover,
+		.outline:not(:disabled, [data-disabled]):hover,
+		.secondary:not(:disabled, [data-disabled]):hover,
+		.destructive:not(:disabled, [data-disabled]):hover {
+			translate: 0;
+		}
+	}
+}

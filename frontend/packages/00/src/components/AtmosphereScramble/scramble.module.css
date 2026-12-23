@@ -1,0 +1,24 @@
+@layer theme, base, components, utilities;
+@layer components {
+	/* The real text is in the flow and gives the box its width. While a decode runs it is transparent (it stays in the page for
+	   assistive technology and selection) and the animated copy lies over it in the colour of the text. */
+	.root {
+		position: relative;
+		display: inline-block;
+		max-width: 100%;
+		white-space: nowrap;
+	}
+	.root[data-state="run"] .text {
+		color: transparent;
+	}
+	.anim {
+		position: absolute;
+		inset: 0;
+		display: block;
+		color: inherit;
+		white-space: nowrap;
+		pointer-events: none;
+		user-select: none;
+		-webkit-user-select: none;
+	}
+}

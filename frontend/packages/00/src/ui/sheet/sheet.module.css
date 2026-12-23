@@ -1,0 +1,153 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.overlay {
+	composes: backdrop layerModal backdropMotion from "../_internal/shared.module.css";
+}
+.content {
+	composes: modal layerModal modalMotion from "../_internal/shared.module.css";
+}
+.title {
+	composes: heading2 from "../_internal/shared.module.css";
+}
+@layer components {
+	.overlay {
+		min-height: 100dvh;
+	}
+
+	/* Panel attached to one edge. Modal surface from the shared module; only the corners that face the page keep the
+	   xl radius (contract section 8.2). The sheet itself carries no padding: header, footer and your own body blocks
+	   use the 24px side gap. */
+	.content {
+		--ui-shift: 48px;
+		position: fixed;
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+	.content.content:focus-visible {
+		outline: none;
+	}
+
+	/* Left and right: full height, up to 420px wide, a 32px strip of the page stays visible to tap. */
+	.content[data-side="right"],
+	.content[data-side="left"] {
+		top: 0;
+		bottom: 0;
+		/* The width is capped by max-width, so a consumer class (sm:max-w-[640px]) can narrow the panel and widen it too. */
+		width: 100%;
+		max-width: min(420px, calc(100% - 32px));
+	}
+	.content[data-side="right"] {
+		right: 0;
+		border-radius: var(--a00-radius-xl, 0) 0 0 var(--a00-radius-xl, 0);
+	}
+	.content[data-side="left"] {
+		left: 0;
+		border-radius: 0 var(--a00-radius-xl, 0) var(--a00-radius-xl, 0) 0;
+	}
+	/* Top and bottom: full width, as tall as the content, capped by the viewport. */
+	.content[data-side="top"],
+	.content[data-side="bottom"] {
+		left: 0;
+		right: 0;
+		height: auto;
+		max-height: calc(100dvh - 48px);
+	}
+	.content[data-side="top"] {
+		top: 0;
+		border-radius: 0 0 var(--a00-radius-xl, 0) var(--a00-radius-xl, 0);
+	}
+	.content[data-side="bottom"] {
+		bottom: 0;
+		border-radius: var(--a00-radius-xl, 0) var(--a00-radius-xl, 0) 0 0;
+	}
+
+	/* Enter and exit: a shift away from the edge plus opacity; reduced motion zeroes the shift. */
+	.content[data-side="right"][data-starting-style],
+	.content[data-side="right"][data-ending-style] {
+		translate: var(--ui-shift) 0;
+	}
+	.content[data-side="left"][data-starting-style],
+	.content[data-side="left"][data-ending-style] {
+		translate: calc(var(--ui-shift) * -1) 0;
+	}
+	.content[data-side="top"][data-starting-style],
+	.content[data-side="top"][data-ending-style] {
+		translate: 0 calc(var(--ui-shift) * -1);
+	}
+	.content[data-side="bottom"][data-starting-style],
+	.content[data-side="bottom"][data-ending-style] {
+		translate: 0 var(--ui-shift);
+	}
+
+	.content .close {
+		position: absolute;
+		top: 12px;
+		inset-inline-end: 12px;
+	}
+
+	.header {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		min-width: 0;
+		padding: 24px 24px 0;
+	}
+	/* The panel has no padding of its own, so this is the distance from the edge: it clears the corner button (12px inset,
+	   44px hit area, up to 54px). */
+	.content:has(> .close) .header {
+		padding-inline-end: 56px;
+	}
+	/* The title of a layer opens its own hierarchy: always H2 (shared class `heading2`, 00.md 5.3). */
+	.title {
+		margin: 0;
+		color: var(--a00-ink, #181918);
+		text-wrap: balance;
+		overflow-wrap: anywhere;
+	}
+	.description {
+		margin: 0;
+		color: var(--a00-muted, #696b66);
+		font: 400 16px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		overflow-wrap: anywhere;
+	}
+	.description a {
+		color: var(--a00-ink, #181918);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	/* Actions stack in a column, the first (primary) button on top; they stay at the bottom of a tall panel. */
+	.footer {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		margin-top: auto;
+		padding: 0 24px calc(24px + env(safe-area-inset-bottom, 0px));
+	}
+
+	@media (max-width: 359px) {
+		.header {
+			padding: 16px 16px 0;
+		}
+		.content:has(> .close) .header {
+			padding-inline-end: 56px;
+		}
+		.footer {
+			padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px));
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.content {
+			--ui-shift: 0px;
+		}
+	}
+}

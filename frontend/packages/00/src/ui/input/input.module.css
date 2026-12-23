@@ -1,0 +1,55 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.root {
+	composes: control from "../_internal/shared.module.css";
+}
+@layer components {
+	/* The control box of AtmosphereInput (shared .control): 48px, padding 12px, radius control, Geist 16, 1px
+	   --a00-control-border, muted placeholder, aria-invalid / data-invalid -> --a00-danger border, disabled .5. */
+	.root {
+		display: block;
+		min-width: 0;
+		margin: 0;
+		text-overflow: ellipsis;
+	}
+	/* A field you can read and copy but not change: a soft plate instead of the surface, no other change. */
+	.root[readonly] {
+		background: var(--a00-soft, #eaece6);
+	}
+	/* Chrome paints autofilled fields blue or yellow; keep the surface and the ink. */
+	.root:-webkit-autofill {
+		-webkit-text-fill-color: var(--a00-ink, #181918);
+		box-shadow: 0 0 0 100px var(--a00-surface, #fafaf7) inset;
+	}
+	/* File input (shadcn: file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium).
+	   11px block padding + the 24px button + the 1px borders = 48px, so it lines up with its neighbours. */
+	.root[type="file"] {
+		padding-block: 11px;
+		cursor: pointer;
+	}
+	.root::file-selector-button {
+		display: inline-flex;
+		align-items: center;
+		height: 24px;
+		margin: 0 12px 0 0;
+		padding: 0;
+		border: 0;
+		color: var(--a00-ink, #181918);
+		background: transparent;
+		font: 500 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		cursor: pointer;
+	}
+	.root:disabled::file-selector-button {
+		cursor: not-allowed;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.root {
+			transition: none;
+		}
+	}
+}

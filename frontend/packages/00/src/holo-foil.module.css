@@ -1,0 +1,119 @@
+@layer theme, base, components, utilities;
+@layer components {
+	/* The one foil of the holographic card (00.md 20.10). AtmosphereCard, Card and BentoCard add the class `foil` (src/holo-foil.ts) to a card with tone "holo" and set data-tone="holo"; nothing
+	   else about the foil lives in them, so the look, the hover and the motion of every holographic card change here.
+
+	   The foil of 9.2 is the layered gradient --a00-holo-fill of the theme (an ink panel redeclares it): a paper card in a
+	   coat, 1 px --a00-border outside, a 1 px --a00-holo-edge highlight inside, the hard small shadow. The gradient is drawn
+	   larger than the card (170%), so the drift below has room to move. The text stays ink and the muted role
+	   inside is ink at 72%, so every description and nested hint keeps 4.5:1 on the foil.
+
+	   Specificity (the class twice, the tone) is above the paper material of every family, so the foil wins the border and the
+	   shadow; the link lift of a paper card (a hover rule of one more pseudo-class) still wins the border colour. The
+	   transition lists the lift too, because this rule would otherwise replace the one of the paper link card. */
+	.foil.foil[data-tone="holo"] {
+		--a00-muted: color-mix(in srgb, var(--a00-ink, #181918) 72%, transparent);
+		--a00-note: var(--a00-muted);
+		--a00-secondary: var(--a00-muted);
+		border-color: var(--a00-border, #d0d1cb);
+		background-color: var(--a00-holo-base, #f7f6f9);
+		background-image: var(
+			--a00-holo-fill,
+			linear-gradient(135deg, #d9c9f4, #bfead9 45%, #f5c5db 75%, #f8cfb5)
+		);
+		background-size: 170% 170%;
+		background-position: 30% 30%;
+		background-repeat: no-repeat;
+		box-shadow:
+			inset 0 0 0 1px var(--a00-holo-edge, rgb(255 255 255 / 60%)),
+			var(--a00-shadow-hard-sm, 2px 2px 0 #181918);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.foil.foil[data-tone="holo"] {
+			transition: none;
+		}
+	}
+
+	/* ---------- Motion (00.md 20.11) ---------- */
+	/* The foil drifts slowly (12 s). The gradient is not slid (a `background-position` animation is repainted by the main thread on
+	   every frame): the card keeps the foil at one place and its `::before` is a second copy of the same foil at the other end of
+	   the old drift, under the content, whose opacity rises and falls once in 12 s, so the colours move from one place to the other and
+	   back on the compositor. It stops while the card is off screen (data-a00-offscreen, set by the motion
+	   runtime) and under the global pause. The gradient itself is never slid, not even on hover. */
+	@media (prefers-reduced-motion: no-preference) {
+		.foil.foil[data-tone="holo"] {
+			isolation: isolate;
+			background-position: 22% 26%;
+		}
+		.foil.foil[data-tone="holo"]::before {
+			content: "";
+			position: absolute;
+			inset: 0;
+			z-index: -1;
+			border-radius: inherit;
+			pointer-events: none;
+			opacity: 0;
+			background-color: var(--a00-holo-base, #f7f6f9);
+			background-image: var(
+				--a00-holo-fill,
+				linear-gradient(135deg, #d9c9f4, #bfead9 45%, #f5c5db 75%, #f8cfb5)
+			);
+			background-size: 170% 170%;
+			background-position: 70% 74%;
+			background-repeat: no-repeat;
+			animation: drift 12s ease-in-out infinite;
+			animation-play-state: var(--foil-play, running);
+		}
+		/* Off screen and under the pause: a custom property read by the animation above, so it wins whatever the specificity. */
+		.foil[data-tone="holo"][data-a00-offscreen],
+		[data-a00-motion="paused"] .foil[data-tone="holo"] {
+			--foil-play: paused;
+		}
+	}
+	@keyframes drift {
+		0%,
+		100% {
+			opacity: 0;
+		}
+		50% {
+			opacity: 1;
+		}
+	}
+	/* A fine pointer: the pointer lights the foil. The motion runtime writes the pointer's place into --a00-px and --a00-py of the card
+	   under it (px, from its corner), --a00-tx and --a00-ty (-.5 to .5 across the card) and sets data-a00-pointer. A soft highlight
+	   (the foil's own edge colour: 60% white on paper, 14% in an ink panel) follows the pointer under the content, and the card tilts
+	   at most 3 degrees toward it (not a card that has a pose of its own). It all fades and levels out when the pointer leaves.
+	   The highlight is the `::after` of the card (the `::before` is the drift of the loop above); a bento cell has a light of its own
+	   under the pointer (`::after` of its own, ui/bento-grid), so there the foil adds none. */
+	@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+		.foil.foil[data-tone="holo"] {
+			isolation: isolate;
+			transition:
+				background-position 600ms var(--a00-ease, ease-out),
+				translate var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+				border-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+				transform 260ms var(--a00-ease, ease-out);
+		}
+		.foil.foil[data-tone="holo"]:not([data-slot="bento-card"])::after {
+			content: "";
+			position: absolute;
+			inset: 0;
+			z-index: -1;
+			border-radius: inherit;
+			pointer-events: none;
+			opacity: 0;
+			background: radial-gradient(
+				260px circle at var(--a00-px, 50%) var(--a00-py, 50%),
+				var(--a00-holo-edge, rgb(255 255 255 / 60%)),
+				transparent 72%
+			);
+			transition: opacity 320ms var(--a00-ease, ease-out);
+		}
+		.foil.foil[data-tone="holo"][data-a00-pointer]:not([data-slot="bento-card"])::after {
+			opacity: 1;
+		}
+		.foil.foil[data-tone="holo"][data-a00-pointer]:not([data-pose="left"], [data-pose="center"], [data-pose="right"]) {
+			transform: perspective(900px) rotateX(calc(var(--a00-ty, 0) * -3deg)) rotateY(calc(var(--a00-tx, 0) * 3deg));
+		}
+	}
+}

@@ -1,0 +1,206 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.tooltip {
+	composes: popup from "../_internal/shared.module.css";
+}
+@layer components {
+	/* ---------- Frame and data palette (00.md 3.4) ----------
+	   One series is ink; a comparison is ink and muted (told apart by dash, label and legend too); the third is the
+	   product signature. 4 and 5 are two neutrals for pies and stacks. Under the default theme the signature equals the
+	   accent (graphite), so a third series must also differ by dash, label or position: colour alone never carries
+	   the meaning. Override a colour per chart with a class or `style` on ChartContainer. */
+	.root {
+		--chart-1: var(--a00-ink, #181918);
+		--chart-2: var(--a00-muted, #696b66);
+		--chart-3: var(--a00-signature, var(--a00-accent, #181918));
+		--chart-4: var(--a00-control-border, #82857e);
+		--chart-5: var(--a00-border, #d0d1cb);
+		display: flex;
+		justify-content: center;
+		box-sizing: border-box;
+		aspect-ratio: 16 / 9;
+		min-width: 0;
+		border-radius: var(--a00-radius-md, 0);
+		color: var(--a00-ink, #181918);
+		font: 400 12px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* ---------- Recharts parts. Selectors with the default stroke ("#ccc", "#fff") touch only what the
+	   chart left at the Recharts default; a stroke passed as a prop stays. ---------- */
+	/* Since Recharts 3.8 the tick labels live in their own layer, not inside the tick groups. */
+	.root :global(.recharts-cartesian-axis-tick-value),
+	.root :global(.recharts-polar-angle-axis-tick-value),
+	.root :global(.recharts-polar-radius-axis-tick-value) {
+		fill: var(--a00-muted, #696b66);
+	}
+	.root :global(.recharts-cartesian-axis-line),
+	.root :global(.recharts-cartesian-axis-tick-line) {
+		stroke: var(--a00-control-border, #82857e);
+	}
+	.root :global(.recharts-cartesian-grid line[stroke="#ccc"]) {
+		stroke: var(--a00-border, #d0d1cb);
+	}
+	.root :global(.recharts-polar-grid [stroke="#ccc"]) {
+		stroke: var(--a00-border, #d0d1cb);
+	}
+	.root :global(.recharts-reference-line [stroke="#ccc"]) {
+		stroke: var(--a00-border, #d0d1cb);
+	}
+	.root :global(.recharts-curve.recharts-tooltip-cursor) {
+		stroke: var(--a00-control-border, #82857e);
+	}
+	.root :global(.recharts-rectangle.recharts-tooltip-cursor) {
+		fill: var(--a00-soft, #eaece6);
+	}
+	.root :global(.recharts-radial-bar-background-sector) {
+		fill: var(--a00-soft, #eaece6);
+	}
+	/* The white ring that Recharts draws around dots and slices becomes the colour of the surface under the chart. */
+	.root :global(.recharts-dot[stroke="#fff"]),
+	.root :global(.recharts-sector[stroke="#fff"]) {
+		stroke: var(--a00-surface, #fafaf7);
+	}
+	.root :global(.recharts-layer),
+	.root :global(.recharts-sector) {
+		outline: none;
+	}
+	/* Keyboard focus (accessibilityLayer makes the surface focusable): the standard ring, inside the frame. */
+	.root :global(.recharts-surface) {
+		outline: none;
+	}
+	.root :global(.recharts-wrapper:focus-visible) {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: -2px;
+		border-radius: var(--a00-radius-md, 0);
+	}
+	.root :global(.recharts-surface:focus-visible) {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: -2px;
+		border-radius: var(--a00-radius-md, 0);
+	}
+
+	/* ---------- Tooltip: the shared popup surface (the same as a menu or a popover) ---------- */
+	.tooltip {
+		display: grid;
+		gap: 6px;
+		min-width: 128px;
+		padding: 10px 14px;
+		font-size: 12px;
+		line-height: 1.3;
+	}
+	.tooltipLabel {
+		font-weight: 500;
+	}
+	.tooltipItems {
+		display: grid;
+		gap: 6px;
+	}
+	.tooltipItem {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: stretch;
+		gap: 8px;
+		width: 100%;
+	}
+	.tooltipItem[data-indicator="dot"] {
+		align-items: center;
+	}
+	.tooltipItem svg {
+		width: 10px;
+		height: 10px;
+		color: var(--a00-muted, #696b66);
+	}
+	.indicator {
+		flex: none;
+		border-radius: var(--a00-radius-xs, 0);
+		background: var(--color-bg);
+	}
+	.indicator[data-indicator="dot"] {
+		width: 10px;
+		height: 10px;
+	}
+	.indicator[data-indicator="line"] {
+		width: 4px;
+	}
+	.indicator[data-indicator="dashed"] {
+		width: 0;
+		border: 1.5px dashed var(--color-border);
+		background: transparent;
+	}
+	.indicator[data-indicator="dashed"][data-nested="true"] {
+		margin-block: 2px;
+	}
+	.tooltipBody {
+		display: flex;
+		flex: 1 1 auto;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		line-height: 1;
+	}
+	.tooltipBody[data-nested="true"] {
+		align-items: flex-end;
+	}
+	.tooltipName {
+		display: grid;
+		gap: 6px;
+	}
+	.tooltipSeries {
+		color: var(--a00-muted, #696b66);
+	}
+	.tooltipValue {
+		color: var(--a00-ink, #181918);
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* ---------- Legend ---------- */
+	.legend {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: 6px 16px;
+		padding-top: 12px;
+	}
+	.legend[data-vertical-align="top"] {
+		padding-top: 0;
+		padding-bottom: 12px;
+	}
+	.legendItem {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		color: var(--a00-ink, #181918);
+	}
+	.legendItem svg {
+		width: 12px;
+		height: 12px;
+		color: var(--a00-muted, #696b66);
+	}
+	.legendSwatch {
+		flex: none;
+		width: 10px;
+		height: 10px;
+		border-radius: var(--a00-radius-xs, 0);
+	}
+
+	/* Recharts animates with its own timers and already stops them under reduced motion (3.8); the tooltip glide is
+	   CSS, so it is cut here as well. */
+	@media (prefers-reduced-motion: reduce) {
+		.root :global(.recharts-tooltip-wrapper) {
+			transition: none !important;
+		}
+	}
+	@media (forced-colors: active) {
+		.tooltip {
+			border-color: CanvasText;
+		}
+	}
+}

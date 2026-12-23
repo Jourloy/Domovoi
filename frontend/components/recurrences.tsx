@@ -1,0 +1,143 @@
+"use client";
+
+import Link from "next/link";
+import {PauseIcon, PlayIcon, PlusIcon, Trash2Icon} from "lucide-react";
+import {useCallback, useState} from "react";
+import {Button} from "@jourloy/00/ui/button";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
+import {toast} from "@jourloy/00/ui/toast";
+import {api, errorText, type Recurrence} from "@/lib/api";
+import {formatDay} from "@/lib/format";
+import {scheduleText} from "@/lib/recurrences";
+import {Confirm} from "./confirm";
+import {announceIssuesChanged, useCreateIssue} from "./create-issue";
+import {PageHeader} from "./page-header";
+import {PAGE, PagedList} from "./paged-list";
+import {useWorkspace} from "./workspace";
+import styles from "./recurrences.module.css";
+
+/** Every recurring issue of the workspace: what comes, when, and the last issue made. */
+export function RecurrencesPage() {
+	const ws = useWorkspace();
+	const create = useCreateIssue();
+	const load = useCallback(
+		(offset: number) =>
+			api.recurrences(ws.slug).then(({recurrences}) => ({
+				items: recurrences.slice(offset, offset + PAGE),
+				total: recurrences.length,
+			})),
+		[ws.slug]
+	);
+	return (
+		<>
+			<PageHeader
+				title="Recurring"
+				description="Issues that Domovoi creates on its own on a schedule."
+				actions={
+					<Button onClick={() => create({repeat: "week"})}>
+						<PlusIcon aria-hidden="true" strokeWidth={1.5} />
+						New recurring issue
+					</Button>
+				}
+			/>
+			<section aria-label="Recurring issues">
+				<PagedList
+					load={load}
+					empty={
+						<Empty>
+							<EmptyHeader>
+								<EmptyTitle>No recurring issues yet</EmptyTitle>
+								<EmptyDescription>
+									Set one up for regular work. For example, updating dependencies every week or going
+									through Steam reviews on Mondays.
+								</EmptyDescription>
+							</EmptyHeader>
+							<EmptyContent>
+								<Button onClick={() => create({repeat: "week"})}>Create recurring issue</Button>
+							</EmptyContent>
+						</Empty>
+					}
+				>
+					{(recurrences: Recurrence[]) => (
+						<ul className={styles.rows}>
+							{recurrences.map(recurrence => (
+								<Row key={recurrence.id} recurrence={recurrence} />
+							))}
+						</ul>
+					)}
+				</PagedList>
+			</section>
+		</>
+	);
+}
+
+function Row({recurrence}: {recurrence: Recurrence}) {
+	const ws = useWorkspace();
+	const edit = useCreateIssue();
+	const [busy, setBusy] = useState(false);
+	const {id, title, schedule, paused, nextOn, issue} = recurrence;
+	const assignee = recurrence.assigneeId ? ws.member(recurrence.assigneeId) : undefined;
+	const project = ws.projects.find(item => item.id === recurrence.projectId);
+
+	const run = async (work: () => Promise<unknown>, failure: string) => {
+		setBusy(true);
+		try {
+			await work();
+			announceIssuesChanged();
+		} catch (cause) {
+			toast.add({title: errorText(cause, failure), type: "error"});
+		} finally {
+			setBusy(false);
+		}
+	};
+	const pauseLabel = paused ? `Resume: ${title}` : `Pause: ${title}`;
+
+	return (
+		<li className={styles.row}>
+			<div className={styles.main}>
+				<button type="button" className={styles.name} onClick={() => edit({recurrence})}>
+					{title}
+				</button>
+				<span className={styles.quiet}>
+					{[scheduleText(schedule), project?.name, assignee?.name].filter(Boolean).join(" · ")}
+				</span>
+			</div>
+			<div className={styles.last}>
+				{issue ? (
+					<>
+						<Link href={`/w/${ws.slug}/issue/${issue.identifier}`}>{issue.identifier}</Link>
+						<span className={styles.quiet}>{issue.status.name}</span>
+					</>
+				) : (
+					<span className={styles.quiet}>No issues yet</span>
+				)}
+			</div>
+			<span className={`${styles.next} ${styles.quiet}`}>{paused ? "Paused" : `Next ${formatDay(nextOn)}`}</span>
+			<div className={styles.actions}>
+				<Button
+					variant="ghost"
+					size="icon"
+					aria-label={pauseLabel}
+					title={paused ? "Resume" : "Pause"}
+					disabled={busy}
+					onClick={() =>
+						void run(() => api.saveRecurrence(ws.slug, id, {...recurrence, paused: !paused}), "Could not change the recurring issue.")
+					}
+				>
+					{paused ? <PlayIcon aria-hidden="true" strokeWidth={1.5} /> : <PauseIcon aria-hidden="true" strokeWidth={1.5} />}
+				</Button>
+				<Confirm
+					trigger={
+						<Button variant="ghost" size="icon" aria-label={`Delete recurring issue: ${title}`} title="Delete recurring issue" disabled={busy}>
+							<Trash2Icon aria-hidden="true" strokeWidth={1.5} />
+						</Button>
+					}
+					title={`Delete the recurring issue “${title}”?`}
+					description="No new issues will be created on this schedule. The ones already created will stay."
+					action="Delete recurring issue"
+					onConfirm={() => void run(() => api.deleteRecurrence(ws.slug, id), "Could not delete the recurring issue.")}
+				/>
+			</div>
+		</li>
+	);
+}

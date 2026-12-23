@@ -1,0 +1,60 @@
+.section {
+	grid-template-columns: minmax(0, 1fr);
+	min-width: 0;
+}
+.plans {
+	list-style: none;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+	gap: 16px;
+	margin: 0;
+	padding: 0;
+	max-width: 960px;
+}
+.plan {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 20px;
+	background: var(--a00-sheet);
+	border: 1px solid var(--a00-ink);
+	box-shadow: var(--a00-shadow-hard-sm);
+}
+.plan ul {
+	display: grid;
+	gap: 4px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 14px;
+	line-height: 1.5;
+}
+.price {
+	margin: 0;
+	font-size: 20px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+.price span {
+	color: var(--a00-muted);
+	font-size: 14px;
+	font-weight: 400;
+}
+.action {
+	display: flex;
+	align-items: center;
+	min-height: 40px;
+	margin-top: auto;
+}
+.usage {
+	display: grid;
+	gap: 16px;
+	max-width: 560px;
+}
+.consent {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	font-size: 14px;
+	line-height: 1.5;
+}

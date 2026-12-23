@@ -1,0 +1,83 @@
+{
+	"version": 1,
+	"note": "Source of the Domovoi line mark, in the format of monorepo-frontend packages/00/scripts/line-marks (00.md 9.5). Parts are blocks on an integer module lattice (x, y horizontal, z up).",
+	"view": {
+		"yaw": 45,
+		"pitch": 35.264,
+		"name": "true isometric",
+		"note": "yaw is the camera turn around z, pitch the lift; 35.264 = atan(1/sqrt 2)"
+	},
+	"stroke": {
+		"ratio": 14,
+		"note": "stroke = size / 14 on the 160 master; small sizes take the minimum in px from `sizes`"
+	},
+	"unit160": 33,
+	"unit160Note": "px per module (screen length of one lattice unit along an axis is 0.816 of it) at size 160, the same module as the family; smaller masters scale with the size",
+	"sizes": {
+		"16": {
+			"ratio": 8,
+			"minPx": 2,
+			"fill": true
+		},
+		"32": {
+			"ratio": 11,
+			"minPx": 3,
+			"fill": true
+		},
+		"40": {
+			"ratio": 14,
+			"minPx": 3,
+			"note": "the same drawing, the stroke is at least 3 px"
+		},
+		"80": {
+			"ratio": 14,
+			"minPx": 0
+		},
+		"160": {
+			"ratio": 14,
+			"minPx": 0
+		}
+	},
+	"products": {
+		"domovoi": {
+			"sig": "#4B57C9",
+			"sigInk": "#A6B3F8",
+			"meaning": "a domovoi in the corner: a quiet keeper who lives in the corner of the house and minds it while the owner is away",
+			"built": "an L-shaped 2×2×2 wall of two 2×1×2 walls and a 1×1×1 block in the front corner between them",
+			"parts": [
+				{
+					"name": "walls",
+					"boxes": [
+						[
+							0,
+							0,
+							0,
+							1,
+							2,
+							2
+						],
+						[
+							1,
+							1,
+							0,
+							2,
+							2,
+							2
+						]
+					]
+				},
+				{
+					"name": "block",
+					"box": [
+						1,
+						0,
+						0,
+						2,
+						1,
+						1
+					]
+				}
+			]
+		}
+	}
+}

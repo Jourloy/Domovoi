@@ -1,0 +1,267 @@
+.review,
+.data {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+}
+.review {
+	container-type: inline-size;
+	gap: 16px;
+	min-width: 0;
+	font-size: 16px;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+.intro p,
+.findings p,
+.cells p,
+.test p,
+.cells dl,
+.cells dd {
+	margin: 0;
+}
+.intro,
+.name,
+.actions,
+.data h3 {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+.intro {
+	justify-content: space-between;
+}
+.intro strong {
+	color: var(--a00-signature);
+}
+.intro p {
+	max-width: 70ch;
+	font: 500 20px/1.6 var(--a00-font-display);
+}
+.scene {
+	flex: none;
+	width: 240px;
+}
+.findings,
+.options {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+	gap: 12px;
+}
+.findings {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+}
+.issue,
+.risk {
+	padding: 16px 20px;
+	background: var(--a00-danger-soft);
+}
+.risk {
+	background: var(--a00-warning-soft);
+}
+.issue strong {
+	color: var(--a00-danger);
+}
+.risk strong {
+	color: var(--a00-warning);
+}
+.findings p {
+	margin-top: 6px;
+}
+.review a {
+	text-underline-offset: 0.2em;
+}
+.findings a {
+	font-size: 14px;
+	white-space: nowrap;
+}
+.option {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 16px;
+	background: var(--a00-surface);
+	border: 1px solid var(--a00-control-border);
+	color: var(--a00-ink);
+	text-align: start;
+	line-height: 1.5;
+}
+.name {
+	width: 100%;
+	font-size: 18px;
+	line-height: 1.3;
+	font-weight: 600;
+}
+.letter {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	border: 1px solid currentColor;
+	font-size: 24px;
+}
+.option:enabled:hover,
+.option[aria-pressed="true"] {
+	border-color: var(--a00-signature);
+	box-shadow: inset 0 0 0 1px var(--a00-signature);
+}
+.option[aria-pressed="true"] {
+	background: var(--a00-signature-soft);
+}
+.option[aria-pressed="true"] .letter {
+	background: var(--a00-signature);
+	border-color: var(--a00-signature);
+	color: var(--a00-on-signature);
+}
+.name svg {
+	margin-left: auto;
+	color: var(--a00-signature);
+}
+.tradeoffs {
+	display: grid;
+	gap: 8px;
+}
+.tradeoffs b {
+	margin-right: 4px;
+	color: var(--a00-success);
+}
+.tradeoffs .cons {
+	color: var(--a00-danger);
+}
+.actions {
+	flex-wrap: wrap;
+}
+.actions button {
+	white-space: normal;
+	height: auto;
+	min-height: 44px;
+}
+.review summary,
+.full summary {
+	cursor: pointer;
+	width: fit-content;
+	padding-block: 10px;
+	font-size: 16px;
+	font-weight: 500;
+	line-height: 1.5;
+}
+.review :is(summary, button, a):focus-visible,
+.full summary:focus-visible {
+	outline: 2px solid var(--a00-accent);
+	outline-offset: 3px;
+}
+.test {
+	padding-inline: 16px;
+	background: var(--a00-soft);
+}
+.test p {
+	max-width: 78ch;
+	margin-bottom: 16px;
+}
+.review textarea {
+	max-width: 760px;
+}
+.data,
+.full {
+	border-top: 1px solid var(--a00-border);
+	padding-top: 20px;
+}
+.cells {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1px;
+	background: var(--a00-border);
+	border: 1px solid var(--a00-border);
+	font-variant-numeric: tabular-nums;
+}
+.cells > div {
+	flex: 1 1 max(30%, min(100%, 280px));
+	min-width: 0;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 6px;
+	padding: 16px 20px;
+	background: var(--a00-surface);
+}
+.cells > div > strong {
+	font-size: 18px;
+}
+.values {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 4px 8px;
+	color: var(--a00-muted);
+	font-size: 24px;
+	line-height: 1.3;
+}
+.values strong {
+	color: var(--a00-ink);
+	font-size: 32px;
+}
+.values span {
+	font-size: 16px;
+	color: var(--a00-ink);
+}
+.cells dl {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 20px;
+	margin-top: auto;
+	padding-top: 10px;
+}
+.cells dt {
+	color: var(--a00-muted);
+	font-size: 14px;
+}
+.cells dd {
+	font-weight: 600;
+}
+.full {
+	min-width: 0;
+	padding-top: 8px;
+}
+.full > div {
+	margin-top: 12px;
+}
+.full p,
+.full li,
+.full blockquote {
+	max-width: 72ch;
+	font-size: 18px;
+}
+.full h4 {
+	margin-top: 28px;
+	font-size: 20px;
+}
+.full table {
+	font-family: var(--a00-font-display);
+	font-size: 16px;
+	overflow-wrap: normal;
+}
+.full th,
+.full td {
+	min-width: 8em;
+}
+@container (max-width: 803px) {
+	.scene {
+		display: none;
+	}
+	.options {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.option[aria-pressed="false"] .tradeoffs {
+		display: none;
+	}
+	.option {
+		padding: 12px;
+	}
+}
+@container (max-width: 600px) {
+	.actions button {
+		width: 100%;
+	}
+}

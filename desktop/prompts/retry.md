@@ -1,0 +1,1 @@
+Your previous run on this issue ended early: {{reason}}. What you read and did before that is still in this conversation: go on from it instead of starting over. If an action was denied, do not try it again in another form: nobody can approve it, so finish with tools that need no approval.

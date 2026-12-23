@@ -1,0 +1,196 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	.title {
+		display: block;
+		font-family: var(--a00-font-display, Georgia, serif);
+		line-height: 1.02;
+		letter-spacing: -0.065em;
+		text-align: start;
+	}
+	.line {
+		display: block;
+		width: fit-content;
+		max-width: 100%;
+		rotate: -1.5deg;
+	}
+	.line:nth-child(even) {
+		margin: 0.065em 0 0 0.15em;
+		rotate: 1.5deg;
+	}
+	.fix {
+		position: relative;
+		display: inline-block;
+		max-width: 100%;
+		vertical-align: top;
+	}
+	.ink {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.07em;
+	}
+	.ink del {
+		position: relative;
+		text-decoration: none;
+		font-weight: 550;
+		font-size: 0.92em;
+		rotate: -3deg;
+	}
+	.ink del svg {
+		position: absolute;
+		width: 117%;
+		height: 87%;
+		left: -9%;
+		top: 18%;
+		fill: var(--a00-correction, #d9361b);
+		rotate: -3deg;
+	}
+	.hand {
+		font: 700 max(24px, 0.92em)/1 var(--a00-font-display, "A00 Lora", Georgia, serif);
+		letter-spacing: -0.05em;
+		color: var(--a00-correction, #d9361b);
+		rotate: -7deg;
+		max-width: 100%;
+	}
+	.hand:has(svg) {
+		font-size: max(24px, 1.1em);
+	}
+	.hand svg {
+		width: 3.45em;
+		max-width: 100%;
+		display: block;
+		margin: 0 0 -0.23em 0.03em;
+	}
+	.read {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		clip-path: inset(50%);
+		overflow: hidden;
+		white-space: nowrap;
+	}
+	.replay {
+		position: absolute;
+		inset: 0 0 -12%;
+		border: 0;
+		padding: 0;
+		background: none;
+		cursor: pointer;
+	}
+	.replay:focus-visible,
+	.sticker:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+	}
+	.circle {
+		position: relative;
+		display: inline-block;
+	}
+	.circle svg {
+		pointer-events: none;
+		position: absolute;
+		inset: -5% auto auto -12%;
+		width: 131%;
+		height: 121%;
+		color: var(--a00-correction, #d9361b);
+	}
+	.note {
+		display: inline-block;
+		font: 550 1em/1.2 var(--a00-font-ui, "A00 Geist", system-ui, sans-serif);
+		letter-spacing: normal;
+		color: var(--a00-pencil, #4431c5);
+		rotate: 4deg;
+	}
+	.sticker {
+		display: grid;
+		place-items: center;
+		isolation: isolate;
+		min-width: 44px;
+		min-height: 44px;
+		border: 0;
+		padding: 0;
+		background: none;
+		color: var(--a00-ink, #181918);
+		cursor: pointer;
+		line-height: 0;
+		touch-action: manipulation;
+		filter: drop-shadow(2px 4px 0 var(--a00-ink, #181918));
+	}
+	.sticker:disabled {
+		cursor: default;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.line:not([data-a00-motion="paused"] *) {
+			animation: arrive 410ms var(--a00-ease, ease-out) backwards;
+		}
+		.line:nth-child(even) {
+			animation-delay: 60ms;
+		}
+		.sticker:not([data-a00-motion="paused"] *) {
+			transition: transform 340ms var(--a00-spring, ease-out);
+		}
+		.sticker:enabled:focus-visible:not([data-a00-motion="paused"] *) {
+			transform: scale(1.06) rotate(-7deg);
+		}
+		.circle path {
+			stroke-dasharray: 1.04;
+		}
+		.circle[data-reveal="waiting"]:not([data-a00-motion="paused"] *) path {
+			stroke-dashoffset: 1.04;
+		}
+		.circle[data-reveal="playing"]:not([data-a00-motion="paused"] *) path {
+			transition: stroke-dashoffset 580ms var(--a00-ease, ease-out) 100ms;
+		}
+		.ink:not([data-a00-motion="paused"] *) path[pathLength] {
+			stroke-dasharray: 1.04;
+			stroke-dashoffset: 0;
+			transition: stroke-dashoffset 125ms linear 175ms;
+		}
+		.ink del path[pathLength]:nth-child(2) {
+			transition-delay: 298ms;
+		}
+		.ink del path[pathLength]:nth-child(3) {
+			transition-delay: 395ms;
+		}
+		.hand:not([data-a00-motion="paused"] *):not(:has(svg)),
+		.hand:not([data-a00-motion="paused"] *) svg > path {
+			clip-path: inset(-25%);
+			transition: clip-path 690ms linear 470ms;
+		}
+		.hand:not([data-a00-motion="paused"] *) svg > path {
+			transition: clip-path 190ms linear 1310ms;
+		}
+		@starting-style {
+			.ink:not([data-a00-motion="paused"] *) path[pathLength] {
+				stroke-dashoffset: 1.04;
+			}
+			.hand:not([data-a00-motion="paused"] *):not(:has(svg)),
+			.hand:not([data-a00-motion="paused"] *) svg > path {
+				clip-path: inset(-25% 105% -25% -25%);
+			}
+		}
+		@media (hover: hover) and (pointer: fine) {
+			.sticker:enabled:hover:not([data-a00-motion="paused"] *) {
+				transform: rotate(-8deg) scale(1.06);
+			}
+		}
+		.sticker:enabled:active:not([data-a00-motion="paused"] *) {
+			transform: scale(0.91);
+		}
+	}
+	@keyframes arrive {
+		from {
+			opacity: 0.35;
+			transform: translateY(15px);
+		}
+	}
+	@media (forced-colors: active) {
+		.ink del {
+			text-decoration: line-through;
+		}
+		.ink del svg {
+			display: none;
+		}
+	}
+}

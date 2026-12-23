@@ -1,0 +1,47 @@
+.root {
+	display: grid;
+	justify-items: start;
+	gap: 8px;
+}
+.files {
+	display: grid;
+	width: 100%;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 14px;
+}
+.files li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 48px;
+}
+.preview {
+	display: grid;
+	flex: none;
+	place-items: center;
+	box-sizing: border-box;
+	width: 40px;
+	height: 40px;
+	border: 1px solid var(--a00-border);
+	background: var(--a00-soft);
+	object-fit: cover;
+}
+.name {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.state {
+	color: var(--a00-muted);
+	font-variant-numeric: tabular-nums;
+}
+.error {
+	display: block;
+	color: var(--a00-danger);
+}
+.dropping {
+	outline: 2px dashed var(--a00-accent);
+	outline-offset: 2px;
+}

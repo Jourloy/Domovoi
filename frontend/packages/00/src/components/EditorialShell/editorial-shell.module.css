@@ -1,0 +1,63 @@
+.root {
+	--ink: #111111;
+	--ink-paper: #f2f0ed;
+	--ink-paper-light: #faf9f6;
+	--ink-graphite: #2b2b2b;
+	--ink-muted: #a8a29a;
+	--ink-accent: #b8644b;
+	--ed-ink: var(--ink, #111111);
+	--ed-paper: var(--ink-paper, #f2f0ed);
+	--ed-paper-light: var(--ink-paper-light, #faf9f6);
+	--ed-graphite: var(--ink-graphite, #2b2b2b);
+	--ed-muted: var(--ink-muted, #a8a29a);
+	--ed-accent: var(--ink-accent, #b8644b);
+	--ed-font-ui: var(--font-ui, var(--font-sans, ui-sans-serif, system-ui, sans-serif));
+	--ed-font-display: var(--font-display, var(--font-display-face, var(--font-ui, var(--font-sans, ui-sans-serif, system-ui, sans-serif))));
+	--ed-font-marker: var(--font-marker, "Caveat", cursive);
+	--ed-shell-max: 1440px;
+	--ed-shell-margin: clamp(20px, 3.4vw, 48px);
+	--ed-gap: 24px;
+	box-sizing: border-box;
+	width: min(100% - 2 * var(--ed-shell-margin), var(--ed-shell-max));
+	margin-inline: auto;
+}
+
+.grid {
+	display: grid;
+	grid-template-columns: repeat(12, minmax(0, 1fr));
+	gap: var(--ed-gap);
+}
+
+.plain {
+	display: block;
+}
+
+.column {
+	--ink: #111111;
+	--ink-paper: #f2f0ed;
+	--ink-paper-light: #faf9f6;
+	--ink-graphite: #2b2b2b;
+	--ink-muted: #a8a29a;
+	--ink-accent: #b8644b;
+	--ed-ink: var(--ink, #111111);
+	--ed-paper: var(--ink-paper, #f2f0ed);
+	--ed-paper-light: var(--ink-paper-light, #faf9f6);
+	--ed-graphite: var(--ink-graphite, #2b2b2b);
+	--ed-muted: var(--ink-muted, #a8a29a);
+	--ed-accent: var(--ink-accent, #b8644b);
+	--ed-font-ui: var(--font-ui, var(--font-sans, ui-sans-serif, system-ui, sans-serif));
+	--ed-font-display: var(--font-display, var(--font-display-face, var(--font-ui, var(--font-sans, ui-sans-serif, system-ui, sans-serif))));
+	--ed-font-marker: var(--font-marker, "Caveat", cursive);
+	min-width: 0;
+	grid-column: var(--ed-column-start) / span var(--ed-column-span);
+}
+
+@media (max-width: 1023px) {
+	.column {
+		grid-column: 1 / -1;
+	}
+
+	.column[data-mobile-span] {
+		grid-column: 1 / span var(--ed-mobile-span);
+	}
+}

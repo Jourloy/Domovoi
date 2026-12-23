@@ -1,0 +1,134 @@
+@layer theme, base, components, utilities;
+html {
+	background: var(--a00-ground, #f7f4e9);
+}
+html[data-a00-theme="dark"] {
+	--a00-ground: #151622;
+}
+body {
+	margin: 0;
+}
+button,
+input,
+textarea,
+select,
+a[data-slot="button"] {
+	font: inherit;
+}
+/* In a layer, so the components of 00 keep their own link colours. */
+@layer base {
+	a {
+		color: inherit;
+	}
+}
+button:not(:disabled) {
+	cursor: pointer;
+}
+svg {
+	flex-shrink: 0;
+}
+
+/* Product signature (00.md §12): the indigo of the Domovoi mark. 5.5:1 to ground, white on it 5.7:1. */
+.domovoi-theme {
+	--a00-signature: #4b57c9;
+	--a00-on-signature: #fafaf7;
+	--a00-signature-soft: #dfe2f7;
+	--a00-pixel-line: var(--a00-ink);
+	--a00-pixel-bright: #4b57c9;
+	--a00-pixel-muted: #9aa2e2;
+	--dom-yellow: var(--a00-sticker);
+	--dom-on-yellow: var(--a00-ink);
+	--dom-description: #44424a;
+}
+
+/* Working surfaces and their portals. The public landing has its own colour bands. */
+[data-domovoi-app] .domovoi-theme {
+	--a00-surface: var(--a00-sheet);
+	--a00-soft: #eeeaf9;
+	--a00-muted: #605f68;
+	--a00-border: #d3cfc5;
+	--a00-control-border: #77747c;
+	--a00-signature-soft: #e5e0ff;
+	--a00-heading-1-tracking: -0.05em;
+	--a00-heading-2-tracking: -0.035em;
+	--ui-sidebar-surface: #a9caff;
+	--ui-sidebar-active: var(--a00-sheet);
+	--ui-sidebar-raised: rgb(255 254 246 / 55%);
+	--ui-sidebar-muted: #243654;
+	--ui-sidebar-border: #6b8ebf;
+	--ui-sidebar-on-active: var(--a00-ink);
+	--dom-sheet-shadow: 3px 3px 0 var(--a00-ink);
+	--dom-tape: polygon(0 0, 100% 0, 98% 32%, 100% 65%, 98% 100%, 0 100%, 2% 60%);
+}
+[data-a00-theme="dark"] .domovoi-theme {
+	--a00-ground: #151622;
+	--a00-sheet: #202231;
+	--a00-surface: var(--a00-sheet);
+	--a00-soft: #2d3046;
+	--a00-muted: #b7b8cd;
+	--a00-border: #484b62;
+	--a00-control-border: #9093ae;
+	--a00-signature: #aebdff;
+	--a00-on-signature: var(--a00-ground);
+	--a00-signature-soft: #34375e;
+	--a00-pixel-bright: var(--a00-signature);
+	--a00-pixel-muted: #7488d6;
+	--a00-frame-bezel: #080916;
+	--ui-sidebar-surface: #203f78;
+	--ui-sidebar-raised: #305597;
+	--ui-sidebar-muted: #dae6ff;
+	--ui-sidebar-border: #779bde;
+	--dom-sheet-shadow: 3px 3px 0 var(--a00-frame-bezel);
+	--dom-yellow: #ffdf54;
+	--dom-on-yellow: #181918;
+	--dom-description: #d0d1de;
+}
+[data-domovoi-app] :is([data-slot="button"], [data-slot="dialog-trigger"], [data-slot="dropdown-menu-trigger"]) {
+	--a00-primary-fill: var(--dom-yellow);
+	--a00-on-accent: var(--dom-on-yellow);
+}
+[data-domovoi-app] :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
+	border: 1px solid var(--a00-ink);
+	border-top-width: 6px;
+	box-shadow: 5px 5px var(--a00-band-lilac), 6px 6px var(--a00-ink);
+}
+[data-domovoi-app] :is([data-slot="dialog-title"], [data-slot="alert-dialog-title"]) {
+	letter-spacing: -0.04em;
+}
+[data-domovoi-app] :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"]):focus-visible:not([aria-invalid="true"]) {
+	outline: 2px solid var(--a00-pencil);
+	outline-offset: 1px;
+}
+[data-domovoi-app] [data-slot="tabs-list"][data-variant="line"] {
+	border-color: var(--a00-ink);
+}
+[data-domovoi-app] [data-slot="tabs-list"][data-variant="line"] [data-slot="tabs-trigger"][data-active] {
+	background: var(--a00-band-lilac);
+	color: var(--a00-ink);
+}
+[data-domovoi-app] [data-slot="empty"] {
+	position: relative;
+	background: var(--a00-sheet);
+	border: 1px dashed var(--a00-ink);
+	padding-block: clamp(30px, 6vw, 92px);
+}
+[data-domovoi-app] [data-slot="empty"]::before {
+	content: "";
+	position: absolute;
+	top: -9px;
+	left: calc(50% - 38px);
+	width: 76px;
+	height: 17px;
+	background: var(--dom-yellow);
+	clip-path: var(--dom-tape);
+	rotate: -5deg;
+}
+[data-domovoi-app] [data-slot="table-header"] {
+	background: var(--a00-signature-soft);
+}
+[data-domovoi-app] [data-slot="table-head"] {
+	color: var(--a00-ink);
+}
+[data-domovoi-app] [data-slot="table-body"] {
+	background: var(--a00-sheet);
+}

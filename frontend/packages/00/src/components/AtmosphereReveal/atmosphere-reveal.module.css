@@ -1,0 +1,238 @@
+@layer theme, base, components, utilities;
+@layer components {
+	.root {
+		min-width: 0;
+	}
+	.inline {
+		display: inline-block;
+		max-width: 100%;
+	}
+	.root[data-reveal="waiting"] {
+		opacity: 0;
+	}
+	.root[data-reveal="playing"] {
+		animation: rise var(--a00-reveal-duration, 1100ms)
+			var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1)) var(--a00-reveal-delay, 0ms) both;
+	}
+	.root[data-effect="card"][data-reveal="playing"] {
+		animation-name: card;
+		animation-duration: var(--a00-reveal-duration, 1500ms);
+	}
+	.root[data-effect="focus"][data-reveal="playing"] {
+		animation-name: focus;
+		animation-duration: var(--a00-reveal-duration, 1700ms);
+	}
+	.root[data-effect="wipe"][data-reveal="playing"] {
+		animation-name: wipe;
+		animation-duration: var(--a00-reveal-duration, 1300ms);
+	}
+	.root[data-effect="atmosphere"][data-reveal="playing"] {
+		animation-name: atmosphere;
+		animation-duration: var(--a00-reveal-duration, 2200ms);
+	}
+	.root[data-effect="none"][data-reveal] {
+		animation: none;
+		opacity: 1;
+	}
+	.root[data-effect="word"][data-reveal="playing"] {
+		animation-name: word;
+	}
+	.root[data-effect="button"][data-reveal="playing"] {
+		animation-name: button;
+	}
+	.root[data-effect="spawn"][data-reveal="playing"] {
+		animation-name: spawn;
+		animation-duration: var(--a00-reveal-duration, 1200ms);
+	}
+	.root[data-effect="whip"][data-reveal="playing"] {
+		animation-name: whip;
+		animation-duration: var(--a00-reveal-duration, 1300ms);
+	}
+	.root[data-effect="figure"][data-reveal="playing"] {
+		animation-name: figure;
+		animation-duration: var(--a00-reveal-duration, 2000ms);
+	}
+	@keyframes word {
+		from {
+			opacity: 0;
+			transform: translateY(0.35em) scale(0.9);
+			filter: blur(8px);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+			filter: none;
+		}
+	}
+	@keyframes button {
+		from {
+			opacity: 0;
+			transform: scale(0.9);
+		}
+		75% {
+			opacity: 1;
+			transform: scale(1.025);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+	@keyframes spawn {
+		from {
+			opacity: 0;
+			transform: scale(0.4);
+			filter: blur(4px);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+			filter: none;
+		}
+	}
+	@keyframes whip {
+		from {
+			opacity: 0;
+			transform: translateX(-60px) rotate(-3deg);
+			filter: blur(4px);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+			filter: none;
+		}
+	}
+	@keyframes figure {
+		from {
+			opacity: 0;
+			transform: translateX(60px) scale(1.04);
+			filter: blur(10px);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+			filter: none;
+		}
+	}
+	.root[data-reveal]:focus-within {
+		opacity: 1;
+		animation: none;
+	}
+	.shimmer {
+		position: relative;
+		isolation: isolate;
+		overflow: clip;
+		border-radius: 0;
+	}
+	.shimmer:focus-within {
+		overflow: visible;
+	}
+	.shimmer:focus-within::after {
+		display: none;
+	}
+	.shimmer::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		opacity: 0;
+		background: linear-gradient(
+			110deg,
+			transparent 28%,
+			rgb(255 255 255 / 24%) 50%,
+			transparent 72%
+		);
+	}
+	.shimmer[data-reveal="playing"]::after {
+		animation: shimmer 1500ms var(--a00-ease-inout, ease-in-out)
+			calc(var(--a00-reveal-delay, 0ms) + 120ms) both;
+	}
+	@keyframes shimmer {
+		0% {
+			opacity: 0;
+			transform: translateX(-120%);
+		}
+		15%,
+		85% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 0;
+			transform: translateX(120%);
+		}
+	}
+	@keyframes rise {
+		from {
+			opacity: 0;
+			transform: translateY(12px);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+	@keyframes card {
+		from {
+			opacity: 0;
+			transform: translateY(80px) rotateX(18deg) scale(0.96);
+			filter: blur(4px);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+			filter: blur(0);
+		}
+	}
+	@keyframes focus {
+		0% {
+			opacity: 0;
+			transform: translateY(80px) rotateX(18deg) scale(0.96);
+			filter: blur(4px);
+		}
+		48% {
+			opacity: 1;
+			transform: none;
+			filter: blur(4px);
+		}
+		100% {
+			opacity: 1;
+			transform: none;
+			filter: blur(0);
+		}
+	}
+	@keyframes wipe {
+		from {
+			opacity: 0;
+			clip-path: inset(-12px 100% -12px -12px);
+			transform: translateY(12px);
+		}
+		to {
+			opacity: 1;
+			clip-path: inset(-12px);
+			transform: none;
+		}
+	}
+	@keyframes atmosphere {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+	/* The server writes `data-reveal="playing"` and knows nothing of the reader's preference, so this has to beat every rule above that
+	   starts an entrance, on the first frame, not after the script has put the wrapper in "shown": the selector carries the same weight as
+	   the rules of one effect (`.root[data-effect="focus"][data-reveal="playing"]`) and comes after them. A printed page shows the final look. */
+	@media (prefers-reduced-motion: reduce), print {
+		.shimmer[data-reveal]::after {
+			animation: none;
+		}
+		.root[data-reveal][data-effect] {
+			opacity: 1;
+			animation: none;
+			transform: none;
+			filter: none;
+			clip-path: none;
+		}
+	}
+}

@@ -1,0 +1,227 @@
+.panel {
+	padding: clamp(58px, 6vw, 100px) 0;
+	border-block: 2px solid;
+}
+.demoTitle {
+	display: flex;
+	gap: 38px;
+	align-items: center;
+	margin-bottom: 48px;
+	color: var(--a00-pencil);
+}
+.demoTitle h2 {
+	font: 660 clamp(44px, 5.4vw, 80px)/1.035 var(--a00-font-display);
+	letter-spacing: -0.06em;
+	margin: 0;
+	color: var(--a00-ink);
+}
+.demoTitle span {
+	width: 155px;
+}
+.demoTitle span svg {
+	display: block;
+	width: 100%;
+}
+.demoTitle > svg {
+	width: 96px;
+	translate: 10% 25%;
+}
+.demo {
+	display: grid;
+	grid-template-columns: 40% 1fr;
+	font-size: clamp(16px, 1.3vw, 20px);
+}
+.issues {
+	display: grid;
+	grid-template-rows: repeat(3, 1fr);
+	border-right: 1px solid var(--a00-border);
+}
+.issue,
+.replay {
+	display: flex;
+	align-items: center;
+	border: 0;
+	color: inherit;
+	background: none;
+}
+.issue {
+	padding: 16px 22px;
+	gap: 16px;
+	text-align: left;
+	font-weight: 550;
+}
+.issue + .issue {
+	border-top: 1px solid var(--a00-border);
+}
+.issue:focus-visible {
+	outline-offset: -4px;
+}
+.issue:hover {
+	background: var(--a00-soft);
+}
+.issue[aria-pressed="true"] {
+	background: var(--a00-sticker);
+}
+.issue > svg:first-child {
+	width: 2em;
+	height: 2em;
+}
+.issue > svg:last-child {
+	margin-left: auto;
+	color: var(--a00-signature);
+}
+.issue[aria-pressed="false"]:not(:hover) > svg:last-child {
+	visibility: hidden;
+}
+.id {
+	display: block;
+	margin-bottom: 4px;
+	color: var(--a00-ink);
+	font: 12px/1.4 var(--a00-font-system-mono);
+}
+.thread {
+	padding: clamp(18px, 2vw, 36px) 7% clamp(24px, 3vw, 50px);
+	background: var(--a00-sheet);
+	min-height: 310px;
+}
+.heading,
+.replay,
+.events p,
+.events strong {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.heading {
+	justify-content: space-between;
+	margin-bottom: 10px;
+	min-height: 44px;
+}
+.replay {
+	min-height: 44px;
+	padding: 0 4px;
+	color: var(--a00-muted);
+	font-size: 13px;
+}
+.replay:hover {
+	color: var(--a00-signature);
+}
+.events {
+	display: grid;
+	gap: 14px;
+	font-size: clamp(15px, 1.2vw, 18px);
+	line-height: 1.5;
+}
+.events strong {
+	margin-bottom: 4px;
+}
+.events p {
+	font-size: 13px;
+	margin: 0;
+	color: var(--a00-muted);
+}
+.events > div {
+	border-left: 3px solid var(--a00-signature);
+	padding-left: 16px;
+}
+.thread[data-agent="claude"] .events > div {
+	border-color: #d97757;
+}
+.events p:last-child {
+	padding: 2px 7px;
+	width: fit-content;
+	color: var(--a00-ink);
+	font-weight: 600;
+	background: var(--a00-band-green);
+}
+.thread[data-agent="codex"] .events p:last-child {
+	background: var(--a00-sticker);
+}
+@media (prefers-reduced-motion: no-preference) {
+	.issue {
+		transition: background-color 180ms;
+	}
+	.issue svg,
+	.issue > span {
+		transition: transform 250ms var(--a00-spring);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.issue:hover > svg:first-child {
+			transform: translateY(-3px) rotate(-12deg) scale(1.12);
+		}
+		.issue:hover > span {
+			transform: translateX(5px);
+		}
+	}
+	.events > * {
+		animation: arrive 400ms var(--a00-ease) backwards;
+	}
+	.events > :nth-child(2) {
+		animation-delay: 110ms;
+	}
+	.events > :last-child {
+		animation-delay: 260ms;
+	}
+}
+@keyframes arrive {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.replay {
+		display: none;
+	}
+}
+[data-a00-motion="paused"] .replay {
+	display: none;
+}
+@media (max-width: 780px) {
+	.demoTitle {
+		gap: 16px;
+		margin-bottom: 28px;
+	}
+	.demoTitle h2 {
+		font-size: clamp(38px, 9vw, 58px);
+	}
+	.demoTitle > svg {
+		display: none;
+	}
+	.demoTitle span {
+		width: 116px;
+	}
+	.demo {
+		grid-template-columns: 1fr;
+		font-size: 14px;
+	}
+	.issues {
+		border-right: 0;
+		border-bottom: 1px solid var(--a00-border);
+	}
+	.issue {
+		padding: 10px 16px;
+		gap: 12px;
+	}
+	.issue > svg:first-child {
+		width: 16px;
+		height: 16px;
+	}
+	.id {
+		display: inline;
+		margin-right: 10px;
+		font-size: 11px;
+	}
+	.thread {
+		padding: 12px 16px 20px;
+	}
+}
+@media (max-width: 470px) {
+	.demoTitle span {
+		display: none;
+	}
+	.id {
+		display: block;
+		margin-bottom: 0;
+	}
+}

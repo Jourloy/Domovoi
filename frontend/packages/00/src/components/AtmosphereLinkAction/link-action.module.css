@@ -1,0 +1,159 @@
+@layer theme, base, components, utilities;
+@layer components {
+	/* The links stand in a row that wraps: side by side on a wide screen, one under the other on a phone. */
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 48px;
+		min-width: 0;
+		max-width: 100%;
+	}
+
+	/* A huge link. It is a plain `<a>` or a `<button>`, and it can also dress the trigger of a dialog (the helper `atmosphereLinkActionClass`),
+	   so the rule is doubled to stand above the box of a library button (min-height 48, padding, border, 14px Geist). The link has no box of
+	   its own: the word is the thing, 44px tall for the finger. The size is the size of a small heading, Lora like the headings of the system,
+	   with lining figures. */
+	.cta.cta {
+		--cell: 2px;
+		--cta-line: color-mix(in srgb, var(--a00-ink, #181918) 45%, transparent);
+		position: relative;
+		box-sizing: border-box;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3em;
+		min-width: 0;
+		max-width: 100%;
+		min-height: 44px;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: 0;
+		color: var(--a00-ink, #181918);
+		background: transparent;
+		font: 600 clamp(26px, 2.6vw + 14px, 44px) / 1.15
+			var(
+				--a00-font-display,
+				var(--font-display, "A00 Lora", "Lora", "A00 Lora Fallback", Georgia, serif)
+			);
+		font-variant-numeric: lining-nums;
+		text-align: start;
+		text-decoration: none;
+		overflow-wrap: normal;
+		transition:
+			translate 240ms var(--a00-spring, ease-out),
+			rotate 240ms var(--a00-spring, ease-out),
+			scale 240ms var(--a00-spring, ease-out);
+		cursor: pointer;
+	}
+	/* The main action draws its underline in the signature of the product, the other ones in the ink. */
+	.cta.primary {
+		--cta-line: var(--a00-signature, #181918);
+	}
+	.cta.cta:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+	}
+
+	/* The underline: a thick bar under the descenders. `skip-ink: none` keeps it one line; the offset puts it below the tails of «р», «у», «д». */
+	.text {
+		position: relative;
+		isolation: isolate;
+		text-decoration-line: underline;
+		text-decoration-color: var(--cta-line);
+		text-decoration-thickness: max(3px, 0.075em);
+		text-decoration-skip-ink: none;
+		text-underline-offset: 0.26em;
+		transition:
+			text-underline-offset var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			text-decoration-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	.primary .text::before {
+		content: "";
+		position: absolute;
+		z-index: -1;
+		inset: auto -0.1em 0.06em;
+		height: 0.8em;
+		background: var(--a00-sticker, #ffdf54);
+		clip-path: polygon(2% 8%, 99% 0, 97% 19%, 100% 16%, 98% 97%, 1% 100%, 3% 80%, 0 82%);
+		transform-origin: left;
+		scale: 0 1;
+		rotate: -2deg;
+		transition: scale 220ms var(--a00-ease, ease-out);
+	}
+	.arrow {
+		display: block;
+		flex: none;
+		width: calc(9 * var(--cell, 2px));
+		height: calc(9 * var(--cell, 2px));
+		color: var(--a00-signature, #181918);
+		transition: translate var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+
+	/* The underline also provides feedback when motion is off. */
+	@media (hover: hover) and (pointer: fine) {
+		.cta.cta:hover .text {
+			text-underline-offset: 0.4em;
+		}
+		.cta.cta:not(.primary):hover .text {
+			text-decoration-color: var(--a00-ink, #181918);
+		}
+	}
+	@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+		.cta.cta:hover:not([data-a00-motion="paused"] *, :disabled) .arrow {
+			translate: calc(2 * var(--cell)) 0;
+		}
+		.cta.cta:hover:not([data-a00-motion="paused"] *, :disabled) {
+			translate: 0 -3px;
+			rotate: -1.5deg;
+		}
+		.primary:hover .text::before {
+			scale: 1;
+		}
+	}
+	.primary:focus-visible .text::before,
+	.primary:active .text::before {
+		scale: 1;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.cta.cta:active:not([data-a00-motion="paused"] *, :disabled) {
+			scale: 0.94;
+			translate: 0 3px;
+			rotate: 1deg;
+			transition-duration: 60ms;
+		}
+	}
+	[data-a00-motion="paused"] .cta.cta,
+	[data-a00-motion="paused"] .text::before {
+		transition: none;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.cta.cta,
+		.primary .text::before,
+		.text,
+		.arrow {
+			transition: none;
+		}
+	}
+	@media (forced-colors: active) {
+		.primary .text::before {
+			display: none;
+		}
+	}
+	[data-a00-motion="paused"] .text,
+	[data-a00-motion="paused"] .arrow {
+		transition: none;
+	}
+
+	@media (min-width: 768px) {
+		.cta.cta {
+			--cell: 3px;
+		}
+	}
+	/* Forced colours take the colour of the link from the system; the underline stays. */
+	@media (forced-colors: active) {
+		.text {
+			text-decoration-color: LinkText;
+		}
+	}
+}

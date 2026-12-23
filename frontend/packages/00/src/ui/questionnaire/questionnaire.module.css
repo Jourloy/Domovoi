@@ -1,0 +1,301 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.input {
+	composes: control from "../_internal/shared.module.css";
+}
+@layer components {
+	/* ---------- Root: the form; progress, the active item and the actions, 16 px apart ---------- */
+	.root {
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		inline-size: 100%;
+		min-inline-size: 0;
+		color: var(--a00-ink, #181918);
+		font: 400 14px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+
+	/* «Вопрос 2 из 3»: 12 px muted, tabular figures; the width does not jump when the number changes. */
+	.progress {
+		min-block-size: 1lh;
+		min-inline-size: 16ch;
+		inline-size: fit-content;
+		color: var(--a00-muted, #696b66);
+		font: 500 12px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* ---------- Item: a fieldset without its frame; inactive items carry the hidden attribute ---------- */
+	.item {
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		min-inline-size: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: var(--a00-radius-md, 0);
+		outline: none;
+	}
+	/* The questionnaire moves focus to the new question (tabindex -1) after a keyboard step. That ring marks where the reader
+	   is now; the ring keeps the shape of the item (radius md, 0 in the square core). */
+	.item:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+	}
+	.item[hidden] {
+		display: none;
+	}
+
+	/* Title and description: zero specificity, so a title rendered through `render` (CardTitle, DialogTitle) keeps its own
+	   look. The legend sits outside the flex flow of its fieldset, so it carries the space under it. */
+	:where(.title) {
+		display: block;
+		margin: 0 0 4px;
+		padding: 0;
+		color: var(--a00-ink, #181918);
+		font: 600 18px/1.3
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-wrap: pretty;
+	}
+	:where(.title:not(:has(~ .description))) {
+		margin-block-end: 16px;
+	}
+	:where(.description) {
+		margin: 0;
+		color: var(--a00-muted, #696b66);
+		font: 400 14px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-wrap: pretty;
+	}
+
+	/* ---------- Choices ---------- */
+	.choices {
+		display: grid;
+		gap: 8px;
+		min-inline-size: 0;
+	}
+
+	/* A choice is a 44 px tile. At rest: surface and the control contour. Chosen: the soft plate, an ink contour and a filled
+	   indicator, so the state is not carried by colour alone. The native input covers the whole tile. */
+	.choice {
+		position: relative;
+		/* The native input (z-index 10) covers the tile and stays inside it. */
+		isolation: isolate;
+		box-sizing: border-box;
+		display: flex;
+		align-items: flex-start;
+		gap: 12px;
+		min-block-size: 44px;
+		padding: 10px 12px;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		border: 1px solid var(--a00-control-border, #82857e);
+		border-radius: var(--a00-radius-md, 0);
+		font: 400 16px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-align: start;
+		cursor: pointer;
+		user-select: none;
+		-webkit-tap-highlight-color: transparent;
+		transition:
+			background-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			border-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	.choice:has(> input:focus-visible) {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+	}
+	.choice[data-checked] {
+		background: var(--a00-soft, #eaece6);
+		border-color: var(--a00-ink, #181918);
+	}
+	.choice[data-invalid]:not([data-checked]) {
+		border-color: var(--a00-danger, #9a3547);
+	}
+	.choice[data-disabled] {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.choice:not([data-disabled], [data-checked]):hover {
+			background: var(--a00-soft, #eaece6);
+		}
+	}
+	.choiceInput {
+		position: absolute;
+		inset: 0;
+		z-index: 10;
+		inline-size: 100%;
+		block-size: 100%;
+		margin: 0;
+		opacity: 0;
+		cursor: inherit;
+	}
+
+	/* Indicator: 20 px, a square for a checkbox and for a radio button (the core has no circles). */
+	.indicator {
+		position: relative;
+		box-sizing: border-box;
+		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		inline-size: 20px;
+		block-size: 20px;
+		margin-block-start: 1px;
+		color: var(--a00-on-accent, #fafaf7);
+		background: var(--a00-surface, #fafaf7);
+		border: 1px solid var(--a00-control-border, #82857e);
+		border-radius: var(--a00-radius-xs, 0);
+		pointer-events: none;
+		transition:
+			background-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			border-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	.choice[data-type="radio"] .indicator {
+		border-radius: 0;
+	}
+	.choice[data-checked] .indicator {
+		background: var(--a00-accent, #181918);
+		border-color: var(--a00-accent, #181918);
+	}
+	.dot {
+		display: none;
+		inline-size: 8px;
+		block-size: 8px;
+		border-radius: 0;
+		background: currentColor;
+	}
+	.check {
+		display: none;
+		inline-size: 14px;
+		block-size: 14px;
+		stroke-width: 1.5;
+	}
+	.choice[data-type="radio"][data-checked] .dot,
+	.choice[data-type="checkbox"][data-checked] .check {
+		display: block;
+	}
+
+	.choiceLabel {
+		display: flex;
+		flex: 1 1 0;
+		flex-direction: column;
+		gap: 2px;
+		min-inline-size: 0;
+		overflow-wrap: anywhere;
+	}
+	.choiceDescription {
+		color: var(--a00-muted, #696b66);
+		font-size: 14px;
+		line-height: 1.4;
+	}
+
+	/* The key of a shortcut: the chip of the kbd component. */
+	.shortcut {
+		box-sizing: border-box;
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		min-inline-size: 24px;
+		min-block-size: 24px;
+		margin-inline-start: auto;
+		padding: 2px 6px;
+		color: var(--a00-muted, #696b66);
+		background: var(--a00-surface, #fafaf7);
+		border: 1px solid var(--a00-control-border, #82857e);
+		border-radius: var(--a00-radius-sm, 0);
+		font: 500 12px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		pointer-events: none;
+	}
+	.shortcut[hidden] {
+		display: none;
+	}
+
+	/* ---------- Free-form input: the control box of the field components ---------- */
+	.inputWrapper {
+		position: relative;
+		inline-size: 100%;
+		min-inline-size: 0;
+	}
+	.input {
+		display: block;
+		min-inline-size: 0;
+		margin: 0;
+		text-overflow: ellipsis;
+	}
+
+	/* ---------- Error: text in the danger colour; hidden until the item is invalid ---------- */
+	.error {
+		margin: 8px 0 0;
+		color: var(--a00-danger, #9a3547);
+		font: 500 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-wrap: pretty;
+	}
+	.error[hidden] {
+		display: none;
+	}
+
+	/* ---------- Actions: «Назад» at the start, the rest at the end; the row wraps on a narrow screen ---------- */
+	.actions {
+		box-sizing: border-box;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 8px;
+		inline-size: 100%;
+		min-block-size: 44px;
+	}
+	.previous {
+		margin-inline-end: auto;
+	}
+	/* The ui Button class sets `display` and would beat the `hidden` attribute of an inactive button. */
+	.navigation[hidden] {
+		display: none;
+	}
+
+	@media (forced-colors: active) {
+		.choice[data-checked] .indicator {
+			background: Highlight;
+			border-color: Highlight;
+			color: HighlightText;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.choice,
+		.indicator {
+			transition: none;
+		}
+	}
+}

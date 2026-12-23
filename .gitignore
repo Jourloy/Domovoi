@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.antigravitycli/
+/backend/target/
+/telegram/target/
+.env
+.env.*
+!.env.example

@@ -1,0 +1,244 @@
+"use client";
+
+import Link from "next/link";
+import {
+	CircleDashedIcon,
+	ExternalLinkIcon,
+	FolderIcon,
+	HashIcon,
+	LinkIcon,
+	ListPlusIcon,
+	PauseIcon,
+	SignalIcon,
+	TagIcon,
+	Trash2Icon,
+	UserIcon,
+} from "lucide-react";
+import {useState, type ReactElement, type ReactNode, type SyntheticEvent} from "react";
+import {
+	ContextMenu,
+	ContextMenuContent,
+	ContextMenuItem,
+	ContextMenuSeparator,
+	ContextMenuSub,
+	ContextMenuSubContent,
+	ContextMenuSubTrigger,
+	ContextMenuTrigger,
+} from "@jourloy/00/ui/context-menu";
+import {DropdownMenuCheckboxItem, DropdownMenuLinkItem} from "@jourloy/00/ui/dropdown-menu";
+import {toast} from "@jourloy/00/ui/toast";
+import {errorText, type Issue, type IssuePatch} from "@/lib/api";
+import {issuePage} from "@/lib/issues";
+import {PauseDialog} from "./agent-pauses";
+import {Confirm} from "./confirm";
+import {deleteIssue, useCreateIssue} from "./create-issue";
+import {LabelMark} from "./label";
+import {AssigneeOptions, PriorityOptions, ProjectOptions, StatusOptions} from "./pickers";
+import {useWorkspace} from "./workspace";
+
+const icon = {"aria-hidden": true, size: 16, strokeWidth: 1.5} as const;
+
+/** The pickers of a row open outside of it, but React still passes their events up to the row. */
+function onlyInside(event: SyntheticEvent & {preventBaseUIHandler: () => void}) {
+	if (!event.currentTarget.contains(event.target as Node)) event.preventBaseUIHandler();
+}
+
+async function copy(text: string, done: string) {
+	try {
+		await navigator.clipboard.writeText(text);
+		toast.add({title: done});
+	} catch {
+		toast.add({title: "The browser did not allow copying the text.", type: "error"});
+	}
+}
+
+/**
+ * A row or a card of an issue with its own menu on a right click or a long press.
+ * Parts of a dropdown menu work here as well: both menus are the same one underneath.
+ */
+export function IssueMenu({
+	issue,
+	onPatch,
+	onDeleted,
+	render,
+	children,
+}: {
+	issue: Issue;
+	onPatch: (change: IssuePatch) => void;
+	onDeleted?: () => void;
+	/** The element of the row or the card. */
+	render: ReactElement;
+	children: ReactNode;
+}) {
+	const ws = useWorkspace();
+	const create = useCreateIssue();
+	const [deleting, setDeleting] = useState(false);
+	const [pausing, setPausing] = useState(false);
+	const page = issuePage(issue);
+	const href = `/w/${ws.slug}/${page}/${issue.identifier}`;
+	const staged = page !== "issue";
+	const labelIds = issue.labels.map(label => label.id);
+
+	return (
+		<>
+			<ContextMenu>
+				<ContextMenuTrigger render={render} onContextMenu={onlyInside} onTouchStart={onlyInside}>
+					{children}
+				</ContextMenuTrigger>
+				<ContextMenuContent aria-label={`Actions for issue ${issue.identifier}`}>
+					<DropdownMenuLinkItem closeOnClick render={<Link href={href} target="_blank" />}>
+						<ExternalLinkIcon {...icon} />
+						Open in a new tab
+					</DropdownMenuLinkItem>
+					<ContextMenuItem onClick={() => void copy(`${window.location.origin}${href}`, "Link copied")}>
+						<LinkIcon {...icon} />
+						Copy link
+					</ContextMenuItem>
+					<ContextMenuItem onClick={() => void copy(issue.identifier, `${issue.identifier} copied`)}>
+						<HashIcon {...icon} />
+						Copy issue number
+					</ContextMenuItem>
+					<ContextMenuSeparator />
+					{staged ? null : (
+						<ContextMenuSub>
+							<ContextMenuSubTrigger>
+								<CircleDashedIcon {...icon} />
+								Status
+							</ContextMenuSubTrigger>
+							<ContextMenuSubContent>
+								<StatusOptions
+									statuses={ws.statuses}
+									value={issue.status}
+									onChange={status => onPatch({statusId: status.id})}
+								/>
+							</ContextMenuSubContent>
+						</ContextMenuSub>
+					)}
+					<ContextMenuSub>
+						<ContextMenuSubTrigger>
+							<SignalIcon {...icon} />
+							Priority
+						</ContextMenuSubTrigger>
+						<ContextMenuSubContent>
+							<PriorityOptions value={issue.priority} onChange={priority => onPatch({priority})} />
+						</ContextMenuSubContent>
+					</ContextMenuSub>
+					{staged ? null : (
+						<ContextMenuSub>
+							<ContextMenuSubTrigger>
+								<UserIcon {...icon} />
+								Assignee
+							</ContextMenuSubTrigger>
+							<ContextMenuSubContent>
+								<AssigneeOptions
+									members={ws.members}
+									value={issue.assignee}
+									onChange={assigneeId => onPatch({assigneeId})}
+								/>
+							</ContextMenuSubContent>
+						</ContextMenuSub>
+					)}
+					{ws.labels.length ? (
+						<ContextMenuSub>
+							<ContextMenuSubTrigger>
+								<TagIcon {...icon} />
+								Labels
+							</ContextMenuSubTrigger>
+							<ContextMenuSubContent>
+								{ws.labels.map(label => (
+									<DropdownMenuCheckboxItem
+										closeOnClick
+										key={label.id}
+										checked={labelIds.includes(label.id)}
+										onCheckedChange={on =>
+											onPatch({labelIds: on ? [...labelIds, label.id] : labelIds.filter(id => id !== label.id)})
+										}
+									>
+										<LabelMark {...label} />
+										{label.name}
+									</DropdownMenuCheckboxItem>
+								))}
+							</ContextMenuSubContent>
+						</ContextMenuSub>
+					) : null}
+					{!staged && ws.projects.length ? (
+						<ContextMenuSub>
+							<ContextMenuSubTrigger>
+								<FolderIcon {...icon} />
+								Project
+							</ContextMenuSubTrigger>
+							<ContextMenuSubContent>
+								<ProjectOptions
+									projects={ws.projects}
+									value={issue.project}
+									onChange={projectId => onPatch({projectId})}
+								/>
+							</ContextMenuSubContent>
+						</ContextMenuSub>
+					) : null}
+					<ContextMenuSeparator />
+					<ContextMenuItem
+						onClick={() =>
+							create({
+								projectId: issue.project?.id ?? null,
+								parent: {id: issue.id, identifier: issue.identifier},
+							})
+						}
+					>
+						<ListPlusIcon {...icon} />
+						{issue.kind === "goal" ? "Add step" : "Add sub-issue"}
+					</ContextMenuItem>
+					{ws.isOwner ? (
+						<ContextMenuItem onClick={() => setPausing(true)}>
+							<PauseIcon {...icon} />
+							Pause agents…
+						</ContextMenuItem>
+					) : null}
+					<ContextMenuItem variant="destructive" onClick={() => setDeleting(true)}>
+						<Trash2Icon {...icon} />
+						{issue.kind === "goal" ? "Delete goal" : "Delete issue"}
+					</ContextMenuItem>
+				</ContextMenuContent>
+			</ContextMenu>
+			<ConfirmDeleteIssue identifier={issue.identifier} goal={issue.kind === "goal"} onDeleted={onDeleted} open={deleting} onOpenChange={setDeleting} />
+			{pausing ? <PauseDialog open issue={issue.identifier} onClose={() => setPausing(false)} /> : null}
+		</>
+	);
+}
+
+/** Asks before an issue is deleted, then deletes it: by its own button or by `open`. */
+export function ConfirmDeleteIssue({
+	identifier,
+	goal,
+	onDeleted,
+	...control
+}: {
+	identifier: string;
+	goal?: boolean;
+	onDeleted?: () => void;
+	trigger?: ReactElement;
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
+}) {
+	const ws = useWorkspace();
+	const remove = async () => {
+		try {
+			await deleteIssue(ws.slug, identifier);
+			toast.add({title: `${goal ? "Goal" : "Issue"} ${identifier} deleted`});
+			onDeleted?.();
+		} catch (cause) {
+			toast.add({title: errorText(cause, "Could not delete the issue."), type: "error"});
+		}
+	};
+	return (
+		<Confirm
+			{...control}
+			title={`Delete ${identifier}?`}
+			description={goal
+				? "The goal, its discussion and files will be deleted forever. All its steps will stay in the issue list."
+				: "The issue, its comments, files and history will be deleted forever. Its sub-issues will stay but lose their parent."}
+			action={goal ? "Delete goal" : "Delete issue"}
+			onConfirm={() => void remove()}
+		/>
+	);
+}

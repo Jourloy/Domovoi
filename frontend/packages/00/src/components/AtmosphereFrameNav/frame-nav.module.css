@@ -1,0 +1,116 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	.root {
+		box-sizing: border-box;
+		min-width: 0;
+		font-family: var(
+			--a00-font-ui,
+			var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+		);
+	}
+	/* The direction comes from the side panel: a column in the sidebar (>= 960 px), a row that scrolls sideways under it. */
+	.list {
+		display: flex;
+		flex-direction: var(--frame-nav-flow, column);
+		gap: 2px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	/* A titled list inside one landmark (`groups`): the title is Geist 13 / 500 in the muted colour, normal case, 22 px of air
+	   between groups; the list under it keeps its rows. */
+	.group + .group {
+		margin-top: 22px;
+	}
+	.groupLabel {
+		margin: 0 0 6px;
+		padding-inline: 4px;
+		color: var(--a00-muted, #696b66);
+		font: 500 13px/1.5 var(--a00-font-ui, var(--font-ui, "A00 Geist", "Geist", sans-serif));
+	}
+	.item {
+		flex: none;
+		min-width: 0;
+		margin: 0;
+	}
+	/* Dashes: every row is a dash (a slot of 28 px, so the labels stand in one line), 12 px of air and the label in Geist 15 / 500
+	   in the muted colour. The active row has the full dash, the ink colour and aria-current; under a precise pointer the
+	   dash of another row grows to 20 px and its label turns ink. 200 ms, nothing moves under reduced motion. The count is a
+	   small plate after the label. */
+	.link {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		box-sizing: border-box;
+		min-height: 44px;
+		padding: 6px 8px 6px 4px;
+		border-radius: var(--a00-radius-sm, 0);
+		color: var(--a00-muted, #696b66);
+		background: transparent;
+		font: 500 15px/1.35 var(--a00-font-ui, var(--font-ui, "A00 Geist", "Geist", sans-serif));
+		text-decoration: none;
+		overflow-wrap: anywhere;
+		-webkit-tap-highlight-color: transparent;
+		transition: color 200ms var(--a00-ease, ease-out);
+	}
+	.link:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+	}
+	.link[aria-current] {
+		color: var(--a00-ink, #181918);
+		font-weight: 500;
+	}
+	.dash {
+		display: block;
+		position: relative;
+		flex: none;
+		width: 28px;
+		height: 1.5px;
+	}
+	.dash::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		background: currentColor;
+		transform: scaleX(0.5);
+		transform-origin: left center;
+		transition: transform 200ms var(--a00-ease, ease-out);
+	}
+	.link[aria-current] .dash::before {
+		transform: scaleX(1);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.link:hover {
+			color: var(--a00-ink, #181918);
+		}
+		.link:not([aria-current]):hover .dash::before {
+			transform: scaleX(0.714);
+		}
+	}
+	.label {
+		min-width: 0;
+	}
+	.count {
+		display: inline-flex;
+		align-items: center;
+		min-height: 20px;
+		margin-inline-start: 0;
+		padding: 0 8px;
+		border: 1px solid var(--a00-border, #d0d1cb);
+		border-radius: var(--a00-radius-sm, 0);
+		color: var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		font-size: 12px;
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+		line-height: 1;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.link,
+		.dash::before {
+			transition: none;
+		}
+	}
+}

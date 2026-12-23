@@ -1,0 +1,248 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.root {
+	composes: focusRing from "../_internal/shared.module.css";
+}
+@layer components {
+	/* ---------- Item: a wrapping flex row, 44px at least ---------- */
+	.root {
+		box-sizing: border-box;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		width: 100%;
+		min-height: 44px;
+		margin: 0;
+		border: 1px solid transparent;
+		border-radius: var(--a00-radius-md, 0);
+		color: var(--a00-ink, #181918);
+		font: 400 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-align: start;
+		text-decoration: none;
+		overflow-wrap: anywhere;
+		transition: background-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	/* An item rendered as a link or a button is a control: pointer, and hover on the anchor itself. */
+	.root:is(a, button) {
+		cursor: pointer;
+	}
+
+	/* ---------- Variants ---------- */
+	.default {
+		border-color: transparent;
+	}
+	.outline {
+		border-color: var(--a00-border, #d0d1cb);
+	}
+	.muted {
+		background-color: var(--a00-soft, #eaece6);
+	}
+
+	/* ---------- Sizes ---------- */
+	.sizeDefault {
+		gap: 12px;
+		padding: 12px 16px;
+	}
+	.sizeSm {
+		gap: 12px;
+		padding: 10px 12px;
+	}
+	.sizeXs {
+		gap: 8px;
+		padding: 8px 12px;
+	}
+	/* The row of a menu already has its own padding and height. */
+	[data-slot="dropdown-menu-content"] .sizeXs {
+		min-height: 0;
+		padding: 0;
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.root:is(a, button):hover {
+			background-color: var(--a00-soft, #eaece6);
+		}
+		/* The muted row is already soft, so its hover is a darker plate on top of it. */
+		.muted:is(a, button):hover {
+			background-image: linear-gradient(
+				rgba(var(--a00-tint-rgb, 48, 48, 48), 0.06),
+				rgba(var(--a00-tint-rgb, 48, 48, 48), 0.06)
+			);
+		}
+	}
+
+	/* ---------- Group and separator ---------- */
+	.group {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		width: 100%;
+	}
+	.group:has(.sizeSm) {
+		gap: 12px;
+	}
+	.group:has(.sizeXs) {
+		gap: 8px;
+	}
+	.separator {
+		margin-block: 8px;
+	}
+
+	/* ---------- Media ---------- */
+	.media {
+		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+	}
+	.media svg {
+		flex: none;
+		pointer-events: none;
+	}
+	/* With a description the media sits on the first line, not on the middle of two. */
+	.root:has([data-slot="item-description"]) .media {
+		align-self: flex-start;
+	}
+	.mediaDefault {
+		background: transparent;
+	}
+	.root:has([data-slot="item-description"]) .mediaDefault {
+		translate: 0 2px;
+	}
+	.mediaIcon {
+		width: 40px;
+		height: 40px;
+		border-radius: var(--a00-radius-sm, 0);
+		background: var(--a00-soft, #eaece6);
+	}
+	.mediaIcon svg {
+		width: 20px;
+		height: 20px;
+		stroke-width: 1.5;
+	}
+	/* The muted row is soft already, so the plate takes the surface color to stay visible. */
+	.muted .mediaIcon {
+		background: var(--a00-surface, #fafaf7);
+	}
+	.sizeSm .mediaIcon {
+		width: 32px;
+		height: 32px;
+	}
+	.sizeXs .mediaIcon {
+		width: 28px;
+		height: 28px;
+	}
+	.sizeSm .mediaIcon svg,
+	.sizeXs .mediaIcon svg {
+		width: 16px;
+		height: 16px;
+	}
+	.mediaImage {
+		width: 40px;
+		height: 40px;
+		overflow: hidden;
+		border-radius: var(--a00-radius-sm, 0);
+	}
+	.mediaImage img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+	.sizeSm .mediaImage {
+		width: 32px;
+		height: 32px;
+	}
+	.sizeXs .mediaImage {
+		width: 24px;
+		height: 24px;
+	}
+
+	/* ---------- Content ---------- */
+	/* The column takes the free width but keeps 9rem at least, so on a narrow screen the actions wrap onto
+	   their own line instead of squeezing the text to a few letters. */
+	.content {
+		display: flex;
+		flex: 1 1 0;
+		flex-direction: column;
+		gap: 4px;
+		min-width: min(100%, 9rem);
+	}
+	.sizeXs .content {
+		gap: 0;
+	}
+	/* A second column (a duration, a price) is as wide as its text: it must not keep the 9rem of the first one, or it
+	   squeezes the text column and leaves empty space at the end of the row. */
+	.content + .content {
+		flex: none;
+		min-width: 0;
+	}
+	.title {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: fit-content;
+		max-width: 100%;
+		font: 600 14px/1.35
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-underline-offset: 4px;
+	}
+	.description {
+		margin: 0;
+		color: var(--a00-muted, #696b66);
+		font: 400 14px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-align: start;
+		text-wrap: pretty;
+	}
+	.sizeXs .description {
+		font-size: 12px;
+	}
+	.description a {
+		color: inherit;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 4px;
+	}
+	.description a:focus-visible {
+		border-radius: var(--a00-radius-xs, 0);
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.description a:hover {
+			color: var(--a00-ink, #181918);
+		}
+	}
+
+	.actions {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: 8px;
+	}
+	.header,
+	.footer {
+		display: flex;
+		flex-basis: 100%;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.root {
+			transition: none;
+		}
+	}
+}

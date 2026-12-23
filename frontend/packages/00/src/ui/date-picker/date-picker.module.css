@@ -1,0 +1,43 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	/* ---------- Trigger: an outline Button that shows the date on one line ---------- */
+	.trigger {
+		justify-content: flex-start;
+		width: 100%;
+		min-width: 0;
+		font-weight: 400;
+		text-align: start;
+	}
+	/* The empty trigger reads as a placeholder (5.4:1 on the surface), the chosen day in full ink. */
+	.trigger[data-empty="true"] {
+		color: var(--a00-muted, #696b66);
+	}
+	.trigger svg {
+		color: var(--a00-muted, #696b66);
+	}
+	/* One line with an ellipsis: a long range never widens the trigger past its column. */
+	.label {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	/* ---------- Layer: shrinks to the calendar, no padding of its own ---------- */
+	/* The doubled class lifts the rule above the popover's own ".content" (288 px wide, padding 16 px). */
+	.content.content {
+		width: auto;
+		padding: 0;
+		gap: 0;
+		overflow-x: hidden;
+	}
+
+	/* ---------- Presets: ready choices above the calendar ---------- */
+	.presets {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		padding: 12px 12px 4px;
+	}
+}

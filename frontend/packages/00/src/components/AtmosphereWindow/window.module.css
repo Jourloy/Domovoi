@@ -1,0 +1,265 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	/* ---------- The window ("Окна" edition of 00, 2026-10-26) ----------
+	   A rectangle with a one-pixel ink line, a hard offset shadow (no blur) and a title bar: a strip of one-pixel graphite stripes in which a
+	   solid tab with the name of the window is cut out (a label, as on a first-generation desktop). The window is square (the core of 00 has no
+	   radii) and has no traffic-light dots. The colours are the tokens of the surface it stands on: on paper the line and the bar are the
+	   graphite ink, on an ink panel (or with tone="ink") the map is inverted and so is the window.
+	   Custom properties of the window (a component inside may read them): --lw-line, --lw-face, --lw-text, --lw-muted, --lw-soft,
+	   --lw-bar, --lw-on-bar, --lw-stripe, --lw-pad. --lw-drop is the whole shadow, so a window is recoloured or enlarged the way every hard
+	   shadow of the system is: by setting it (or --a00-shadow-hard on the window). */
+	.root {
+		--lw-line: var(--a00-ink, #181918);
+		--lw-face: var(--a00-surface, #fafaf7);
+		--lw-text: var(--a00-ink, #181918);
+		--lw-muted: var(--a00-muted, #696b66);
+		--lw-soft: var(--a00-soft, #eaece6);
+		/* The bar is the darkest strip of the window: the ink on paper. */
+		--lw-bar: var(--a00-ink, #181918);
+		--lw-on-bar: var(--a00-ground, #f7f4e9);
+		--lw-stripe: color-mix(in srgb, var(--lw-on-bar) 30%, transparent);
+		--lw-drop: var(--a00-shadow-hard, 4px 4px 0 var(--a00-ink, #181918));
+		--lw-pad: 14px;
+		--lw-mono: var(
+			--a00-font-system-mono,
+			ui-monospace,
+			"SF Mono",
+			SFMono-Regular,
+			Menlo,
+			Consolas,
+			"Liberation Mono",
+			monospace
+		);
+		position: relative;
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		margin: 0;
+		border: 1px solid var(--lw-line);
+		color: var(--lw-text);
+		background: var(--lw-face);
+		font-family: var(
+			--a00-font-ui,
+			var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+		);
+		overflow: hidden;
+		overflow: clip;
+	}
+	/* A dark window, forced (tone="ink": it re-themes its own subtree, so --a00-ink is already the light ink here) or standing on an ink panel:
+	   the bar is the ground of the ink map and stays the darkest strip, the line is light, and the shadow is the bezel colour, which shows on a
+	   paper panel (the usual place of a forced one). */
+	.root[data-tone="ink"],
+	[data-a00-surface="ink"] .root {
+		--lw-bar: var(--a00-ground, #1c1d1c);
+		--lw-on-bar: var(--a00-ink, #f2f1ec);
+		--lw-drop: 4px 4px 0 var(--a00-frame-bezel, #0e0f0e);
+	}
+	.root[data-shadow="true"] {
+		box-shadow: var(--lw-drop);
+	}
+
+	/* ---------- The title bar ----------
+	   Stripes of one pixel every three; the tab with the name (and the small aside) take the colour of the bar, so they cut the stripes.
+	   The name is the system monospace, 12 px: a label of the window, never a paragraph (00.md 5.1). */
+	.bar {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		box-sizing: border-box;
+		min-width: 0;
+		min-height: 26px;
+		padding: 3px 4px;
+		color: var(--lw-on-bar);
+		background-color: var(--lw-bar);
+		background-image: repeating-linear-gradient(to bottom, transparent 0 2px, var(--lw-stripe) 2px 3px);
+		border-bottom: 1px solid var(--lw-line);
+		font-family: var(--lw-mono);
+	}
+	.path,
+	.aside {
+		flex: 0 1 auto;
+		min-width: 0;
+		margin: 0;
+		padding: 0 8px;
+		overflow: hidden;
+		font-size: 12px;
+		line-height: 20px;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		background-color: var(--lw-bar);
+	}
+	.path {
+		font-weight: 600;
+	}
+	/* A path of several segments: the last one is the screen, the rest are the way to it, a little dimmer. The separator is drawn, not
+	   written: a screen reader reads the segments, not slashes. */
+	.segment:not(:last-child) {
+		color: color-mix(in srgb, var(--lw-on-bar) 72%, transparent);
+	}
+	.segment + .segment::before {
+		content: "/";
+		margin-inline: 6px;
+		opacity: 0.6;
+	}
+	.aside {
+		flex-shrink: 0;
+		max-width: 50%;
+		margin-inline-start: auto;
+	}
+	/* Actions are controls, and controls need the colours of the face: they sit in a tab of the face colour cut out of the stripes, so
+	   a badge or a button in it reads like anywhere else in the system. */
+	.actions {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: 6px;
+		margin-inline-start: auto;
+		padding: 2px 6px;
+		color: var(--lw-text);
+		background: var(--lw-face);
+		border: 1px solid var(--lw-line);
+		font-size: 12px;
+		line-height: 1.4;
+	}
+	.aside + .actions {
+		margin-inline-start: 0;
+	}
+
+	.body {
+		position: relative;
+		flex: 1 1 auto;
+		min-width: 0;
+		min-height: 0;
+	}
+	.root[data-padded="true"] .body {
+		padding: var(--lw-pad);
+	}
+
+	/* The footer: a caption bar under the scene. It is set in the face of the page (12 px, muted), because apps put sentences there (a
+	   disclaimer, a hint) and a paragraph is never monospace (00.md 5.1). The monospace is for what is a label: the status line and a caption
+	   that is a direct <span> of the footer ("3 of 12 shown"); a <p> or a longer text stays in the body face. */
+	.footer {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 8px 16px;
+		box-sizing: border-box;
+		padding: 8px 12px;
+		border-top: 1px solid var(--lw-line);
+		color: var(--lw-muted);
+		font: 400 12px/1.5 var(--a00-font-ui, var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif)));
+	}
+	.footer > span,
+	.footer .live {
+		font: 400 12px/1.5 var(--lw-mono);
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* A phone: the shadow is 3 px. It is the token --a00-shadow-hard-narrow when the page (or the theme) sets it, so a product that recolours or
+	   resizes the hard shadow sets that one beside --a00-shadow-hard and the phone follows; without it the shadow is the 3 px ink one. */
+	@media (max-width: 599px) {
+		.root {
+			--lw-drop: var(--a00-shadow-hard-narrow, 3px 3px 0 var(--a00-ink, #181918));
+			--lw-pad: 12px;
+		}
+		.root[data-tone="ink"],
+		[data-a00-surface="ink"] .root {
+			--lw-drop: var(--a00-shadow-hard-narrow, 3px 3px 0 var(--a00-frame-bezel, #0e0f0e));
+		}
+	}
+	/* Forced colours drop the shadow and the stripes' tint; the line and the bar keep the system colours. */
+	@media (forced-colors: active) {
+		.root,
+		.bar,
+		.actions {
+			border-color: CanvasText;
+		}
+		.bar {
+			background-image: none;
+		}
+	}
+
+	/* ---------- AtmosphereLiveStatus ---------- */
+	.live {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		margin: 0;
+		color: var(--a00-muted, #696b66);
+		font: 400 13px/1.5 var(--a00-font-ui, var(--font-ui, "A00 Geist", "Geist", sans-serif));
+		font-variant-numeric: tabular-nums;
+	}
+	.liveTime {
+		font-variant-numeric: tabular-nums;
+	}
+	/* A 6 px dot with a ring that grows and fades every 2.8 s. The dot is a square: the core of 00 has no circles. */
+	.liveDot {
+		display: block;
+		position: relative;
+		flex: none;
+		width: 6px;
+		height: 6px;
+		background: var(--a00-success, #35634b);
+	}
+	.liveDot::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		background: var(--a00-success, #35634b);
+		opacity: 0;
+	}
+	/* The pulse is a loop of the motion layer (00.md 20.11): it stops while the line is off screen (data-a00-live, set by the line
+	   itself) and under the global pause. Under reduced motion the dot is still. */
+	@media (prefers-reduced-motion: no-preference) {
+		.liveDot::after {
+			animation: pulse 2800ms var(--a00-ease-inout, ease-in-out) infinite;
+			animation-play-state: var(--pulse-play, running);
+		}
+		.live[data-a00-live="paused"] .liveDot,
+		[data-a00-motion="paused"] .liveDot {
+			--pulse-play: paused;
+		}
+	}
+	@keyframes pulse {
+		0% {
+			opacity: 0.45;
+			transform: scale(1);
+		}
+		70%,
+		100% {
+			opacity: 0;
+			transform: scale(3.2);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.liveDot::after {
+			animation: none;
+			opacity: 0;
+		}
+	}
+
+	/* ---------- Motion (00.md 20.11) ---------- */
+	/* The window itself is a surface and stays solid and still (the runtime puts the state of the entrance on it, nothing fades or moves it:
+	   a click on its scene must never miss); inside, the bar is there at once and the scene comes in after it (opacity only, it does not
+	   move). The hidden state exists only while the window has not been shown (data-a00-in), only with the runtime ready, so a page without
+	   script is whole. */
+	@media (prefers-reduced-motion: no-preference) {
+		[data-a00-rt] .root[data-a00-enter]:not([data-a00-in]):not([data-a00-motion="paused"] *) .body {
+			opacity: 0;
+		}
+		[data-a00-rt] .root[data-a00-in="playing"] .body {
+			transition: opacity 600ms var(--a00-ease, ease-out) calc(var(--a00-enter-delay, 0ms) + 300ms);
+		}
+	}
+	/* A printed page shows the window whole. The hide rule above has the specificity (0,5,0); this repeats `.root` to rise above it, so that it
+	   wins whatever the order in the bundle. */
+	@media print {
+		[data-a00-rt] .root.root.root.root[data-a00-enter] .body {
+			opacity: 1;
+			transition: none;
+		}
+	}
+}

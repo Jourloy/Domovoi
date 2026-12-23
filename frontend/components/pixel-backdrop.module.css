@@ -1,0 +1,24 @@
+/* The field lies at the top of the page under the bar and the content, and scrolls with them. */
+.root {
+	position: absolute;
+	inset: 0 0 auto;
+	z-index: 0;
+	height: 270px;
+	mask-image: linear-gradient(90deg, transparent 16%, #000 96%);
+	overflow: clip;
+	pointer-events: none;
+	user-select: none;
+}
+.canvas {
+	position: absolute;
+	top: 0;
+	left: 0;
+	display: block;
+	max-width: none;
+	image-rendering: pixelated;
+}
+@media (forced-colors: active) {
+	.root {
+		display: none;
+	}
+}

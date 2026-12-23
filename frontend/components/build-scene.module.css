@@ -1,0 +1,35 @@
+/* The canvas is 300 × 100 pixels: on wide screens it is drawn twice their size, so that every pixel stays square. */
+.scene {
+	width: min(100%, 600px);
+	margin-inline: auto;
+}
+.scene canvas {
+	display: block;
+	width: 100%;
+	aspect-ratio: 3;
+	image-rendering: pixelated;
+}
+.speech {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	width: fit-content;
+	margin: 0 auto 10px;
+	overflow-wrap: anywhere;
+	background: var(--a00-surface);
+	color: var(--a00-ink);
+	border: 1px solid currentColor;
+	padding: 6px 12px;
+	font-size: 14px;
+	line-height: 1.3;
+	font-weight: 550;
+}
+.speech svg {
+	flex: none;
+}
+@media (max-width: 640px) {
+	.speech {
+		font-size: 12px;
+		padding: 4px 8px;
+	}
+}

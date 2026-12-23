@@ -1,0 +1,164 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	/* Scroll container (00.md 10.5): the table scrolls sideways inside it. The radius md is the shape of the focus ring
+	   and of the frame a data table draws around it. While the table overflows, Table.tsx makes it a labelled region
+	   with tabindex 0, so the keyboard can scroll it; the ring sits inside (-2px) so no ancestor can clip it. */
+	.container {
+		position: relative;
+		box-sizing: border-box;
+		width: 100%;
+		overflow-x: auto;
+		border-radius: var(--a00-radius-md, 0);
+		scrollbar-width: thin;
+		scrollbar-color: var(--a00-control-border, #82857e) transparent;
+	}
+	.container:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: -2px;
+	}
+	/* Where more table waits beyond the visible part, its edge fades out (Table.tsx sets data-edge-start and
+	   data-edge-end from the scroll position). A mask only reads alpha: the opaque stop is the ink token, so no raw
+	   color stays in the file. */
+	.container[data-edge-end]:not([data-edge-start]) {
+		mask-image: linear-gradient(to right, var(--a00-ink, #181918) calc(100% - 32px), transparent);
+	}
+	.container[data-edge-start]:not([data-edge-end]) {
+		mask-image: linear-gradient(to left, var(--a00-ink, #181918) calc(100% - 32px), transparent);
+	}
+	.container[data-edge-start][data-edge-end] {
+		mask-image: linear-gradient(
+			to right,
+			transparent,
+			var(--a00-ink, #181918) 32px,
+			var(--a00-ink, #181918) calc(100% - 32px),
+			transparent
+		);
+	}
+	[dir="rtl"] .container[data-edge-end]:not([data-edge-start]) {
+		mask-image: linear-gradient(to left, var(--a00-ink, #181918) calc(100% - 32px), transparent);
+	}
+	[dir="rtl"] .container[data-edge-start]:not([data-edge-end]) {
+		mask-image: linear-gradient(to right, var(--a00-ink, #181918) calc(100% - 32px), transparent);
+	}
+	/* The focus ring is not faded: it sits at the edge and must stay whole. Doubled class, later in the file. */
+	.container.container[data-overflowing]:focus-visible {
+		mask-image: none;
+	}
+
+	/* Thin --a00-border lines between rows only, no cell grid. Digits are tabular everywhere. */
+	.table {
+		width: 100%;
+		border-collapse: collapse;
+		border-spacing: 0;
+		caption-side: bottom;
+		color: var(--a00-ink, #181918);
+		font: 400 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.header > .row {
+		border-bottom: 1px solid var(--a00-border, #d0d1cb);
+	}
+	/* The last body row has no line of its own: the table (or its footer) closes it. */
+	.body > .row:last-child {
+		border-bottom-width: 0;
+	}
+	.footer {
+		border-top: 1px solid var(--a00-border, #d0d1cb);
+		background: color-mix(in srgb, var(--a00-soft, #eaece6) 55%, transparent);
+		font-weight: 500;
+	}
+	.footer > .row:last-child {
+		border-bottom-width: 0;
+	}
+
+	.row {
+		border-bottom: 1px solid var(--a00-border, #d0d1cb);
+		transition: background-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	/* A row with an open menu stays tinted while the pointer is in the menu. */
+	.body > .row:has([aria-expanded="true"]) {
+		background: var(--a00-soft, #eaece6);
+	}
+	/* Selected: the soft plate and an ink bar at the start edge (the plate alone is 1.2:1 against the surface). */
+	.row[data-state="selected"] {
+		background: var(--a00-soft, #eaece6);
+	}
+	.row[data-state="selected"] > .cell:first-child::before,
+	.row[data-state="selected"] > .head:first-child::before {
+		content: "";
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: 0;
+		width: 3px;
+		background: var(--a00-ink, #181918);
+	}
+	/* Hover only under a precise pointer; a touch screen keeps the row as it is. */
+	@media (hover: hover) and (pointer: fine) {
+		.body > .row:hover {
+			background: var(--a00-soft, #eaece6);
+		}
+	}
+
+	/* Header cell: 13px / 500 muted, height 44. Cell: 14px, height 48 (a row stays 44-52 whatever its content). */
+	.head {
+		position: relative;
+		box-sizing: border-box;
+		height: 44px;
+		padding: 8px 16px;
+		color: var(--a00-muted, #696b66);
+		font-size: 13px;
+		font-weight: 500;
+		line-height: 1.4;
+		text-align: start;
+		vertical-align: middle;
+		white-space: nowrap;
+	}
+	.cell {
+		position: relative;
+		box-sizing: border-box;
+		height: 48px;
+		padding: 8px 16px;
+		vertical-align: middle;
+		white-space: nowrap;
+	}
+	/* The selection checkbox column takes its width from the box; its 44px hit area may overlap the next cell. */
+	.head:has([role="checkbox"]),
+	.cell:has([role="checkbox"]) {
+		padding-inline-end: 0;
+	}
+	.head[data-numeric],
+	.cell[data-numeric] {
+		text-align: end;
+	}
+	/* Numbers in the header sit over their column. */
+	.head[data-numeric] {
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* Start-aligned, not centered: under a wide table the middle of the caption can lie outside the visible part. */
+	.caption {
+		padding: 16px 16px 0;
+		text-align: start;
+		color: var(--a00-muted, #696b66);
+		font-size: 14px;
+		line-height: 1.4;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.row {
+			transition: none;
+		}
+	}
+	@media (forced-colors: active) {
+		.row[data-state="selected"] > .cell:first-child::before,
+		.row[data-state="selected"] > .head:first-child::before {
+			background: Highlight;
+		}
+	}
+}

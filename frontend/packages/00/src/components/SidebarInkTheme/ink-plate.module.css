@@ -1,0 +1,221 @@
+/*
+ * SidebarInkTheme — «чернильная плита»: единый тёмный вид SidebarDock /
+ * SidebarMobileNav для всех приложений монорепы. Эталон — apps/somivyn
+ * (apps/somivyn/components/macro/app-shell/editorial-shell.module.css,
+ * секция «Меню консоли — чернильная плита»). Внутри плиты роли цветов
+ * инвертированы: ink — фон, paper-light — текст и активный пункт.
+ *
+ * Самодостаточность: --ink-* объявлены локально на .dockRoot и
+ * .mobileNavRoot (а не только читаются через var()), поэтому вид не
+ * зависит от того, определило ли приложение свои --ink-* глобально —
+ * значения ниже побеждают для всего поддерева плиты в любом случае.
+ * Пакет не поставляет шрифты: используется цепочка
+ * var(--font-display, var(--font-sans, sans-serif)) /
+ * var(--font-body, var(--font-sans, sans-serif)) — если приложение уже
+ * определило --font-display/--font-body (как somivyn/consivum), берутся
+ * они; иначе используется --font-sans хоста, иначе системный sans-serif.
+ */
+
+.dockRoot {
+	--ink: #111111;
+	--ink-graphite: #2b2b2b;
+	--ink-muted: #a8a29a;
+	--ink-paper: #f2f0ed;
+	--ink-paper-light: #faf9f6;
+	--ink-accent: #b8644b;
+
+	/* Краска предметной иконки AtmosphereIcon: плита тёмная и не переобъявляет --a00-ink, поэтому без этих трёх
+	   переменных иконка графитовая на чёрном. currentColor берёт цвет пункта (muted, у наведённого и текущего —
+	   чернила на светлом фоне), а не одно значение: иначе иконка пропала бы на светлой подложке. faint остаётся
+	   прозрачным. Продукт со своим цветом ставит слоты на пункт или иконку, это ближе, чем плита. */
+	--a00-pixel-line: currentColor;
+	--a00-pixel-bright: currentColor;
+	--a00-pixel-muted: currentColor;
+
+	position: sticky;
+	top: 0;
+	margin: 0;
+	min-height: 100dvh;
+	border: 0;
+	border-right: 1px solid var(--ink);
+	border-radius: 0;
+	background: var(--ink);
+	color: var(--ink-paper-light);
+	box-shadow: none;
+	backdrop-filter: none;
+}
+
+.dockWatermark {
+	display: none;
+}
+
+.dockBrand {
+	border-bottom: 0;
+	padding: 14px 16px 10px;
+}
+
+.dockBrand :global(strong) {
+	color: var(--ink-paper-light);
+	font-family: var(--font-display, var(--font-sans, sans-serif));
+	font-size: 1.5rem;
+	font-weight: 800;
+	letter-spacing: -0.03em;
+	line-height: 1.2;
+}
+
+.dockBrand :global(small) {
+	color: var(--ink-muted);
+	font-family: var(--font-body, var(--font-sans, sans-serif));
+	letter-spacing: 0.1em;
+}
+
+.dockSigil {
+	display: none;
+}
+
+.dockToggle {
+	border: 1px solid var(--ink-graphite);
+	border-radius: 0;
+	background: transparent;
+	color: var(--ink-paper-light);
+}
+
+.dockToggle:hover {
+	border-color: var(--ink-paper-light);
+	background: var(--ink-paper-light);
+	color: var(--ink);
+}
+
+.dockSection {
+	gap: 2px;
+	padding: 8px 16px 16px;
+}
+
+.dockRecord {
+	border-top: 0;
+	padding-top: 0;
+}
+
+.dockRecordTitle,
+.dockRecordLink,
+.dockUtility {
+	border-radius: 0;
+	color: var(--ink-muted);
+	font-family: var(--font-body, var(--font-sans, sans-serif));
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.dockRecordTitle:hover,
+.dockRecordLink:hover,
+.dockUtility:hover {
+	background: var(--ink-paper-light);
+	color: var(--ink);
+	transform: translateX(1px);
+}
+
+.dockRecordTitle[aria-current="page"],
+.dockRecordLink[aria-current="page"],
+.dockUtility[aria-current="page"] {
+	background: var(--ink-paper-light);
+	color: var(--ink);
+}
+
+.dockRecordItems {
+	border-color: var(--ink-graphite);
+}
+
+/* Штрих у линейных иконок меню. Рисунок AtmosphereIcon — залитые клетки без штриха: штрих 1,5 в сетке 16 × 16 раздувает
+   клетки в сплошное пятно, поэтому его svg это правило не трогает. :where держит прежнюю специфичность. */
+.dockRoot :global(svg:where(:not([data-atmosphere-icon] *))) {
+	stroke: currentColor;
+	stroke-width: 1.5;
+}
+
+.dockFooter {
+	border-top: 0;
+	padding: 0 16px 16px;
+}
+
+.dockDivider {
+	color: var(--ink-paper-light);
+	opacity: 0.72;
+}
+
+.dockFlyout {
+	border: 1px solid var(--ink-paper-light);
+	border-radius: 0;
+	background: var(--ink);
+	box-shadow: 5px 5px 0 0 var(--ink-graphite);
+	backdrop-filter: none;
+	padding: 12px;
+}
+
+.dockFlyoutTitle {
+	color: var(--ink-paper-light);
+	font-family: var(--font-display, var(--font-sans, sans-serif));
+	font-size: 13px;
+	font-weight: 800;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.dockFlyoutDescription {
+	color: var(--ink-muted);
+	font-family: var(--font-body, var(--font-sans, sans-serif));
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+}
+
+.mobileNavRoot {
+	--ink: #111111;
+	--ink-graphite: #2b2b2b;
+	--ink-muted: #a8a29a;
+	--ink-paper: #f2f0ed;
+	--ink-paper-light: #faf9f6;
+	--ink-accent: #b8644b;
+
+	/* Тот же расклад краски AtmosphereIcon, что у .dockRoot. */
+	--a00-pixel-line: currentColor;
+	--a00-pixel-bright: currentColor;
+	--a00-pixel-muted: currentColor;
+
+	border: 1px solid var(--ink);
+	border-radius: 0;
+	background: var(--ink);
+	box-shadow: none;
+	backdrop-filter: none;
+}
+
+.mobileNavItem {
+	border-radius: 0;
+	color: var(--ink-muted);
+	font-family: var(--font-body, var(--font-sans, sans-serif));
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.mobileNavItem:hover,
+.mobileNavItemActive {
+	background: var(--ink-paper-light);
+	color: var(--ink);
+}
+
+.mobileNavRoot :global(svg:where(:not([data-atmosphere-icon] *))) {
+	stroke-width: 1.5;
+}
+
+/* Подавление анимаций меню для prefers-reduced-motion — общее для всех
+   приложений, чтобы переезд с локальных модулей (0trace0 держал такой блок
+   у себя) не терял доступность. */
+@media (prefers-reduced-motion: reduce) {
+	.dockRoot,
+	.dockRoot :global(*),
+	.mobileNavRoot,
+	.mobileNavRoot :global(*) {
+		transition-duration: 0.01ms !important;
+	}
+}

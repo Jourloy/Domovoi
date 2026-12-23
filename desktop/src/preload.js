@@ -1,0 +1,33 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+const call = (channel) => (...args) => ipcRenderer.invoke(channel, ...args);
+const on = (channel) => (cb) => ipcRenderer.on(channel, (_, payload) => cb(payload));
+
+contextBridge.exposeInMainWorld('domovoi', {
+  snapshot: call('snapshot'),
+  setTheme: call('set-theme'),
+  runs: call('runs'),
+  log: call('log'),
+  machine: call('machine'),
+  saveSettings: call('save-settings'),
+  signIn: call('sign-in'),
+  cancelSignIn: call('cancel-sign-in'),
+  signOut: call('sign-out'),
+  pickFolder: call('pick-folder'),
+  stopJob: call('stop-job'),
+  wrapUpJob: call('wrap-up-job'),
+  startJob: call('start-job'),
+  reorderQueue: call('reorder-queue'),
+  setPaused: call('set-paused'),
+  updateCopy: call('update-copy'),
+  copyLog: call('copy-log'),
+  openExternal: call('open-external'),
+  openIntegrations: call('open-integrations'),
+  checkUpdates: call('check-updates'),
+  installUpdate: call('install-update'),
+  setMock: call('set-mock'),
+  onSnapshot: on('snapshot'),
+  onLine: on('line'),
+  onRun: on('run'),
+  onHistoryChanged: on('history-changed'),
+});

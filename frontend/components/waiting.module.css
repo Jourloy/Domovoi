@@ -1,0 +1,36 @@
+/* An issue or a comment that waits for the viewer's answer: the product's signature, with a pulse that lasts as
+   long as the wait does (00.md §11.2, §20.11). Only opacity moves, so the text never changes its contrast. */
+.waiting {
+	/* Muted text is darker here: 5:1 to the tint, where the common one gives 4.2:1. */
+	--a00-muted: light-dark(#5c5e59, #cfcee5);
+	position: relative;
+	isolation: isolate;
+	background: var(--a00-surface);
+	box-shadow: inset 3px 0 0 var(--a00-signature);
+}
+.waiting::before {
+	content: "";
+	position: absolute;
+	inset: 0 0 0 3px;
+	z-index: -1;
+	background: var(--a00-signature-soft);
+	pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.waiting::before {
+		animation: pulse 2800ms var(--a00-ease-inout) infinite;
+	}
+	:global([data-a00-motion="paused"]) .waiting::before {
+		animation: none;
+	}
+}
+@keyframes pulse {
+	0%,
+	100% {
+		opacity: 1;
+	}
+	50% {
+		opacity: 0.2;
+	}
+}

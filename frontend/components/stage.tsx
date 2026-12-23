@@ -1,0 +1,240 @@
+"use client";
+
+/* What the stages of videos and 3D models have in common: the way through them, and what a project sets up for each. */
+import Link from "next/link";
+import {ChevronDownIcon, DownloadIcon, FileIcon, PaperclipIcon, XIcon} from "lucide-react";
+import {useEffect, useRef, useState} from "react";
+import {Button} from "@jourloy/00/ui/button";
+import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/ui/collapsible";
+import {Textarea} from "@jourloy/00/ui/textarea";
+import {toast} from "@jourloy/00/ui/toast";
+import {api, errorText, type StageFile, type User} from "@/lib/api";
+import {agentTrouble} from "@/lib/automation";
+import {count, fileSize} from "@/lib/format";
+import {useAutomation} from "./automation";
+import {useWorkspace} from "./workspace";
+import app from "./app.module.css";
+import styles from "./videos.module.css";
+
+/** The way through the stages; `current` is the place among them, one past the last when all are done. */
+export function StageBar({label, steps, current}: {label: string; steps: string[]; current: number}) {
+	return (
+		<ol className={styles.stages} aria-label={label}>
+			{steps.map((name, place) => (
+				<li
+					key={name}
+					className={place < current ? styles.stageDone : place === current ? styles.stageNow : undefined}
+					aria-current={place === current ? "step" : undefined}
+				>
+					{name}
+					{place < current ? <span className={app.srOnly}> — done</span> : null}
+				</li>
+			))}
+		</ol>
+	);
+}
+
+const setupSections = {
+	videos: {name: "Videos", button: "Set up stages"},
+	models: {name: "3D models", button: "Set up stages"},
+	references: {name: "References", button: "Set up agent"},
+};
+
+/** What the project says about the stage, and why its agent would not start. */
+export function StageNotes({
+	instructions,
+	files,
+	assignee,
+	setupSection,
+	projectId,
+	asks,
+	creating,
+	onReplace,
+}: {
+	instructions: string;
+	files: StageFile[];
+	assignee: User | null;
+	/** Where to assign someone when the stage has no assignee. */
+	setupSection?: keyof typeof setupSections;
+	projectId: string;
+	/** The agent has asked something and waits for the answer. */
+	asks: boolean;
+	/** The stage belongs to the creation of the project, which needs its folder. */
+	creating?: boolean;
+	/** Opens the choice of another agent for the stage. */
+	onReplace?: () => void;
+}) {
+	const ws = useWorkspace();
+	const agent = assignee?.kind === "app" ? assignee : null;
+	const [automation] = useAutomation(Boolean(agent));
+	const trouble = agent && automation && !asks ? agentTrouble(automation, agent.id, projectId, creating) : null;
+	return (
+		<>
+			{instructions ? <p className={`${styles.stepText} ${styles.instructions}`}>{instructions}</p> : null}
+			{files.length ? (
+				<ul className={styles.files} aria-label="Stage files">
+					{files.map(file => (
+						<li key={file.id}>
+							<DownloadIcon aria-hidden="true" size={16} strokeWidth={1.5} />
+							<StageFileName file={file} />
+						</li>
+					))}
+				</ul>
+			) : null}
+			{setupSection ? (
+				<p className={styles.stepText}>
+					Nobody is responsible for this stage. Open{" "}
+					<Link href={`/w/${ws.slug}/${setupSection}?project=${projectId}`}>
+						“{setupSections[setupSection].name}”
+					</Link>{" "}
+					and click “{setupSections[setupSection].button}”.
+				</p>
+			) : null}
+			{trouble ? (
+				<p className={styles.stepText}>
+					<strong>The agent will not start yet.</strong> {trouble}
+					{ws.isOwner ? (
+						<>
+							{" "}
+							<Link href={`/w/${ws.slug}/settings?tab=agents`}>Agent settings</Link>
+						</>
+					) : null}
+				</p>
+			) : null}
+			{onReplace && ws.isHuman ? (
+				<div>
+					<Button variant="outline" size="sm" onClick={onReplace}>
+						Replace agent
+					</Button>
+				</div>
+			) : null}
+		</>
+	);
+}
+
+/** The name saves the file; without the storage there is nothing to save. */
+function StageFileName({file}: {file: StageFile}) {
+	const text = `${file.fileName}, ${fileSize(file.size)}`;
+	return file.downloadUrl ? (
+		<a href={file.downloadUrl} className={styles.fileName}>
+			{text}
+		</a>
+	) : (
+		<span className={styles.fileName}>{text}</span>
+	);
+}
+
+/** A file on its way to the storage; share is what has been sent, 0 to 1. */
+export type StageUpload = {key: string; stage: string; name: string; share: number};
+
+/** Uploads files for the stages of a project while its setup is open. */
+export function useStageUploads<Stage extends string>(projectId: string, onSaved: (stage: Stage, file: StageFile) => void) {
+	const ws = useWorkspace();
+	const [uploads, setUploads] = useState<StageUpload[]>([]);
+	const closed = useRef<AbortController | null>(null);
+	useEffect(() => {
+		const controller = new AbortController();
+		closed.current = controller;
+		return () => controller.abort();
+	}, []);
+
+	const attach = async (stage: Stage, file: File) => {
+		const key = crypto.randomUUID();
+		const {signal} = closed.current!;
+		setUploads(current => [...current, {key, stage, name: file.name, share: 0}]);
+		try {
+			const sent = (share: number) =>
+				setUploads(current => current.map(item => (item.key === key ? {...item, share} : item)));
+			onSaved(stage, (await api.uploadStageFile(ws.slug, projectId, file, sent, signal)).file);
+		} catch (cause) {
+			if (signal.aborted) return;
+			toast.add({title: `${file.name}: ${errorText(cause, "could not upload the file. Try again.")}`, type: "error"});
+		}
+		setUploads(current => current.filter(item => item.key !== key));
+	};
+	return {uploads, attach};
+}
+
+/** The instructions and the files of a stage in the setup of a project, folded under its name. */
+export function StageSetup({
+	name,
+	hint,
+	instructions,
+	files,
+	uploads,
+	onChange,
+	onAttach,
+}: {
+	name: string;
+	hint: string;
+	instructions: string;
+	files: StageFile[];
+	uploads: StageUpload[];
+	onChange: (part: {instructions?: string; files?: StageFile[]}) => void;
+	onAttach: (files: File[]) => void;
+}) {
+	const input = useRef<HTMLInputElement>(null);
+	const attached = files.length + uploads.length;
+	const filled = [instructions.trim().split("\n")[0], attached ? count(attached, ["file", "files"]) : ""].filter(Boolean);
+	return (
+		<Collapsible>
+			<CollapsibleTrigger className={styles.stageMore}>
+				<ChevronDownIcon aria-hidden="true" size={16} strokeWidth={1.5} />
+				<span>{filled.length ? filled.join(" · ") : "Add instructions or files"}</span>
+			</CollapsibleTrigger>
+			<CollapsibleContent>
+				<div className={styles.stageBody}>
+					<Textarea
+						aria-label={`Instructions for the “${name}” stage`}
+						value={instructions}
+						rows={3}
+						placeholder={hint}
+						onChange={event => onChange({instructions: event.target.value})}
+					/>
+					{attached ? (
+						<ul className={styles.files}>
+							{files.map(file => (
+								<li key={file.id}>
+									<FileIcon aria-hidden="true" size={16} strokeWidth={1.5} />
+									<StageFileName file={file} />
+									<Button
+										type="button"
+										variant="ghost"
+										size="icon-sm"
+										aria-label={`Remove file ${file.fileName}`}
+										onClick={() => onChange({files: files.filter(item => item.id !== file.id)})}
+									>
+										<XIcon aria-hidden="true" strokeWidth={1.5} />
+									</Button>
+								</li>
+							))}
+							{uploads.map(upload => (
+								<li key={upload.key} aria-busy="true">
+									<FileIcon aria-hidden="true" size={16} strokeWidth={1.5} />
+									<span className={styles.fileName}>{upload.name}</span>
+									<span className={app.muted}>{Math.round(upload.share * 100)}%</span>
+								</li>
+							))}
+						</ul>
+					) : null}
+					<input
+						ref={input}
+						type="file"
+						multiple
+						className={app.srOnly}
+						tabIndex={-1}
+						aria-hidden="true"
+						onChange={event => {
+							onAttach([...(event.target.files ?? [])]);
+							event.target.value = "";
+						}}
+					/>
+					<Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()}>
+						<PaperclipIcon aria-hidden="true" strokeWidth={1.5} />
+						Attach files
+					</Button>
+				</div>
+			</CollapsibleContent>
+		</Collapsible>
+	);
+}

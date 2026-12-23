@@ -1,0 +1,128 @@
+@layer theme, base, components, utilities;
+@layer components {
+	.words {
+		white-space: pre-wrap;
+	}
+	.word {
+		display: inline-block;
+		max-width: 100%;
+		overflow-wrap: anywhere;
+	}
+	.words[data-reveal="waiting"] .word {
+		opacity: 0;
+	}
+	.words[data-reveal="playing"] .word {
+		animation: word 1100ms var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1)) var(--word-delay, 0ms)
+			both;
+	}
+	/* Opt-in blur. Same specificity as the rules above and below: order keeps focus and reduced motion winning. */
+	.blur[data-reveal="playing"] .word {
+		animation-name: wordBlur;
+	}
+	.scene {
+		perspective: 1400px;
+	}
+	.scenePlane {
+		min-width: 0;
+		transform-style: preserve-3d;
+	}
+	@media (min-width: 641px) and (prefers-reduced-motion: no-preference) {
+		.scene[data-motion="true"][data-reveal] .scenePlane {
+			animation: drift 18s ease-in-out var(--drift-delay, 0ms) infinite;
+			animation-play-state: paused;
+		}
+		/* The drift lasts 18 s: under the global pause (00.md §20.11, WCAG 2.2.2) it holds its frame. */
+		.scene[data-motion="true"][data-reveal][data-in-view="true"]:not(:focus-within):not([data-a00-motion="paused"] *) .scenePlane {
+			animation-play-state: running;
+		}
+	}
+	.route {
+		/* Lines take the product signature; without it they fall back to the main accent. */
+		color: var(--a00-signature, var(--a00-accent, #181918));
+		pointer-events: none;
+	}
+	.route svg {
+		display: block;
+		width: 100%;
+		height: 100%;
+		overflow: visible;
+	}
+	.route path {
+		stroke: currentColor;
+		stroke-width: 1.5;
+		vector-effect: non-scaling-stroke;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.route[data-reveal="waiting"] path {
+		stroke-dasharray: 1;
+		stroke-dashoffset: 1;
+	}
+	.route[data-reveal="playing"] path {
+		stroke-dasharray: 1;
+		animation: draw var(--path-duration, 1100ms)
+			var(--a00-ease-inout, cubic-bezier(0.65, 0, 0.35, 1)) var(--path-delay, 0ms) both;
+	}
+	.words:focus-within .word {
+		animation: none;
+		opacity: 1;
+	}
+	@keyframes word {
+		from {
+			opacity: 0;
+			transform: translateY(0.35em);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+	@keyframes wordBlur {
+		from {
+			opacity: 0;
+			transform: translateY(0.35em) scale(0.9);
+			filter: blur(8px);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+			filter: none;
+		}
+	}
+	@keyframes drift {
+		0%,
+		100% {
+			transform: rotateX(calc(var(--scene-x, 0deg) - 0.6deg))
+				rotateY(calc(var(--scene-y, 0deg) - 1.6deg));
+		}
+		50% {
+			transform: rotateX(calc(var(--scene-x, 0deg) + 0.6deg))
+				rotateY(calc(var(--scene-y, 0deg) + 1.6deg));
+		}
+	}
+	@keyframes draw {
+		from {
+			stroke-dashoffset: 1;
+		}
+		to {
+			stroke-dashoffset: 0;
+		}
+	}
+	/* The server writes `data-reveal="playing"`: under reduced motion (and in print) the final look is there from the first frame. */
+	@media (prefers-reduced-motion: reduce), print {
+		.words[data-reveal] .word {
+			opacity: 1;
+			animation: none;
+		}
+		.route[data-reveal] path {
+			stroke-dasharray: none;
+			animation: none;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.scenePlane {
+			animation: none;
+			transform: none;
+		}
+	}
+}

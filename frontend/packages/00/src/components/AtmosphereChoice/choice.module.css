@@ -1,0 +1,124 @@
+@layer theme, base, components, utilities;
+@layer components {
+	.group {
+		border: 0;
+		margin: 0;
+		padding: 0;
+	}
+	.legend {
+		font: 500 14px/1.4
+			var(
+				--a00-font,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		padding: 0;
+		margin-bottom: 8px;
+	}
+	.options,
+	.filters {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.option {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 44px;
+		cursor: pointer;
+		padding: 8px;
+	}
+	.option input {
+		accent-color: var(--a00-accent, #181918);
+		width: 18px;
+		height: 18px;
+		margin: 0;
+		flex: none;
+	}
+	.option:has(:disabled) {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+	.hint,
+	.error {
+		font-size: 14px;
+		margin-top: 8px;
+	}
+	.hint {
+		color: var(--a00-muted, #696b66);
+	}
+	.error {
+		color: var(--a00-danger, #9a3547);
+	}
+	.segmented .option {
+		position: relative;
+		padding: 0;
+		gap: 0;
+	}
+	.segmented .option input {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		opacity: 0;
+		z-index: 1;
+		cursor: inherit;
+	}
+	.segmented .option span,
+	.tab {
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		min-height: 44px;
+		padding: 10px 16px;
+		border: 1px solid var(--a00-control-border, #82857e);
+		border-radius: 0;
+		background: var(--a00-surface, #fafaf7);
+		color: var(--a00-ink, #181918);
+		font: 500 14px/1.4
+			var(
+				--a00-font,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		overflow-wrap: anywhere;
+		max-width: 100%;
+		cursor: pointer;
+		transition:
+			background-color 240ms,
+			color 240ms;
+	}
+	.segmented .option input:checked + span,
+	.tab[aria-selected="true"],
+	.tab[aria-pressed="true"] {
+		background: var(
+			--a00-primary-fill,
+			linear-gradient(
+				145deg,
+				color-mix(in srgb, var(--a00-accent, #181918), white 10%),
+				var(--a00-accent, #181918)
+			)
+		);
+		color: var(--a00-on-accent, #fafaf7);
+		border-color: var(--a00-accent, #181918);
+	}
+	.segmented .option input:focus-visible + span {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+	}
+	.tab:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+	.panel {
+		padding-block: 24px;
+	}
+	.panel[hidden] {
+		display: none;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.segmented .option span,
+		.tab {
+			transition: none;
+		}
+	}
+}

@@ -1,0 +1,146 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.overlay {
+	composes: backdrop layerModal backdropMotion from "../_internal/shared.module.css";
+}
+.content {
+	composes: modal layerModal modalMotion from "../_internal/shared.module.css";
+}
+.title {
+	composes: heading2 from "../_internal/shared.module.css";
+}
+@layer components {
+	.overlay {
+		min-height: 100dvh;
+	}
+
+	/* Same window as the dialog (modal surface, radius xl, layer 60); `size="sm"` narrows it. */
+	.content {
+		--alert-gap: 16px;
+		position: fixed;
+		inset: 0;
+		display: flex;
+		flex-direction: column;
+		gap: var(--alert-gap);
+		/* The width is capped by max-width, so a consumer class (sm:max-w-[720px]) can narrow the window and widen it too. */
+		width: 100%;
+		max-width: min(560px, calc(100% - 32px));
+		height: fit-content;
+		max-height: calc(100dvh - 48px);
+		margin: auto;
+		padding: 24px;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scale: calc(1 - var(--nested-dialogs, 0) * 0.04);
+		translate: 0 calc(var(--nested-dialogs, 0) * -16px);
+		transition-property: opacity, translate, scale;
+	}
+	.content[data-size="sm"] {
+		max-width: min(400px, calc(100% - 32px));
+	}
+	.content.content:focus-visible {
+		outline: none;
+	}
+
+	/* Header: media tile, title and text. With the default size the tile stands to the left of both on screens from
+	   640px; with `sm` and on phones it sits above them. */
+	.header {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 8px 16px;
+		min-width: 0;
+	}
+	.media {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		justify-self: start;
+		width: 48px;
+		height: 48px;
+		margin-bottom: 4px;
+		border-radius: var(--a00-radius-md, 0);
+		color: var(--a00-ink, #181918);
+		background: var(--a00-soft, #eaece6);
+	}
+	.media svg {
+		flex: none;
+		width: 24px;
+		height: 24px;
+		stroke-width: 1.5;
+		pointer-events: none;
+	}
+	@media (min-width: 640px) {
+		.content[data-size="default"] .header:has(.media) {
+			grid-template-columns: 48px minmax(0, 1fr);
+		}
+		.content[data-size="default"] .header:has(.media) .media {
+			grid-row: 1 / span 2;
+			margin-bottom: 0;
+		}
+		.content[data-size="default"] .header:has(.media) .title,
+		.content[data-size="default"] .header:has(.media) .description {
+			grid-column: 2;
+		}
+	}
+
+	/* The title of a layer opens its own hierarchy: always H2 (shared class `heading2`, 00.md 5.3). */
+	.title {
+		margin: 0;
+		color: var(--a00-ink, #181918);
+		text-wrap: balance;
+		overflow-wrap: anywhere;
+	}
+	.description {
+		margin: 0;
+		color: var(--a00-muted, #696b66);
+		font: 400 16px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		overflow-wrap: anywhere;
+	}
+	.description a {
+		color: var(--a00-ink, #181918);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	/* Actions: right-aligned and wrapping; on a phone, a column with the confirming button on top. The `sm` window
+	   always puts the two buttons side by side in equal halves. */
+	.footer {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 12px;
+	}
+	.content[data-size="sm"] .footer {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	@media (max-width: 480px) {
+		.footer {
+			flex-direction: column-reverse;
+			align-items: stretch;
+		}
+		.content[data-size="sm"] .footer {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.content[data-size="sm"] .footer > :first-child {
+			order: 1;
+		}
+	}
+
+	@media (max-width: 359px) {
+		.content {
+			padding: 16px;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.content {
+			transition-property: opacity;
+		}
+	}
+}

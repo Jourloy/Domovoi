@@ -1,0 +1,91 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.select {
+	composes: control from "../_internal/shared.module.css";
+}
+@layer components {
+	/* shadcn: relative w-fit. The wrapper is as wide as the longest option unless a class or a parent says otherwise. */
+	.wrapper {
+		position: relative;
+		box-sizing: border-box;
+		width: fit-content;
+		max-width: 100%;
+		min-width: 0;
+	}
+	/* The control box (shared .control) minus the browser's own arrow; room on the end side for the chevron. */
+	.select {
+		display: block;
+		margin: 0;
+		padding-inline-end: 44px;
+		appearance: none;
+		-webkit-appearance: none;
+		min-width: 0;
+		text-overflow: ellipsis;
+		cursor: pointer;
+	}
+	.select::-ms-expand {
+		display: none;
+	}
+	/* The empty first option of a required select reads as a placeholder. */
+	.select:required:invalid {
+		color: var(--a00-muted, #696b66);
+	}
+	/* The list the browser draws on the field's own surface (shadcn paints it with the system Canvas colours; here the
+	   only palette is --a00-*). Where the browser draws the list natively (macOS, mobile) these colours are ignored. */
+	.option {
+		color: var(--a00-ink, #181918);
+		background-color: var(--a00-surface, #fafaf7);
+	}
+	.wrapper[data-size="sm"] .select {
+		min-height: 44px;
+		padding-block: 8px;
+		padding-inline-end: 40px;
+	}
+	.icon {
+		position: absolute;
+		top: 50%;
+		inset-inline-end: 12px;
+		width: 20px;
+		height: 20px;
+		translate: 0 -50%;
+		color: var(--a00-muted, #696b66);
+		pointer-events: none;
+		user-select: none;
+	}
+	.wrapper[data-size="sm"] .icon {
+		inset-inline-end: 12px;
+		width: 16px;
+		height: 16px;
+	}
+	/* The select dims itself (shared .control:disabled); the chevron is outside it. */
+	.select:disabled ~ .icon {
+		opacity: 0.5;
+	}
+	/* A multiple select is a list box with no closed state, so no chevron. */
+	.select[multiple] ~ .icon {
+		display: none;
+	}
+	.select[multiple] {
+		padding-inline-end: 12px;
+	}
+	/* The options of a list box sit on the field's own surface, not on a plate of their own. */
+	.select[multiple] > .option,
+	.select[multiple] > .option > .option {
+		background-color: transparent;
+	}
+	/* A chosen value is an accent fill with --a00-on-accent text (contract 8.1), focused or not: Chrome paints chosen options
+	   itself (grey, then blue while focused) and keeps its own text colour, so the fill is repeated as a gradient and the
+	   text colour is set through -webkit-text-fill-color. Without this the chosen values of an unfocused list are invisible. */
+	.select[multiple] .option:checked {
+		background: var(--a00-accent, #181918)
+			linear-gradient(0deg, var(--a00-accent, #181918), var(--a00-accent, #181918));
+		color: var(--a00-on-accent, #fafaf7);
+		-webkit-text-fill-color: var(--a00-on-accent, #fafaf7);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.select {
+			transition: none;
+		}
+	}
+}

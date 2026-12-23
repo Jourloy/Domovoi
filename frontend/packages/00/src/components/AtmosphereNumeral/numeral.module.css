@@ -1,0 +1,83 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	/* An index is Lora 500 from 64 to 132 px; a stat is Geist 600 from 44 to 88 px with tight tracking.
+	   Both are lining and tabular, so a column of numbers keeps its width. --numeral-size overrides the fluid size. */
+	.root {
+		--numeral-ink: var(--a00-ink, #181918);
+		position: relative;
+		display: inline-block;
+		max-width: 100%;
+		color: var(--numeral-ink);
+		font-family: var(
+			--a00-font-ui,
+			var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+		);
+		font-variant-numeric: lining-nums tabular-nums;
+		white-space: nowrap;
+	}
+	.root[data-tone="index"] {
+		--numeral-ink: var(--a00-muted, #696b66);
+		font-family: var(
+			--a00-font-display,
+			var(
+				--font-display,
+				"A00 Lora",
+				"Lora",
+				"A00 Lora Fallback",
+				Georgia,
+				serif
+			)
+		);
+		font-size: var(--numeral-size, clamp(64px, 7vw + 16px, 132px));
+		font-weight: 500;
+		line-height: 0.82;
+	}
+	.root[data-tone="stat"] {
+		font-size: var(--numeral-size, clamp(44px, 4vw + 20px, 88px));
+		font-weight: 600;
+		line-height: 0.92;
+		letter-spacing: -0.045em;
+	}
+	/* Motion (00.md 20.11): the runtime decodes an index and counts a stat up. The real text stays in the box (it keeps
+	   the width, the selection and the reading of a screen reader) and goes transparent while the run lasts; the animated copy is an
+	   aria-hidden overlay on top of it, in the same colour and the same face, so nothing moves in the layout. */
+	.root[data-a00-text="run"] {
+		color: transparent;
+	}
+	/* playOnLoad: the figures are not painted until the runtime has started (it marks <html> with data-a00-rt) and counts them.
+	   The animation is the way out for a page without script or without the runtime: after 3 s the figures show whatever happens. */
+	@media (prefers-reduced-motion: no-preference) {
+		:root:not([data-a00-rt]) .root[data-a00-play="load"]:not([data-a00-motion="paused"] *) {
+			color: transparent;
+			animation: show 0s 3s forwards;
+		}
+	}
+	@keyframes show {
+		to {
+			color: var(--numeral-ink);
+		}
+	}
+	/* A printed page has the figure in its ink at once: not transparent before the runtime has started (the fail-safe above is 3 s away),
+	   and not the copy of a count that is half way: the final text is in the box, the animated copy is not drawn. The hide rule has the
+	   specificity (0,5,0); this one is (0,7,0). */
+	@media print {
+		:root .root.root.root.root.root:is([data-a00-play="load"], [data-a00-text="run"]) {
+			color: var(--numeral-ink);
+			animation: none;
+		}
+		.root.root .anim {
+			display: none;
+		}
+	}
+	.anim {
+		position: absolute;
+		inset: 0;
+		display: block;
+		color: var(--numeral-ink);
+		white-space: nowrap;
+		pointer-events: none;
+		user-select: none;
+		-webkit-user-select: none;
+	}
+}

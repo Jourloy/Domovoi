@@ -1,0 +1,271 @@
+@import "../../fonts/fonts.css";
+/* Like SidebarInkTheme, this opt-in skin overrides the Sidebar's Slate utilities
+   and legacy host navigation CSS. Keep it unlayered; Atmosphere primitives use
+   @layer components, but a Sidebar skin must outrank its existing presentation. */
+.dock,
+.mobile,
+.mobileUtilities,
+.utilityButton {
+	--a00-nav-surface: #171717;
+	--a00-nav-raised: #282828;
+	--a00-nav-text: #f6f6f6;
+	--a00-nav-muted: #b8b8b8;
+	--a00-nav-border: #444444;
+	--a00-nav-control-border: var(--a00-control-border, #767676);
+	--a00-nav-active: var(--a00-sidebar-accent, #f6f6f6);
+	--a00-nav-accent: var(--a00-sidebar-on-accent, #101010);
+	--a00-nav-focus: var(--a00-sidebar-focus, #ffffff);
+	--a00-nav-font: var(--a00-font-ui, var(--font-ui, "A00 Geist", "Geist", sans-serif));
+	/* Paint of the AtmosphereIcon drawings. This menu is dark and does not redeclare --a00-ink, so without these three variables
+	   the icon would be graphite on dark. currentColor takes the colour of the row (muted; the hovered and the current row have
+	   their own), not one fixed value, which would vanish on the ground of the active row. faint stays transparent. A product
+	   with a colour of its own sets the slots on the row or the icon, which is closer than the menu. */
+	--a00-pixel-line: currentColor;
+	--a00-pixel-bright: currentColor;
+	--a00-pixel-muted: currentColor;
+	color-scheme: dark;
+}
+
+.dock {
+	background: var(--a00-nav-surface);
+	color: var(--a00-nav-text);
+	border-color: var(--a00-nav-border);
+	box-shadow: none;
+	backdrop-filter: none;
+	font-family: var(--a00-nav-font);
+	border-radius: 0;
+}
+
+.brand {
+	border-color: var(--a00-nav-border);
+	background: transparent;
+}
+
+.brandTitle {
+	font-family: var(--a00-nav-font);
+	font-size: 15px;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	color: var(--a00-nav-text);
+}
+
+.sigil {
+	background: var(--a00-nav-active);
+	color: var(--a00-nav-accent);
+	border-radius: 0;
+	font-family: var(--a00-nav-font);
+	font-size: 20px;
+	font-weight: 600;
+	box-shadow: none;
+}
+
+.toggle {
+	background: var(--a00-nav-raised);
+	border: 1px solid var(--a00-nav-control-border);
+	border-radius: 0;
+	color: var(--a00-nav-muted);
+}
+
+.toggle:hover,
+.toggle[aria-pressed="true"] {
+	background: var(--a00-nav-active);
+	border-color: var(--a00-nav-control-border);
+	color: var(--a00-nav-accent);
+}
+
+.item {
+	min-height: 44px;
+	border: 1px solid transparent;
+	border-radius: 0;
+	background: transparent;
+	color: var(--a00-nav-muted);
+	font-family: var(--a00-nav-font);
+	font-size: 14px;
+	font-weight: 500;
+	letter-spacing: 0;
+	box-shadow: none;
+	text-transform: none;
+}
+
+.item:hover,
+.itemHover:hover {
+	background: var(--a00-nav-raised);
+	color: var(--a00-nav-text);
+	transform: none;
+}
+
+.item.itemActive {
+	background: var(--a00-nav-active);
+	border-color: transparent;
+	color: var(--a00-nav-accent);
+}
+
+.label {
+	color: inherit;
+	font-size: 14px;
+	letter-spacing: 0;
+	font-weight: 500;
+	text-transform: none;
+}
+
+.muted {
+	color: var(--a00-nav-muted);
+	letter-spacing: 0;
+}
+
+.children,
+.footer {
+	border-color: var(--a00-nav-border);
+}
+
+.flyout {
+	border: 1px solid var(--a00-nav-border);
+	border-radius: 0;
+	background: var(--a00-nav-surface);
+	color: var(--a00-nav-text);
+	box-shadow: none;
+}
+
+.flyoutTitle {
+	color: var(--a00-nav-text);
+	font-size: 16px;
+	font-weight: 600;
+}
+
+.divider {
+	flex-shrink: 0;
+	height: 12px;
+	margin: 12px 0;
+	padding: 0 8px;
+	border: 0;
+	background: transparent;
+	color: #fff;
+	pointer-events: none;
+}
+
+.brush {
+	display: block;
+	width: 100%;
+	height: 12px;
+	overflow: visible;
+}
+
+.watermark {
+	display: none;
+}
+
+.utilityButton {
+	background: var(--a00-nav-raised);
+	border-color: var(--a00-nav-border);
+	border-radius: 0;
+	color: var(--a00-nav-muted);
+}
+
+.utilityButton:hover {
+	background: var(--a00-nav-active);
+	border-color: var(--a00-nav-control-border);
+	color: var(--a00-nav-accent);
+}
+
+.mobile:global(.sidebar-mobile-nav) {
+	position: fixed;
+	inset-inline: 0;
+	bottom: 0;
+	z-index: 45;
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(0, 1fr);
+	grid-template-columns: none;
+	gap: 0.25rem;
+	border: 1px solid var(--a00-nav-border);
+	border-radius: 0;
+	background: var(--a00-nav-surface);
+	padding: 8px 12px max(8px, env(safe-area-inset-bottom));
+	box-shadow: none;
+}
+
+.mobile .mobileItem {
+	display: flex;
+	min-width: 0;
+	min-height: 3.5rem;
+	align-items: center;
+	justify-content: center;
+	flex-direction: column;
+	gap: 0.25rem;
+	border-radius: 0;
+	color: var(--a00-nav-muted);
+	background: transparent;
+	line-height: 1.3;
+}
+
+.mobile .mobileItem:hover {
+	background: var(--a00-nav-raised);
+	color: var(--a00-nav-text);
+}
+
+.mobile .mobileItem.mobileActive {
+	color: var(--a00-nav-accent);
+	background: var(--a00-nav-active);
+}
+
+.mobileLabel {
+	max-width: 100%;
+
+	white-space: normal;
+	font-family: var(--a00-nav-font);
+	font-size: 12px;
+	font-weight: 500;
+	letter-spacing: 0;
+	text-transform: none;
+}
+
+.mobileUtilities {
+	bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+.dock :focus-visible,
+.mobile :focus-visible,
+.utilityButton:focus-visible {
+	outline: 2px solid var(--a00-nav-focus);
+	outline-offset: 3px;
+}
+
+.item[aria-disabled="true"],
+.mobileItem[aria-disabled="true"],
+.utilityButton:disabled {
+	pointer-events: none;
+	opacity: 0.55;
+}
+
+@media (min-width: 1024px) {
+	.mobile:global(.sidebar-mobile-nav) {
+		display: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.dock,
+	.dock *,
+	.mobile *,
+	.utilityButton {
+		transition: none;
+	}
+}
+
+.mobile .mobileItem {
+	text-decoration: none;
+}
+.mobile .mobileItem.mobileActive {
+	background: transparent;
+	color: var(--a00-nav-text);
+	box-shadow: inset 0 3px 0 currentColor;
+}
+/* The size of a line icon of the mobile bar. The svg of a pixel icon (AtmosphereIcon) keeps its own size, a multiple of 16: 24 px would
+   put 1.5 px cells on it. :where keeps the specificity of the rule as it was. */
+.mobile .mobileItem svg:where(:not([data-atmosphere-icon] *)) {
+	width: 24px;
+	height: 24px;
+}
+.dock {
+	border-right: 1px solid var(--a00-nav-border);
+}

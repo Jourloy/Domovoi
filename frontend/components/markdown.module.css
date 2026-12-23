@@ -1,0 +1,138 @@
+.markdown {
+	min-width: 0;
+	font-size: 15px;
+	line-height: 1.65;
+	overflow-wrap: anywhere;
+}
+/* What an agent writes to a person is a reply: Lora, 16 px and up (00.md §5.1). */
+.reply {
+	font-family: var(--a00-font-display);
+	font-size: 16px;
+	line-height: 1.7;
+}
+/* Text keeps a readable line in a wide column; code and tables keep the whole width. */
+.markdown :where(p, li, blockquote, h4) {
+	max-width: 75ch;
+}
+.markdown > :first-child {
+	margin-top: 0;
+}
+.markdown > :last-child {
+	margin-bottom: 0;
+}
+.markdown p,
+.markdown ul,
+.markdown ol,
+.markdown pre,
+.markdown blockquote,
+.markdown table {
+	margin: 0 0 12px;
+}
+.markdown h4 {
+	margin: 20px 0 8px;
+	font: 600 16px/1.35 var(--a00-font);
+	letter-spacing: -0.01em;
+}
+.markdown ul,
+.markdown ol {
+	padding-left: 24px;
+}
+.markdown li + li {
+	margin-top: 4px;
+}
+.markdown code {
+	font-family: var(--a00-font-code);
+	font-size: 0.9em;
+	background: var(--a00-soft);
+	padding: 1px 4px;
+}
+.markdown mark {
+	padding: 1px 4px;
+	background: var(--a00-soft);
+	color: inherit;
+	font-weight: 600;
+}
+.markdown pre {
+	overflow-x: auto;
+	padding: 12px 16px;
+	background: var(--a00-soft);
+	border: 1px solid var(--a00-border);
+}
+.markdown pre code {
+	background: none;
+	padding: 0;
+}
+.markdown blockquote {
+	padding-left: 12px;
+	border-left: 2px solid var(--a00-border);
+	color: var(--a00-muted);
+}
+.markdown table {
+	display: block;
+	overflow-x: auto;
+	border-collapse: collapse;
+	font-family: var(--a00-font);
+	font-size: 14px;
+}
+.markdown th,
+.markdown td {
+	padding: 6px 10px;
+	border-bottom: 1px solid var(--a00-border);
+	text-align: left;
+}
+.markdown a {
+	text-underline-offset: 0.2em;
+}
+.markdown a:focus-visible {
+	outline: 2px solid var(--a00-accent);
+	outline-offset: 2px;
+}
+.markdown input[type="checkbox"] {
+	margin-right: 6px;
+}
+.markdown img {
+	max-width: 100%;
+}
+.markdown .media {
+	display: block;
+	width: fit-content;
+	max-width: 100%;
+}
+.markdown .media img,
+.markdown video.media {
+	display: block;
+	max-height: 480px;
+	border: 1px solid var(--a00-border);
+}
+.markdown audio.media {
+	width: min(100%, 420px);
+}
+.markdown .file {
+	font-family: var(--a00-font);
+	font-size: 14px;
+}
+.markdown .file svg {
+	display: inline;
+	width: 16px;
+	height: 16px;
+	margin-right: 4px;
+	vertical-align: -3px;
+}
+.noFile {
+	color: var(--a00-muted);
+}
+.timecode {
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--a00-signature);
+	font: inherit;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
+}
+.timecode:focus-visible {
+	outline: 2px solid var(--a00-accent);
+	outline-offset: 2px;
+}

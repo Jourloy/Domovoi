@@ -1,0 +1,75 @@
+@layer theme, base, components, utilities;
+@layer components {
+	/* The shared rules of the motion layer (00.md section 20.11). Two classes, both added by the motion runtime
+	   (src/motion-runtime.ts) to the elements it finds, never written by hand:
+
+	   `enter`: an element that enters once. Before it is shown it is hidden, and only when the runtime has marked the document
+	   ready (`data-a00-rt` on <html>, hence `:root[data-a00-rt]`), so the page without script, and before the script has run, is
+	   complete.
+	   The runtime sets `data-a00-in` when the element comes into view: "playing" transitions it to its natural look, then "done"
+	   hands the transitions back to the element (the hover lift of a card keeps its own timing); "instant" (an element that is
+	   already above the viewport, or one that got the focus) shows it at once. `--a00-enter-delay` is the stagger, written by the
+	   runtime per element; the time comes from the kind of the element (`data-a00-enter`). The global pause shows everything in its
+	   final state; reduced motion never hides anything; a printed page shows everything (see the print block below).
+
+	   What a kind does, and why:
+	   - panel, window: a SURFACE. It is never faded, moved or clipped: a solid paper panel that fades over the near-black bezel is a
+	     grey slab; a panel that moves 24 px under a pointer that is on its way to a control makes the click miss and shifts every
+	     measured position inside it; and an element that is clipped away has no visible area, so its own observer never sees it.
+	     It only carries the state (`data-a00-in`) that the choreography inside it reads: the marks draw in, the window opens bar first,
+	     then the dots, then the scene (their own rules), and the cards, headings and numerals inside enter on their own.
+	   - card: it fades in and comes into focus (opacity and a blur of 6 px) and does not move: a card holds controls, forms and
+	     measured components, and they stay where they are the whole time.
+	   - heading, numeral: plain text, so they may rise (12 to 16 px) with the fade and a light blur.
+	   Nothing here moves the layout (CLS 0).
+
+	   `magnetic`: an element that drifts toward the cursor (a fine pointer): the runtime writes the offset into `--a00-mx` and
+	   `--a00-my` (a few px), the transform is the only thing it moves. */
+	.enter[data-a00-enter="card"] {
+		--a00-enter-blur: 6px;
+		--a00-enter-dur: 700ms;
+	}
+	.enter[data-a00-enter="heading"] {
+		--a00-enter-rise: 16px;
+		--a00-enter-blur: 6px;
+		--a00-enter-dur: 700ms;
+	}
+	.enter[data-a00-enter="numeral"] {
+		--a00-enter-rise: 12px;
+		--a00-enter-blur: 4px;
+		--a00-enter-dur: 600ms;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		:root[data-a00-rt] .enter:is([data-a00-enter="card"], [data-a00-enter="heading"], [data-a00-enter="numeral"]):not([data-a00-in]):not([data-a00-motion="paused"] *) {
+			opacity: 0;
+			filter: blur(var(--a00-enter-blur, 0px));
+		}
+		:root[data-a00-rt] .enter:is([data-a00-enter="heading"], [data-a00-enter="numeral"]):not([data-a00-in]):not([data-a00-motion="paused"] *) {
+			translate: 0 var(--a00-enter-rise, 12px);
+		}
+		:root[data-a00-rt] .enter:is([data-a00-enter="card"], [data-a00-enter="heading"], [data-a00-enter="numeral"])[data-a00-in="playing"] {
+			transition:
+				opacity var(--a00-enter-dur, 700ms) var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1)) var(--a00-enter-delay, 0ms),
+				translate var(--a00-enter-dur, 700ms) var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1)) var(--a00-enter-delay, 0ms),
+				filter var(--a00-enter-dur, 700ms) var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1)) var(--a00-enter-delay, 0ms);
+		}
+	}
+	/* A printed page shows everything: the cards, headings and numerals that have not entered yet print in their final look, whole, with no
+	   blur and no offset, and a transition that was running stops. The hide rule above has the specificity (0,6,0) (`:root`, the mark of the
+	   runtime, `.enter`, the kind, and the two `:not()` that name the states of the entrance and of the pause); this one repeats `.enter`
+	   to rise above it (0,7,0), so that it wins whatever the order of the two blocks in the bundle. The screen rule is not touched. Every
+	   other hidden state of the layer has the same override next to it (window, marks, schematic, numeral, typed word). */
+	@media print {
+		:root[data-a00-rt] .enter.enter.enter.enter:is([data-a00-enter="card"], [data-a00-enter="heading"], [data-a00-enter="numeral"]) {
+			opacity: 1;
+			translate: none;
+			filter: none;
+			transition: none;
+		}
+	}
+	@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+		.magnetic:not([data-a00-motion="paused"] *) {
+			transform: translate(var(--a00-mx, 0px), var(--a00-my, 0px));
+		}
+	}
+}

@@ -1,0 +1,341 @@
+.stack {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+	min-width: 0;
+}
+.controls {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+	min-width: 0;
+}
+.controls > * {
+	min-width: 0;
+	max-width: 100%;
+}
+.controls > [data-slot="field"] {
+	flex: 1 1 160px;
+}
+.controls > a {
+	color: var(--a00-muted);
+	font-size: 14px;
+	overflow-wrap: anywhere;
+}
+
+/* The list of videos beside the chosen one */
+.columns {
+	display: grid;
+	grid-template-columns: 296px minmax(0, 1fr);
+	align-items: start;
+	gap: 24px;
+	min-width: 0;
+}
+.list {
+	position: sticky;
+	top: 16px;
+	max-height: calc(100dvh - 32px);
+	overflow-y: auto;
+	border: 1px solid var(--a00-border);
+	background: var(--a00-surface);
+}
+.list ul {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.day {
+	position: sticky;
+	top: 0;
+	margin: 0;
+	padding: 8px 16px;
+	border-bottom: 1px solid var(--a00-border);
+	background: var(--a00-ground);
+	font: 600 13px/1.4 var(--a00-font);
+}
+.release {
+	display: grid;
+	gap: 4px;
+	width: 100%;
+	padding: 12px 16px;
+	border: 0;
+	border-bottom: 1px solid var(--a00-border);
+	background: none;
+	color: var(--a00-ink);
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+.release[aria-current] {
+	background: var(--a00-soft);
+	box-shadow: inset 3px 0 var(--a00-ink);
+}
+.release:focus-visible,
+.pick:focus-visible {
+	outline: 2px solid var(--a00-accent);
+	outline-offset: -2px;
+}
+@media (hover: hover) and (pointer: fine) {
+	.release:hover {
+		background: var(--a00-soft);
+	}
+}
+.releaseName {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+}
+.releaseLanguages,
+.releaseNumbers {
+	color: var(--a00-muted);
+	font-size: 13px;
+	line-height: 1.4;
+}
+.releaseNumbers {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 0 12px;
+	color: var(--a00-ink);
+	font-variant-numeric: tabular-nums;
+}
+.track {
+	height: 4px;
+	margin-block: 4px 2px;
+	background: var(--a00-border);
+}
+.track > span {
+	display: block;
+	height: 100%;
+	background: var(--a00-ink);
+}
+
+/* The chosen video */
+.detail {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 24px;
+	min-width: 0;
+}
+.head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 16px;
+}
+.head > div:first-child {
+	display: grid;
+	gap: 4px;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.turn {
+	display: flex;
+	flex: none;
+	gap: 8px;
+}
+.table {
+	min-width: 0;
+}
+.language {
+	display: grid;
+	justify-items: start;
+	min-width: 140px;
+	padding-block: 6px;
+	white-space: normal;
+}
+.pick,
+.name {
+	font-weight: 500;
+}
+.pick {
+	min-height: 28px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-weight: 500;
+	text-align: start;
+	text-decoration: underline;
+	text-decoration-color: var(--a00-control-border);
+	text-underline-offset: 4px;
+	cursor: pointer;
+}
+.pick[aria-pressed="true"] {
+	font-weight: 600;
+	text-decoration: none;
+}
+.channel {
+	color: var(--a00-muted);
+	font-size: 13px;
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+}
+.delta {
+	display: inline-block;
+	min-width: 44px;
+	font-weight: 600;
+}
+.block {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+	min-width: 0;
+}
+.blockHead {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 16px;
+}
+.figure {
+	margin: 0;
+	color: var(--a00-muted);
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+}
+.figure strong {
+	color: var(--a00-ink);
+	font-size: 22px;
+	font-weight: 600;
+}
+.chart {
+	width: 100%;
+	height: 180px;
+}
+.comparison {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	margin: 0;
+	border: 1px solid var(--a00-border);
+	background: var(--a00-surface);
+	font-variant-numeric: tabular-nums;
+}
+.comparison > div {
+	display: grid;
+	align-content: start;
+	gap: 2px;
+	padding: 12px 16px;
+}
+.comparison > div + div {
+	border-inline-start: 1px solid var(--a00-border);
+}
+.comparison dt {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 14px;
+}
+.comparison dt > i {
+	width: 10px;
+	height: 10px;
+}
+.before {
+	background: var(--a00-control-border);
+}
+.after {
+	background: var(--a00-ink);
+}
+.comparison dd {
+	margin: 0;
+	font-size: 22px;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+.comparison .note {
+	color: var(--a00-muted);
+	font-size: 13px;
+	font-weight: 400;
+}
+.near {
+	display: grid;
+	gap: 8px;
+}
+.nearDay {
+	color: var(--a00-muted);
+	font-variant-numeric: tabular-nums;
+}
+.nearName {
+	padding-inline: 0;
+	white-space: normal;
+	text-align: start;
+}
+.more {
+	justify-self: start;
+	padding-inline: 0;
+	color: var(--a00-muted);
+	font-weight: 400;
+	text-decoration: none;
+}
+.more:hover {
+	color: var(--a00-ink);
+}
+.more[data-panel-open] > svg {
+	rotate: 180deg;
+}
+@media (max-width: 1023px) {
+	.columns {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.list {
+		position: static;
+		max-height: 320px;
+	}
+}
+@media (max-width: 640px) {
+	.table table,
+	.table tbody {
+		display: block;
+		min-width: 0;
+		width: 100%;
+	}
+	.table thead {
+		position: absolute;
+		clip-path: inset(50%);
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+	}
+	.table tbody tr {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
+		padding: 12px 16px;
+		border-bottom: 1px solid var(--a00-border);
+	}
+	.table tbody td {
+		display: grid;
+		align-content: start;
+		height: auto;
+		padding: 0;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		text-align: left;
+		border: 0;
+	}
+	.table tbody td:first-child {
+		grid-column: 1 / -1;
+		box-shadow: none;
+	}
+	.table tbody tr[data-state="selected"] {
+		box-shadow: inset 3px 0 var(--a00-ink);
+	}
+	.table td[data-label]::before {
+		content: attr(data-label);
+		font-size: 13px;
+		color: var(--a00-muted);
+	}
+	.comparison > div {
+		padding: 12px 8px;
+	}
+	.comparison dd {
+		font-size: 18px;
+	}
+}

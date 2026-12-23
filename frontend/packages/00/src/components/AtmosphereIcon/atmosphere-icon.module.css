@@ -1,0 +1,193 @@
+@layer theme, base, components, utilities;
+@layer components {
+	/* The slot keeps the outer size of the old holographic icon (art + 8 px: 56 / 44 px by default), so a layout does not move; the
+	   art stands inside it on whole pixels. `size` of the component sets --a00-icon-size (the art, a multiple of 16),
+	   --a00-icon-slot-size and --a00-icon-offset inline; a host may also set the first two on an ancestor (multiples of 16 only).
+	   The art is positioned absolutely inside the slot (the slot is `position: relative`), so a host rule that changes the display of the
+	   root (`display: block`, `flex`) cannot collapse a margin through it and shift the art by the offset.
+	   An absolutely positioned art leaves the root without a line box, and the baseline of an inline-block with none is its bottom edge:
+	   in a row aligned by baseline (`align-items: baseline`, `vertical-align: baseline`) the label would stand `inset` away from where
+	   it stood beside the old inline-grid icon, whose baseline was the bottom edge of the art. The ::before below restores that baseline
+	   without putting the art back in flow: an empty inline-block of the height slot - inset (the offset above the art plus the art) is
+	   the only thing in the line box of the root, so the baseline of the root lies on the bottom edge of the art. `line-height: 0`
+	   keeps the strut of the host font from stretching that line box. Text lines (`vertical-align: middle`) and `align-items: center`
+	   do not read the baseline of the icon, so they are not touched. */
+	.root {
+		--a00-icon-slot: var(--a00-icon-slot-size, 56px);
+		--a00-icon-art: var(--a00-icon-size, 48px);
+		--a00-icon-inset: var(--a00-icon-offset, calc((var(--a00-icon-slot) - var(--a00-icon-art)) / 2));
+		position: relative;
+		display: inline-block;
+		width: var(--a00-icon-slot);
+		height: var(--a00-icon-slot);
+		flex: none;
+		vertical-align: middle;
+		line-height: 0;
+		pointer-events: none;
+	}
+	.root::before {
+		content: "";
+		display: inline-block;
+		width: 0;
+		height: calc(var(--a00-icon-slot) - var(--a00-icon-inset));
+	}
+	@media (max-width: 640px) {
+		.root {
+			--a00-icon-slot: var(--a00-icon-slot-size, 44px);
+			--a00-icon-art: var(--a00-icon-size, 32px);
+		}
+	}
+	/* The 16 x 16 drawing. A cell is art / 16 px, an integer at 16, 32, 48 and 64, so the edges stay sharp (shape-rendering). Only the
+	   first frame lies inside the viewBox: the other frames of the strip stand to the right of it and the viewport clips them.
+	   The component repeats the declarations up to `clip-path` inline on the <svg> (ART_STYLE in index.tsx; the stand's test keeps the two
+	   in step): an unlayered rule of a host such as `.chart svg { display: block; width: 100%; height: auto; overflow: visible }` beats
+	   a rule in @layer, so it would grow the art and show the other frames of the strip beside it. */
+	.art {
+		display: block;
+		position: absolute;
+		top: var(--a00-icon-inset);
+		left: var(--a00-icon-inset);
+		width: var(--a00-icon-art);
+		height: var(--a00-icon-art);
+		max-width: none;
+		margin: 0;
+		overflow: hidden;
+		clip-path: inset(0);
+		shape-rendering: crispEdges;
+	}
+
+	/* Four colour slots of the drawing (00.md 9.1). Every product without a colour of its own gets one paint, the ink of the surface:
+	   graphite on paper and the light ink inside an ink panel (.inkScope of AtmosphereTheme redeclares --a00-ink for its subtree). The
+	   variables resolve here, at the element. The dark Sidebar themes (SidebarInkTheme, SidebarDarkTheme, SidebarMonoTheme) do not
+	   redeclare --a00-ink, so they set line, bright and muted to currentColor, the colour of the row. A product with a colour of its
+	   own sets --a00-pixel-line, -bright, -muted and -faint to steps of it; the faintest trace is transparent until it does.
+	   The cells are filled rectangles with no outline: `stroke: none` on every slot, so a stroke inherited from a rule of the host
+	   (`svg { stroke: currentColor; stroke-width: 1.5 }` of a menu for line icons) cannot swell them into a blot. */
+	.line {
+		fill: var(--a00-pixel-line, var(--a00-ink, currentColor));
+		stroke: none;
+	}
+	.bright {
+		fill: var(--a00-pixel-bright, var(--a00-ink, currentColor));
+		stroke: none;
+	}
+	.muted {
+		fill: var(--a00-pixel-muted, var(--a00-ink, currentColor));
+		stroke: none;
+	}
+	.faint {
+		fill: var(--a00-pixel-faint, transparent);
+		stroke: none;
+	}
+	/* Forced colors (Windows high contrast): the author's fill is not forced for an SVG path, so graphite would stay graphite on a black
+	   canvas. Line, bright and muted take the system text colour; the faintest trace stays out, a colour of the product would break
+	   the palette of the system. */
+	@media (forced-colors: active) {
+		.line,
+		.bright,
+		.muted {
+			fill: CanvasText;
+		}
+		.faint {
+			fill: transparent;
+		}
+	}
+
+	/* An icon that moves has two groups: the still frame (the first frame) and the strip with all frames, which the keyframes of
+	   pixel-icons.generated.module.css slide to the left one frame at a time (steps(1, end), no tweening). The strip is not displayed
+	   until a rule below allows the motion, and until then its animation is paused (animation-play-state): display:none alone does not
+	   stop it, a hidden SVG group keeps its animation alive in Chromium and WebKit, so a hidden strip would go on ticking. The first run
+	   starts on the first frame. A later run is not promised to: the animation is paused, not cancelled, so Chromium goes on from the
+	   frame where the last run stopped and WebKit starts again from the first. The allow-rules below set --a00-icon-strip and
+	   --a00-icon-play together, so the strip is shown if and only if it runs. Reduced motion, the global pause (00.md 20.11),
+	   motion="never" and an ancestor with data-a00-icons="still" never match those rules: the still frame stands.
+	   How often it runs: --a00-icon-loop is set to `infinite` by the rules of motion that last only while the user holds them, or that
+	   a product can stop: always (it needs the global pause), the pointer over the nearest link or button, and its keyboard focus.
+	   Without it the animation repeats --a00-icon-runs times, the number that the generated sheet gives every icon (as many cycles as
+	   fit into 5 s, one or two), and then ends. The open section (aria-current="page", data-active) never sets it: nobody ends that
+	   state, a product without the global pause (auth, mail, payments, sum01, cautivest, soglivo, theorava, ochevid) could not stop
+	   an endless loop (WCAG 2.2.2), so the open section plays in (the finite count) and stands. The animation has no fill-mode, so an ended run
+	   leaves the strip with no transform: the first frame, the same drawing as the still group.
+	   The offset of `motionDelay` (--a00-icon-delay, set inline) reaches the animation only through --a00-icon-delay-run, and only the rules
+	   that start a run on their own set it: always, the autoplay of auto and the play-in of the open section. The rules of hover and
+	   keyboard focus do not: the animation is created at the moment of the hover, so a delay there would be a lag of the answer to the
+	   user (an icon in a menu woke up 800 ms late). */
+	.still {
+		display: var(--a00-icon-still, inline);
+	}
+	.strip {
+		display: var(--a00-icon-strip, none);
+		animation-play-state: var(--a00-icon-play, paused);
+		animation-timing-function: steps(1, end);
+		animation-iteration-count: var(--a00-icon-loop, var(--a00-icon-runs, 1));
+		animation-delay: var(--a00-icon-delay-run, 0ms);
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		/* always: loops all the time, which is for the icon of a state while the state lasts. It needs the product's global pause
+		   (00.md 20.11). A pause (data-a00-motion="paused") or an opt-out (data-a00-icons="still") on an ancestor holds every mode on
+		   the first frame. */
+		.root[data-motion="always"]:not(:is([data-a00-motion="paused"], [data-a00-icons="still"]) *) {
+			--a00-icon-strip: inline;
+			--a00-icon-still: none;
+			--a00-icon-play: running;
+			--a00-icon-loop: infinite;
+			--a00-icon-delay-run: var(--a00-icon-delay, 0ms);
+		}
+		/* auto, outside a menu: plays the cycle once or twice on its first display (5 s at most in all) and then stands on the first
+		   frame. Inside a menu (below) it does not play at all and behaves like hover. */
+		.root[data-motion="auto"]:not(:is([data-a00-motion="paused"], [data-a00-icons="still"]) *):not(
+				:is(
+						nav,
+						[role="menu"],
+						[role="menubar"],
+						[data-a00-nav-target],
+						[data-sidebar],
+						[data-slot="sidebar-dock"],
+						[data-slot="frame-nav"],
+						[data-frame-nav-link]
+					)
+					*
+			) {
+			--a00-icon-strip: inline;
+			--a00-icon-still: none;
+			--a00-icon-play: running;
+			--a00-icon-delay-run: var(--a00-icon-delay, 0ms);
+		}
+		/* hover (and auto, inside a menu or after its autoplay): the first frame until the nearest link or button is focused with the
+		   keyboard, is the current page or is marked active, and, on a fine pointer, hovered. Keyboard focus (this rule) and the pointer
+		   (the rule in the media query below) loop while they last and end with the user moving away; the open section (next rule) plays in. */
+		:is(a, button, [role="button"], [role="menuitem"], [role="tab"]):focus-visible
+			.root:is([data-motion="hover"], [data-motion="auto"]):not(
+					:is([data-a00-motion="paused"], [data-a00-icons="still"]) *
+				) {
+			--a00-icon-strip: inline;
+			--a00-icon-still: none;
+			--a00-icon-play: running;
+			--a00-icon-loop: infinite;
+		}
+		/* The open section, in a menu or outside it, in hover and auto: the strip is shown and runs with the finite count of the generated
+		   sheet (--a00-icon-runs, 1-2 cycles, 5 s at most) because --a00-icon-loop is not set here, then the icon stands on the first frame
+		   for as long as the section stays open. That is the play-in of 00.md 9.2, not an endless loop. Hover or focus on the same link
+		   still loops: their rules set --a00-icon-loop, this one does not touch it, so the rules do not fight. */
+		:is(a, button, [role="button"], [role="menuitem"], [role="tab"]):is([aria-current="page"], [data-active])
+			.root:is([data-motion="hover"], [data-motion="auto"]):not(
+					:is([data-a00-motion="paused"], [data-a00-icons="still"]) *
+				) {
+			--a00-icon-strip: inline;
+			--a00-icon-still: none;
+			--a00-icon-play: running;
+			--a00-icon-delay-run: var(--a00-icon-delay, 0ms);
+		}
+		@media (hover: hover) and (pointer: fine) {
+			:is(a, button, [role="button"], [role="menuitem"], [role="tab"]):hover
+				.root:is([data-motion="hover"], [data-motion="auto"]):not(
+						:is([data-a00-motion="paused"], [data-a00-icons="still"]) *
+					) {
+				--a00-icon-strip: inline;
+				--a00-icon-still: none;
+				--a00-icon-play: running;
+				--a00-icon-loop: infinite;
+			}
+		}
+	}
+}

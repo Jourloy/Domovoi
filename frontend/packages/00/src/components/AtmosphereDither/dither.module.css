@@ -1,0 +1,45 @@
+@layer theme, base, components, utilities;
+@layer components {
+	/* The three tones of a field are the custom properties --dither-1 (the lightest), --dither-2 and --dither-3 (the darkest). They are not
+	   declared here: the script reads them from the field, so a product sets them on the field or on any ancestor, and without them the field
+	   is the ink of the surface at 12, 26 and 52 per cent (graphite on paper, light on an ink panel). The field fills the box of its nearest
+	   positioned ancestor. */
+	.root {
+		position: absolute;
+		inset: 0;
+		overflow: hidden;
+		overflow: clip;
+		pointer-events: none;
+		user-select: none;
+	}
+	/* One pixel of the canvas is one cell. The size in CSS pixels is a whole number of cells (set by the script), so the scaling is exact. */
+	.canvas {
+		position: absolute;
+		inset-block-start: 0;
+		inset-inline-start: 0;
+		display: block;
+		max-width: none;
+		image-rendering: crisp-edges;
+		image-rendering: pixelated;
+		opacity: 0;
+	}
+	/* The field comes in once, when it has been drawn: a fade, not a loop. */
+	.root[data-ready="true"] .canvas {
+		opacity: 1;
+		transition: opacity 600ms var(--a00-ease, cubic-bezier(0.22, 1, 0.36, 1));
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.root[data-ready="true"] .canvas {
+			transition: none;
+		}
+	}
+	html[data-a00-motion="paused"] .root[data-ready="true"] .canvas {
+		transition: none;
+	}
+	/* A decoration drops out in forced colours, where the system draws the page in its own few colours. */
+	@media (forced-colors: active) {
+		.root {
+			display: none;
+		}
+	}
+}

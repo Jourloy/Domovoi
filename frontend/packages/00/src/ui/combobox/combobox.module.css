@@ -1,0 +1,265 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.positioner {
+	composes: layerPopup from "../_internal/shared.module.css";
+}
+.content {
+	composes: popup popupMotion from "../_internal/shared.module.css";
+}
+.label {
+	composes: groupLabel from "../_internal/shared.module.css";
+}
+.separator {
+	composes: menuSeparator from "../_internal/shared.module.css";
+}
+.item {
+	composes: item from "../_internal/shared.module.css";
+}
+.indicator {
+	composes: itemIndicator from "../_internal/shared.module.css";
+}
+.chips {
+	composes: control from "../_internal/shared.module.css";
+}
+@layer components {
+	/* ---------- Field: the InputGroup frame (48 px, radius control, 1 px --a00-control-border) ---------- */
+	/* The group is also Base UI's anchor, so the list below is as wide as the whole field. An open list darkens the
+	   border to ink, as the select trigger does; an invalid field keeps its danger border. The doubled class lifts the
+	   rule above the group's own ".root:has([aria-invalid])" whatever the bundle order. */
+	.field.field[data-popup-open]:not(:has([aria-invalid="true"])) {
+		border-color: var(--a00-ink, #181918);
+	}
+	/* The end addon holds a 32 px button: it sits 8 px from the edge, like any button in an addon. */
+	.addon {
+		gap: 4px;
+		padding-inline-end: 8px;
+	}
+	/* The chevron button: no plate while the list is open (the chevron turns instead), its hit area stays 44 px. */
+	.fieldTrigger.fieldTrigger[data-popup-open],
+	.fieldTrigger.fieldTrigger[aria-expanded="true"] {
+		background: transparent;
+	}
+	/* The clear button replaces the chevron button while a value is chosen. */
+	.addon:has(.clear) .fieldTrigger {
+		display: none;
+	}
+
+	/* ---------- Trigger: chevron that turns when the list is open ---------- */
+	.trigger[data-placeholder] {
+		color: var(--a00-muted, #696b66);
+	}
+	.triggerIcon {
+		flex: none;
+		color: var(--a00-muted, #696b66);
+		pointer-events: none;
+		transition: rotate calc(var(--a00-duration-ui, 320ms) * 0.75) var(--a00-ease, ease-out);
+	}
+	.trigger[data-popup-open] .triggerIcon {
+		color: var(--a00-ink, #181918);
+		rotate: 180deg;
+	}
+
+	/* ---------- Popup ---------- */
+	/* The positioned element carries the anchored layer: z-index 65, above modals and below toasts. */
+	.positioner {
+		outline: none;
+	}
+	/* Surface, border, radius lg, shadow and the enter/exit motion are shared. The popup is a column: an optional search
+	   field on top (the input-inside-popup pattern), then the list, which scrolls on its own. */
+	.content {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		width: var(--anchor-width, auto);
+		min-width: var(--anchor-width, 0px);
+		max-width: var(--available-width, calc(100vw - 16px));
+		max-height: var(--available-height, none);
+		overflow: hidden;
+		transform-origin: var(--transform-origin);
+	}
+	/* The search field inside the popup sits in the 6 px gutter of the rows; the popup already has a frame, so the field
+	   keeps its own border only to stay visible as a control (the group drops its focus ring here, see input-group). */
+	.content > [data-slot="input-group"] {
+		flex: none;
+		width: auto;
+		margin: 6px 6px 0;
+	}
+	.list {
+		box-sizing: border-box;
+		flex: 1 1 auto;
+		min-height: 0;
+		max-height: 300px;
+		padding: 6px;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scroll-padding-block: 6px;
+		outline: none;
+	}
+	/* Without results the list is empty: no padding, the empty text carries its own. */
+	.list[data-empty] {
+		padding: 0;
+	}
+	/* The list height is capped to 300 px, or to what the window leaves when that is less. */
+	.content:not(:has(> [data-slot="input-group"])) .list {
+		max-height: min(300px, var(--available-height, 300px));
+	}
+	.content:has(> [data-slot="input-group"]) .list {
+		max-height: min(300px, calc(var(--available-height, 360px) - 60px));
+	}
+	.group {
+		margin: 0;
+	}
+	/* Nothing found: one centered line instead of the list. Base UI renders the element as a polite live region and asks
+	   not to hide it with display: none or hidden (a screen reader announces a change only in a region it already knows),
+	   so it stays in the layout and only collapses while it has no text. */
+	.empty {
+		box-sizing: border-box;
+		width: 100%;
+		padding: 24px 12px;
+		color: var(--a00-muted, #696b66);
+		font: 400 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-align: center;
+		overflow-wrap: anywhere;
+	}
+	.empty:empty {
+		padding: 0;
+	}
+
+	/* ---------- Item ---------- */
+	/* The check sits at the end of the row; the end padding reserves its place, so the text never jumps. */
+	.item {
+		padding-inline-end: 40px;
+	}
+	/* The focus never leaves the field (virtual focus), so :focus-visible never reaches a row and the soft plate (1.2:1 on
+	   the surface) would be the only mark of the active row. The highlighted row also draws an inset ring (3:1), except
+	   under a fine pointer that hovers it: Base UI clears the highlight when the pointer leaves, so a ring means the keys
+	   moved the highlight. */
+	.item[data-highlighted] {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: -2px;
+	}
+	.indicator {
+		position: absolute;
+		inset-inline-end: 12px;
+		top: 50%;
+		translate: 0 -50%;
+		pointer-events: none;
+	}
+
+	/* ---------- Chips: the box of a multiple combobox ---------- */
+	/* The control box (48 px, radius control, 1 px border) that wraps: chips of 32 px with 6 px between them. */
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+		padding: 6px 8px;
+		line-height: 1.25;
+	}
+	/* The ring follows the keyboard focus of the search field; a focused chip draws its own. */
+	.chips:has(.chipInput:focus-visible) {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+	}
+	.chips:has([aria-invalid="true"]) {
+		border-color: var(--a00-danger, #9a3547);
+	}
+	.chips:has(.chipInput:disabled) {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+	.chip {
+		box-sizing: border-box;
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		max-width: 100%;
+		min-height: 32px;
+		padding-inline: 10px 0;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-soft, #eaece6);
+		border-radius: var(--a00-radius-sm, 0);
+		font: 500 14px/1.25
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		overflow-wrap: anywhere;
+		outline: none;
+	}
+	/* A chip without the remove button keeps even padding. */
+	.chip:not(:has(.chipRemove)) {
+		padding-inline-end: 10px;
+	}
+	/* Soft is 1.2:1 against the surface, so a chip reached with the arrow keys draws a 2 px ring (3:1). */
+	.chip.chip:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 2px;
+	}
+	.chip[aria-disabled="true"] {
+		opacity: 0.5;
+	}
+	/* The remove button is a 32 px ghost icon button inside the chip; the 44 px hit area is its ::after layer. */
+	.chipRemove.chipRemove {
+		border-radius: var(--a00-radius-sm, 0);
+		color: var(--a00-muted, #696b66);
+	}
+	.chipRemove.chipRemove svg {
+		width: 16px;
+		height: 16px;
+	}
+	.chipRemove.chipRemove:focus-visible {
+		outline-offset: -2px;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.chipRemove.chipRemove:not(:disabled, [data-disabled]):hover {
+			color: var(--a00-ink, #181918);
+			background: var(--a00-border, #d0d1cb);
+		}
+	}
+	/* The search field is bare: the frame belongs to the chips box. */
+	/* The doubled class lifts the rule above AtmosphereTheme's own ":focus-visible" outline: the ring is drawn by the box. */
+	.chipInput.chipInput {
+		flex: 1 1 64px;
+		min-width: 64px;
+		min-height: 32px;
+		margin: 0;
+		padding: 0 4px;
+		color: var(--a00-ink, #181918);
+		background: transparent;
+		border: 0;
+		outline: none;
+		font: 400 16px/1.25
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	.chipInput.chipInput:focus-visible {
+		outline: none;
+	}
+	.chipInput::placeholder {
+		color: var(--a00-muted, #696b66);
+		opacity: 1;
+	}
+	.chipInput:disabled {
+		cursor: not-allowed;
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		.item[data-highlighted]:hover {
+			outline: none;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.triggerIcon {
+			transition: none;
+		}
+	}
+}

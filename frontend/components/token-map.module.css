@@ -1,0 +1,70 @@
+.map {
+	position: relative;
+	min-width: 0;
+}
+/* The gap between projects is wider than between the kinds of work inside one. */
+.project {
+	position: absolute;
+	overflow: hidden;
+	border: 2px solid var(--a00-sheet);
+}
+.name {
+	overflow: hidden;
+	margin: 0;
+	padding: 0 6px;
+	color: var(--a00-muted);
+	font-size: 13px;
+	line-height: 26px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.name > b {
+	color: var(--a00-ink);
+	font-weight: 600;
+}
+.cell,
+.swatch {
+	--ink: 8%;
+	background: color-mix(in srgb, var(--a00-ink) var(--ink), var(--a00-sheet));
+}
+.cell {
+	position: absolute;
+	overflow: hidden;
+	border: 1px solid var(--a00-sheet);
+	color: var(--a00-ink);
+}
+:is(.cell, .swatch)[data-level="2"] {
+	--ink: 24%;
+}
+:is(.cell, .swatch)[data-level="3"] {
+	--ink: 72%;
+}
+:is(.cell, .swatch)[data-level="4"] {
+	--ink: 100%;
+}
+.cell:is([data-level="3"], [data-level="4"]) {
+	color: var(--a00-sheet);
+}
+.cell:hover {
+	box-shadow: inset 0 0 0 2px var(--a00-pencil);
+}
+.label {
+	display: grid;
+	padding: 6px 8px;
+	font-size: 13px;
+	line-height: 1.4;
+}
+.label > * {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.label > b {
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+.swatch {
+	width: 14px;
+	height: 14px;
+	border: 1px solid var(--a00-border);
+}

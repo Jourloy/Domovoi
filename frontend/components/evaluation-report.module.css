@@ -1,0 +1,97 @@
+.report {
+	display: grid;
+	gap: 12px;
+	min-width: 0;
+	color: var(--a00-ink);
+	overflow-wrap: anywhere;
+	font-size: 14px;
+	line-height: 1.5;
+}
+.report p,
+.report h3 {
+	margin: 0;
+}
+.report :where(p, li) {
+	max-width: 75ch;
+}
+.summary,
+.heading {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+}
+.summary {
+	flex-wrap: wrap;
+	padding-block: 16px;
+	border-block: 1px solid var(--a00-border);
+}
+.summary > :last-child {
+	flex: 1 1 200px;
+}
+.summary h3 {
+	font-size: 18px;
+	font-weight: 600;
+}
+.average {
+	display: grid;
+	color: var(--a00-muted);
+	font-size: 13px;
+	line-height: 1.25;
+	white-space: nowrap;
+}
+.average strong {
+	color: var(--a00-ink);
+	font-size: 36px;
+	font-weight: 600;
+	letter-spacing: -0.04em;
+}
+.criteria {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+	gap: 12px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.card {
+	--tone: var(--a00-warning);
+	display: grid;
+	align-content: start;
+	gap: 12px;
+	padding: 16px;
+	background: var(--a00-warning-soft);
+}
+.card[data-tone="success"] {
+	--tone: var(--a00-success);
+	background: var(--a00-success-soft);
+}
+.card[data-tone="danger"] {
+	--tone: var(--a00-danger);
+	background: var(--a00-danger-soft);
+}
+.heading {
+	justify-content: space-between;
+	font-size: 16px;
+	line-height: 1.25;
+}
+.score {
+	color: var(--tone);
+	font-variant-numeric: tabular-nums;
+	font-size: 13px;
+	white-space: nowrap;
+}
+.score b {
+	font-size: 24px;
+}
+.scale {
+	display: grid;
+	grid-template-columns: repeat(10, 1fr);
+	gap: 4px;
+}
+.scale > span {
+	height: 6px;
+	background: color-mix(in srgb, var(--tone) 18%, transparent);
+}
+.scale > [data-filled] {
+	background: var(--tone);
+}

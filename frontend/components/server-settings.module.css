@@ -1,0 +1,26 @@
+.row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 44px;
+	width: fit-content;
+	cursor: pointer;
+}
+/* A grid item is as wide as its longest line without this. */
+.details {
+	min-width: 0;
+}
+.summary {
+	width: fit-content;
+	padding-block: 12px;
+	cursor: pointer;
+}
+.report {
+	max-height: 480px;
+	margin: 0;
+	padding: 16px;
+	overflow: auto;
+	border: 1px solid var(--a00-border);
+	font-size: 13px;
+	line-height: 1.5;
+}

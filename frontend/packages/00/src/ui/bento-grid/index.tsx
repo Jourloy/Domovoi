@@ -1,0 +1,46 @@
+/*
+ * No "use client" here on purpose: the parts are plain markup over `useRender`, so a Server Component can render the whole grid.
+ * `bentoRecipes` and `bentoSizes` are plain data that the catalog page and the tests read.
+ */
+export {
+	BentoGrid,
+	BentoItem,
+	BentoCard,
+	BentoCardHeader,
+	BentoCardIcon,
+	BentoCardTitle,
+	BentoCardDescription,
+	BentoCardMedia,
+	BentoCardFooter,
+	BentoCardAction,
+	BentoCardTop,
+	BentoCardArt,
+	bentoRecipes,
+	bentoSizes,
+} from "./bento-grid";
+export type {
+	BentoGridProps,
+	BentoItemProps,
+	BentoCardProps,
+	BentoCardHeaderProps,
+	BentoCardIconProps,
+	BentoCardTitleProps,
+	BentoCardDescriptionProps,
+	BentoCardMediaProps,
+	BentoCardFooterProps,
+	BentoCardActionProps,
+	BentoCardTopProps,
+	BentoCardArtProps,
+	BentoLayout,
+	BentoTint,
+	BentoTintAt,
+	BentoColumns,
+	BentoGap,
+	BentoMediaAlign,
+	BentoRecipe,
+	BentoRowHeight,
+	BentoSize,
+	BentoSpan,
+	BentoTitleSize,
+	BentoTone,
+} from "./bento-grid";

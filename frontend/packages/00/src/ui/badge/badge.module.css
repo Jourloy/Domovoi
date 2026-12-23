@@ -1,0 +1,148 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.root {
+	composes: focusRing from "../_internal/shared.module.css";
+}
+@layer components {
+	/* 00.md contract table: radius sm (not a pill), height 24, padding 2 x 8, Geist 12/500. The 1px border is
+	   transparent in most variants, so every variant has the same box. */
+	.root {
+		position: relative;
+		box-sizing: border-box;
+		display: inline-flex;
+		flex-shrink: 0;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		width: fit-content;
+		max-width: 100%;
+		min-height: 24px;
+		margin: 0;
+		padding: 2px 8px;
+		border: 1px solid transparent;
+		border-radius: var(--a00-radius-sm, 0);
+		color: var(--a00-ink, #181918);
+		font: 500 12px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		font-variant-numeric: tabular-nums;
+		text-align: center;
+		text-decoration: none;
+		vertical-align: middle;
+		overflow-wrap: anywhere;
+		-webkit-tap-highlight-color: transparent;
+		transition:
+			translate var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			background-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	.root > svg {
+		flex: none;
+		width: 16px;
+		height: 16px;
+		stroke-width: 1.5;
+		pointer-events: none;
+	}
+	.root:has(> [data-icon="inline-start"]) {
+		padding-inline-start: 6px;
+	}
+	.root:has(> [data-icon="inline-end"]) {
+		padding-inline-end: 6px;
+	}
+	.root[aria-invalid="true"] {
+		border-color: var(--a00-danger, #9a3547);
+	}
+
+	/* ---------- Variants ---------- */
+	.default {
+		color: var(--a00-on-accent, #fafaf7);
+		background: var(--a00-primary-fill, var(--a00-accent, #181918));
+	}
+	.secondary {
+		color: var(--a00-ink, #181918);
+		background: var(--a00-soft, #eaece6);
+	}
+	.destructive {
+		color: var(--a00-danger, #9a3547);
+		background: var(--a00-danger-soft, #f6e6e9);
+	}
+	.outline {
+		color: var(--a00-ink, #181918);
+		border-color: var(--a00-control-border, #82857e);
+	}
+	.ghost {
+		color: var(--a00-ink, #181918);
+	}
+	.link {
+		padding-inline: 0;
+		border-radius: var(--a00-radius-xs, 0);
+		color: var(--a00-ink, #181918);
+		text-decoration: underline;
+		text-decoration-color: rgba(var(--a00-tint-rgb, 48, 48, 48), 0.6);
+		text-underline-offset: 4px;
+	}
+	/* Status tones (an extension of shadcn, 00.md section 3.3): status color on its soft background; the meaning is
+	   always also in the words of the label. */
+	.success {
+		color: var(--a00-success, #35634b);
+		background: var(--a00-success-soft, #e5eee7);
+	}
+	.warning {
+		color: var(--a00-warning, #795314);
+		background: var(--a00-warning-soft, #f6ecd7);
+	}
+	.info {
+		color: var(--a00-info, #405f7b);
+		background: var(--a00-info-soft, #e7edf3);
+	}
+
+	/* ---------- A badge that can be pressed (a link or a button rendered through `render`) ----------
+	   The visible box is 24px, so an invisible layer centered on it brings the hit area to 44 x 44 (as in Button). */
+	.root:is(a, button, [role="button"]) {
+		cursor: pointer;
+	}
+	.root:is(a, button, [role="button"])::after {
+		content: "";
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: max(100%, 44px);
+		height: max(100%, 44px);
+		translate: -50% -50%;
+	}
+	.root:is(a, button, [role="button"]):is(:disabled, [aria-disabled="true"], [data-disabled]) {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+
+	/* Hover (precise pointer only): filled and outlined badges rise 2px with stable colors, ghost gets the soft plate,
+	   a link draws the underline in full ink. A plain <span> badge does not react: it is not a control. */
+	@media (hover: hover) and (pointer: fine) {
+		.root:is(a, button, [role="button"]):not(:disabled, [aria-disabled="true"], [data-disabled]):hover {
+			translate: 0 -2px;
+		}
+		.ghost:is(a, button, [role="button"]):not(:disabled, [aria-disabled="true"], [data-disabled]):hover {
+			translate: 0;
+			background: var(--a00-soft, #eaece6);
+		}
+		.link:is(a, button, [role="button"]):not(:disabled, [aria-disabled="true"], [data-disabled]):hover {
+			translate: 0;
+			text-decoration-color: currentColor;
+		}
+	}
+	/* Active returns the badge to its place; it comes after hover so it wins the tie. */
+	.root:is(a, button, [role="button"]):not(:disabled, [aria-disabled="true"], [data-disabled]):active {
+		translate: 0;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.root {
+			transition: none;
+		}
+		.root:is(a, button, [role="button"]):not(:disabled, [aria-disabled="true"], [data-disabled]):hover {
+			translate: 0;
+		}
+	}
+}

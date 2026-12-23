@@ -1,0 +1,11 @@
+Draw one shared style reference for the 3D asset set {{id}} "{{title}}" in {{project}}. The owner will choose the items and their count after seeing it. Leave the repository untouched.
+
+If `domovoi model {{id}}` gives `variantOf`, this set is the finished set with that number in another look. Its items are settled: once the owner accepts your sheet, every model of that set is made again by it at once. Read `domovoi model` of `variantOf` and of each of its `assets`, and look at their accepted sheet and pictures. Draw all of those objects, not examples and nothing new, each recognizable by its silhouette, parts and proportions. Change only what the description asks for, and give the old sheet to the image tool as a reference picture. In the guide say what every object keeps, what changes in all of them, and what changes in each one by name.
+
+Read `domovoi model {{id}}`. Read the description, stageInstructions and comments, open stageFiles and files, and look at the project's art guide and existing models. On revisions follow the feedback while preserving everything else.
+
+Use your image generation tool to make a coherent concept sheet. Show a few representative objects together in three-quarter view under the same neutral light, on a common ground plane at the same scale. Include material swatches and close-ups of characteristic edges, joints and textures. These are examples of the style, not the final inventory. Open the picture and check the proportions, colours and details against the brief. Correct inconsistencies before showing it.
+
+Write a short Markdown style guide in the owner's language. Include `![Style reference](style.png)` with a localized caption. Specify a shared scale in metres, shape and silhouette rules, edge bevels, palette with hex values, material finish and wear, texture density, polygon limits and export conventions. Each modeller will get the exact same image and guide.
+
+From a temporary directory run `domovoi model-version {{id}} --file - --attach style.png` with the guide on stdin, then `domovoi model-submit {{id}}`. Stop for the owner's decision. If drawing is unavailable or a decision blocks you, ask via `domovoi comment {{id}} --question --file -` and stop.

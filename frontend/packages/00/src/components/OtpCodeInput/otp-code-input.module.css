@@ -1,0 +1,126 @@
+@layer components {
+	.root {
+		--otp-accent: var(--a00-accent, #181918);
+		--otp-color: var(--a00-ink, #181918);
+		--otp-background: var(--a00-surface, #fafaf7);
+		--otp-border: var(--a00-control-border, #82857e);
+		--otp-soft: var(--a00-soft, #eaece6);
+		--otp-radius: var(--a00-radius-control, var(--a00-radius-md, 0));
+		box-sizing: border-box;
+		width: 100%;
+		min-width: 0;
+		color: var(--otp-color);
+		font-family: var(--a00-font, var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif)));
+	}
+
+	.container {
+		position: relative;
+		width: 100%;
+		min-width: 0;
+		cursor: text;
+	}
+
+	.slots {
+		display: grid;
+		grid-template-columns: repeat(var(--otp-length, 6), minmax(0, 1fr));
+		gap: clamp(4px, 1.6vw, 8px);
+		width: 100%;
+		min-width: 0;
+	}
+
+	.slot {
+		display: grid;
+		place-items: center;
+		min-width: 0;
+		min-height: clamp(48px, 14vw, 60px);
+		padding: 8px 2px;
+		border: 1px solid var(--otp-border);
+		border-radius: var(--otp-radius);
+		color: var(--otp-color);
+		background: var(--otp-background);
+		font: 600 clamp(20px, 6vw, 28px)/1 var(--a00-font, var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif)));
+		font-variant-numeric: tabular-nums;
+		animation: enter 360ms var(--a00-ease, ease-out) both;
+		animation-delay: calc(var(--otp-index, 0) * 35ms);
+		transition:
+			transform 180ms var(--a00-ease, ease-out),
+			border-color 180ms var(--a00-ease, ease-out),
+			background-color 180ms var(--a00-ease, ease-out),
+			opacity 180ms var(--a00-ease, ease-out);
+	}
+
+	.filled {
+		border-color: color-mix(in srgb, var(--otp-accent) 55%, var(--otp-border));
+		background: color-mix(in srgb, var(--otp-soft) 62%, var(--otp-background));
+		animation: fill 180ms var(--a00-ease, ease-out) both;
+	}
+
+	.active {
+		border-color: var(--otp-accent);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--otp-accent) 20%, transparent);
+		transform: translateY(-1px);
+	}
+
+	.root:focus-within .slot {
+		border-color: color-mix(in srgb, var(--otp-accent) 52%, var(--otp-border));
+	}
+
+	.root:focus-within .active {
+		border-color: var(--otp-accent);
+	}
+
+	.root:has(input:disabled) {
+		cursor: not-allowed;
+		opacity: 0.58;
+	}
+
+	.root:has(input[aria-invalid="true"]) .slot {
+		border-color: var(--a00-danger, #9a3547);
+	}
+
+	.caret {
+		width: 2px;
+		height: 1.35em;
+		border-radius: var(--a00-radius-xs, 0);
+		background: var(--otp-accent);
+		animation: caret 900ms steps(1, end) infinite;
+	}
+
+	.input {
+		outline: none;
+	}
+
+	@keyframes enter {
+		from { opacity: 0; transform: translateY(6px); }
+		to { opacity: 1; transform: translateY(0); }
+	}
+
+	@keyframes fill {
+		from {
+			opacity: 0.3;
+			transform: scale(0.9);
+		}
+		to {
+			opacity: 1;
+			transform: scale(1);
+		}
+	}
+
+	@keyframes caret {
+		50% {
+			opacity: 0;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.slot,
+		.filled {
+			transition: none;
+			animation: none;
+		}
+		.active { transform: none; }
+		.caret {
+			animation: none;
+		}
+	}
+}

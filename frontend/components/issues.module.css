@@ -1,0 +1,415 @@
+.view {
+	display: grid;
+	gap: 16px;
+	min-width: 0;
+}
+
+.toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: stretch;
+	gap: 8px;
+}
+.search {
+	position: relative;
+	flex: 1 1 240px;
+	max-width: 360px;
+}
+.searchIcon {
+	position: absolute;
+	top: 50%;
+	left: 12px;
+	transform: translateY(-50%);
+	color: var(--a00-muted);
+	pointer-events: none;
+}
+.searchInput {
+	width: 100%;
+	padding-left: 36px;
+}
+.toolbar > button {
+	box-shadow: var(--a00-shadow-hard-sm);
+}
+.summary {
+	align-self: center;
+	margin: 0 8px 0 auto;
+	color: var(--a00-muted);
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+@media (max-width: 640px) {
+	.summary {
+		margin-left: 0;
+	}
+	.toolbar .search {
+		flex-basis: 100%;
+		max-width: none;
+	}
+}
+.skeleton {
+	display: grid;
+	gap: 8px;
+}
+.skeletonRow {
+	height: 44px;
+}
+
+/* List, and the issue beside it */
+.split {
+	display: grid;
+	grid-template-columns: minmax(280px, min(36%, 400px)) minmax(0, 1fr);
+	align-items: start;
+	gap: 32px;
+}
+.detail {
+	position: sticky;
+	top: 16px;
+	max-height: calc(100dvh - 32px);
+	overflow-y: auto;
+	padding: 20px;
+	border: 1px solid var(--a00-ink);
+	background: var(--a00-sheet);
+	box-shadow: var(--dom-sheet-shadow);
+	min-width: 0;
+}
+.list {
+	container-type: inline-size;
+	display: grid;
+	gap: 18px;
+	min-width: 0;
+}
+.group {
+	min-width: 0;
+	border: 1px solid var(--a00-ink);
+	box-shadow: var(--a00-shadow-hard-sm);
+}
+.group:has(.rows) .groupHeader {
+	border-bottom: 1px solid var(--a00-ink);
+}
+.group:has(.band) {
+	background: var(--a00-sheet);
+}
+.group .row:last-child {
+	border-bottom: 0;
+}
+/* Reveal empty statuses below the list so the rows stay under the pointer. */
+.group[data-revealed] {
+	order: 1;
+}
+.group[data-drop-target] {
+	outline: 2px dashed var(--a00-ink);
+}
+.group[data-drop-target] .band {
+	background: var(--a00-signature-soft);
+}
+.groupHeader {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 0 4px 0 0;
+}
+/* The group of questions has the tint of waiting instead. */
+.band {
+	background: color-mix(in srgb, var(--a00-band-lilac) 48%, var(--a00-sheet));
+}
+.groupToggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	flex: 1;
+	min-height: 40px;
+	padding: 0 8px;
+	border: 0;
+	background: transparent;
+	color: var(--a00-ink);
+	text-align: left;
+}
+.groupToggle:focus-visible {
+	outline: 2px solid var(--a00-accent);
+	outline-offset: -2px;
+}
+.groupName {
+	font-size: 14px;
+	font-weight: 600;
+}
+.groupCount {
+	color: var(--a00-sheet);
+	background: var(--a00-ink);
+	padding: 2px 6px;
+	font: 600 12px/1.3 var(--a00-font-system-mono);
+	font-variant-numeric: tabular-nums;
+}
+.rows {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+/* The title link covers the row, so the whole row opens the issue. */
+.row {
+	position: relative;
+	display: grid;
+	grid-template-columns: 32px minmax(0, 1fr) 20px auto;
+	align-items: center;
+	gap: 12px;
+	min-height: 56px;
+	padding: 8px 12px;
+	border-bottom: 1px solid var(--a00-border);
+}
+.row:hover,
+.row:focus-within,
+.row[data-popup-open] {
+	background: var(--a00-soft);
+}
+.row[aria-current="true"] {
+	background: color-mix(in srgb, var(--a00-sticker) 42%, var(--a00-sheet));
+	box-shadow: inset 3px 0 var(--a00-ink);
+}
+.nobody {
+	width: 16px;
+	height: 16px;
+	margin: 2px;
+	border: 1px dashed var(--a00-muted);
+}
+.body {
+	display: grid;
+	gap: 2px;
+	min-width: 0;
+}
+.title {
+	min-width: 0;
+	overflow: hidden;
+	color: var(--a00-ink);
+	font-size: 14px;
+	font-weight: 500;
+	text-decoration: none;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.title::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+}
+.row[draggable="true"] .title {
+	cursor: grab;
+}
+.title:focus-visible {
+	outline: 0;
+}
+.row:has(.title:focus-visible) {
+	outline: 2px solid var(--a00-accent);
+	outline-offset: -2px;
+}
+.identifier {
+	font-family: var(--a00-font-system-mono);
+	color: var(--a00-muted);
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 2px 12px;
+	min-width: 0;
+	color: var(--a00-muted);
+	font-size: 13px;
+	overflow-wrap: anywhere;
+}
+.kind {
+	color: var(--a00-ink);
+	font-weight: 500;
+}
+.mark {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	color: var(--a00-signature);
+	background: var(--a00-surface);
+	border: 1px solid var(--a00-border);
+}
+/* The checkbox takes the place of the mark on hover, and in every row while issues are chosen. */
+.mark {
+	position: relative;
+}
+.markIcon {
+	display: grid;
+	place-items: center;
+}
+.check {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	margin: auto;
+	opacity: 0;
+}
+.row:hover .check,
+.row:focus-within .check,
+.row[data-selecting] .check {
+	opacity: 1;
+}
+.row:hover .markIcon,
+.row:focus-within .markIcon,
+.row[data-selecting] .markIcon {
+	visibility: hidden;
+}
+.row:has(.title:hover) .title {
+	text-decoration: underline;
+	text-decoration-color: var(--a00-pencil);
+	text-underline-offset: 3px;
+}
+.row[data-checked] {
+	background: var(--a00-signature-soft);
+}
+.selection {
+	position: sticky;
+	bottom: 16px;
+	z-index: 2;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	justify-self: start;
+	order: 2;
+	padding: 8px 8px 8px 16px;
+	background: var(--a00-surface);
+	border: 1px solid var(--a00-control-border);
+	box-shadow: var(--a00-overlay-shadow);
+}
+.selectionCount {
+	margin-right: 8px;
+	font-size: 14px;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+}
+.row[data-kind="task"] .mark {
+	border-color: transparent;
+	background: transparent;
+}
+.row[data-kind="video"] .mark {
+	border-block: 3px dotted var(--a00-control-border);
+}
+.score {
+	padding-inline: 4px;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	background: var(--a00-warning-soft);
+	color: var(--a00-warning);
+}
+.score[data-tone="danger"] {
+	background: var(--a00-danger-soft);
+	color: var(--a00-danger);
+}
+.score[data-tone="success"] {
+	background: var(--a00-success-soft);
+	color: var(--a00-success);
+}
+.light {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding-inline: 4px;
+	color: var(--a00-signature);
+	background: var(--a00-signature-soft);
+	font-weight: 500;
+	white-space: nowrap;
+}
+/* Finished and not seen yet: marked like a question, but still, since nobody waits. */
+.unseen {
+	background: var(--a00-sheet);
+	box-shadow: inset 3px 0 0 var(--a00-success), var(--a00-shadow-hard-sm);
+}
+.unseen .groupHeader {
+	background: var(--a00-success-soft);
+	color: var(--a00-success);
+}
+.goals {
+	border: 1px solid var(--a00-signature);
+	background: var(--a00-surface);
+}
+.goals .groupHeader,
+.row[data-kind="goal"] .mark {
+	background: var(--a00-signature-soft);
+	color: var(--a00-signature);
+	border-color: transparent;
+}
+.row[data-kind="goal"] .kind {
+	color: var(--a00-signature);
+}
+.goals .row {
+	padding-block: 16px;
+}
+.goals .row:last-child {
+	border-bottom: 0;
+}
+.row[data-kind="goal"] .title {
+	font-size: 16px;
+	font-weight: 600;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+.steps {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	max-width: 320px;
+	margin-top: 6px;
+	color: var(--a00-signature);
+	font-size: 13px;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+}
+.track {
+	flex: 1;
+	height: 6px;
+	background: var(--a00-signature-soft);
+}
+.track > span {
+	display: block;
+	height: 100%;
+	background: var(--a00-signature);
+}
+.project {
+	min-width: 0;
+	overflow: hidden;
+	color: var(--a00-muted);
+	font-size: 13px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.due {
+	color: var(--a00-muted);
+	font-size: 13px;
+	white-space: nowrap;
+}
+.dueLate {
+	color: var(--a00-danger);
+	font-size: 13px;
+	font-weight: 500;
+	white-space: nowrap;
+}
+.updated {
+	text-align: right;
+	color: var(--a00-muted);
+	font-size: 13px;
+	white-space: nowrap;
+}
+
+@container (max-width: 520px) {
+	.row {
+		grid-template-columns: 32px minmax(0, 1fr) 20px;
+		align-items: start;
+		gap: 8px;
+		padding-inline: 8px;
+	}
+	.row .title {
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	.updated {
+		display: none;
+	}
+}

@@ -1,0 +1,27 @@
+{
+  "game": [
+    {"id": "fps_avg", "name": "Average FPS", "unit": "fps", "better": "higher", "threshold": 5, "floor": 1, "repeats": 5, "how": "Average frames per second over the whole scenario: frames divided by seconds. VSync and the frame limit are off, the window is real and in front, the resolution and the quality preset are fixed."},
+    {"id": "fps_low", "name": "FPS, worst 1% of frames", "unit": "fps", "better": "higher", "threshold": 10, "floor": 1, "repeats": 5, "how": "1000 divided by the 99th percentile of the frame time in ms, from the same runs as fps_avg."},
+    {"id": "cpu_frame", "name": "CPU time per frame", "unit": "ms", "better": "lower", "threshold": 5, "floor": 0.2, "repeats": 5, "how": "Median over the frames of the time the main thread works on a frame, from the engine's profiler counters, without waiting for the GPU."},
+    {"id": "gpu_frame", "name": "GPU time per frame", "unit": "ms", "better": "lower", "threshold": 5, "floor": 0.2, "repeats": 5, "how": "Median over the frames of the GPU time of a frame, from the engine's GPU timers."},
+    {"id": "memory", "name": "Peak memory", "unit": "mb", "better": "lower", "threshold": 5, "floor": 5, "repeats": 3, "how": "Peak resident memory of the game's process during the scenario, in MB (1,000,000 bytes)."},
+    {"id": "draw_calls", "name": "Draw calls", "unit": "count", "better": "lower", "threshold": 5, "floor": 5, "repeats": 3, "how": "Median over the frames of the draw calls in a frame, from the engine's counters."},
+    {"id": "load_time", "name": "Level load time", "unit": "ms", "better": "lower", "threshold": 10, "floor": 50, "repeats": 5, "how": "From the request to load the scenario's level to its first playable frame, in a freshly started process."},
+    {"id": "build_size", "name": "Build size", "unit": "mb", "better": "lower", "threshold": 2, "floor": 1, "repeats": 1, "how": "Size of the exported release build for the first platform of the project, all its files together, in MB (1,000,000 bytes)."}
+  ],
+  "site": [
+    {"id": "lcp", "name": "Main content load, LCP", "unit": "ms", "better": "lower", "threshold": 10, "floor": 50, "repeats": 5, "how": "Largest Contentful Paint of Lighthouse on the production build served on this computer, with the mobile preset and its simulated throttling."},
+    {"id": "cls", "name": "Layout shifts, CLS", "unit": "score", "better": "lower", "threshold": 10, "floor": 0.02, "repeats": 5, "how": "Cumulative Layout Shift from the same Lighthouse runs."},
+    {"id": "tbt", "name": "Main thread blocking, TBT", "unit": "ms", "better": "lower", "threshold": 15, "floor": 30, "repeats": 5, "how": "Total Blocking Time from the same Lighthouse runs."},
+    {"id": "ttfb", "name": "Server response", "unit": "ms", "better": "lower", "threshold": 15, "floor": 10, "repeats": 5, "how": "Time to the first byte of the page from the production server on this computer, one request at a time after a warm-up. Each sample is the median of at least 20 requests."},
+    {"id": "js_size", "name": "JS size", "unit": "kb", "better": "lower", "threshold": 2, "floor": 2, "repeats": 1, "how": "JavaScript the page loads before any interaction, compressed as it is transferred, in KB (1,000 bytes)."},
+    {"id": "build_time", "name": "Build time", "unit": "s", "better": "lower", "threshold": 15, "floor": 3, "repeats": 3, "how": "Wall time of the production build without its cache, with the dependencies already installed."}
+  ],
+  "app": [
+    {"id": "cold_start", "name": "Cold start", "unit": "ms", "better": "lower", "threshold": 10, "floor": 50, "repeats": 5, "how": "From starting the process of the release build to its first usable screen; the process is killed before each run."},
+    {"id": "memory", "name": "Peak memory", "unit": "mb", "better": "lower", "threshold": 5, "floor": 5, "repeats": 3, "how": "Peak resident memory of all processes of the app during the scenario, in MB (1,000,000 bytes)."},
+    {"id": "dropped_frames", "name": "Dropped frames while scrolling", "unit": "percent", "better": "lower", "threshold": 10, "floor": 1, "repeats": 5, "how": "Share of frames later than the display's refresh interval while the longest screen of the scenario scrolls from top to bottom at a fixed speed."},
+    {"id": "cpu_idle", "name": "Idle CPU load", "unit": "percent", "better": "lower", "threshold": 15, "floor": 0.5, "repeats": 5, "how": "Average CPU of all processes of the app, where 100 is one core, over 60 seconds on the main screen without any input."},
+    {"id": "install_size", "name": "Install size", "unit": "mb", "better": "lower", "threshold": 2, "floor": 1, "repeats": 1, "how": "Size of the installed release build, in MB (1,000,000 bytes)."}
+  ]
+}

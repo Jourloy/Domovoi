@@ -1,0 +1,176 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.hidden {
+	composes: visuallyHidden from "../_internal/shared.module.css";
+}
+.separator {
+	composes: menuSeparator from "../_internal/shared.module.css";
+}
+.item {
+	composes: item from "../_internal/shared.module.css";
+}
+.shortcut {
+	composes: shortcut from "../_internal/shared.module.css";
+}
+@layer components {
+	/* ---------- Root: a flex column that clips its rows, on the popup surface ---------- */
+	.root {
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		height: 100%;
+		padding: 6px;
+		overflow: hidden;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		border-radius: var(--a00-radius-lg, 0);
+		font: 400 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+
+	/* ---------- Palette dialog ---------- */
+	/* The window of a palette: the command fills it, so no padding; it sits in the upper part of the screen so the
+	   list grows downward without moving the search field. The doubled class lifts the rules above the dialog's own. */
+	.dialog.dialog {
+		padding: 0;
+		gap: 0;
+		overflow: hidden;
+		margin-block: clamp(24px, 14dvh, 144px) auto;
+		max-height: calc(100dvh - clamp(24px, 14dvh, 144px) - 24px);
+	}
+	/* The window already has the frame and the radius. */
+	.dialog .root {
+		height: auto;
+		min-height: 0;
+		background: transparent;
+		border-radius: 0;
+	}
+
+	/* ---------- Search field ---------- */
+	.inputWrapper {
+		flex: none;
+		padding-block-end: 6px;
+	}
+	/* The ring is replaced by a darker border: the field is the only thing in focus while the palette is open. */
+	.inputGroup:focus-within {
+		border-color: var(--a00-ink, #181918);
+	}
+	/* The bare field: the frame belongs to the group (the same rules as the field of an input group). */
+	.input.input {
+		flex: 1 1 0%;
+		box-sizing: border-box;
+		min-width: 0;
+		min-height: 0;
+		margin: 0;
+		padding: 12px;
+		padding-inline-start: 8px;
+		color: var(--a00-ink, #181918);
+		background: transparent;
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
+		outline: none;
+		font: 400 16px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-overflow: ellipsis;
+	}
+	.input.input:focus-visible {
+		outline: none;
+	}
+	.input::placeholder {
+		color: var(--a00-muted, #696b66);
+		opacity: 1;
+	}
+	.input:disabled {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+
+	/* ---------- List ---------- */
+	.list {
+		max-height: min(320px, 50dvh);
+		overflow-x: hidden;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scroll-padding-block: 6px;
+		outline: none;
+	}
+	.empty {
+		padding: 24px 12px;
+		color: var(--a00-muted, #696b66);
+		text-align: center;
+		overflow-wrap: anywhere;
+	}
+	.group {
+		overflow: hidden;
+		padding: 0;
+		color: var(--a00-ink, #181918);
+	}
+	/* The heading of a group is cmdk's own element, so it is reached through the group. */
+	.group [cmdk-group-heading] {
+		padding: 8px 12px 4px;
+		color: var(--a00-muted, #696b66);
+		font: 500 12px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+
+	/* ---------- Row ---------- */
+	/* The shared row (min-height 44, padding 10x12, radius md). cmdk writes data-selected and data-disabled on EVERY
+	   row, as "true" or "false", so the shared rules written for Base UI's bare attribute are undone for "false". The
+	   active row is cmdk's data-selected="true": the soft plate, plus a ring when the keyboard moved it. */
+	.item {
+		font-weight: 400;
+	}
+	.item[data-selected] {
+		font-weight: 400;
+	}
+	.item[data-disabled="false"] {
+		opacity: 1;
+		cursor: default;
+	}
+	.item[data-selected="true"] {
+		background: var(--a00-soft, #eaece6);
+	}
+	.item[data-checked="true"] {
+		font-weight: 500;
+	}
+	/* Soft is 1.2:1 against the surface; the active row reached with the keys also draws an inset ring (3:1). */
+	.root[data-modality="keyboard"] .item[data-selected="true"] {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: -2px;
+	}
+	.item svg {
+		width: 20px;
+		height: 20px;
+		stroke-width: 1.5;
+	}
+	/* The check at the end of the row: shown by data-checked="true", never next to a shortcut. */
+	.check {
+		margin-inline-start: auto;
+		opacity: 0;
+	}
+	.item[data-checked="true"] .check {
+		opacity: 1;
+	}
+	.item:has(.shortcut) .check {
+		display: none;
+	}
+	.shortcut {
+		white-space: nowrap;
+	}
+	/* Muted on the soft plate is 4.5:1 at best; the active row reads its shortcut in full ink. */
+	.item[data-selected="true"] .shortcut {
+		color: var(--a00-ink, #181918);
+	}
+}

@@ -1,0 +1,1 @@
+Read `domovoi video {{id}}`. Assess the current brief before production. Inspect the idea, platform posts, stage instructions, all stage files and owner comments. Check the project itself where a claim or shot depends on it.

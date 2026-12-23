@@ -1,0 +1,250 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.h1 {
+	composes: heading1 from "../_internal/shared.module.css";
+}
+.h2 {
+	composes: heading2 from "../_internal/shared.module.css";
+}
+.h3 {
+	composes: heading3 from "../_internal/shared.module.css";
+}
+@layer components {
+	/* Type scale of 00.md section 5.3. Vertical rhythm is one rule: a block that is not the first child of its parent
+	   gets a top margin, so a stack of these components needs no wrapper and no bottom margins. */
+
+	/* ---------- Headings: no trailing period; H1 to H3 are Lora (the rows of 00.md 5.3: 700, 600, 500), H4 is the Geist row-level heading ----------
+	   The component names the level, so TypographyH1 is H1 on any tag: `render` only swaps the element. */
+	.h1,
+	.h2,
+	.h3,
+	.h4 {
+		margin: 0;
+		color: var(--a00-ink, #181918);
+		scroll-margin-block-start: 80px;
+		text-wrap: balance;
+		overflow-wrap: anywhere;
+	}
+	.h4 {
+		font: 600 18px/1.3
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		letter-spacing: -0.02em;
+	}
+	.h1:not(:first-child) {
+		margin-top: 48px;
+	}
+	.h2:not(:first-child) {
+		margin-top: 48px;
+	}
+	.h3:not(:first-child) {
+		margin-top: 32px;
+	}
+	.h4:not(:first-child) {
+		margin-top: 24px;
+	}
+
+	/* ---------- Running text ---------- */
+	.p,
+	.lead,
+	.blockquote,
+	.list,
+	.muted,
+	.large {
+		margin: 0;
+		overflow-wrap: anywhere;
+	}
+	.p,
+	.list {
+		max-width: 68ch;
+		color: var(--a00-ink, #181918);
+		font: 400 16px/1.6
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-wrap: pretty;
+	}
+	.p:not(:first-child),
+	.list:not(:first-child),
+	.lead:not(:first-child),
+	.muted:not(:first-child),
+	.large:not(:first-child) {
+		margin-top: 16px;
+	}
+	.lead {
+		max-width: 68ch;
+		color: var(--a00-muted, #696b66);
+		font: 400 18px/1.7
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-wrap: pretty;
+	}
+	.large {
+		color: var(--a00-ink, #181918);
+		font: 600 18px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		letter-spacing: -0.02em;
+	}
+	.small {
+		color: var(--a00-ink, #181918);
+		font: 500 13px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	.muted {
+		color: var(--a00-muted, #696b66);
+		font: 400 14px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-wrap: pretty;
+	}
+
+	/* A link inside running text: the colour of the text, underlined. */
+	.p a,
+	.lead a,
+	.list a,
+	.blockquote a,
+	.muted a,
+	.large a,
+	.small a {
+		color: inherit;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 4px;
+	}
+	.p a:focus-visible,
+	.lead a:focus-visible,
+	.list a:focus-visible,
+	.blockquote a:focus-visible,
+	.muted a:focus-visible,
+	.large a:focus-visible,
+	.small a:focus-visible {
+		border-radius: var(--a00-radius-xs, 0);
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+	}
+
+	/* ---------- Blockquote: a rule at the inline start, so it follows the writing direction ---------- */
+	.blockquote {
+		max-width: 68ch;
+		padding-inline-start: 24px;
+		border-inline-start: 2px solid var(--a00-ink, #181918);
+		color: var(--a00-ink, #181918);
+		font: 400 18px/1.6
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-wrap: pretty;
+	}
+	.blockquote:not(:first-child) {
+		margin-top: 24px;
+	}
+
+	/* ---------- List ---------- */
+	.list {
+		padding-inline-start: 24px;
+	}
+	ul.list {
+		list-style: disc;
+	}
+	ol.list {
+		list-style: decimal;
+	}
+	.list li + li {
+		margin-top: 8px;
+	}
+	.list li::marker {
+		color: var(--a00-muted, #696b66);
+	}
+	.list .list {
+		margin-top: 8px;
+	}
+
+	/* ---------- Inline code ---------- */
+	.inlineCode {
+		padding: 2px 6px;
+		border-radius: var(--a00-radius-xs, 0);
+		color: var(--a00-ink, #181918);
+		background: var(--a00-soft, #eaece6);
+		font: 500 0.875em/1.4 var(--a00-font-code, "A00 IBM Plex Mono", ui-monospace, monospace);
+		overflow-wrap: anywhere;
+		-webkit-box-decoration-break: clone;
+		box-decoration-break: clone;
+	}
+
+	/* ---------- Table: bordered box, scrolls inside itself (00.md section 10.5) ---------- */
+	.tableContainer {
+		box-sizing: border-box;
+		width: 100%;
+		max-width: 100%;
+		overflow-x: auto;
+		border: 1px solid var(--a00-border, #d0d1cb);
+		border-radius: var(--a00-radius-md, 0);
+	}
+	.tableContainer:not(:first-child) {
+		margin-top: 24px;
+	}
+	.tableContainer:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+	}
+	.table {
+		width: 100%;
+		border-collapse: collapse;
+		color: var(--a00-ink, #181918);
+		font: 400 14px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	.table th,
+	.table td {
+		padding: 12px 16px;
+		border-bottom: 1px solid var(--a00-border, #d0d1cb);
+		text-align: start;
+		vertical-align: top;
+		font-variant-numeric: tabular-nums;
+	}
+	.table thead th {
+		color: var(--a00-muted, #696b66);
+		font-size: 13px;
+		font-weight: 500;
+	}
+	.table tbody th {
+		font-weight: 500;
+	}
+	.table tbody tr:last-child th,
+	.table tbody tr:last-child td {
+		border-bottom: 0;
+	}
+	.table th[align="center"],
+	.table td[align="center"] {
+		text-align: center;
+	}
+	.table th[align="right"],
+	.table td[align="right"] {
+		text-align: right;
+	}
+	.table caption {
+		padding: 12px 16px;
+		color: var(--a00-muted, #696b66);
+		font-size: 13px;
+		text-align: start;
+		caption-side: bottom;
+	}
+}

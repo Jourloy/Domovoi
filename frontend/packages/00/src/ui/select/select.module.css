@@ -1,0 +1,175 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.trigger {
+	composes: control from "../_internal/shared.module.css";
+}
+.positioner {
+	composes: layerPopup from "../_internal/shared.module.css";
+}
+.content {
+	composes: popup popupMotion from "../_internal/shared.module.css";
+}
+.label {
+	composes: groupLabel from "../_internal/shared.module.css";
+}
+.separator {
+	composes: menuSeparator from "../_internal/shared.module.css";
+}
+.item {
+	composes: item from "../_internal/shared.module.css";
+}
+.itemIndicator {
+	composes: itemIndicator from "../_internal/shared.module.css";
+}
+@layer components {
+	/* ---------- Trigger: the shared control box (48 px, radius control, Geist 16) ---------- */
+	.trigger {
+		position: relative;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		margin: 0;
+		/* 20 px lines: 20 + 2 x 12 padding + 2 border = 46, so min-height 48 sets the height exactly (1.4 would give 48.4). */
+		line-height: 1.25;
+		text-align: start;
+		cursor: pointer;
+		user-select: none;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.trigger[data-popup-open]:not([aria-invalid="true"], [data-invalid]) {
+		border-color: var(--a00-ink, #181918);
+	}
+	.trigger[data-disabled] {
+		cursor: not-allowed;
+	}
+	/* Compact trigger for toolbars and tables: 40 px high, the hit area is kept at 44 px by an invisible layer. */
+	.trigger[data-size="sm"] {
+		min-height: 40px;
+		padding-block: 8px;
+		font-size: 14px;
+	}
+	.trigger[data-size="sm"]::after {
+		content: "";
+		position: absolute;
+		top: 50%;
+		right: 0;
+		left: 0;
+		height: 44px;
+		translate: 0 -50%;
+	}
+	/* The value is one line; a longer one is cut with an ellipsis (the list shows the full text). */
+	.value {
+		display: block;
+		flex: 1 1 auto;
+		min-width: 0;
+		overflow: hidden;
+		text-align: start;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.value[data-placeholder] {
+		color: var(--a00-muted, #696b66);
+	}
+	.value svg {
+		display: inline-block;
+		flex: none;
+		margin-inline-end: 8px;
+		vertical-align: middle;
+		pointer-events: none;
+	}
+	.icon {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		color: var(--a00-muted, #696b66);
+		pointer-events: none;
+		transition: rotate calc(var(--a00-duration-ui, 320ms) * 0.75) var(--a00-ease, ease-out);
+	}
+	.trigger[data-popup-open] .icon {
+		color: var(--a00-ink, #181918);
+		rotate: 180deg;
+	}
+
+	/* ---------- Popup ---------- */
+	/* Surface, border, radius lg, shadow and the enter/exit motion are shared. The popup clips its content to its edge;
+	   the list inside scrolls, so the scroll arrows stay pinned to the popup edges. */
+	.content {
+		position: relative;
+		/* As in shadcn the list is as wide as the trigger (at least 144 px), so long items wrap inside it. */
+		width: max(144px, var(--anchor-width, 0px));
+		min-width: max(144px, var(--anchor-width, 0px));
+		overflow: hidden;
+		transform-origin: var(--transform-origin);
+	}
+	/* alignItemWithTrigger mode (Base UI sets data-side="none"): the popup lies over the trigger, so it appears in
+	   place instead of sliding from the anchor. */
+	.content.content[data-side="none"] {
+		transition: none;
+		translate: none;
+		opacity: 1;
+	}
+	.list {
+		box-sizing: border-box;
+		position: relative;
+		max-height: var(--available-height, none);
+		padding: 6px;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scroll-padding-block: 30px;
+		outline: none;
+	}
+	.group {
+		margin: 0;
+		scroll-margin-block: 30px;
+	}
+
+	/* ---------- Item ---------- */
+	/* The check sits at the end of the row; the end padding reserves its place, so the text never jumps. */
+	.item {
+		padding-inline-end: 40px;
+	}
+	.itemText {
+		display: flex;
+		flex: 1 1 auto;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.itemIndicator {
+		position: absolute;
+		inset-inline-end: 12px;
+		top: 50%;
+		translate: 0 -50%;
+		pointer-events: none;
+	}
+
+	/* ---------- Scroll arrows (Base UI positions them absolutely and shows them only when the list scrolls) ---------- */
+	.scrollButton {
+		z-index: 1;
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		height: 24px;
+		color: var(--a00-muted, #696b66);
+		background: var(--a00-surface, #fafaf7);
+		cursor: default;
+	}
+	.scrollUp {
+		top: 0;
+	}
+	.scrollDown {
+		bottom: 0;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.icon {
+			transition: none;
+		}
+	}
+}

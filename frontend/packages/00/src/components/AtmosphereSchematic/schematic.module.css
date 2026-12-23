@@ -1,0 +1,1712 @@
+@layer theme, base, components, utilities;
+@layer components {
+	/* ============================================================================================================
+	   Schematic illustrations (00.md 20.12). A stage (.root) and the parts that compose a picture. Everything is drawn in the ink of the
+	   page at four strengths (--sch-line, --sch-dim, --sch-mid, --sch-hi) and one accent (--sch-accent), so the same picture works on
+	   paper, on an ink panel (the token --a00-ink is light there) and in a tinted cell.
+
+	   Three states, each complete:
+	   - the POSTER (the base rules): a picture at rest, a moment that already says what the feature does (a wave with its playhead
+	     half way, a chip chosen, two ticks of three). It is what a page with reduced motion, without script and in print shows;
+	   - LOOP (data-play="loop"): the parts move by themselves, calmly, all timed from one --sch-period (4 s by default);
+	   - HOVER (data-play="hover"): the schematic rests as the poster and moves while the cell under it is hovered or has
+	     the focus. In a loop schematic the pointer only lifts the strength of the lit parts (the emphasis).
+	   The loops animate only what the compositor moves: opacity, translate and scale (the sheen of the figure and the wipe of the line are
+	   windows that slide over a stand-still copy, see below), and nothing animates a stroke, a clip, a colour or a gradient: there is no
+	   exception in this file. None of them touches the layout. They are paused off screen (the runtime sets data-a00-offscreen), under the
+	   global pause (data-a00-motion="paused") and in a hidden tab, through one custom property (--sch-state) that every animation reads,
+	   so the pause wins whatever the specificity of a rule.
+	   ============================================================================================================ */
+	.root {
+		--sch-period: 4s;
+		--sch-line: color-mix(in srgb, var(--a00-ink, #181918) 15%, transparent);
+		--sch-dim: color-mix(in srgb, var(--a00-ink, #181918) 24%, transparent);
+		--sch-mid: color-mix(in srgb, var(--a00-ink, #181918) 46%, transparent);
+		--sch-hi: color-mix(in srgb, var(--a00-ink, #181918) 86%, transparent);
+		--sch-chip: color-mix(in srgb, var(--a00-ink, #181918) 6%, transparent);
+		--sch-accent: var(--sch-hi);
+		--sch-bar-dim: 0.28;
+		--sch-state: running;
+		position: relative;
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 14px;
+		width: 100%;
+		max-width: 360px;
+		min-width: 0;
+		margin-inline: auto;
+		color: var(--a00-ink, #181918);
+		font-family: var(--a00-font-ui, var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif)));
+		pointer-events: none;
+		user-select: none;
+	}
+	.root[data-accent="signature"] {
+		--sch-accent: var(--a00-signature, var(--a00-accent, #181918));
+	}
+	.root[data-accent="success"] {
+		--sch-accent: var(--a00-success, #35634b);
+	}
+	.root[data-accent="warning"] {
+		--sch-accent: var(--a00-warning, #795314);
+	}
+	.root[data-accent="info"] {
+		--sch-accent: var(--a00-info, #405f7b);
+	}
+	.root *,
+	.root *::before,
+	.root *::after {
+		box-sizing: border-box;
+	}
+	/* The stand-still states: the global pause and an off-screen picture hold their frame. */
+	[data-a00-motion="paused"] .root,
+	.root[data-a00-offscreen] {
+		--sch-state: paused;
+	}
+	/* Under the pointer (a fine one) the lit parts come up a step. */
+	@media (hover: hover) and (pointer: fine) {
+		:is([data-a00-pointer] .root, .root:hover, [data-slot="bento-item"]:focus-visible .root, [data-slot="bento-card"]:focus-within .root) {
+			--sch-dim: color-mix(in srgb, var(--a00-ink, #181918) 32%, transparent);
+			--sch-mid: color-mix(in srgb, var(--a00-ink, #181918) 58%, transparent);
+			--sch-hi: color-mix(in srgb, var(--a00-ink, #181918) 100%, transparent);
+			--sch-bar-dim: 0.4;
+		}
+	}
+
+	/* The switch of the motion: --sch-on is the share of the cycle every animation below is given. It is 0 (no animation at all, the poster) and
+	   becomes 1 where the schematic may move: a loop schematic, a hover schematic under the pointer or the focus of its cell, and
+	   only without reduced motion. One rule for the document, not one per part. */
+	@media (prefers-reduced-motion: no-preference) {
+		:is(.root[data-play="loop"], [data-a00-pointer] .root[data-play="hover"], .root[data-play="hover"]:hover, [data-slot="bento-item"]:focus-visible .root[data-play="hover"], [data-slot="bento-card"]:focus-within .root[data-play="hover"]) {
+			--sch-on: 1;
+		}
+	}
+
+	/* ---------- Waveform ---------- */
+	.wave {
+		position: relative;
+		width: 100%;
+		height: var(--sch-h, 88px);
+	}
+	.waveBars {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 3px;
+		height: 100%;
+	}
+	.waveBar {
+		flex: 1 1 0;
+		min-width: 2px;
+		max-width: 5px;
+		height: calc(var(--a, 0.5) * 100%);
+		border-radius: 0;
+		background: var(--sch-hi);
+		opacity: var(--sch-bar-dim, 0.28);
+	}
+	.waveBar[data-lit] {
+		opacity: 1;
+	}
+	/* The playhead: a wrapper as wide as the drawing that never moves (and clips), and the line that travels in it by the width of the
+	   wrapper (container units). A wrapper that itself slid its own width would stretch the scrollable area of the page. */
+	.waveScan {
+		position: absolute;
+		inset-block: -8%;
+		inset-inline: 0;
+		container-type: inline-size;
+		overflow: clip;
+	}
+	.waveScan > i {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: 0;
+		width: 1.5px;
+		border-radius: 0;
+		background: var(--sch-hi);
+		translate: 40cqw 0;
+	}
+	.waveRings {
+		position: absolute;
+		top: 50%;
+		inset-inline-start: 32%;
+		width: 0;
+		height: 0;
+	}
+	.waveRings b {
+		position: absolute;
+		top: 0;
+		inset-inline-start: 0;
+		width: 60px;
+		height: 60px;
+		border: 1px solid var(--sch-mid);
+		border-radius: 0;
+		translate: -50% -50%;
+		background: var(--sch-bg, transparent);
+	}
+	.waveRings b:nth-child(1) {
+		scale: 0.46;
+		opacity: 0.7;
+	}
+	.waveRings b:nth-child(2) {
+		scale: 0.7;
+		opacity: 0.45;
+	}
+	.waveRings b:nth-child(3) {
+		scale: 0.96;
+		opacity: 0.25;
+	}
+
+	/* ---------- Lines and sliders ---------- */
+	.lines {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		width: 100%;
+		container-type: inline-size;
+	}
+	.textLine {
+		display: block;
+		width: var(--w, 70%);
+		height: 6px;
+		border-radius: 0;
+		background: var(--sch-dim);
+	}
+	.textLine:first-child {
+		background: var(--sch-mid);
+	}
+	.slider {
+		position: relative;
+		display: block;
+		height: 10px;
+	}
+	.sliderLine {
+		position: absolute;
+		inset-inline: 0;
+		top: 50%;
+		height: 1.5px;
+		border-radius: 0;
+		background: var(--sch-line);
+		translate: 0 -50%;
+	}
+	.sliderDot {
+		position: absolute;
+		top: 50%;
+		inset-inline-start: 0;
+		width: 9px;
+		height: 9px;
+		border-radius: 0;
+		background: var(--sch-mid);
+		translate: calc(var(--x0, 40) * 1cqw - 4.5px) -50%;
+	}
+	.sliderDot[data-accent] {
+		background: var(--sch-accent);
+	}
+
+	/* ---------- Chips with a hopping selection ---------- */
+	.chips {
+		display: grid;
+		grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+		gap: 8px;
+		width: 100%;
+	}
+	.chip {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+		padding: 10px;
+		border: 1px solid var(--sch-line);
+		border-radius: var(--a00-radius-sm, 0);
+		background: var(--sch-chip);
+	}
+	.chip::after {
+		content: "";
+		position: absolute;
+		inset: -1px;
+		border: 1.5px solid var(--sch-accent);
+		border-radius: inherit;
+		background: color-mix(in srgb, var(--sch-accent) 9%, transparent);
+		opacity: 0;
+	}
+	.chip[data-selected]::after {
+		opacity: 1;
+	}
+	.chipDot {
+		position: relative;
+		flex: none;
+		width: 14px;
+		height: 14px;
+		border-radius: 0;
+		background: var(--sch-dim);
+	}
+	.chipDot::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		border-radius: 0;
+		background: var(--sch-accent);
+		opacity: 0;
+	}
+	.chip[data-selected] .chipDot::after {
+		opacity: 1;
+	}
+	.chipLines {
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		gap: 5px;
+		min-width: 0;
+	}
+	.chipLines u {
+		display: block;
+		height: 3px;
+		border-radius: 0;
+		background: var(--sch-dim);
+		text-decoration: none;
+	}
+	.chipLines u:first-child {
+		width: 78%;
+		background: var(--sch-mid);
+	}
+	.chipLines u:last-child {
+		width: 52%;
+	}
+
+	/* ---------- Timeline ---------- */
+	.timeline {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		width: 100%;
+	}
+	.timelineChips {
+		display: flex;
+		justify-content: flex-end;
+		gap: 6px;
+	}
+	.timelineChip {
+		position: relative;
+		padding: 5px 8px;
+		border: 1px solid var(--sch-line);
+		border-radius: var(--a00-radius-sm, 0);
+		color: var(--sch-mid);
+		font-size: 10px;
+		font-weight: 500;
+		line-height: 1;
+	}
+	.timelineChip::after {
+		content: "";
+		position: absolute;
+		inset: -1px;
+		border: 1px solid var(--sch-accent);
+		border-radius: inherit;
+		background: color-mix(in srgb, var(--sch-accent) 10%, transparent);
+		opacity: 0;
+	}
+	.timelineChip[data-selected]::after {
+		opacity: 1;
+	}
+	.timelineBody {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.timelineRow {
+		display: flex;
+		gap: 6px;
+	}
+	.segment {
+		display: block;
+		flex: 1 1 0;
+		min-width: 0;
+		height: 16px;
+		border-radius: var(--a00-radius-xs, 0);
+		background: var(--sch-dim);
+	}
+	.timelineRow[data-accent] .segment {
+		background: color-mix(in srgb, var(--sch-accent) 62%, transparent);
+	}
+	.timelineScan {
+		position: absolute;
+		inset-block: -8px;
+		inset-inline: 0;
+		container-type: inline-size;
+		overflow: clip;
+	}
+	.timelineScan > i {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: 0;
+		width: 1.5px;
+		border-radius: 0;
+		background: var(--sch-hi);
+		translate: 16cqw 0;
+	}
+
+	/* ---------- Chat bubbles ---------- */
+	.bubbles {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		width: 100%;
+	}
+	.bubbleRow {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+	.bubbleRow[data-end] {
+		flex-direction: row-reverse;
+	}
+	.avatar {
+		flex: none;
+		width: 20px;
+		height: 20px;
+		border-radius: 0;
+		background: var(--sch-dim);
+	}
+	.bubble {
+		position: relative;
+		display: flex;
+		align-items: center;
+		width: var(--w, 60%);
+		height: 30px;
+		padding-inline: 10px;
+		border: 1px solid var(--sch-line);
+		border-radius: var(--a00-radius-md, 0);
+		background: var(--sch-chip);
+	}
+	.bubbleLit {
+		position: absolute;
+		inset: -1px;
+		border: 1px solid var(--sch-accent);
+		border-radius: inherit;
+		background: color-mix(in srgb, var(--sch-accent) 10%, transparent);
+		opacity: 0;
+	}
+	.bubbleRow:first-child .bubbleLit {
+		opacity: 1;
+	}
+	.bubbleBars {
+		display: flex;
+		flex: 1 1 auto;
+		align-items: center;
+		justify-content: space-between;
+		gap: 2px;
+		height: 14px;
+		min-width: 0;
+		overflow: hidden;
+	}
+	.bubbleBars i {
+		flex: none;
+		width: 1.5px;
+		height: calc(var(--a, 0.5) * 100%);
+		border-radius: 0;
+		background: var(--sch-mid);
+	}
+
+	/* ---------- A feed of rows ---------- */
+	.feed {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		width: 100%;
+	}
+	.feedRow {
+		position: relative;
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 10px;
+		padding: 8px 10px;
+		border: 1px solid var(--sch-line);
+		border-radius: var(--a00-radius-sm, 0);
+		background: var(--sch-chip);
+	}
+	.feedRow::after {
+		content: "";
+		position: absolute;
+		inset: -1px;
+		border: 1px solid var(--sch-accent);
+		border-radius: inherit;
+		background: color-mix(in srgb, var(--sch-accent) 9%, transparent);
+		opacity: 0;
+	}
+	.feedRow[data-selected]::after {
+		opacity: 1;
+	}
+	.feedDot {
+		position: relative;
+		width: 12px;
+		height: 12px;
+		border-radius: 0;
+		background: var(--sch-dim);
+	}
+	.feedDot::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		border-radius: 0;
+		background: var(--sch-accent);
+		opacity: 0;
+	}
+	.feedRow[data-selected] .feedDot::after {
+		opacity: 1;
+	}
+	.feedLines {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		min-width: 0;
+	}
+	.feedLines u {
+		display: block;
+		width: var(--w, 40%);
+		height: 3px;
+		border-radius: 0;
+		background: var(--sch-dim);
+		text-decoration: none;
+	}
+	.feedLines u:first-child {
+		background: var(--sch-mid);
+	}
+	.feedPill {
+		width: 28px;
+		height: 8px;
+		border-radius: var(--a00-radius-sm, 0);
+		background: var(--sch-dim);
+	}
+
+	/* ---------- Checklist and progress ---------- */
+	.checklist {
+		display: flex;
+		align-items: center;
+		gap: 18px;
+		width: 100%;
+	}
+	.book {
+		display: flex;
+		flex: none;
+		gap: 3px;
+		width: 52px;
+		height: 62px;
+	}
+	.book i {
+		flex: 1 1 0;
+		border: 1.5px solid var(--sch-mid);
+		border-radius: var(--a00-radius-xs, 0);
+	}
+	.checkBody {
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		gap: 14px;
+		min-width: 0;
+	}
+	.checkRows {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.checkRow {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+	}
+	.checkLine {
+		display: block;
+		width: var(--w, 66%);
+		height: 5px;
+		border-radius: 0;
+		background: var(--sch-dim);
+	}
+	.checkRow:first-child .checkLine {
+		background: var(--sch-mid);
+	}
+	.check {
+		position: relative;
+		display: inline-flex;
+		flex: none;
+	}
+	.check svg {
+		display: block;
+	}
+	.checkRing {
+		fill: none;
+		stroke: var(--sch-mid);
+		stroke-width: 1.2;
+	}
+	.checkMark {
+		fill: none;
+		stroke: var(--sch-hi);
+		stroke-width: 1.4;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	/* The tick is drawn by a window: a box the size of the circle that clips the mark, slid in from the left (uncovering the tick from its
+	   start to its end) while the mark inside it slides the other way by the same distance, and slid back out to take the tick off. A row
+	   that is not ticked at rest has the window out of the way, a ticked one has it in place; the loop overrides both with its keyframes. */
+	.checkWipe {
+		position: absolute;
+		inset: 0;
+		display: block;
+		overflow: clip;
+		translate: -100% 0;
+	}
+	.checkPlot {
+		display: block;
+		width: 100%;
+		height: 100%;
+		translate: 100% 0;
+	}
+	.checkRow[data-done] .checkWipe,
+	.checkRow[data-done] .checkPlot {
+		translate: 0 0;
+	}
+	.progress {
+		position: relative;
+		width: 100%;
+		height: 2px;
+		overflow: hidden;
+		border-radius: 0;
+		background: var(--sch-line);
+	}
+	.progress > i {
+		display: block;
+		width: 100%;
+		height: 100%;
+		border-radius: inherit;
+		background: var(--sch-hi);
+		transform-origin: 0 50%;
+		scale: var(--v, 0.6) 1;
+	}
+	[dir="rtl"] .progress > i {
+		transform-origin: 100% 50%;
+	}
+
+	/* ---------- Words with a moving highlight ---------- */
+	.words {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		width: 100%;
+	}
+	.wordsWave {
+		position: relative;
+		height: 24px;
+	}
+	.wordsWave > div {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		height: 100%;
+	}
+	.wordsWave > div > i {
+		flex: none;
+		width: 1.5px;
+		height: calc(var(--a, 0.5) * 100%);
+		border-radius: 0;
+		background: var(--sch-mid);
+	}
+	.wordsScan {
+		position: absolute;
+		inset-block: -2px;
+		inset-inline: 0;
+		container-type: inline-size;
+		overflow: clip;
+	}
+	.wordsScan > i {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: 0;
+		width: 1.5px;
+		border-radius: 0;
+		background: var(--sch-hi);
+		translate: 36cqw 0;
+	}
+	.wordsRow {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.word {
+		position: relative;
+		display: block;
+		width: var(--w, 36px);
+		max-width: 100%;
+		height: 14px;
+		border-radius: var(--a00-radius-sm, 0);
+		background: var(--sch-dim);
+	}
+	.word::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		background: var(--sch-accent);
+		opacity: 0;
+	}
+	.word[data-selected]::after {
+		opacity: 0.85;
+	}
+
+	/* ---------- Bars ---------- */
+	.bars {
+		display: flex;
+		align-items: flex-end;
+		gap: 6px;
+		width: 100%;
+		height: var(--sch-h, 88px);
+		border-bottom: 1px solid var(--sch-line);
+	}
+	.bar {
+		position: relative;
+		display: block;
+		flex: 1 1 0;
+		min-width: 0;
+		height: calc(var(--a, 0.5) * 100%);
+		border-radius: var(--a00-radius-xs, 0) var(--a00-radius-xs, 0) 0 0;
+		background: var(--sch-dim);
+		transform-origin: 50% 100%;
+	}
+	.bar::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		background: var(--sch-accent);
+		opacity: 0;
+	}
+	.bar[data-selected]::after {
+		opacity: 0.9;
+	}
+
+	/* ---------- A line that draws itself ---------- */
+	.draw {
+		position: relative;
+		width: 100%;
+		height: var(--sch-h, 88px);
+	}
+	/* The window of the drawing: as large as the plot (the box less 6 px on both sides, so the head of the line, a dot of 8 px with a ring,
+	   stays inside the box), it clips the plot to it. In the loop the window slides in from the left by its own width while the plot, which
+	   is as wide as the window, slides the other way by its own width, so the plot stands still and the window uncovers it from left to right:
+	   the wipe is two `translate` animations in percent on the compositor, not a `clip-path` repainted on every frame. */
+	.drawWipe {
+		position: absolute;
+		inset-block: 0;
+		inset-inline: 6px;
+		display: block;
+		overflow: clip;
+	}
+	/* The plot slides in a box of its own: the browser does not hand the `translate` of an `<svg>` element to the compositor (the main
+	   thread would wake on every frame), the `translate` of an ordinary box it does. */
+	.drawPlot {
+		display: block;
+		width: 100%;
+		height: 100%;
+	}
+	.draw svg {
+		display: block;
+		width: 100%;
+		height: 100%;
+		overflow: visible;
+		clip-path: inset(0 0 0 0);
+	}
+	.drawLine {
+		fill: none;
+		stroke: var(--sch-hi);
+		stroke-width: 1.5;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		vector-effect: non-scaling-stroke;
+	}
+	.drawArea {
+		fill: color-mix(in srgb, var(--sch-accent) 12%, transparent);
+		stroke: none;
+	}
+	.drawHead {
+		position: absolute;
+		inset-inline-start: calc(6px + (100% - 12px) * var(--hx, 1));
+		top: calc(var(--hy, 0) * 100%);
+		width: 0;
+		height: 0;
+	}
+	.drawHead > i {
+		position: absolute;
+		top: 0;
+		inset-inline-start: 0;
+		width: 8px;
+		height: 8px;
+		border-radius: 0;
+		background: var(--sch-accent);
+		box-shadow: 0 0 0 4px color-mix(in srgb, var(--sch-accent) 18%, transparent);
+		translate: -50% -50%;
+	}
+
+	/* ---------- Rings ---------- */
+	.rings {
+		position: relative;
+		display: block;
+		width: var(--sch-size, 72px);
+		height: var(--sch-size, 72px);
+	}
+	.rings b {
+		position: absolute;
+		inset: 0;
+		border: 1px solid var(--sch-mid);
+		border-radius: 0;
+	}
+	.rings b:nth-child(1) {
+		scale: 0.4;
+		opacity: 0.7;
+	}
+	.rings b:nth-child(2) {
+		scale: 0.7;
+		opacity: 0.45;
+	}
+	.rings b:nth-child(3) {
+		scale: 1;
+		opacity: 0.25;
+	}
+	.rings i {
+		position: absolute;
+		top: 50%;
+		inset-inline-start: 50%;
+		width: 7px;
+		height: 7px;
+		border-radius: 0;
+		background: var(--sch-accent);
+		translate: -50% -50%;
+	}
+
+	/* ---------- A big figure with a sheen ---------- */
+	.figure {
+		display: inline-block;
+		color: var(--a00-ink, #181918);
+		font-family: var(--a00-font-ui, var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif)));
+		font-size: clamp(44px, 4vw + 20px, 72px);
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+		letter-spacing: -0.045em;
+		line-height: 0.95;
+		--sch-state: running;
+	}
+	[data-a00-motion="paused"] .figure,
+	.figure[data-a00-offscreen] {
+		--sch-state: paused;
+	}
+	/* The window of the sheen (below): not drawn unless the sheen runs. */
+	.figure > .sheen {
+		display: none;
+		font-style: normal;
+	}
+
+	/* ============================================================================================================
+	   Motion. Only under no-preference; every animation reads --sch-state (running, or paused off screen and under the pause).
+	   ============================================================================================================ */
+	@media (prefers-reduced-motion: no-preference) {
+		/* The waveform: the playhead sweeps, each bar lights as it passes and falls back. */
+		.waveScan > i {
+			animation: scan calc(var(--sch-period) * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+		}
+		.waveBar {
+			animation: barPass calc(var(--sch-period) * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * ((var(--i) + 0.5) / var(--n) - 1));
+		}
+		.waveRings b {
+			animation: ringSpread calc(var(--sch-period) * 0.9 * var(--sch-on, 0)) ease-out infinite var(--sch-state, running);
+		}
+		.waveRings b:nth-child(2) {
+			animation-delay: calc(var(--sch-period) * -0.3);
+		}
+		.waveRings b:nth-child(3) {
+			animation-delay: calc(var(--sch-period) * -0.6);
+		}
+		/* Rings alone. */
+		.rings b {
+			animation: ringSpread calc(var(--sch-period) * 0.9 * var(--sch-on, 0)) ease-out infinite var(--sch-state, running);
+		}
+		.rings b:nth-child(2) {
+			animation-delay: calc(var(--sch-period) * -0.3);
+		}
+		.rings b:nth-child(3) {
+			animation-delay: calc(var(--sch-period) * -0.6);
+		}
+		/* Lines: the dots slide back and forth along their hairlines, each at its own pace. */
+		.sliderDot {
+			animation: slide calc(var(--sch-period) * 1.4 * var(--sch-on, 0)) ease-in-out infinite alternate var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * -0.7 * var(--i));
+		}
+		/* Timeline: the playhead crosses the segments; the chips above take the light in turn. */
+		.timelineScan > i {
+			animation: scan calc(var(--sch-period) * 1.3 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+		}
+		/* Words: the playhead crosses the waveform of the transcript. */
+		.wordsScan > i {
+			animation: scan calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+		}
+		/* Checklist: the ticks are uncovered in order and taken off in order (a window and the mark in it, sliding opposite ways), the line fills. */
+		.checkWipe {
+			animation: tickWindow calc(var(--sch-period) * 1.6 * var(--sch-on, 0)) ease-in-out infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * (0.16 * var(--i) - 1.7));
+		}
+		.checkPlot {
+			animation: tickPlot calc(var(--sch-period) * 1.6 * var(--sch-on, 0)) ease-in-out infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * (0.16 * var(--i) - 1.7));
+		}
+		.progress > i {
+			animation: fill calc(var(--sch-period) * 1.6 * var(--sch-on, 0)) ease-in-out infinite var(--sch-state, running);
+		}
+		/* A line that draws itself, holds, and lets go; its head appears when it arrives and then pulses. */
+		.drawWipe {
+			animation: drawIn calc(var(--sch-period) * 2 * var(--sch-on, 0)) var(--a00-ease, ease-out) infinite var(--sch-state, running);
+		}
+		.drawPlot {
+			animation: drawInCounter calc(var(--sch-period) * 2 * var(--sch-on, 0)) var(--a00-ease, ease-out) infinite var(--sch-state, running);
+		}
+		.drawHead > i {
+			animation: headPulse calc(var(--sch-period) * 2 * var(--sch-on, 0)) ease-in-out infinite var(--sch-state, running);
+		}
+		/* Slots: one part at a time takes the highlight, in order; N parts share one cycle. */
+		/* slots:start */
+		.chips[data-slots="2"] .chip::after,
+		.chips[data-slots="2"] .chipDot::after {
+			animation: slot2 calc(var(--sch-period) * 1.5 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 1.5 * ((var(--i) + 0.5) / 2 - 1));
+		}
+		.wordsRow[data-slots="2"] .word::after {
+			animation: slot2 calc(var(--sch-period) * 2.00 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2.00 * ((var(--i) + 0.5) / 2 - 1));
+		}
+		.bars[data-slots="2"] .bar::after {
+			animation: slot2 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 2 - 1));
+		}
+		.bubbles[data-slots="2"] .bubbleLit {
+			animation: slot2 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 2 - 1));
+		}
+		.timelineChips[data-slots="2"] .timelineChip::after {
+			animation: slot2 calc(var(--sch-period) * 2.4 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2.4 * ((var(--i) + 0.5) / 2 - 1));
+		}
+		.chips[data-slots="3"] .chip::after,
+		.chips[data-slots="3"] .chipDot::after {
+			animation: slot3 calc(var(--sch-period) * 1.5 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 1.5 * ((var(--i) + 0.5) / 3 - 1));
+		}
+		.wordsRow[data-slots="3"] .word::after {
+			animation: slot3 calc(var(--sch-period) * 2.00 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2.00 * ((var(--i) + 0.5) / 3 - 1));
+		}
+		.bars[data-slots="3"] .bar::after {
+			animation: slot3 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 3 - 1));
+		}
+		.bubbles[data-slots="3"] .bubbleLit {
+			animation: slot3 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 3 - 1));
+		}
+		.timelineChips[data-slots="3"] .timelineChip::after {
+			animation: slot3 calc(var(--sch-period) * 2.4 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2.4 * ((var(--i) + 0.5) / 3 - 1));
+		}
+		.chips[data-slots="4"] .chip::after,
+		.chips[data-slots="4"] .chipDot::after {
+			animation: slot4 calc(var(--sch-period) * 1.5 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 1.5 * ((var(--i) + 0.5) / 4 - 1));
+		}
+		.wordsRow[data-slots="4"] .word::after {
+			animation: slot4 calc(var(--sch-period) * 2.00 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2.00 * ((var(--i) + 0.5) / 4 - 1));
+		}
+		.bars[data-slots="4"] .bar::after {
+			animation: slot4 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 4 - 1));
+		}
+		.bubbles[data-slots="4"] .bubbleLit {
+			animation: slot4 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 4 - 1));
+		}
+		.timelineChips[data-slots="4"] .timelineChip::after {
+			animation: slot4 calc(var(--sch-period) * 2.4 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2.4 * ((var(--i) + 0.5) / 4 - 1));
+		}
+		.chips[data-slots="5"] .chip::after,
+		.chips[data-slots="5"] .chipDot::after {
+			animation: slot5 calc(var(--sch-period) * 1.5 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 1.5 * ((var(--i) + 0.5) / 5 - 1));
+		}
+		.wordsRow[data-slots="5"] .word::after {
+			animation: slot5 calc(var(--sch-period) * 2.00 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2.00 * ((var(--i) + 0.5) / 5 - 1));
+		}
+		.bars[data-slots="5"] .bar::after {
+			animation: slot5 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 5 - 1));
+		}
+		.bubbles[data-slots="5"] .bubbleLit {
+			animation: slot5 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 5 - 1));
+		}
+		.timelineChips[data-slots="5"] .timelineChip::after {
+			animation: slot5 calc(var(--sch-period) * 2.4 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2.4 * ((var(--i) + 0.5) / 5 - 1));
+		}
+		.chips[data-slots="6"] .chip::after,
+		.chips[data-slots="6"] .chipDot::after {
+			animation: slot6 calc(var(--sch-period) * 1.5 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 1.5 * ((var(--i) + 0.5) / 6 - 1));
+		}
+		.wordsRow[data-slots="6"] .word::after {
+			animation: slot6 calc(var(--sch-period) * 2.10 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2.10 * ((var(--i) + 0.5) / 6 - 1));
+		}
+		.bars[data-slots="6"] .bar::after {
+			animation: slot6 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 6 - 1));
+		}
+		.bubbles[data-slots="6"] .bubbleLit {
+			animation: slot6 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 6 - 1));
+		}
+		.timelineChips[data-slots="6"] .timelineChip::after {
+			animation: slot6 calc(var(--sch-period) * 2.4 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2.4 * ((var(--i) + 0.5) / 6 - 1));
+		}
+		.chips[data-slots="7"] .chip::after,
+		.chips[data-slots="7"] .chipDot::after {
+			animation: slot7 calc(var(--sch-period) * 1.5 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 1.5 * ((var(--i) + 0.5) / 7 - 1));
+		}
+		.wordsRow[data-slots="7"] .word::after {
+			animation: slot7 calc(var(--sch-period) * 2.45 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2.45 * ((var(--i) + 0.5) / 7 - 1));
+		}
+		.bars[data-slots="7"] .bar::after {
+			animation: slot7 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 7 - 1));
+		}
+		.bubbles[data-slots="7"] .bubbleLit {
+			animation: slot7 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 7 - 1));
+		}
+		.timelineChips[data-slots="7"] .timelineChip::after {
+			animation: slot7 calc(var(--sch-period) * 2.4 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2.4 * ((var(--i) + 0.5) / 7 - 1));
+		}
+		.chips[data-slots="8"] .chip::after,
+		.chips[data-slots="8"] .chipDot::after {
+			animation: slot8 calc(var(--sch-period) * 1.5 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 1.5 * ((var(--i) + 0.5) / 8 - 1));
+		}
+		.wordsRow[data-slots="8"] .word::after {
+			animation: slot8 calc(var(--sch-period) * 2.80 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2.80 * ((var(--i) + 0.5) / 8 - 1));
+		}
+		.bars[data-slots="8"] .bar::after {
+			animation: slot8 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 8 - 1));
+		}
+		.bubbles[data-slots="8"] .bubbleLit {
+			animation: slot8 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 8 - 1));
+		}
+		.timelineChips[data-slots="8"] .timelineChip::after {
+			animation: slot8 calc(var(--sch-period) * 2.4 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2.4 * ((var(--i) + 0.5) / 8 - 1));
+		}
+		.chips[data-slots="9"] .chip::after,
+		.chips[data-slots="9"] .chipDot::after {
+			animation: slot9 calc(var(--sch-period) * 1.5 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 1.5 * ((var(--i) + 0.5) / 9 - 1));
+		}
+		.wordsRow[data-slots="9"] .word::after {
+			animation: slot9 calc(var(--sch-period) * 3.15 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 3.15 * ((var(--i) + 0.5) / 9 - 1));
+		}
+		.bars[data-slots="9"] .bar::after {
+			animation: slot9 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 9 - 1));
+		}
+		.bubbles[data-slots="9"] .bubbleLit {
+			animation: slot9 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 9 - 1));
+		}
+		.timelineChips[data-slots="9"] .timelineChip::after {
+			animation: slot9 calc(var(--sch-period) * 2.4 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2.4 * ((var(--i) + 0.5) / 9 - 1));
+		}
+		.chips[data-slots="10"] .chip::after,
+		.chips[data-slots="10"] .chipDot::after {
+			animation: slot10 calc(var(--sch-period) * 1.5 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 1.5 * ((var(--i) + 0.5) / 10 - 1));
+		}
+		.wordsRow[data-slots="10"] .word::after {
+			animation: slot10 calc(var(--sch-period) * 3.50 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 3.50 * ((var(--i) + 0.5) / 10 - 1));
+		}
+		.bars[data-slots="10"] .bar::after {
+			animation: slot10 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 10 - 1));
+		}
+		.bubbles[data-slots="10"] .bubbleLit {
+			animation: slot10 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 10 - 1));
+		}
+		.timelineChips[data-slots="10"] .timelineChip::after {
+			animation: slot10 calc(var(--sch-period) * 2.4 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2.4 * ((var(--i) + 0.5) / 10 - 1));
+		}
+		.chips[data-slots="11"] .chip::after,
+		.chips[data-slots="11"] .chipDot::after {
+			animation: slot11 calc(var(--sch-period) * 1.5 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 1.5 * ((var(--i) + 0.5) / 11 - 1));
+		}
+		.wordsRow[data-slots="11"] .word::after {
+			animation: slot11 calc(var(--sch-period) * 3.85 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 3.85 * ((var(--i) + 0.5) / 11 - 1));
+		}
+		.bars[data-slots="11"] .bar::after {
+			animation: slot11 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 11 - 1));
+		}
+		.bubbles[data-slots="11"] .bubbleLit {
+			animation: slot11 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 11 - 1));
+		}
+		.timelineChips[data-slots="11"] .timelineChip::after {
+			animation: slot11 calc(var(--sch-period) * 2.4 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2.4 * ((var(--i) + 0.5) / 11 - 1));
+		}
+		.chips[data-slots="12"] .chip::after,
+		.chips[data-slots="12"] .chipDot::after {
+			animation: slot12 calc(var(--sch-period) * 1.5 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 1.5 * ((var(--i) + 0.5) / 12 - 1));
+		}
+		.wordsRow[data-slots="12"] .word::after {
+			animation: slot12 calc(var(--sch-period) * 4.20 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 4.20 * ((var(--i) + 0.5) / 12 - 1));
+		}
+		.bars[data-slots="12"] .bar::after {
+			animation: slot12 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 12 - 1));
+		}
+		.bubbles[data-slots="12"] .bubbleLit {
+			animation: slot12 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 12 - 1));
+		}
+		.timelineChips[data-slots="12"] .timelineChip::after {
+			animation: slot12 calc(var(--sch-period) * 2.4 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2.4 * ((var(--i) + 0.5) / 12 - 1));
+		}
+		.chips[data-slots="13"] .chip::after,
+		.chips[data-slots="13"] .chipDot::after {
+			animation: slot13 calc(var(--sch-period) * 1.5 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 1.5 * ((var(--i) + 0.5) / 13 - 1));
+		}
+		.wordsRow[data-slots="13"] .word::after {
+			animation: slot13 calc(var(--sch-period) * 4.55 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 4.55 * ((var(--i) + 0.5) / 13 - 1));
+		}
+		.bars[data-slots="13"] .bar::after {
+			animation: slot13 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 13 - 1));
+		}
+		.bubbles[data-slots="13"] .bubbleLit {
+			animation: slot13 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 13 - 1));
+		}
+		.timelineChips[data-slots="13"] .timelineChip::after {
+			animation: slot13 calc(var(--sch-period) * 2.4 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2.4 * ((var(--i) + 0.5) / 13 - 1));
+		}
+		.chips[data-slots="14"] .chip::after,
+		.chips[data-slots="14"] .chipDot::after {
+			animation: slot14 calc(var(--sch-period) * 1.5 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 1.5 * ((var(--i) + 0.5) / 14 - 1));
+		}
+		.wordsRow[data-slots="14"] .word::after {
+			animation: slot14 calc(var(--sch-period) * 4.90 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 4.90 * ((var(--i) + 0.5) / 14 - 1));
+		}
+		.bars[data-slots="14"] .bar::after {
+			animation: slot14 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 14 - 1));
+		}
+		.bubbles[data-slots="14"] .bubbleLit {
+			animation: slot14 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 14 - 1));
+		}
+		.timelineChips[data-slots="14"] .timelineChip::after {
+			animation: slot14 calc(var(--sch-period) * 2.4 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2.4 * ((var(--i) + 0.5) / 14 - 1));
+		}
+		.chips[data-slots="15"] .chip::after,
+		.chips[data-slots="15"] .chipDot::after {
+			animation: slot15 calc(var(--sch-period) * 1.5 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 1.5 * ((var(--i) + 0.5) / 15 - 1));
+		}
+		.wordsRow[data-slots="15"] .word::after {
+			animation: slot15 calc(var(--sch-period) * 5.25 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 5.25 * ((var(--i) + 0.5) / 15 - 1));
+		}
+		.bars[data-slots="15"] .bar::after {
+			animation: slot15 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 15 - 1));
+		}
+		.bubbles[data-slots="15"] .bubbleLit {
+			animation: slot15 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 15 - 1));
+		}
+		.timelineChips[data-slots="15"] .timelineChip::after {
+			animation: slot15 calc(var(--sch-period) * 2.4 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2.4 * ((var(--i) + 0.5) / 15 - 1));
+		}
+		.chips[data-slots="16"] .chip::after,
+		.chips[data-slots="16"] .chipDot::after {
+			animation: slot16 calc(var(--sch-period) * 1.5 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 1.5 * ((var(--i) + 0.5) / 16 - 1));
+		}
+		.wordsRow[data-slots="16"] .word::after {
+			animation: slot16 calc(var(--sch-period) * 5.60 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 5.60 * ((var(--i) + 0.5) / 16 - 1));
+		}
+		.bars[data-slots="16"] .bar::after {
+			animation: slot16 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 16 - 1));
+		}
+		.bubbles[data-slots="16"] .bubbleLit {
+			animation: slot16 calc(var(--sch-period) * 2 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2 * ((var(--i) + 0.5) / 16 - 1));
+		}
+		.timelineChips[data-slots="16"] .timelineChip::after {
+			animation: slot16 calc(var(--sch-period) * 2.4 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 2.4 * ((var(--i) + 0.5) / 16 - 1));
+		}
+		.feed[data-slots="2"] .feedRow::after,
+		.feed[data-slots="2"] .feedRow .feedDot::after {
+			animation: slot2 calc(var(--sch-period) * 1.8 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 1.8 * ((var(--i) + 0.5) / 2 - 1));
+		}
+		.feed[data-slots="3"] .feedRow::after,
+		.feed[data-slots="3"] .feedRow .feedDot::after {
+			animation: slot3 calc(var(--sch-period) * 1.8 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 1.8 * ((var(--i) + 0.5) / 3 - 1));
+		}
+		.feed[data-slots="4"] .feedRow::after,
+		.feed[data-slots="4"] .feedRow .feedDot::after {
+			animation: slot4 calc(var(--sch-period) * 1.8 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 1.8 * ((var(--i) + 0.5) / 4 - 1));
+		}
+		.feed[data-slots="5"] .feedRow::after,
+		.feed[data-slots="5"] .feedRow .feedDot::after {
+			animation: slot5 calc(var(--sch-period) * 1.8 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 1.8 * ((var(--i) + 0.5) / 5 - 1));
+		}
+		.feed[data-slots="6"] .feedRow::after,
+		.feed[data-slots="6"] .feedRow .feedDot::after {
+			animation: slot6 calc(var(--sch-period) * 1.8 * var(--sch-on, 0)) linear infinite var(--sch-state, running);
+			animation-delay: calc(var(--sch-period) * 1.8 * ((var(--i) + 0.5) / 6 - 1));
+		}
+		/* slots:end */
+	}
+
+	/* The bubbles take their light from .bubbleRow's own index (--i on the row, read by the lit layer through the row). */
+
+	/* Bars grow from the baseline and a line draws itself once when the cell comes into view. The cell is hidden-until-in only
+	   after the runtime has marked the document ready and only below the first screen (data-a00-enter is set by it), so nothing is hidden
+	   without script. */
+	@media (prefers-reduced-motion: no-preference) {
+		[data-a00-rt] [data-a00-enter]:not([data-a00-in]):not([data-a00-motion="paused"] *) .bar {
+			scale: 1 0;
+		}
+		[data-a00-rt] [data-a00-enter]:not([data-a00-in]):not([data-a00-motion="paused"] *) .draw svg {
+			clip-path: inset(0 100% 0 0);
+		}
+		[data-a00-rt] [data-a00-enter][data-a00-in="playing"] .bar {
+			transition: scale 760ms var(--a00-ease, ease-out) calc(var(--i) * 45ms + 180ms);
+		}
+		[data-a00-rt] [data-a00-enter][data-a00-in="playing"] .draw svg {
+			transition: clip-path 1100ms var(--a00-ease, ease-out) 200ms;
+		}
+	}
+	/* A printed page shows the bars at full height and the whole line. The hide rules above have the specificity (0,5,0) and (0,5,1); these
+	   repeat the class to rise above them, so that they win whatever the order in the bundle. */
+	@media print {
+		[data-a00-rt] [data-a00-enter] .bar.bar.bar.bar {
+			scale: none;
+			transition: none;
+		}
+		[data-a00-rt] [data-a00-enter] .draw.draw.draw.draw svg {
+			clip-path: inset(0 0 0 0);
+			transition: none;
+		}
+	}
+
+	/* The sheen of the figure: the figure is the ink at 78 % and a window the width of half of it, soft at both edges, slides
+	   back and forth over it; inside the window is a second copy of the figure in the full ink. The copy (`.sheenText`, its text comes from
+	   `data-text`, so it is not in the text of the page) slides the other way by exactly the distance the window slides, so it stays over the
+	   letters under it and only the window moves: two `translate` animations on the compositor, instead of a gradient slid through
+	   `background-position` that the main thread repaints on every frame. The window is hidden by the figure on its sides. In forced colours and
+	   in print the figure is plain text colour and the window is not drawn. */
+	@media (prefers-reduced-motion: no-preference) {
+		.figure[data-sheen] {
+			position: relative;
+			overflow-x: clip;
+			color: color-mix(in srgb, var(--a00-ink, #181918) 78%, transparent);
+		}
+		.figure[data-sheen] > .sheen {
+			position: absolute;
+			inset-block: -0.14em;
+			inset-inline-start: 0;
+			display: block;
+			width: 55%;
+			overflow: clip;
+			pointer-events: none;
+			user-select: none;
+			-webkit-user-select: none;
+			-webkit-mask-image: linear-gradient(90deg, transparent, #000 36%, #000 64%, transparent);
+			mask-image: linear-gradient(90deg, transparent, #000 36%, #000 64%, transparent);
+			translate: -100% 0;
+			animation: sheenWindow 9s ease-in-out infinite alternate var(--sch-state, running);
+		}
+		.figure[data-sheen] > .sheen > .sheenText {
+			position: absolute;
+			inset-block-start: 0.14em;
+			inset-inline-start: 0;
+			display: block;
+			width: calc(100% / 0.55);
+			font-style: normal;
+			color: var(--a00-ink, #181918);
+			white-space: nowrap;
+			translate: 55% 0;
+			animation: sheenText 9s ease-in-out infinite alternate var(--sch-state, running);
+		}
+		.figure[data-sheen] > .sheen > .sheenText::before {
+			content: attr(data-text);
+		}
+	}
+	@media (forced-colors: active) {
+		.figure > .sheen {
+			display: none;
+		}
+	}
+	@media print {
+		.root .waveScan > i,
+		.root .timelineScan > i,
+		.root .wordsScan > i {
+			animation: none;
+		}
+		.figure {
+			color: var(--a00-ink, #181918);
+		}
+		.figure > .sheen {
+			display: none;
+		}
+	}
+
+	@keyframes scan {
+		from {
+			translate: 0 0;
+		}
+		to {
+			translate: 100cqw 0;
+		}
+	}
+	@keyframes barPass {
+		0% {
+			opacity: 1;
+		}
+		30% {
+			opacity: var(--sch-bar-dim, 0.28);
+		}
+		100% {
+			opacity: var(--sch-bar-dim, 0.28);
+		}
+	}
+	@keyframes ringSpread {
+		from {
+			scale: 0.3;
+			opacity: 0.75;
+		}
+		to {
+			scale: 1.15;
+			opacity: 0;
+		}
+	}
+	@keyframes slide {
+		from {
+			translate: calc(var(--x0, 40) * 1cqw - 4.5px) -50%;
+		}
+		to {
+			translate: calc(var(--x1, 70) * 1cqw - 4.5px) -50%;
+		}
+	}
+	@keyframes tickWindow {
+		0% {
+			translate: -100% 0;
+		}
+		10%,
+		74% {
+			translate: 0 0;
+		}
+		88%,
+		100% {
+			translate: -100% 0;
+		}
+	}
+	@keyframes tickPlot {
+		0% {
+			translate: 100% 0;
+		}
+		10%,
+		74% {
+			translate: 0 0;
+		}
+		88%,
+		100% {
+			translate: 100% 0;
+		}
+	}
+	@keyframes fill {
+		0% {
+			scale: 0.04 1;
+		}
+		72% {
+			scale: 1 1;
+		}
+		100% {
+			scale: 1 1;
+		}
+	}
+	@keyframes drawIn {
+		0% {
+			translate: -100% 0;
+			opacity: 1;
+		}
+		34%,
+		86% {
+			translate: 0 0;
+			opacity: 1;
+		}
+		96%,
+		100% {
+			translate: 0 0;
+			opacity: 0;
+		}
+	}
+	@keyframes drawInCounter {
+		0% {
+			translate: 100% 0;
+		}
+		34%,
+		100% {
+			translate: 0 0;
+		}
+	}
+	@keyframes headPulse {
+		0%,
+		30% {
+			opacity: 0;
+			scale: 0.4;
+		}
+		40% {
+			opacity: 1;
+			scale: 1;
+		}
+		62% {
+			scale: 1.25;
+		}
+		84% {
+			opacity: 1;
+			scale: 1;
+		}
+		94%,
+		100% {
+			opacity: 0;
+			scale: 1;
+		}
+	}
+	/* The window is a share (55 %) of the figure: -100% of its own width is entirely off the left edge, 182% entirely off the right. The copy
+	   inside it moves by the opposite distance, in percent of its own width (the whole figure, 1 / 0.55 of the window): -0.55 times. */
+	@keyframes sheenWindow {
+		from {
+			translate: -100% 0;
+		}
+		to {
+			translate: 182% 0;
+		}
+	}
+	@keyframes sheenText {
+		from {
+			translate: 55% 0;
+		}
+		to {
+			translate: -100.1% 0;
+		}
+	}
+	@keyframes slot2 {
+		0% {
+			opacity: 0;
+		}
+		3% {
+			opacity: 1;
+		}
+		47% {
+			opacity: 1;
+		}
+		50% {
+			opacity: 0;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+	@keyframes slot3 {
+		0% {
+			opacity: 0;
+		}
+		3% {
+			opacity: 1;
+		}
+		30.333% {
+			opacity: 1;
+		}
+		33.333% {
+			opacity: 0;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+	@keyframes slot4 {
+		0% {
+			opacity: 0;
+		}
+		3% {
+			opacity: 1;
+		}
+		22% {
+			opacity: 1;
+		}
+		25% {
+			opacity: 0;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+	@keyframes slot5 {
+		0% {
+			opacity: 0;
+		}
+		3% {
+			opacity: 1;
+		}
+		17% {
+			opacity: 1;
+		}
+		20% {
+			opacity: 0;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+	@keyframes slot6 {
+		0% {
+			opacity: 0;
+		}
+		3% {
+			opacity: 1;
+		}
+		13.667% {
+			opacity: 1;
+		}
+		16.667% {
+			opacity: 0;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+	@keyframes slot7 {
+		0% {
+			opacity: 0;
+		}
+		3% {
+			opacity: 1;
+		}
+		11.286% {
+			opacity: 1;
+		}
+		14.286% {
+			opacity: 0;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+	@keyframes slot8 {
+		0% {
+			opacity: 0;
+		}
+		3% {
+			opacity: 1;
+		}
+		9.5% {
+			opacity: 1;
+		}
+		12.5% {
+			opacity: 0;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+	@keyframes slot9 {
+		0% {
+			opacity: 0;
+		}
+		3% {
+			opacity: 1;
+		}
+		8.111% {
+			opacity: 1;
+		}
+		11.111% {
+			opacity: 0;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+	@keyframes slot10 {
+		0% {
+			opacity: 0;
+		}
+		3% {
+			opacity: 1;
+		}
+		7% {
+			opacity: 1;
+		}
+		10% {
+			opacity: 0;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+	@keyframes slot11 {
+		0% {
+			opacity: 0;
+		}
+		3% {
+			opacity: 1;
+		}
+		6.091% {
+			opacity: 1;
+		}
+		9.091% {
+			opacity: 0;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+	@keyframes slot12 {
+		0% {
+			opacity: 0;
+		}
+		2.778% {
+			opacity: 1;
+		}
+		5.556% {
+			opacity: 1;
+		}
+		8.333% {
+			opacity: 0;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+	@keyframes slot13 {
+		0% {
+			opacity: 0;
+		}
+		2.564% {
+			opacity: 1;
+		}
+		5.128% {
+			opacity: 1;
+		}
+		7.692% {
+			opacity: 0;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+	@keyframes slot14 {
+		0% {
+			opacity: 0;
+		}
+		2.381% {
+			opacity: 1;
+		}
+		4.762% {
+			opacity: 1;
+		}
+		7.143% {
+			opacity: 0;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+	@keyframes slot15 {
+		0% {
+			opacity: 0;
+		}
+		2.222% {
+			opacity: 1;
+		}
+		4.444% {
+			opacity: 1;
+		}
+		6.667% {
+			opacity: 0;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+	@keyframes slot16 {
+		0% {
+			opacity: 0;
+		}
+		2.083% {
+			opacity: 1;
+		}
+		4.167% {
+			opacity: 1;
+		}
+		6.25% {
+			opacity: 0;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+}

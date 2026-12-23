@@ -1,0 +1,219 @@
+@layer theme, base, components, utilities;
+@layer components {
+	.masthead {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 16px;
+		padding-block: 20px;
+		border-bottom: 1px solid var(--a00-border, #d0d1cb);
+	}
+	.brand {
+		font: 600 28px/1
+			var(
+				--a00-font,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		letter-spacing: -0.03em;
+	}
+	.meta,
+	.utility {
+		font: 400 14px/1.4
+			var(
+				--a00-font,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	.utility {
+		margin-left: auto;
+	}
+	.artwork {
+		display: grid;
+		place-items: center;
+		position: relative;
+	}
+	.artwork > * {
+		max-width: 100%;
+	}
+	.tile {
+		translate: 0;
+		min-height: 100px;
+		flex: 1;
+	}
+	.tileContent {
+		display: flex;
+		align-items: center;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.tileContent svg {
+		width: 24px;
+		height: 24px;
+	}
+	.detail {
+		font-size: 14px;
+		font-weight: 400;
+		line-height: 1.5;
+	}
+	.iconButton {
+		display: inline-grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		min-width: 44px;
+		min-height: 44px;
+		flex: 0 0 44px;
+		padding: 0;
+		border: 1px solid var(--a00-control-border, #82857e);
+		border-radius: var(--a00-radius-control, var(--a00-radius-md, 0));
+		background: transparent;
+		cursor: pointer;
+	}
+	.iconButton > span {
+		display: flex;
+	}
+	.iconButton svg {
+		width: 20px;
+		height: 20px;
+	}
+	.iconButton[aria-pressed="true"] {
+		background: var(--a00-accent, #181918);
+		color: var(--a00-on-accent, #fafaf7);
+	}
+	.iconButton:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+	.steps {
+		position: relative;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 24px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.steps > li {
+		display: flex;
+		flex: 1 1 120px;
+		flex-direction: column;
+		gap: 8px;
+		border-top: 1px solid var(--a00-border, #d0d1cb);
+		padding-top: 12px;
+	}
+	.steps > li[aria-current] {
+		border-top: 3px solid var(--a00-accent, #181918);
+		padding-top: 10px;
+	}
+	.stepContent {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.animatedSteps {
+		gap: 48px;
+	}
+	.animatedSteps > li,
+	.animatedSteps > li[aria-current] {
+		border-top: 0;
+		padding-top: 0;
+	}
+	.steps > .routeItem {
+		position: absolute;
+		inset: 0;
+		padding: 0;
+		border: 0;
+		pointer-events: none;
+	}
+	.stepRoute,
+	.stepRoute > div {
+		position: absolute;
+		inset: 0;
+	}
+	/* The route strokes use currentColor: they follow the product signature, not the ink. */
+	.stepRoute {
+		color: var(--a00-signature, var(--a00-accent, #181918));
+	}
+	@media (max-width: 640px) {
+		.animatedSteps {
+			flex-direction: column;
+		}
+		.animatedSteps > li,
+		.animatedSteps > li[aria-current] {
+			flex-basis: auto;
+		}
+	}
+	.steps strong {
+		font: 500 14px/1.4
+			var(
+				--a00-font,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	.number {
+		font: 600 32px/1
+			var(
+				--a00-font,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	.matrix {
+		display: grid;
+		gap: 4px;
+		width: max-content;
+		max-width: 100%;
+		overflow: hidden;
+	}
+	.matrix > span {
+		width: 8px;
+		height: 8px;
+		border: 1px solid var(--a00-ink, #181918);
+		border-radius: 0;
+	}
+	.matrix > span[data-filled="true"] {
+		background: var(--a00-ink, #181918);
+	}
+
+	.tile {
+		border-radius: var(--a00-radius-card, var(--a00-radius-md, 0));
+		box-shadow: none;
+	}
+	/* Keep the hit area still: lifting it under the pointer can toggle hover repeatedly. */
+	.tile:not(:disabled):hover,
+	.tile:not(:disabled):active {
+		translate: 0;
+		filter: none;
+	}
+	.tile:not(:disabled):hover {
+		box-shadow: var(--a00-shadow-hard-sm, 2px 2px 0 #181918);
+	}
+	.iconButton {
+		background: var(--a00-surface, #fafaf7);
+		transition:
+			background-color 240ms,
+			border-color 240ms;
+	}
+	.iconButton:hover:not(:disabled) {
+		border-color: var(--a00-accent, #181918);
+	}
+	.iconButton[aria-pressed="true"] {
+		background: var(
+			--a00-primary-fill,
+			linear-gradient(
+				145deg,
+				color-mix(in srgb, var(--a00-accent, #181918), white 10%),
+				var(--a00-accent, #181918)
+			)
+		);
+		border-color: var(--a00-accent, #181918);
+		color: var(--a00-on-accent, #fafaf7);
+	}
+	.number {
+		color: var(--a00-ink, #181918);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.iconButton {
+			transition: none;
+		}
+	}
+}

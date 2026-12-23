@@ -1,0 +1,33 @@
+.body {
+	display: grid;
+	gap: 16px;
+}
+.row {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+	gap: 16px;
+}
+.loading {
+	display: flex;
+	justify-content: center;
+	padding: 24px 0;
+}
+.note {
+	margin: 0;
+	color: var(--a00-muted);
+}
+.example {
+	margin: 0;
+	padding: 12px;
+	border: 1px solid var(--a00-border);
+	background: var(--a00-soft);
+	font-family: var(--a00-font-code);
+	font-size: 12px;
+	line-height: 1.5;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.off {
+	margin-right: auto;
+	color: var(--a00-danger);
+}

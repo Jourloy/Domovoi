@@ -1,0 +1,450 @@
+.center {
+	background: var(--a00-band-lilac);
+	display: grid;
+	place-items: center;
+	min-height: 100dvh;
+	padding: 24px 20px;
+	box-sizing: border-box;
+}
+
+.center > :is(.form, [data-slot="empty"]) {
+	width: min(100%, 550px);
+	padding: clamp(18px, 4vw, 40px);
+	border: 1px solid var(--a00-ink);
+	background: var(--a00-sheet);
+	box-shadow: var(--a00-shadow-hard);
+}
+.menu [data-sidebar="header"] {
+	padding-block: 14px;
+	border-bottom: 1px solid var(--a00-ink);
+}
+.menu [data-sidebar="content"] {
+	overflow-y: auto;
+}
+.menu [data-sidebar="footer"] {
+	border-top: 1px solid var(--a00-ink);
+}
+.menuActions {
+	flex-direction: row;
+	justify-content: space-between;
+}
+.menuActions [data-sidebar="menu-button"] {
+	justify-content: center;
+	width: 44px;
+	padding-inline: 0;
+}
+.menu :is([data-sidebar="menu-button"], [data-sidebar="menu-sub-button"]) {
+	border: 1px solid transparent;
+}
+.menu [data-sidebar][data-active] {
+	border-color: var(--a00-ink);
+	box-shadow: var(--a00-shadow-hard-sm);
+}
+.menu .menuWorkspace {
+	font: 700 21px/1.15 var(--a00-font-display);
+	letter-spacing: -0.04em;
+	color: var(--a00-ink);
+}
+.menuWorkspace > svg:first-child {
+	color: var(--a00-pencil);
+}
+.mobileBrand {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	font: 700 22px var(--a00-font-display);
+	letter-spacing: -0.04em;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+	.menu [data-sidebar="menu-button"]:not([data-a00-motion="paused"] *):hover svg {
+		rotate: -9deg;
+		scale: 1.09;
+		transition: scale 220ms var(--a00-spring), rotate 220ms var(--a00-spring);
+	}
+}
+/* Shell */
+.inset {
+	position: relative;
+	min-width: 0;
+	overflow: clip;
+}
+.adminBar {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 12px;
+	padding: 12px clamp(20px, 3.4vw, 64px);
+	background: var(--ui-sidebar-surface);
+	border-bottom: 1px solid;
+}
+/* Only on a phone, where the menu is a sheet and this button is the way to it; it scrolls away with the page. */
+.bar {
+	position: relative;
+	display: flex;
+	align-items: center;
+	padding: 4px 12px;
+	gap: 8px;
+	background: var(--ui-sidebar-surface);
+	border-bottom: 1px solid;
+}
+@media (min-width: 1024px) {
+	.bar {
+		display: none;
+	}
+}
+.content {
+	position: relative;
+	grid-template-columns: minmax(0, 1fr);
+	display: grid;
+	align-content: start;
+	gap: 24px;
+	/* A wide working shell (00.md §6) in the middle of the screen: past it a page only stretches its lines. */
+	width: 100%;
+	max-width: 1536px;
+	margin-inline: auto;
+	padding: 24px 20px 64px;
+	box-sizing: border-box;
+	min-width: 0;
+}
+@media (min-width: 768px) {
+	.bar {
+		padding-inline: 24px;
+	}
+	.content {
+		padding: 36px clamp(28px, 3.4vw, 64px) 72px;
+	}
+}
+.menuText {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+/* 00 narrows this padding in the collapsed menu for a 32px picture; the mark is 20px, like the icons below it. */
+.menuWorkspace {
+	padding-inline: 12px;
+}
+/* One line in the collapsed menu too: 00 hides the label there by the height of one line. */
+.menuLabel {
+	overflow: hidden;
+	white-space: nowrap;
+}
+.menuChevron {
+	margin-left: auto;
+}
+/* The agents have finished the project, and its author has not opened it yet. */
+.menuReady,
+.menuWaits,
+.menuDone {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 18px;
+	height: 18px;
+	margin-inline-start: auto;
+	color: var(--dom-on-yellow);
+	background: var(--dom-yellow);
+}
+/* How many issues of the project wait for the viewer. */
+.menuWaits,
+.menuDone {
+	font: 600 11px/1 var(--a00-font-ui);
+	font-variant-numeric: tabular-nums;
+}
+/* How many are finished and not seen: quieter, nobody is held up by them. */
+.menuDone {
+	color: var(--a00-ink);
+	background: none;
+	box-shadow: inset 0 0 0 1px var(--a00-ink);
+}
+.menuReady + .menuWaits,
+:is(.menuReady, .menuWaits) + .menuDone {
+	margin-inline-start: -4px;
+}
+.menu .menuReady svg {
+	width: 12px;
+	height: 12px;
+}
+/* The collapsed menu has room for the icon only: the mark sits on its corner. */
+[data-collapsible="icon"] .menu :is(.menuReady, .menuWaits, .menuDone) {
+	position: absolute;
+	top: 2px;
+	inset-inline-end: 2px;
+	width: 14px;
+	height: 14px;
+}
+[data-collapsible="icon"] .menu :is(.menuWaits, .menuDone) {
+	font-size: 10px;
+}
+[data-collapsible="icon"] .menu .menuDone {
+	top: auto;
+	bottom: 2px;
+	inset-inline: 2px auto;
+	background: var(--a00-sheet);
+}
+[data-collapsible="icon"] .menu .menuReady + .menuWaits {
+	top: auto;
+	bottom: 2px;
+}
+/* A workspace may have dozens of projects: under a mouse the rows are dense, under a finger they keep the 44px of 00. */
+@media (hover: hover) and (pointer: fine) {
+	.menu [data-sidebar="header"] {
+		padding-block: 8px;
+	}
+	.menu [data-sidebar="menu-button"] {
+		height: auto;
+		min-height: 32px;
+		padding-block: 5px;
+	}
+	.menu .menuWorkspace {
+		min-height: 40px;
+		font-size: 18px;
+	}
+	.menu [data-sidebar="menu-sub-button"] {
+		min-height: 28px;
+		padding-block: 3px;
+	}
+	.menu :is([data-sidebar="menu-button"], [data-sidebar="menu-sub-button"])::after {
+		inset-block: -1px;
+	}
+	.menuProject [data-sidebar="menu-button"] {
+		padding-inline-end: 36px;
+	}
+	.menuProject [data-sidebar="menu-action"] {
+		top: 2px;
+		inset-inline-end: 4px;
+	}
+	/* 00 reaches 8px past the pin: in dense rows that takes clicks from the row above. */
+	.menuProject [data-sidebar="menu-action"]::after {
+		inset: -3px -4px;
+	}
+}
+
+/* Page header */
+.header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 16px;
+}
+.headline {
+	width: fit-content;
+	max-width: 100%;
+	position: relative;
+	padding-bottom: 0.12em;
+}
+.headline::after {
+	content: "";
+	position: absolute;
+	pointer-events: none;
+	bottom: 0;
+	left: -1%;
+	width: 105%;
+	height: 0.13em;
+	background: var(--a00-correction);
+	clip-path: polygon(0 75%, 9% 42%, 88% 0, 100% 15%, 87% 31%, 96% 48%, 27% 70%, 2% 100%);
+	transform-origin: 0 50%;
+}
+@keyframes underline {
+	from { scale: 0 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+	.headline:not([data-a00-motion="paused"] *)::after {
+		animation: underline 380ms var(--a00-ease) 120ms backwards;
+	}
+}
+.headerText {
+	display: grid;
+	gap: 14px;
+	min-width: 0;
+	max-width: 760px;
+}
+.h1 {
+	margin: 0;
+	font-family: var(--a00-font-display);
+	font-size: var(--a00-heading-1-size);
+	font-weight: var(--a00-heading-1-weight);
+	line-height: var(--a00-heading-1-leading);
+	letter-spacing: var(--a00-heading-1-tracking);
+	font-variant-numeric: lining-nums;
+	text-wrap: balance;
+	overflow-wrap: anywhere;
+}
+.h2 {
+	margin: 0;
+	font-family: var(--a00-font-display);
+	font-size: var(--a00-heading-2-size);
+	font-weight: var(--a00-heading-2-weight);
+	line-height: var(--a00-heading-2-leading);
+	letter-spacing: var(--a00-heading-2-tracking);
+	font-variant-numeric: lining-nums;
+}
+.h3 {
+	margin: 0;
+	font-family: var(--a00-font-display);
+	font-size: var(--a00-heading-3-size);
+	font-weight: var(--a00-heading-3-weight);
+	line-height: var(--a00-heading-3-leading);
+	letter-spacing: var(--a00-heading-3-tracking);
+	font-variant-numeric: lining-nums;
+}
+.lead {
+	margin: 0;
+	color: var(--a00-muted);
+	font-size: 15px;
+	line-height: 1.6;
+	text-wrap: pretty;
+}
+.headerActions {
+	display: flex;
+	align-self: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.headerActions > [data-slot="button"]:not([aria-label]) {
+	box-shadow: var(--a00-shadow-hard-sm);
+}
+/* New issue dialog */
+.createDialog {
+	width: min(100% - 32px, 720px);
+	max-width: 720px;
+}
+.createForm {
+	display: grid;
+	gap: 16px;
+}
+.createAnother {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-inline-end: auto;
+}
+/* The footer is a reversed column here: the switch goes above the buttons. */
+@media (max-width: 480px) {
+	.createAnother {
+		order: 1;
+	}
+}
+.chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+/* Forms and lists of settings, projects, onboarding */
+.stack {
+	display: grid;
+	gap: 16px;
+}
+.stack dd {
+	margin: 0;
+}
+/* Air between the settings tab strip and the section under it. */
+.tabs {
+	gap: 24px;
+	min-width: 0;
+}
+.agentsTab {
+	display: grid;
+	gap: 48px;
+}
+/* A folded section opens from its title. */
+.foldTitle {
+	justify-self: start;
+	font-size: 18px;
+	font-weight: 600;
+}
+.form {
+	display: grid;
+	gap: 16px;
+	max-width: 560px;
+}
+.inline {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 8px;
+}
+.inline > :first-child {
+	flex: 1 1 220px;
+}
+.inline > .term {
+	flex: 0 0 110px;
+}
+.newLabel {
+	display: flex;
+	align-items: flex-end;
+	gap: 10px;
+	max-width: 560px;
+}
+.muted {
+	margin: 0;
+	color: var(--a00-muted);
+	font-size: 14px;
+	line-height: 1.5;
+}
+.rows {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	border: 1px solid var(--a00-ink);
+	box-shadow: var(--a00-shadow-hard-sm);
+	background: var(--a00-sheet);
+}
+.rows > .rowItem {
+	padding-inline: 14px;
+}
+.rows > .rowItem:last-child {
+	border-bottom: 0;
+}
+.rowItem {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	min-height: 52px;
+	padding: 6px 0;
+	border-bottom: 1px solid var(--a00-border);
+	font-size: 14px;
+}
+.rowMain {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex: 1 1 220px;
+	min-width: 0;
+}
+.rowName {
+	font-weight: 500;
+	overflow-wrap: anywhere;
+}
+.rowActions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-left: auto;
+}
+.role {
+	width: 128px;
+}
+.secret {
+	display: block;
+	padding: 12px;
+	border: 1px solid var(--a00-border);
+	background: var(--a00-soft);
+	font-family: var(--a00-font-code);
+	font-size: 13px;
+	overflow-wrap: anywhere;
+	user-select: all;
+}
+.srOnly {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}

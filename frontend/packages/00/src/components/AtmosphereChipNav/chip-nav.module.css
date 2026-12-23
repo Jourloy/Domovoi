@@ -1,0 +1,258 @@
+@layer theme, base, components, utilities;
+@layer components {
+	/* The header floats (data-float="true", the default): it is the first box of the column, sticky for the whole page, as tall as the row of
+	   chips (the box above it is the margin of the frame), and it pulls the next block up under itself with a negative margin so the block
+	   keeps its place. It takes no pointer outside the chips. Sticky, below the layers of the library (a dialog and a sheet are 60). */
+	.header {
+		--bar-height: 60px;
+		--bar-lift: 8px;
+		position: sticky;
+		top: calc(var(--frame-gap, 0px) + var(--bar-lift));
+		z-index: 40;
+		margin-block: var(--bar-lift) 0;
+		background: transparent;
+		pointer-events: none;
+	}
+	.header[data-float="true"] {
+		margin-block: var(--bar-lift) calc(-1 * (var(--bar-height) + var(--bar-lift) + var(--frame-gap, 0px)));
+	}
+	.bar {
+		position: relative;
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: min(var(--a00-shell-max, 1120px), 100% - 96px);
+		min-width: 0;
+		min-height: var(--bar-height);
+		margin-inline: auto;
+		pointer-events: none;
+	}
+	/* The row of sections is for wide screens; the menu below replaces it. */
+	.menu {
+		display: none;
+		pointer-events: none;
+	}
+	.list {
+		display: flex;
+		flex-wrap: nowrap;
+		gap: 8px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.actions {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin-inline-start: auto;
+	}
+	.trailing {
+		display: none;
+	}
+
+	/* ---------- The chip ----------
+	   A small rectangle: a one-pixel line, a hard small shadow of the same ink, no blur, square corners. The rule is tripled to stand above
+	   the plates of a library button or a link when the chip dresses one, whatever the order of the bundle. The chip is opaque: the page
+	   scrolls under the bar. */
+	.chip.chip.chip {
+		--chip-line: var(--a00-ink, #181918);
+		position: relative;
+		box-sizing: border-box;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		width: auto;
+		min-height: 36px;
+		margin: 0;
+		padding: 6px 12px;
+		border: 1px solid var(--chip-line);
+		border-radius: 0;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		box-shadow: var(--a00-shadow-hard-sm, 2px 2px 0 var(--a00-ink, #181918));
+		font: 500 14px/1.3
+			var(--a00-font-ui, var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif)));
+		text-decoration: none;
+		white-space: nowrap;
+		pointer-events: auto;
+		cursor: pointer;
+		transition:
+			translate 240ms var(--a00-spring, ease-out),
+			box-shadow var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			background-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	/* Every chip is 36px tall; the layer below makes the target at least 44px tall around it (00.md section 10.1): the offset is counted from
+	   the padding box, inside the 1px line, so 5px on each side of the 34px box give 44px. */
+	.hit::after {
+		content: "";
+		position: absolute;
+		inset: -5px -3px;
+	}
+	.chip.chip.chip:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 3px;
+	}
+	/* The current page, the open menu or a hovered chip (a precise pointer): the chip turns over, the ink becomes the face. */
+	.chip.chip.chip[aria-current="page"],
+	.header[data-open="true"] .burger.burger.burger {
+		color: var(--a00-ground, #f7f4e9);
+		background: var(--a00-ink, #181918);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.chip.chip.chip:not(.action):hover {
+			color: var(--a00-ground, #f7f4e9);
+			background: var(--a00-ink, #181918);
+		}
+	}
+
+	/* The main action: the inked chip, with its shadow in the signature of the product. It lifts on hover. */
+	.action.action.action {
+		--chip-line: var(--a00-accent, #181918);
+		color: var(--a00-on-accent, #fafaf7);
+		background: var(--a00-primary-fill, var(--a00-accent, #181918));
+		box-shadow: 3px 3px 0 var(--a00-signature, #181918);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.action.action.action:hover {
+			translate: -2px -2px;
+			box-shadow: 5px 5px 0 var(--a00-signature, #181918);
+		}
+	}
+	/* Pressed: the chip sits down on its shadow. After the hover rules, so it wins the tie. */
+	.chip.chip.chip:active {
+		translate: 2px 2px;
+		box-shadow: 0 0 0 var(--chip-line);
+	}
+	.actionBar.actionBar.actionBar {
+		display: none;
+	}
+
+	.brand.brand.brand {
+		gap: 8px;
+		padding-inline: 10px 12px;
+	}
+	.mark {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+	}
+	.name {
+		font: var(--a00-heading-1-weight, 700) 20px/1
+			var(--a00-font-display, var(--font-display, "A00 Lora", "Lora", "A00 Lora Fallback", Georgia, serif));
+		letter-spacing: -0.02em;
+	}
+	.burger.burger.burger {
+		flex: none;
+		width: 36px;
+		padding: 0;
+	}
+	/* The burger is the only chip narrower than a touch target, and the main control of a phone: its layer reaches 5px on every side, so
+	   the 34px box inside the line gives 44px wide as well as tall (00.md section 10.1, section 15). The 8px gap to the next chip is
+	   not crossed: 4px of this layer past the line plus 4px of the neighbour's. */
+	.burger.burger.burger::after {
+		inset: -5px;
+	}
+	.glyph {
+		display: block;
+		flex: none;
+	}
+
+	/* ---------- The menu of a phone ----------
+	   Opens under the bar, at its right end: rows with a clear tap area, the main action last. Same line and hard shadow as a chip. */
+	.panel {
+		position: absolute;
+		inset-block-start: calc(100% + 4px);
+		inset-inline-end: 0;
+		box-sizing: border-box;
+		width: min(360px, 100%);
+		border: 1px solid var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		box-shadow: var(--a00-shadow-hard, 4px 4px 0 var(--a00-ink, #181918));
+		pointer-events: auto;
+	}
+	.panel[hidden] {
+		display: none;
+	}
+	.panel ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.panel li + li {
+		border-top: 1px solid var(--a00-border, #d0d1cb);
+	}
+	.panel a {
+		display: flex;
+		align-items: center;
+		box-sizing: border-box;
+		min-height: 52px;
+		padding-inline: 16px;
+		color: var(--a00-ink, #181918);
+		font: 500 18px/1.3 var(--a00-font-ui, var(--font-ui, system-ui, sans-serif));
+		text-decoration: none;
+	}
+	.panel a[aria-current="page"] {
+		color: var(--a00-ground, #f7f4e9);
+		background: var(--a00-ink, #181918);
+	}
+	.panel a.panelAction {
+		color: var(--a00-on-accent, #fafaf7);
+		background: var(--a00-primary-fill, var(--a00-accent, #181918));
+		font-weight: 600;
+	}
+	/* The rows are inside the panel, so the ring sits inside it too. */
+	.panel a:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: -4px;
+	}
+
+	@media (min-width: 481px) {
+		.trailing {
+			display: block;
+		}
+		.actionBar.actionBar.actionBar {
+			display: inline-flex;
+		}
+	}
+	@media (min-width: 900px) {
+		.menu {
+			display: block;
+		}
+		.burger.burger.burger,
+		.panel {
+			display: none;
+		}
+	}
+	@media (max-width: 599px) {
+		.header {
+			--bar-height: 56px;
+			--bar-lift: 6px;
+		}
+		.bar {
+			width: calc(100% - 12px);
+		}
+		.panel {
+			box-shadow: var(--a00-shadow-hard-sm, 2px 2px 0 var(--a00-ink, #181918));
+		}
+	}
+	/* Nothing here moves on its own: a chip only answers a pointer, and the answer is a transition that the pause and reduced motion turn off. */
+	@media (prefers-reduced-motion: reduce) {
+		.chip.chip.chip {
+			transition: none;
+		}
+	}
+	[data-a00-motion="paused"] .chip.chip.chip {
+		transition: none;
+	}
+	/* A forced palette draws the line of the chip with the system text colour. */
+	@media (forced-colors: active) {
+		.chip.chip.chip,
+		.panel {
+			border-color: CanvasText;
+			box-shadow: none;
+		}
+	}
+}

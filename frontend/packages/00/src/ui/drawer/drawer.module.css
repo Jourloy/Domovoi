@@ -1,0 +1,336 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.overlay {
+	composes: backdrop layerModal from "../_internal/shared.module.css";
+}
+.viewport {
+	composes: layerModal from "../_internal/shared.module.css";
+}
+.popup {
+	composes: modal layerModal from "../_internal/shared.module.css";
+}
+.title {
+	composes: heading2 from "../_internal/shared.module.css";
+}
+@layer components {
+	/* ---------- Backdrop: fades out while the drawer is swiped away ---------- */
+	.overlay {
+		min-height: 100dvh;
+		opacity: max(var(--drawer-overlay-min-opacity, 0), calc(1 - var(--drawer-swipe-progress, 0)));
+		transition: opacity var(--a00-duration-ui, 320ms) var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1));
+		user-select: none;
+	}
+	.overlay[data-snap-points] {
+		--drawer-overlay-min-opacity: 0.5;
+	}
+	.overlay[data-starting-style] {
+		opacity: 0;
+	}
+	.overlay[data-swiping] {
+		transition-duration: 0ms;
+	}
+	.overlay[data-ending-style] {
+		opacity: 0;
+		pointer-events: none;
+		transition-duration: calc(var(--drawer-swipe-strength, 1) * 400ms);
+	}
+
+	/* ---------- Viewport: the positioning layer. It takes pointer events only for a modal drawer ---------- */
+	.viewport {
+		position: fixed;
+		inset: 0;
+		pointer-events: none;
+		user-select: none;
+	}
+	.viewport[data-modal="true"] {
+		pointer-events: auto;
+	}
+
+	/* ---------- Popup ----------
+	   Modal surface from the shared module. The geometry is driven by Base UI custom properties:
+	   --drawer-height, --drawer-snap-point-offset, --drawer-swipe-movement-x|y, --drawer-swipe-progress,
+	   --drawer-swipe-strength, --nested-drawers. Stacked (nested) drawers shrink and peek out behind the front one. */
+	.popup {
+		--bleed: 48px;
+		--peek: 16px;
+		--stack-step: 0.05;
+		--drawer-content-height: var(--drawer-height, auto);
+		--stack-height: var(--drawer-frontmost-height, var(--drawer-height, 0px));
+		--stack-progress: clamp(0, var(--drawer-swipe-progress, 0), 1);
+		--stack-peek-offset: max(0px, calc((var(--nested-drawers, 0) - var(--stack-progress)) * var(--peek)));
+		--stack-scale-base: max(0, calc(1 - (var(--nested-drawers, 0) * var(--stack-step))));
+		--stack-scale: clamp(0, calc(var(--stack-scale-base) + (var(--stack-step) * var(--stack-progress))), 1);
+		--stack-shrink: calc(1 - var(--stack-scale));
+		position: fixed;
+		display: flex;
+		flex-direction: column;
+		width: var(--drawer-content-width, auto);
+		height: var(--drawer-content-height);
+		min-height: 0;
+		max-height: var(--drawer-content-max-height, none);
+		margin: var(--drawer-inset, 0px);
+		pointer-events: auto;
+		transform: translate3d(var(--translate-x, 0px), var(--translate-y, 0px), 0) scale(var(--stack-scale));
+		transition-property: transform, height, opacity, filter;
+		transition-duration: var(--a00-duration-ui, 320ms);
+		transition-timing-function: var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1));
+		will-change: transform;
+		user-select: none;
+		interpolate-size: allow-keywords;
+	}
+	/* AtmosphereTheme draws a focus outline on every :focus-visible descendant; the popup takes focus only as a
+	   fallback. The doubled class lifts this rule above the theme's. */
+	.popup.popup:focus-visible {
+		outline: none;
+	}
+	/* Fills the gap behind the drawer when a swipe overshoots the edge. */
+	.popup::after {
+		content: "";
+		position: absolute;
+		pointer-events: none;
+		background: var(--drawer-bleed-background, var(--a00-surface, #fafaf7));
+	}
+
+	/* Vertical drawers hug their content up to the viewport minus 96px, and stay readable on wide screens. */
+	.popup[data-swipe-axis="y"] {
+		--drawer-content-max-height: calc(100dvh - 96px);
+		--drawer-content-width: min(100%, 640px);
+		left: 0;
+		right: 0;
+		margin-block: var(--drawer-inset, 0px);
+		margin-inline: auto;
+	}
+	.popup[data-swipe-axis="y"][data-snap-points] {
+		--drawer-content-height: 100dvh;
+	}
+	.popup[data-swipe-axis="y"][data-nested-drawer-open] {
+		height: var(--stack-height);
+	}
+	.popup[data-swipe-axis="y"]::after {
+		inset-inline: 0;
+		height: var(--bleed);
+	}
+	/* Side drawers fill the height; the width is up to 400px with a 48px strip of the page left. */
+	.popup[data-swipe-axis="x"] {
+		--drawer-content-width: min(400px, calc(100% - 48px));
+		top: 0;
+		bottom: 0;
+		flex-direction: row;
+	}
+	.popup[data-swipe-axis="x"]::after {
+		inset-block: 0;
+		width: var(--bleed);
+	}
+
+	.popup[data-swipe-direction="down"] {
+		bottom: 0;
+		transform-origin: bottom;
+		border-radius: var(--a00-radius-xl, 0) var(--a00-radius-xl, 0) 0 0;
+		--closed-transform: translate3d(0, calc(100% + var(--drawer-inset, 0px) + 2px), 0);
+		--translate-y: calc(
+			var(--drawer-snap-point-offset, 0px) + var(--drawer-swipe-movement-y, 0px) - var(--stack-peek-offset) -
+				(var(--stack-shrink) * var(--stack-height))
+		);
+	}
+	.popup[data-swipe-direction="down"]::after {
+		top: 100%;
+	}
+	.popup[data-swipe-direction="up"] {
+		top: 0;
+		transform-origin: top;
+		border-radius: 0 0 var(--a00-radius-xl, 0) var(--a00-radius-xl, 0);
+		--closed-transform: translate3d(0, calc(-100% - var(--drawer-inset, 0px) - 2px), 0);
+		--translate-y: calc(
+			var(--drawer-snap-point-offset, 0px) + var(--drawer-swipe-movement-y, 0px) + var(--stack-peek-offset) +
+				(var(--stack-shrink) * var(--stack-height))
+		);
+	}
+	.popup[data-swipe-direction="up"]::after {
+		bottom: 100%;
+	}
+	.popup[data-swipe-direction="left"] {
+		left: 0;
+		transform-origin: left;
+		border-radius: 0 var(--a00-radius-xl, 0) var(--a00-radius-xl, 0) 0;
+		--closed-transform: translate3d(calc(-100% - var(--drawer-inset, 0px) - 2px), 0, 0);
+		--translate-x: calc(
+			var(--drawer-swipe-movement-x, 0px) + var(--stack-peek-offset) + (var(--stack-shrink) * 100%)
+		);
+	}
+	.popup[data-swipe-direction="left"]::after {
+		right: 100%;
+	}
+	.popup[data-swipe-direction="right"] {
+		right: 0;
+		transform-origin: right;
+		border-radius: var(--a00-radius-xl, 0) 0 0 var(--a00-radius-xl, 0);
+		--closed-transform: translate3d(calc(100% + var(--drawer-inset, 0px) + 2px), 0, 0);
+		--translate-x: calc(
+			var(--drawer-swipe-movement-x, 0px) - var(--stack-peek-offset) - (var(--stack-shrink) * 100%)
+		);
+	}
+	.popup[data-swipe-direction="right"]::after {
+		left: 100%;
+	}
+
+	/* A drawer with another one open on top: clipped and dimmed. */
+	.popup[data-nested-drawer-open] {
+		overflow: hidden;
+		filter: brightness(0.95);
+	}
+
+	/* Enter and exit slide to the closed position. The release after a swipe lasts as long as the gesture was fast
+	   (--drawer-swipe-strength); while a finger is on the drawer there is no transition at all. */
+	.popup[data-starting-style],
+	.popup[data-ending-style] {
+		transform: var(--closed-transform);
+	}
+	.popup[data-ending-style] {
+		opacity: 0.9999;
+		transition-duration: calc(var(--drawer-swipe-strength, 1) * 400ms);
+	}
+	.popup[data-swiping],
+	.popup[data-nested-drawer-swiping] {
+		transition-duration: 0ms;
+	}
+	.popup[data-ending-style][data-swiping],
+	.popup[data-ending-style][data-nested-drawer-swiping] {
+		transition-duration: calc(var(--drawer-swipe-strength, 1) * 400ms);
+	}
+
+	/* ---------- Inner content: the part that scrolls ---------- */
+	.content {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-height: 0;
+		overflow: hidden;
+		overscroll-behavior: contain;
+		border-radius: inherit;
+		transition: opacity 300ms var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1));
+		user-select: text;
+	}
+	.popup[data-nested-drawer-open] .content {
+		opacity: 0;
+	}
+	.popup[data-nested-drawer-swiping] .content {
+		opacity: 1;
+	}
+	.popup[data-swiping] .content {
+		user-select: none;
+	}
+
+	/* ---------- Swipe handle: a grip on the edge opposite to the screen edge ---------- */
+	.handle {
+		position: relative;
+		z-index: 10;
+		display: flex;
+		flex-shrink: 0;
+		align-items: center;
+		justify-content: center;
+		cursor: grab;
+		transition: opacity 200ms var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1));
+	}
+	.handle::after {
+		content: "";
+		display: block;
+		flex-shrink: 0;
+		border-radius: 0;
+		background: var(--a00-control-border, #82857e);
+	}
+	.handle:active {
+		cursor: grabbing;
+	}
+	.popup[data-swipe-axis="y"] .handle {
+		width: 100%;
+		height: 28px;
+	}
+	.popup[data-swipe-axis="y"] .handle::after {
+		width: 40px;
+		height: 4px;
+	}
+	.popup[data-swipe-axis="x"] .handle {
+		width: 28px;
+		height: 100%;
+	}
+	.popup[data-swipe-axis="x"] .handle::after {
+		width: 4px;
+		height: 40px;
+	}
+	.popup[data-swipe-direction="left"] .handle,
+	.popup[data-swipe-direction="up"] .handle {
+		order: 1;
+	}
+	.popup[data-nested-drawer-open] .handle {
+		opacity: 0;
+	}
+	.popup[data-nested-drawer-swiping] .handle {
+		opacity: 1;
+	}
+
+	/* ---------- Parts ---------- */
+	.header {
+		display: flex;
+		flex-shrink: 0;
+		flex-direction: column;
+		gap: 8px;
+		padding: 24px 24px 0;
+	}
+	/* The title of a layer opens its own hierarchy: always H2 (shared class `heading2`, 00.md 5.3). */
+	.title {
+		margin: 0;
+		color: var(--a00-ink, #181918);
+		text-wrap: balance;
+		overflow-wrap: anywhere;
+	}
+	.description {
+		margin: 0;
+		color: var(--a00-muted, #696b66);
+		font: 400 16px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		overflow-wrap: anywhere;
+	}
+	.description a {
+		color: var(--a00-ink, #181918);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	/* Actions in a column, the primary one first; they stay at the bottom of a tall drawer. */
+	.footer {
+		display: flex;
+		flex-shrink: 0;
+		flex-direction: column;
+		gap: 12px;
+		margin-top: auto;
+		padding: 24px 24px calc(24px + env(safe-area-inset-bottom, 0px));
+	}
+
+	@media (max-width: 359px) {
+		.header {
+			padding: 16px 16px 0;
+		}
+		.footer {
+			padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+		}
+	}
+
+	/* Reduced motion: no sliding. The drawer fades in and out in place; dragging still follows the finger. */
+	@media (prefers-reduced-motion: reduce) {
+		.popup {
+			transition-property: opacity;
+		}
+		.popup[data-starting-style],
+		.popup[data-ending-style] {
+			transform: translate3d(var(--translate-x, 0px), var(--translate-y, 0px), 0) scale(var(--stack-scale));
+			opacity: 0;
+		}
+		.popup[data-swiping],
+		.popup[data-ending-style][data-swiping] {
+			transition-duration: 0ms;
+		}
+	}
+}

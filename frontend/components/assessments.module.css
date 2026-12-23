@@ -1,0 +1,122 @@
+.layout {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 24px 40px;
+	align-items: center;
+	min-width: 0;
+}
+/* The names of the axes stand around the figure; without room for them their numbers lead to the table. */
+.frame {
+	display: grid;
+	flex: 2 1 280px;
+	place-items: center;
+	min-width: 0;
+	padding-block: 32px;
+	container-type: inline-size;
+}
+.radar {
+	position: relative;
+	width: min(100% - 48px, 300px);
+	aspect-ratio: 1;
+}
+.radar > svg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+.ring {
+	fill: none;
+	stroke: var(--a00-border);
+	stroke-width: 1px;
+	vector-effect: non-scaling-stroke;
+}
+.shape,
+.sample > line {
+	fill: none;
+	stroke: var(--a00-ink);
+	stroke-width: 2px;
+	vector-effect: non-scaling-stroke;
+}
+.shape:not([data-past]) {
+	fill: color-mix(in srgb, var(--a00-ink) 10%, transparent);
+}
+:is(.shape[data-past], .sample[data-past] > line) {
+	stroke: var(--a00-muted);
+	stroke-dasharray: 5 4;
+}
+.axis {
+	position: absolute;
+	width: max-content;
+	max-width: 96px;
+	color: var(--a00-muted);
+	font-size: 13px;
+	line-height: 1.3;
+}
+.axis > b,
+.number {
+	font: 12px/16px var(--a00-font-system-mono);
+}
+.axis > span {
+	display: none;
+}
+@container (min-width: 436px) {
+	.radar {
+		width: 230px;
+	}
+	.axis > b {
+		display: none;
+	}
+	.axis > span {
+		display: inline;
+	}
+}
+.point {
+	position: absolute;
+	display: grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	translate: -50% -50%;
+}
+.point::before {
+	width: 8px;
+	height: 8px;
+	border: 1px solid var(--a00-sheet);
+	background: var(--a00-ink);
+	content: "";
+}
+.side {
+	display: grid;
+	flex: 1 1 280px;
+	gap: 16px;
+	min-width: 0;
+}
+.legend {
+	display: grid;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 14px;
+}
+.legend > li {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+.sample {
+	flex: none;
+}
+.pick {
+	max-width: 320px;
+}
+.name {
+	white-space: normal;
+}
+.number {
+	display: inline-block;
+	min-width: 16px;
+	color: var(--a00-muted);
+}

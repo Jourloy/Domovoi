@@ -1,0 +1,339 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	.root {
+		min-width: 0;
+		/* Room for a sticky header when the scene is the target of an in-page link. */
+		scroll-margin-top: 110px;
+		color: var(--a00-ink, #181918);
+		font-family: var(
+			--a00-font,
+			var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+		);
+	}
+
+	/* Scenario switcher: square toggles (the pill of the old core is gone, 00.md §6). */
+	.picker {
+		display: flex;
+		justify-content: center;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin: 0 auto 44px;
+	}
+	.picker button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		min-height: 44px;
+		padding: 10px 18px;
+		border: 1px solid var(--a00-control-border, #82857e);
+		border-radius: 0;
+		color: var(--a00-muted, #696b66);
+		background: color-mix(in srgb, var(--a00-surface, #fafaf7) 70%, transparent);
+		font: 500 13px/1.4
+			var(
+				--a00-font,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		cursor: pointer;
+		transition:
+			background var(--a00-duration-ui, 320ms),
+			color var(--a00-duration-ui, 320ms),
+			border-color var(--a00-duration-ui, 320ms);
+	}
+	.picker button:hover {
+		color: var(--a00-accent, #181918);
+	}
+	.picker button[aria-pressed="true"] {
+		border-color: var(--a00-accent, #181918);
+		color: var(--a00-accent, #181918);
+		background: var(--a00-soft, #eaece6);
+	}
+	.picker button:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+	}
+	.pickerIcon {
+		display: inline-flex;
+		flex: none;
+	}
+
+	/* Three cards: preparation, exchange, result. Poses come from AtmosphereCard. */
+	.scene {
+		display: grid;
+		grid-template-columns: 0.86fr 1.2fr 1fr;
+		align-items: center;
+		gap: 22px;
+		text-align: left;
+		perspective: 1600px;
+	}
+	.scene > * {
+		min-width: 0;
+	}
+	.readyCard {
+		min-height: 346px;
+	}
+	.exchangeCard {
+		min-height: 402px;
+	}
+	.resultCard {
+		min-height: 346px;
+	}
+
+	.readyIcon {
+		position: relative;
+		display: grid;
+		place-items: center;
+		width: 68px;
+		height: 68px;
+		margin: 24px 0;
+	}
+	.readyList {
+		display: grid;
+		gap: 14px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		font-size: 14px;
+	}
+	.readyList li {
+		display: flex;
+		gap: 10px;
+		align-items: flex-start;
+	}
+	.check {
+		flex: none;
+		margin-top: 3px;
+		color: var(--a00-signature, var(--a00-accent, #181918));
+	}
+	/* Muted text stays under 4.5:1 on the accent material, so the preparation card keeps ink. */
+	.readyCard .readyCaption,
+	.readyCard .note {
+		color: var(--a00-ink, #181918);
+	}
+	.note {
+		margin: 24px 0 0;
+		padding-top: 16px;
+		border-top: 1px solid var(--a00-border, #d0d1cb);
+		color: var(--a00-muted, #696b66);
+		font-size: 12px;
+	}
+
+	/* Messages: avatar, name and text. The reply of the product carries the signature. */
+	.exchange {
+		min-height: 204px;
+		animation: exchange-in 420ms var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1)) both;
+	}
+	.message {
+		display: flex;
+		align-items: flex-start;
+		gap: 12px;
+		margin-bottom: 18px;
+		font-size: 13px;
+	}
+	.message:last-child {
+		margin-bottom: 0;
+	}
+	.message strong {
+		color: var(--a00-ink, #181918);
+		font-size: 12px;
+		font-weight: 600;
+	}
+	.message strong span {
+		margin-left: 4px;
+		color: var(--a00-signature, var(--a00-accent, #181918));
+		font-size: 12px;
+		font-weight: 500;
+	}
+	.message p {
+		margin: 4px 0 0;
+		line-height: 1.6;
+	}
+	.avatar {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 30px;
+		height: 30px;
+		border-radius: 0;
+		color: var(--a00-muted, #696b66);
+		background: var(--a00-ground, #f7f4e9);
+		font-size: 12px;
+	}
+	.avatarAlt {
+		color: var(--a00-ink, #181918);
+		background: var(--a00-soft, #eaece6);
+	}
+	.avatarReply {
+		color: var(--a00-on-signature, var(--a00-on-accent, #fafaf7));
+		background: var(--a00-signature, var(--a00-accent, #181918));
+	}
+	.reply {
+		margin-inline: -12px;
+		padding: 14px 12px;
+		border-radius: var(--a00-radius-md, 0);
+		background: color-mix(in srgb, var(--a00-soft, #eaece6) 45%, transparent);
+	}
+	.footer {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		color: var(--a00-signature, var(--a00-accent, #181918));
+		font-size: 12px;
+	}
+
+	/* Result of the selected scenario: announced politely when it changes. */
+	.resultContent {
+		animation: exchange-in 420ms var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1)) both;
+	}
+	.resultIcon {
+		margin-top: 24px;
+	}
+	/* A sub-heading under the Lora title of the card itself: stays Geist like a row-level title, so it is an h4 and never
+	   an h3, which is always Lora (00.md 5.2). */
+	.resultContent h4 {
+		margin: 20px 0 10px;
+		font-size: 16px;
+		font-weight: 600;
+		letter-spacing: -0.02em;
+	}
+	.resultContent p {
+		margin: 0;
+		color: var(--a00-muted, #696b66);
+		font-size: 14px;
+		line-height: 1.7;
+	}
+	.resultContent .note {
+		margin-top: 24px;
+	}
+
+	.footnote {
+		margin: 42px auto 0;
+		color: var(--a00-muted, #696b66);
+		font-size: 12px;
+		line-height: 1.7;
+		text-align: center;
+		text-wrap: pretty;
+	}
+
+	@keyframes exchange-in {
+		from {
+			opacity: 0;
+			transform: translateY(8px);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+
+	@media (max-width: 1100px) {
+		.scene {
+			gap: 16px;
+			grid-template-columns: 0.9fr 1.2fr 1fr;
+		}
+		.scene .readyCard[data-pose],
+		.scene .exchangeCard[data-pose],
+		.scene .resultCard[data-pose] {
+			padding: 24px;
+		}
+	}
+	/* Two columns: the exchange on the left, result above preparation on the right, tilt removed. */
+	@media (max-width: 960px) {
+		.scene {
+			grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+			align-items: stretch;
+		}
+		.exchangeReveal {
+			grid-column: 1;
+			grid-row: 1 / 3;
+			display: flex;
+			align-items: center;
+		}
+		.readyReveal {
+			grid-column: 2;
+			grid-row: 2;
+		}
+		.resultReveal {
+			grid-column: 2;
+			grid-row: 1;
+		}
+		.scene .readyCard[data-pose],
+		.scene .exchangeCard[data-pose],
+		.scene .resultCard[data-pose] {
+			min-height: 0;
+			width: 100%;
+			transform: none;
+		}
+		.readyIcon {
+			display: none;
+		}
+		.readyList {
+			margin-top: 20px;
+		}
+		.resultIcon {
+			margin-top: 16px;
+		}
+		.resultContent h4 {
+			margin-top: 12px;
+		}
+		.exchange {
+			min-height: 0;
+		}
+	}
+	/* One column: exchange, result, preparation. */
+	@media (max-width: 640px) {
+		.picker {
+			gap: 6px;
+			margin-bottom: 28px;
+		}
+		.picker button {
+			padding-inline: 12px;
+			font-size: 12px;
+		}
+		.pickerIcon {
+			display: none;
+		}
+		.scene {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 16px;
+		}
+		.exchangeReveal {
+			grid-column: 1;
+			grid-row: 1;
+		}
+		.resultReveal {
+			grid-column: 1;
+			grid-row: 2;
+		}
+		.readyReveal {
+			grid-column: 1;
+			grid-row: 3;
+		}
+		.message {
+			font-size: 14px;
+		}
+		.footnote {
+			margin-top: 28px;
+		}
+	}
+	/* `motion={false}` is the final state without the media query: the switch animation is off as well. */
+	.root[data-scenario-motion="false"] .exchange,
+	.root[data-scenario-motion="false"] .resultContent {
+		animation: none;
+		opacity: 1;
+		transform: none;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.exchange,
+		.resultContent {
+			animation: none;
+			opacity: 1;
+			transform: none;
+		}
+		.picker button {
+			transition: none;
+		}
+	}
+}

@@ -1,0 +1,84 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	/* The spacing between slides is one number, --ui-carousel-gap (default 16px): the row is pulled back by it and every
+	   slide pushes itself forward by it. shadcn does the same with -ml-4 and pl-4; those classes still work, because a
+	   consumer's utility class lands in a later layer. */
+	.root {
+		position: relative;
+		color: var(--a00-ink, #181918);
+		font: 400 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+
+	/* The window. overflow: hidden crops the next slides, so keep a few pixels of room around a slide's content
+	   (the demos pad the slide with 4px) or its focus ring is cropped too. */
+	.viewport {
+		overflow: hidden;
+	}
+	.container {
+		display: flex;
+		margin-inline-start: calc(var(--ui-carousel-gap, 16px) * -1);
+		backface-visibility: hidden;
+		touch-action: pan-y pinch-zoom;
+	}
+	.container[data-orientation="vertical"] {
+		flex-direction: column;
+		margin-inline-start: 0;
+		margin-block-start: calc(var(--ui-carousel-gap, 16px) * -1);
+		touch-action: pan-x pinch-zoom;
+	}
+	.item {
+		box-sizing: border-box;
+		min-width: 0;
+		flex-grow: 0;
+		flex-shrink: 0;
+		flex-basis: 100%;
+		padding-inline-start: var(--ui-carousel-gap, 16px);
+	}
+	.item[data-orientation="vertical"] {
+		padding-inline-start: 0;
+		padding-block-start: var(--ui-carousel-gap, 16px);
+	}
+
+	/* ---------- Previous and next ----------
+	   Icon buttons of the library (outline, 40px, hit area 44px by the button's own ::after), outside the window by
+	   the gap of 16px, centered on its edge. Positioned with inset and auto margins, never with translate: the
+	   button's hover lift uses translate. Radius stays md (00.md section 10.1: buttons are not circles). */
+	.nav.nav {
+		position: absolute;
+		touch-action: manipulation;
+	}
+	.nav.nav svg {
+		width: 20px;
+		height: 20px;
+	}
+	.root[data-orientation="horizontal"] .nav.nav {
+		inset-block: 0;
+		height: fit-content;
+		margin-block: auto;
+	}
+	.root[data-orientation="horizontal"] .previous.previous {
+		inset-inline-start: -56px;
+	}
+	.root[data-orientation="horizontal"] .next.next {
+		inset-inline-end: -56px;
+	}
+	.root[data-orientation="vertical"] .nav.nav {
+		inset-inline: 0;
+		margin-inline: auto;
+	}
+	.root[data-orientation="vertical"] .previous.previous {
+		top: -56px;
+	}
+	.root[data-orientation="vertical"] .next.next {
+		bottom: -56px;
+	}
+	/* Right to left the chevrons swap sides with their buttons (inset-inline does that) and point the other way. */
+	.root[data-direction="rtl"][data-orientation="horizontal"] .icon {
+		scale: -1 1;
+	}
+}

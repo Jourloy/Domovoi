@@ -1,0 +1,48 @@
+name: domovoi
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: domovoi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-domovoi}
+      POSTGRES_DB: domovoi
+    ports: ["127.0.0.1:55449:5432"]
+    volumes: ["postgres:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U domovoi"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  api:
+    build: ./backend
+    profiles: [app]
+    env_file: backend/.env
+    environment:
+      BIND: 0.0.0.0:8099
+      DATABASE_DSN: postgres://domovoi:${POSTGRES_PASSWORD:-domovoi}@db:5432/domovoi
+    ports: ["127.0.0.1:8099:8099"]
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8099/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  telegram:
+    build: {context: ., dockerfile: telegram/Dockerfile}
+    profiles: [app]
+    env_file: backend/.env
+    environment:
+      DATABASE_DSN: postgres://domovoi:${POSTGRES_PASSWORD:-domovoi}@db:5432/domovoi
+    depends_on:
+      api: {condition: service_healthy}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  postgres:

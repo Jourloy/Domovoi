@@ -1,0 +1,155 @@
+"use client";
+
+import {CircleDashedIcon, FolderIcon, SignalIcon, TagIcon, TagsIcon, UserIcon} from "lucide-react";
+import type {ReactNode} from "react";
+import {
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+	DropdownMenuSub,
+	DropdownMenuSubContent,
+	DropdownMenuSubTrigger,
+} from "@jourloy/00/ui/dropdown-menu";
+import type {Issue} from "@/lib/api";
+import {priorityNames, priorityOrder, startedStep} from "@/lib/format";
+import type {BulkChange} from "@/lib/issues";
+import {PriorityIcon, StatusIcon, UserAvatar} from "./icons";
+import {LabelMark} from "./label";
+import {useWorkspace} from "./workspace";
+
+const icon = {"aria-hidden": true, size: 16, strokeWidth: 1.5} as const;
+
+function Sub({label, glyph, children}: {label: string; glyph: ReactNode; children: ReactNode}) {
+	return (
+		<DropdownMenuSub>
+			<DropdownMenuSubTrigger>
+				{glyph}
+				{label}
+			</DropdownMenuSubTrigger>
+			<DropdownMenuSubContent>{children}</DropdownMenuSubContent>
+		</DropdownMenuSub>
+	);
+}
+
+/**
+ * Changes for many issues at once, as submenus of the menu of a status or of the chosen issues.
+ * `statusId` is the status they all stand in: it is left out of the statuses to move to.
+ */
+export function BulkMenuItems({
+	issues,
+	statusId,
+	onChange,
+}: {
+	issues: Issue[];
+	statusId?: string;
+	onChange: (change: BulkChange) => void;
+}) {
+	const ws = useWorkspace();
+	const people = ws.members.filter(member => member.kind === "human");
+	const agents = ws.members.filter(member => member.kind === "app");
+	const present = new Set(issues.flatMap(issue => issue.labels.map(label => label.id)));
+	const labelsOn = ws.labels.filter(label => present.has(label.id));
+	const item = (key: string, change: BulkChange, children: ReactNode) => (
+		<DropdownMenuItem key={key} onClick={() => onChange(change)}>
+			{children}
+		</DropdownMenuItem>
+	);
+	return (
+		<>
+			<Sub label={statusId ? "Move all to status" : "Status"} glyph={<CircleDashedIcon {...icon} />}>
+				{ws.statuses
+					.filter(status => status.id !== statusId)
+					.map(status =>
+						item(
+							status.id,
+							{statusId: status.id},
+							<>
+								<StatusIcon type={status.type} name={status.name} step={startedStep(status, ws.statuses)} />
+								{status.name}
+							</>
+						)
+					)}
+			</Sub>
+			<Sub label="Priority" glyph={<SignalIcon {...icon} />}>
+				{priorityOrder.map(priority =>
+					item(
+						String(priority),
+						{priority},
+						<>
+							<PriorityIcon priority={priority} />
+							{priorityNames[priority]}
+						</>
+					)
+				)}
+			</Sub>
+			<Sub label="Assignee" glyph={<UserIcon {...icon} />}>
+				{item("none", {assigneeId: null}, "No assignee")}
+				{people.length ? <DropdownMenuSeparator /> : null}
+				{people.map(member =>
+					item(
+						member.id,
+						{assigneeId: member.id},
+						<>
+							<UserAvatar user={member} size="sm" />
+							{member.name || "No name"}
+						</>
+					)
+				)}
+				{agents.length ? <DropdownMenuSeparator /> : null}
+				{agents.map(member =>
+					item(
+						member.id,
+						{assigneeId: member.id},
+						<>
+							<UserAvatar user={member} size="sm" />
+							{member.name} · agent
+						</>
+					)
+				)}
+			</Sub>
+			{ws.labels.length ? (
+				<Sub label="Add label" glyph={<TagIcon {...icon} />}>
+					{ws.labels.map(label =>
+						item(
+							label.id,
+							{addLabel: label.id},
+							<>
+								<LabelMark {...label} />
+								{label.name}
+							</>
+						)
+					)}
+				</Sub>
+			) : null}
+			{labelsOn.length ? (
+				<Sub label="Remove label" glyph={<TagsIcon {...icon} />}>
+					{labelsOn.map(label =>
+						item(
+							label.id,
+							{removeLabel: label.id},
+							<>
+								<LabelMark {...label} />
+								{label.name}
+							</>
+						)
+					)}
+				</Sub>
+			) : null}
+			{ws.projects.length ? (
+				<Sub label="Project" glyph={<FolderIcon {...icon} />}>
+					{item("none", {projectId: null}, "No project")}
+					<DropdownMenuSeparator />
+					{ws.projects.map(project =>
+						item(
+							project.id,
+							{projectId: project.id},
+							<>
+								<LabelMark color={project.color} icon={project.icon} />
+								{project.name}
+							</>
+						)
+					)}
+				</Sub>
+			) : null}
+		</>
+	);
+}

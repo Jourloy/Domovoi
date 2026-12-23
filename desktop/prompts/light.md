@@ -1,0 +1,1 @@
+The issue is light when neither the work nor the checks the project asks for need a heavy program: a game engine, Blender, a build, an export, a render, a long test suite. Texts, settings, small code changes with quick checks are light. Anything else is usual, and so is one you are not sure about.

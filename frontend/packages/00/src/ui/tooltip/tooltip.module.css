@@ -1,0 +1,109 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.positioner {
+	composes: layerPopup from "../_internal/shared.module.css";
+}
+.content {
+	composes: popupMotion from "../_internal/shared.module.css";
+}
+@layer components {
+	/* 00.md section 10.6 and the contract (8.2): dark ink plate with the surface color text, radius sm, no border
+	   and no shadow, Geist 13/500, padding 6 x 10, up to 280 px wide. The shared "popup" surface is not used. */
+	.content {
+		position: relative;
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: max-content;
+		max-width: min(280px, calc(100vw - 16px));
+		padding: 6px 10px;
+		border: 0;
+		border-radius: var(--a00-radius-sm, 0);
+		color: var(--a00-surface, #fafaf7);
+		background: var(--a00-ink, #181918);
+		font: 500 13px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		overflow-wrap: anywhere;
+		transform-origin: var(--transform-origin);
+	}
+	/* Base UI marks an open that should not animate (moving between neighbouring tooltips, dismiss). */
+	.content[data-instant] {
+		transition: none;
+	}
+	.content p {
+		margin: 0;
+	}
+	/* A keyboard hint inside the tooltip (data-slot="kbd" of @jourloy/00/ui/kbd): a pale chip on the ink plate. */
+	.content:has([data-slot="kbd"]) {
+		padding-inline-end: 6px;
+	}
+	.content [data-slot="kbd"] {
+		color: var(--a00-surface, #fafaf7);
+		background: color-mix(in srgb, var(--a00-surface, #fafaf7) 20%, transparent);
+		border-color: transparent;
+	}
+
+	/* Arrow: a 12 x 6 clip box with a rotated square inside; it points to the trigger on every side. */
+	.arrow {
+		position: absolute;
+		display: block;
+		width: 12px;
+		height: 6px;
+		overflow: clip;
+		pointer-events: none;
+	}
+	.arrow::before {
+		content: "";
+		position: absolute;
+		bottom: 0;
+		left: 50%;
+		display: block;
+		box-sizing: border-box;
+		width: calc(6px * 1.4142);
+		height: calc(6px * 1.4142);
+		background: var(--a00-ink, #181918);
+		border-radius: 0;
+		transform: translate(-50%, 50%) rotate(45deg);
+	}
+	.arrow[data-side="top"] {
+		bottom: -6px;
+		rotate: 180deg;
+	}
+	.arrow[data-side="bottom"] {
+		top: -6px;
+		rotate: 0deg;
+	}
+	.arrow[data-side="left"] {
+		right: -9px;
+		rotate: 90deg;
+	}
+	.arrow[data-side="right"] {
+		left: -9px;
+		rotate: -90deg;
+	}
+	/* Logical sides: Base UI places them by its direction context, which the popup repeats in data-direction. In ltr
+	   inline-start is the left of the trigger (the arrow sits on the right edge of the tooltip), in rtl it is the right. */
+	.arrow[data-side="inline-start"] {
+		right: -9px;
+		rotate: 90deg;
+	}
+	.arrow[data-side="inline-end"] {
+		left: -9px;
+		rotate: -90deg;
+	}
+	.content[data-direction="rtl"] .arrow[data-side="inline-start"] {
+		right: auto;
+		left: -9px;
+		rotate: -90deg;
+	}
+	.content[data-direction="rtl"] .arrow[data-side="inline-end"] {
+		right: -9px;
+		left: auto;
+		rotate: 90deg;
+	}
+}

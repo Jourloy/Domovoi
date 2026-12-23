@@ -1,0 +1,429 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	/* ============================================================================================================
+	   Scroll scene (00.md section 20.13). Two layouts:
+
+	   STATIC (this block, and everything that is not "pinned" below): the stage is a plain block, the canvas a column of the
+	   beats in the order of the DOM, and every beat is in its final state, whatever its effect. This is what the page looks like
+	   under reduced motion, without script (`scripting: none`), under the global pause, and on a window narrower
+	   than 720 px or shorter than 600 px. The guides, the numbers and the rail are decoration of the pinned stage and are not shown.
+
+	   PINNED (the media query at the bottom of the file, repeated in PIN_QUERY of scene.tsx: keep the two equal): the root is a tall
+	   track, the stage inside it is `position: sticky` and the beats are put on a grid of `--scene-cols` by `--scene-rows` cells.
+	   Each beat plays during a range of the pinned scroll, `--beat-from` to `--beat-to` (shares, 0 to 1). Where the browser has
+	   scroll-driven animations the range is a range of a view timeline of the track (`animation-range: contain`: `contain 0%` is the
+	   moment the stage sticks, `contain 100%` the moment it lets go), the keyframes run on the compositor. Otherwise `scene.tsx` writes
+	   the progress into `--a00-scene-progress` and the same effects are computed here with calc().
+	   ============================================================================================================ */
+	.root {
+		--scene-cols: 4;
+		--scene-rows: 12;
+		--scene-length: 2.5;
+		--scene-top: 0px;
+		--scene-gap: 16px;
+		--scene-pad: clamp(24px, 3.4vw, 56px);
+		/* +1 in a left-to-right page, -1 in a right-to-left one: a beat that comes from the start of the line comes from the right there, and its pose is mirrored. */
+		--scene-dir: 1;
+		position: relative;
+		box-sizing: border-box;
+		min-width: 0;
+		color: var(--a00-ink, #181918);
+		font-family: var(
+			--a00-font,
+			var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+		);
+	}
+	[dir="rtl"] .root {
+		--scene-dir: -1;
+	}
+	.stage {
+		position: relative;
+		box-sizing: border-box;
+		min-width: 0;
+	}
+	/* A stage that is a surface of its own: the page ground (or the ink panel, which brings its own ground with the scope class), padded
+	   like a panel, with the corners of a panel. */
+	.stage[data-surface="panel"] {
+		padding: var(--scene-pad);
+		color: var(--a00-ink, #181918);
+		background: var(--a00-ground, #f7f4e9);
+		border-radius: var(--a00-radius-xl, 0);
+		overflow: hidden;
+		overflow: clip;
+		box-shadow: inset 0 1px 0 var(--a00-paper-edge, #fff);
+	}
+	/* A pinned stage with a surface of its own stays inside the bezel: the gap of the frame is its distance from the window. */
+	.root[data-surface="panel"] {
+		--scene-top: 10px;
+	}
+	@media (max-width: 959px) {
+		.root[data-surface="panel"] {
+			--scene-top: 8px;
+		}
+	}
+	.canvas {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		gap: var(--scene-gap);
+		min-width: 0;
+	}
+	/* A stage without a surface of its own pads its content itself (a surface of its own pads the stage). The pinned canvas is inset instead. */
+	.stage[data-surface="none"] .canvas {
+		padding: var(--scene-pad);
+	}
+	.beat {
+		position: relative;
+		box-sizing: border-box;
+		min-width: 0;
+		max-width: 100%;
+	}
+	.columns,
+	.rail,
+	.beat[data-pinned-only] {
+		display: none;
+	}
+	/* The counted copy of a number is for the pinned stage; here the printed number is simply shown. */
+	.count {
+		position: relative;
+		display: inline-block;
+		font-variant-numeric: lining-nums tabular-nums;
+		white-space: nowrap;
+	}
+	.countFinal {
+		display: block;
+	}
+	.countLive {
+		display: none;
+	}
+	/* A bar: a track and a fill that is already at its value. */
+	.bar {
+		position: relative;
+		display: block;
+		box-sizing: border-box;
+		height: 8px;
+		border-radius: 0;
+		background: var(--a00-soft, #eaece6);
+		overflow: hidden;
+		overflow: clip;
+	}
+	.barFill {
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		background: var(--a00-signature, var(--a00-accent, #181918));
+		transform-origin: 0 50%;
+		scale: var(--bar-value, 1) 1;
+	}
+	[dir="rtl"] .barFill {
+		transform-origin: 100% 50%;
+	}
+	.railFill {
+		display: block;
+	}
+	.label {
+		font-variant-numeric: lining-nums tabular-nums;
+	}
+
+	/* ============================================================================================================
+	   PINNED. Screen only (a printed page is the static one), a window with room for a stage, no reduced motion, script on.
+	   ============================================================================================================ */
+	@media screen and (min-width: 720px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+		.root:not([data-a00-motion="paused"] *) {
+			/* The track: the stage plus `--scene-length` screens of scroll while it is pinned. */
+			height: calc(100svh - 2 * var(--scene-top) + var(--scene-length) * 100svh);
+		}
+		.root:not([data-a00-motion="paused"] *) .stage {
+			position: sticky;
+			top: var(--scene-top);
+			height: calc(100svh - 2 * var(--scene-top));
+			overflow: hidden;
+			overflow: clip;
+		}
+		.root:not([data-a00-motion="paused"] *) .stage[data-surface="panel"] {
+			padding: 0;
+		}
+		.root:not([data-a00-motion="paused"] *) .canvas {
+			position: absolute;
+			inset: var(--scene-pad);
+			display: grid;
+			grid-template-columns: repeat(var(--scene-cols), minmax(0, 1fr));
+			grid-template-rows: repeat(var(--scene-rows), minmax(0, 1fr));
+			gap: 0;
+			padding: 0;
+		}
+		/* A beat sits in its cells; the margin is the air round it (it is the card itself, so no padding). */
+		.root:not([data-a00-motion="paused"] *) .beat {
+			grid-column: var(--beat-col, auto) / span var(--beat-col-span, 1);
+			grid-row: var(--beat-row, auto) / span var(--beat-row-span, 1);
+			align-self: start;
+			justify-self: stretch;
+			margin: 8px;
+			rotate: calc(var(--beat-tilt, 0deg) * var(--scene-dir, 1));
+		}
+		.root:not([data-a00-motion="paused"] *) .beat[data-pinned-only] {
+			display: revert;
+		}
+		.root:not([data-a00-motion="paused"] *) .beat[data-align="center"] {
+			align-self: center;
+		}
+		.root:not([data-a00-motion="paused"] *) .beat[data-align="end"] {
+			align-self: end;
+		}
+		.root:not([data-a00-motion="paused"] *) .beat[data-align="stretch"] {
+			align-self: stretch;
+		}
+		.root:not([data-a00-motion="paused"] *) .beat[data-justify="start"] {
+			justify-self: start;
+		}
+		.root:not([data-a00-motion="paused"] *) .beat[data-justify="center"] {
+			justify-self: center;
+		}
+		.root:not([data-a00-motion="paused"] *) .beat[data-justify="end"] {
+			justify-self: end;
+		}
+
+		/* The guides: columns divided by hairlines, the first and the last edge included, numbers at the top. */
+		.root:not([data-a00-motion="paused"] *) .columns {
+			position: absolute;
+			inset: 0;
+			display: block;
+			border-inline-end: 1px solid var(--a00-border, #d0d1cb);
+			background-image: linear-gradient(to right, var(--a00-border, #d0d1cb) 1px, transparent 1px);
+			background-size: calc(100% / var(--scene-cols)) 100%;
+			background-repeat: repeat-x;
+			pointer-events: none;
+		}
+		[dir="rtl"] .root:not([data-a00-motion="paused"] *) .columns {
+			background-image: linear-gradient(to left, var(--a00-border, #d0d1cb) 1px, transparent 1px);
+			background-position: 100% 0;
+		}
+		.root:not([data-a00-motion="paused"] *) .label {
+			position: absolute;
+			top: 0;
+			inset-inline-start: calc((var(--label-col, 1) - 1) * 100% / var(--scene-cols));
+			padding: 14px 16px;
+			color: var(--a00-muted, #696b66);
+			font: 500 15px/1.2 var(--a00-font-ui, var(--font-ui, "A00 Geist", "Geist", sans-serif));
+		}
+		/* The rail: a thin vertical bar in the gutter between the edge of the stage and the first guide; it fills with the scroll. */
+		.root:not([data-a00-motion="paused"] *) .rail {
+			position: absolute;
+			display: block;
+			inset-block: 16% 16%;
+			inset-inline-start: calc(var(--scene-pad) / -2 - 2px);
+			width: 4px;
+			border-radius: 0;
+			background: var(--a00-border, #d0d1cb);
+			overflow: hidden;
+			overflow: clip;
+			pointer-events: none;
+		}
+		.root:not([data-a00-motion="paused"] *) .rail[data-placement="end"] {
+			inset-inline-start: auto;
+			inset-inline-end: calc(var(--scene-pad) / -2 - 2px);
+		}
+		.root:not([data-a00-motion="paused"] *) .railFill {
+			height: 100%;
+			border-radius: inherit;
+			background: var(--a00-signature, var(--a00-accent, #181918));
+			transform-origin: 50% 0;
+		}
+		.root:not([data-a00-motion="paused"] *) [data-effect="fill"] {
+			transform-origin: 0 50%;
+		}
+		[dir="rtl"] .root:not([data-a00-motion="paused"] *) [data-effect="fill"] {
+			transform-origin: 100% 50%;
+		}
+		.root:not([data-a00-motion="paused"] *) [data-effect="fill"][data-orientation="vertical"] {
+			transform-origin: 50% 0;
+		}
+		/* One unit long (`pathLength="1"`) and a gap that is longer than the line, with a margin of 0.02 so that no end of the line shows
+		   at the start (a dash of exactly the length leaves a hairline of the cap at the end of the outline in Chromium). */
+		.root:not([data-a00-motion="paused"] *) [data-effect="draw"] {
+			stroke-dasharray: 1 1.5;
+		}
+		/* The counted copy lies over the printed number, which keeps the box and goes transparent (it stays in the DOM for reading). */
+		.root:not([data-a00-motion="paused"] *) .countFinal {
+			opacity: 0;
+		}
+		.root:not([data-a00-motion="paused"] *) .countLive {
+			position: absolute;
+			inset: 0;
+			display: block;
+			pointer-events: none;
+		}
+	}
+
+	/* ============================================================================================================
+	   NATIVE engine: scroll-driven animations (Chromium 115+, Safari 26+). The view timeline belongs to the track, the range of a beat
+	   is a range of "contain" (the pinned part of the scroll), the keyframes are on the compositor. `animation-fill-mode: both` keeps the
+	   first look before the range and the last after it, and the natural style of an element (its final state) is what it shows when
+	   the animation is off, so a page without the media query or the support is complete.
+	   ============================================================================================================ */
+	@supports (animation-timeline: view()) {
+		@media screen and (min-width: 720px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+			.root:not([data-engine="js"]) {
+				view-timeline-name: --a00-scene;
+				view-timeline-axis: block;
+				view-timeline-inset: var(--scene-top) var(--scene-top);
+			}
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) [data-slot="scene-beat"] {
+				animation-timeline: --a00-scene;
+				animation-range-start: contain calc(var(--beat-from, 0) * 100%);
+				animation-range-end: contain calc(var(--beat-to, 1) * 100%);
+				animation-fill-mode: both;
+				animation-timing-function: var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1));
+			}
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) [data-slot="scene-beat"][data-leave] {
+				animation-direction: reverse;
+			}
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) :is([data-effect="rise"], [data-effect="slide"]) {
+				animation-name: shift;
+			}
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) [data-effect="pop"] {
+				animation-name: pop;
+			}
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) [data-effect="fade"] {
+				animation-name: fade;
+			}
+			/* A bar, a drawn line and a number that turns to ink follow the scroll one to one. */
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) :is([data-effect="fill"], [data-effect="draw"], [data-effect="label"]) {
+				animation-timing-function: linear;
+			}
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) [data-effect="fill"]:not([data-orientation="vertical"]) {
+				animation-name: fillx;
+			}
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) [data-effect="fill"][data-orientation="vertical"] {
+				animation-name: filly;
+			}
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) [data-effect="draw"] {
+				animation-name: draw;
+			}
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) [data-effect="label"] {
+				animation-name: label;
+			}
+		}
+	}
+	@keyframes shift {
+		from {
+			opacity: 0;
+			translate: calc(var(--beat-dx, 0px) * var(--scene-dir, 1)) var(--beat-dy, 28px);
+			rotate: calc(var(--beat-tilt, 0deg) * var(--scene-dir, 1) * 3);
+		}
+		to {
+			opacity: 1;
+			translate: 0 0;
+			rotate: calc(var(--beat-tilt, 0deg) * var(--scene-dir, 1));
+		}
+	}
+	@keyframes pop {
+		from {
+			opacity: 0;
+			scale: 0.86;
+		}
+		65% {
+			opacity: 1;
+			scale: 1.035;
+		}
+		to {
+			opacity: 1;
+			scale: 1;
+		}
+	}
+	@keyframes fade {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+	@keyframes fillx {
+		from {
+			scale: 0 1;
+		}
+		to {
+			scale: var(--bar-value, 1) 1;
+		}
+	}
+	@keyframes filly {
+		from {
+			scale: 1 0;
+		}
+		to {
+			scale: 1 var(--bar-value, 1);
+		}
+	}
+	@keyframes draw {
+		from {
+			stroke-dashoffset: 1.02;
+		}
+		to {
+			stroke-dashoffset: 0;
+		}
+	}
+	@keyframes label {
+		from {
+			color: var(--a00-muted, #696b66);
+		}
+		to {
+			color: var(--a00-ink, #181918);
+		}
+	}
+
+	/* ============================================================================================================
+	   JS engine: where the browser has no scroll-driven animations (or `engine="js"` asks for it) scene.tsx writes
+	   `--a00-scene-progress` (0 to 1, the share of the pinned scroll) on the root and every beat computes its own share `--t`,
+	   eased `--e`, from it. `--k` is how far the beat has come (a leaving beat goes the other way). The effects are the keyframes above,
+	   written as calc(). These properties are main-thread work, which is why the native engine is the one to have.
+	   ============================================================================================================ */
+	@media screen and (min-width: 720px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+		.root[data-engine="js"]:not([data-a00-motion="paused"] *) [data-slot="scene-beat"] {
+			--t: clamp(
+				0,
+				calc(
+					(var(--a00-scene-progress, 0) - var(--beat-from, 0)) /
+						(var(--beat-to, 1) - var(--beat-from, 0))
+				),
+				1
+			);
+			--e: calc(1 - (1 - var(--t)) * (1 - var(--t)) * (1 - var(--t)));
+			--k: var(--e);
+		}
+		.root[data-engine="js"]:not([data-a00-motion="paused"] *) :is([data-effect="fill"], [data-effect="draw"], [data-effect="label"]) {
+			--k: var(--t);
+		}
+		.root[data-engine="js"]:not([data-a00-motion="paused"] *) [data-slot="scene-beat"][data-leave] {
+			--k: calc(1 - var(--e));
+		}
+		.root[data-engine="js"]:not([data-a00-motion="paused"] *) [data-slot="scene-beat"][data-leave]:is([data-effect="fill"], [data-effect="draw"], [data-effect="label"]) {
+			--k: calc(1 - var(--t));
+		}
+		.root[data-engine="js"]:not([data-a00-motion="paused"] *) :is([data-effect="rise"], [data-effect="slide"]) {
+			opacity: var(--k);
+			translate: calc(var(--beat-dx, 0px) * var(--scene-dir, 1) * (1 - var(--k))) calc(var(--beat-dy, 28px) * (1 - var(--k)));
+			rotate: calc(var(--beat-tilt, 0deg) * var(--scene-dir, 1) * (1 + 2 * (1 - var(--k))));
+		}
+		.root[data-engine="js"]:not([data-a00-motion="paused"] *) [data-effect="pop"] {
+			opacity: min(1, calc(var(--k) * 1.5));
+			scale: calc(0.86 + 0.14 * var(--k));
+		}
+		.root[data-engine="js"]:not([data-a00-motion="paused"] *) [data-effect="fade"] {
+			opacity: var(--k);
+		}
+		.root[data-engine="js"]:not([data-a00-motion="paused"] *) [data-effect="fill"]:not([data-orientation="vertical"]) {
+			scale: calc(var(--k) * var(--bar-value, 1)) 1;
+		}
+		.root[data-engine="js"]:not([data-a00-motion="paused"] *) [data-effect="fill"][data-orientation="vertical"] {
+			scale: 1 calc(var(--k) * var(--bar-value, 1));
+		}
+		.root[data-engine="js"]:not([data-a00-motion="paused"] *) [data-effect="draw"] {
+			stroke-dashoffset: calc(1.02 * (1 - var(--k)));
+		}
+		.root[data-engine="js"]:not([data-a00-motion="paused"] *) [data-effect="label"] {
+			color: color-mix(in srgb, var(--a00-ink, #181918) calc(var(--k) * 100%), var(--a00-muted, #696b66));
+		}
+	}
+}

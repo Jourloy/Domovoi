@@ -1,0 +1,100 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	/* 00.md contract table: radius xs, height 8, graphite indicator on a --a00-soft track, the text value next to it.
+	   A hairline inside the track keeps an empty bar visible (soft alone is about 1.1:1 against the page). */
+	.root {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 12px;
+		width: 100%;
+		color: var(--a00-ink, #181918);
+		font: 500 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	.label {
+		min-width: 0;
+		color: var(--a00-ink, #181918);
+		font-weight: 500;
+		overflow-wrap: anywhere;
+	}
+	.value {
+		margin-inline-start: auto;
+		color: var(--a00-muted, #696b66);
+		font-weight: 400;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+	.track {
+		position: relative;
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		width: 100%;
+		height: 8px;
+		overflow: hidden;
+		border-radius: var(--a00-radius-xs, 0);
+		background: var(--a00-soft, #eaece6);
+		box-shadow: inset 0 0 0 1px var(--a00-border, #d0d1cb);
+	}
+	.indicator {
+		height: 100%;
+		border-radius: inherit;
+		background: var(--a00-accent, #181918);
+		transition: width var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+
+	/* Unknown length: a short bar travels along the track. */
+	.indicator[data-indeterminate] {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: 0;
+		width: 40%;
+		transition: none;
+		animation: travel 1600ms var(--a00-ease-inout, ease-in-out) infinite;
+	}
+	@keyframes travel {
+		from {
+			translate: -100% 0;
+		}
+		to {
+			translate: 250% 0;
+		}
+	}
+	/* Right to left the bar starts at the right edge and travels the other way. */
+	@keyframes travelRtl {
+		from {
+			translate: 100% 0;
+		}
+		to {
+			translate: -250% 0;
+		}
+	}
+	/* Follows the `dir` attribute of an ancestor: the :dir pseudo-class is lowered to :lang() by Turbopack (README 17.4). */
+	[dir="rtl"] .indicator[data-indeterminate] {
+		animation-name: travelRtl;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.indicator {
+			transition: none;
+		}
+		/* Nothing moves: the bar is full width and dashed, which reads as "in progress, amount unknown". The RTL
+		   selector is repeated: it is more specific than the plain one and would otherwise bring its keyframes back. */
+		.indicator[data-indeterminate],
+		[dir="rtl"] .indicator[data-indeterminate] {
+			animation: none;
+			width: 100%;
+			border-radius: 0;
+			background: repeating-linear-gradient(
+				90deg,
+				var(--a00-accent, #181918) 0 6px,
+				transparent 6px 12px
+			);
+		}
+	}
+}

@@ -1,0 +1,96 @@
+@layer theme, base, components, utilities;
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.root {
+	composes: focusRing from "../_internal/shared.module.css";
+}
+@layer components {
+	/* Box of AtmosphereCheckbox: 20 x 20, radius xs, neutral outline at rest, accent fill when ticked (00.md 10.3). */
+	.root {
+		position: relative;
+		box-sizing: border-box;
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: 20px;
+		height: 20px;
+		margin: 0;
+		padding: 0;
+		border: 1px solid var(--a00-control-border, #82857e);
+		border-radius: var(--a00-radius-xs, 0);
+		color: var(--a00-on-accent, #fafaf7);
+		background: var(--a00-surface, #fafaf7);
+		cursor: pointer;
+		-webkit-tap-highlight-color: transparent;
+		transition:
+			background-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			border-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	/* The hit area is at least 44 x 44 px (00.md 10.1) although the box is 20: an invisible layer centered on it. */
+	.root::after {
+		content: "";
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: 44px;
+		height: 44px;
+		translate: -50% -50%;
+	}
+	.root[data-checked],
+	.root[data-indeterminate] {
+		background: var(--a00-accent, #181918);
+		border-color: var(--a00-accent, #181918);
+	}
+	/* Invalid: the border turns danger whether or not the box is ticked; the error text comes from the form. */
+	.root[aria-invalid="true"],
+	.root[data-invalid] {
+		border-color: var(--a00-danger, #9a3547);
+	}
+	.root[data-disabled] {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+	.root[data-readonly] {
+		cursor: default;
+	}
+
+	.indicator {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		pointer-events: none;
+		transition:
+			opacity calc(var(--a00-duration-ui, 320ms) * 0.5) var(--a00-ease, ease-out),
+			scale calc(var(--a00-duration-ui, 320ms) * 0.5) var(--a00-ease, ease-out);
+	}
+	.indicator[data-starting-style],
+	.indicator[data-ending-style] {
+		opacity: 0;
+		scale: 0.6;
+	}
+	.indicator svg {
+		flex: none;
+		width: 16px;
+		height: 16px;
+	}
+	/* Both glyphs are in the DOM; the dash shows only for the mixed state. */
+	.indicator[data-indeterminate] .check,
+	.indicator:not([data-indeterminate]) .dash {
+		display: none;
+	}
+
+	@media (forced-colors: active) {
+		.root[data-checked],
+		.root[data-indeterminate] {
+			background: Highlight;
+			border-color: Highlight;
+			color: HighlightText;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.root,
+		.indicator {
+			transition: none;
+		}
+	}
+}

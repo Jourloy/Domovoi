@@ -1,0 +1,173 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	/* Fills the nearest positioned ancestor and sits behind its content. A negative layer needs an ancestor stacking
+	   context, or the field would slip under the ancestor's own background: the :has() rule makes the parent isolated.
+	   Print and forced colours do not show it (the last rule of the file). */
+	.root {
+		--glyph-size: 12px;
+		display: block;
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		overflow: hidden;
+		pointer-events: none;
+		user-select: none;
+		-webkit-user-select: none;
+		color: var(--a00-ink, #181918);
+		/* The strength is 0.5 on paper and in an ink panel alike (the colour is --a00-ink, light in the panel; the characters are thin, so the
+		   light ones on the dark ground need the same share to read as a texture); whatever a product sets, it never exceeds 0.65 (00.md 20.7). */
+		opacity: min(var(--glyph-opacity, 0.5), 0.65);
+	}
+	:has(> .root) {
+		isolation: isolate;
+	}
+	/* The haze: a canvas over the box of the zones, drawn by the component: the same characters the field draws there are drawn on a small bitmap (one pixel per
+	   --glyph-haze-blur CSS px), multiplied by the shape of the zones, which carries the strength, and stretched once per picture onto this canvas, which has the device's
+	   own resolution. The stretch (bilinear) is the softening (a light blur of about --glyph-haze-blur px, no CSS filter and nothing live over the text), and the compositor
+	   shows the canvas as it is: a canvas that the compositor itself has to scale costs a software one a filter on every frame of the page (4% of the frame rate of the
+	   landing page, measured). It is the SIBLING of the root, not
+	   its child, and fills the same box: the root has the opacity of the field, and a canvas that changes inside an opacity group makes a software
+	   compositor redraw the whole group (the panel) on every frame of the page (+2 ms a frame, 25% of the frame rate of a landing page, measured), while outside it
+	   it costs nothing. The canvas box never moves: the component places it with `translate` (a copy that shifts the zone is not a layout shift). The strength is in its
+	   pixels (the alpha of a haze character before the softening is the opacity of ink --glyph-haze-default, or --glyph-haze-opacity, written by the component),
+	   not in a CSS opacity: an opacity effect on a layer that changes costs a software compositor a pass of its own. It is shown only while the zones exist. */
+	.haze {
+		display: none;
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		overflow: clip;
+		pointer-events: none;
+		user-select: none;
+		-webkit-user-select: none;
+	}
+	.root[data-quiet="masked"] + .haze {
+		display: block;
+	}
+	.hazeCanvas {
+		position: absolute;
+		left: 0;
+		top: 0;
+		pointer-events: none;
+	}
+	/* The haze of a quiet zone, three knobs (a product nudges them on the field or on any ancestor, never above the ceiling):
+	   --glyph-haze-default / --glyph-haze-limit: the opacity of ink of a haze character before it is softened (0.92 to 0.98 of it remains at the strongest pixel
+	   after the softening), and its ceiling: 0.05 and 0.07 on paper, 0.07 and 0.10 in an ink panel. They are set by the contrast of the muted text on top at its worst pixel:
+	   copy standing on the field takes the muted tone --glyph-copy-muted (the component writes it inline on every zone: ink 66% toward the ground unless the product says
+	   otherwise), and the strongest haze cannot take the ground under it below 4.5:1 for that tone (00.md 20.7).
+	   --glyph-haze-blur: the softening, the size in CSS px of one pixel of the bitmap the characters are drawn on (1 sharp, 2 half resolution, up to 4); the field text
+	   is drawn at 12 px, so 2 leaves the shapes of the characters faintly recognisable. */
+	.root {
+		--glyph-haze-default: 0.06;
+		--glyph-haze-limit: 0.09;
+		--glyph-haze-blur: 1.5;
+	}
+	[data-a00-surface="ink"] .root {
+		--glyph-haze-default: 0.08;
+		--glyph-haze-limit: 0.12;
+	}
+	/* One <pre>, anchored to the top and centred across: a fractional cell of the container splits into two equal margins sideways, and the rows end where the
+	   last whole row of the container does. When the container gets taller or shorter rows are added or dropped at the bottom and nothing moves (a field
+	   centred in height moved by half of every change, which Chrome scores as a layout shift of the whole panel). The characters are the code face (IBM Plex Mono, the
+	   cell is 7.2 by 14 px at 12 px), never ligatures, never wrapped. */
+	.field {
+		position: absolute;
+		top: 0;
+		left: 50%;
+		translate: -50% 0;
+		width: max-content;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font-family: var(--a00-font-code, "A00 IBM Plex Mono", ui-monospace, monospace);
+		font-size: var(--glyph-size, 12px);
+		font-weight: 400;
+		font-style: normal;
+		font-variant-ligatures: none;
+		letter-spacing: 0;
+		line-height: calc(var(--glyph-size, 12px) * 7 / 6);
+		white-space: pre;
+		-webkit-font-smoothing: antialiased;
+	}
+	/* The `smoke` look: letters and digits in a curling smoke on a canvas instead of the <pre> (the component draws it, a strength per character).
+	   The strength is in the pixels (the component reads --glyph-opacity where the product sets it, otherwise --glyph-smoke-strength of the surface:
+	   0.42 on paper, where dark characters on a light ground weigh more, 0.55 in an ink panel; never above 0.65), so the root has no opacity of its own:
+	   a canvas that changes inside an opacity group costs a software compositor a redraw of the whole group on every frame of the page. The <pre>
+	   stays in the markup, empty, to measure the cell. The canvas fills the field and does not take part in the parallax (it is the background). */
+	/* The colour of the canvas is the tint of the touch (a ring and the characters it lights, the lens): --glyph-tint where the product sets one,
+	   the ink otherwise (no tint). The component reads it from here, so any colour CSS can write works (a token, a color-mix()). */
+	.smoke {
+		color: var(--glyph-tint, currentColor);
+		display: none;
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+	}
+	.root[data-look="smoke"] {
+		--glyph-smoke-strength: 0.42;
+		opacity: 1;
+	}
+	[data-a00-surface="ink"] .root[data-look="smoke"] {
+		--glyph-smoke-strength: 0.55;
+	}
+	.root[data-look="smoke"] .field {
+		visibility: hidden;
+	}
+	.root[data-look="smoke"] .smoke {
+		display: block;
+	}
+	/* ---------- Motion (00.md 20.11) ---------- */
+	/* scroll, parallax: the characters lag behind the content. Over the entry of the field's box they come from 72 px above their
+	   place to rest, over its exit they slide 72 px down (so the field moves slower than the page). Nothing of this is visible
+	   at rest: the box is at 0 in between, and the empty strip the shift opens is always outside the viewport. A view timeline of
+	   the box drives it, on the compositor, only where scroll-driven animations are supported and motion is allowed. The shift uses `transform`; the centring of the text uses `translate`, so the two add up. */
+	@supports (animation-timeline: view()) {
+		@media (prefers-reduced-motion: no-preference) {
+			.root {
+				view-timeline: --a00-glyphs block;
+			}
+			.field:not([data-a00-motion="paused"] *) {
+				animation:
+					parallaxIn linear backwards,
+					parallaxOut linear forwards;
+				animation-timeline: --a00-glyphs, --a00-glyphs;
+				animation-range:
+					entry 0% entry 100%,
+					exit 0% exit 100%;
+			}
+		}
+	}
+	/* With quiet zones the characters are thinned by cell around the copy, so the text must not slide against it: the parallax is off for a field that has zones. */
+	.root[data-quiet="masked"] .field,
+	.root[data-quiet="thinned"] .field {
+		animation: none;
+	}
+	@keyframes parallaxIn {
+		from {
+			transform: translateY(-72px);
+		}
+		to {
+			transform: translateY(0);
+		}
+	}
+	@keyframes parallaxOut {
+		from {
+			transform: translateY(0);
+		}
+		to {
+			transform: translateY(72px);
+		}
+	}
+	/* Decoration is not printed and not forced into system colours. */
+	@media print, (forced-colors: active) {
+		.root,
+		.root[data-quiet="masked"] + .haze {
+			display: none;
+		}
+	}
+}

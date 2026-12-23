@@ -1,0 +1,855 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.title {
+	composes: heading from "../_internal/shared.module.css";
+}
+@layer components {
+	/* ============================================================================================================
+	   Bento grid. The grid answers to the width of ITS OWN box (container queries), not to the window:
+	   narrow (< 600 px)  one column, every cell is a full row;
+	   middle (600-959)   two columns, three when the grid has six; a span is min(span, columns);
+	   wide (>= 960)      the configured columns (2, 3, 4 or 6).
+	   The tracks are twelve equal columns whatever the configured number is (12 is divisible by 2, 3, 4 and 6), so the
+	   steps change with the width and the grid element itself never has to change: a container cannot query its own
+	   size, only its cells can. A cell spans `min(columns of the cell, columns of the tier) * 12 / columns of the tier`.
+	   ============================================================================================================ */
+	.root {
+		--bento-gap: 16px;
+		--bento-row-min: 176px;
+		--bento-cols: 4;
+		--bento-cols-md: 2;
+		container: bento / inline-size;
+		box-sizing: border-box;
+		display: grid;
+		grid-template-columns: repeat(12, minmax(0, 1fr));
+		grid-auto-flow: row;
+		grid-auto-rows: auto;
+		align-content: start;
+		gap: var(--bento-gap);
+		width: 100%;
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.root[data-columns="2"] {
+		--bento-cols: 2;
+		--bento-cols-md: 2;
+	}
+	.root[data-columns="3"] {
+		--bento-cols: 3;
+		--bento-cols-md: 2;
+	}
+	.root[data-columns="4"] {
+		--bento-cols: 4;
+		--bento-cols-md: 2;
+	}
+	.root[data-columns="6"] {
+		--bento-cols: 6;
+		--bento-cols-md: 3;
+	}
+	.root[data-gap="8"] {
+		--bento-gap: 8px;
+	}
+	.root[data-gap="12"] {
+		--bento-gap: 12px;
+	}
+	.root[data-gap="16"] {
+		--bento-gap: 16px;
+	}
+	.root[data-gap="24"] {
+		--bento-gap: 24px;
+	}
+	.root[data-gap="32"] {
+		--bento-gap: 32px;
+	}
+	.root[data-row-height="sm"] {
+		--bento-row-min: 136px;
+	}
+	.root[data-row-height="md"] {
+		--bento-row-min: 176px;
+	}
+	.root[data-row-height="lg"] {
+		--bento-row-min: 232px;
+	}
+	/* Opt-in: a later cell fills an earlier hole. The reading order is no longer the visual order. */
+	.root[data-dense] {
+		grid-auto-flow: row dense;
+	}
+
+	/* ---------- Cell ----------
+	   The cell is the footprint and a container of its own (the card reads its width). The row spans and the least
+	   height ("rows * base height + gaps between them") apply from the middle width up; in one column a cell is as tall
+	   as its content. --bento-col / --bento-row come from a recipe (below) or from inline style (`size`, `colSpan`,
+	   `rowSpan`); --bento-md-col / --bento-md-row are the same for the middle width and follow the wide ones if unset. */
+	.item {
+		/* Custom properties inherit: without this reset a grid inside a cell would take the spans of the cell above it (`initial`
+		   is the guaranteed-invalid value, so the `var()` fallbacks below apply). A recipe rule or inline style, being stronger
+		   than this class, still sets them. */
+		--bento-col: initial;
+		--bento-row: initial;
+		--bento-md-col: initial;
+		--bento-md-row: initial;
+		container: bento-cell / inline-size;
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		grid-column: span 12;
+		grid-row: span 1;
+		margin: 0;
+		padding: 0;
+		border-radius: var(--a00-radius-card, var(--a00-radius-md, 0));
+		color: inherit;
+		list-style: none;
+		text-decoration: none;
+	}
+	@container bento (min-width: 600px) {
+		.item {
+			grid-column: span
+				calc(
+					min(var(--bento-md-col, var(--bento-col, 1)), var(--bento-cols-md)) * 12 / var(--bento-cols-md)
+				);
+			grid-row: span var(--bento-md-row, var(--bento-row, 1));
+			min-height: calc(
+				var(--bento-md-row, var(--bento-row, 1)) * var(--bento-row-min) +
+					(var(--bento-md-row, var(--bento-row, 1)) - 1) * var(--bento-gap)
+			);
+		}
+	}
+	@container bento (min-width: 960px) {
+		.item {
+			grid-column: span
+				calc(min(var(--bento-col, 1), var(--bento-cols)) * 12 / var(--bento-cols));
+			grid-row: span var(--bento-row, 1);
+			min-height: calc(
+				var(--bento-row, 1) * var(--bento-row-min) + (var(--bento-row, 1) - 1) * var(--bento-gap)
+			);
+		}
+	}
+	/* A cell that is a link: the hit area stays where the grid put it, the focus ring follows the shape of the card. */
+	.item:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+	}
+
+	/* ---------- Recipes ----------
+	   Generated from bentoRecipes (recipes.ts): spans of the wide width by position of the cell in the DOM. A cell of one
+	   column and one row (1x1) needs no rule. An inline span of the cell is stronger. */
+	/* recipes:start */
+	.root[data-recipe="feature-three"] > .item:nth-child(1) {
+		--bento-col: 2;
+		--bento-row: 2;
+	}
+	.root[data-recipe="feature-three"] > .item:nth-child(2) {
+		--bento-col: 2;
+		--bento-row: 1;
+	}
+	.root[data-recipe="feature-four"] > .item:nth-child(1) {
+		--bento-col: 2;
+		--bento-row: 2;
+	}
+	.root[data-recipe="banner-top"] > .item:nth-child(1) {
+		--bento-col: 6;
+		--bento-row: 1;
+	}
+	.root[data-recipe="banner-top"] > .item:nth-child(2) {
+		--bento-col: 2;
+		--bento-row: 2;
+	}
+	.root[data-recipe="banner-top"] > .item:nth-child(5) {
+		--bento-col: 2;
+		--bento-row: 1;
+	}
+	.root[data-recipe="feature-rail"] > .item:nth-child(1) {
+		--bento-col: 2;
+		--bento-row: 2;
+	}
+	.root[data-recipe="feature-rail"] > .item:nth-child(3) {
+		--bento-col: 1;
+		--bento-row: 2;
+	}
+	.root[data-recipe="feature-rail"] > .item:nth-child(5) {
+		--bento-col: 2;
+		--bento-row: 1;
+	}
+	.root[data-recipe="feature-rail"] > .item:nth-child(6) {
+		--bento-col: 2;
+		--bento-row: 1;
+	}
+	.root[data-recipe="feature-wide"] > .item:nth-child(1) {
+		--bento-col: 3;
+		--bento-row: 2;
+	}
+	.root[data-recipe="feature-wide"] > .item:nth-child(6) {
+		--bento-col: 2;
+		--bento-row: 1;
+	}
+	.root[data-recipe="stagger"] > .item:nth-child(1) {
+		--bento-col: 3;
+		--bento-row: 1;
+	}
+	.root[data-recipe="stagger"] > .item:nth-child(4) {
+		--bento-col: 3;
+		--bento-row: 1;
+	}
+	.root[data-recipe="stagger"] > .item:nth-child(5) {
+		--bento-col: 6;
+		--bento-row: 1;
+	}
+	.root[data-recipe="overview"] > .item:nth-child(1) {
+		--bento-col: 2;
+		--bento-row: 1;
+	}
+	.root[data-recipe="overview"] > .item:nth-child(4) {
+		--bento-col: 1;
+		--bento-row: 2;
+	}
+	.root[data-recipe="overview"] > .item:nth-child(5) {
+		--bento-col: 1;
+		--bento-row: 2;
+	}
+	.root[data-recipe="overview"] > .item:nth-child(6) {
+		--bento-col: 2;
+		--bento-row: 2;
+	}
+	.root[data-recipe="trio-feature"] > .item:nth-child(1) {
+		--bento-col: 2;
+		--bento-row: 2;
+	}
+	.root[data-recipe="trio-feature"] > .item:nth-child(4) {
+		--bento-col: 3;
+		--bento-row: 1;
+	}
+	.root[data-recipe="trio-wide"] > .item:nth-child(1) {
+		--bento-col: 3;
+		--bento-row: 2;
+	}
+	.root[data-recipe="trio-wide"] > .item:nth-child(2) {
+		--bento-col: 2;
+		--bento-row: 1;
+	}
+	.root[data-recipe="trio-wide"] > .item:nth-child(5) {
+		--bento-col: 2;
+		--bento-row: 1;
+	}
+	.root[data-recipe="trio-pinwheel"] > .item:nth-child(1) {
+		--bento-col: 2;
+		--bento-row: 2;
+	}
+	.root[data-recipe="trio-pinwheel"] > .item:nth-child(2) {
+		--bento-col: 1;
+		--bento-row: 2;
+	}
+	.root[data-recipe="trio-pinwheel"] > .item:nth-child(3) {
+		--bento-col: 1;
+		--bento-row: 2;
+	}
+	.root[data-recipe="trio-pinwheel"] > .item:nth-child(4) {
+		--bento-col: 2;
+		--bento-row: 1;
+	}
+	.root[data-recipe="trio-pinwheel"] > .item:nth-child(5) {
+		--bento-col: 2;
+		--bento-row: 1;
+	}
+	.root[data-recipe="duo-stack"] > .item:nth-child(1) {
+		--bento-col: 2;
+		--bento-row: 2;
+	}
+	.root[data-recipe="duo-stack"] > .item:nth-child(4) {
+		--bento-col: 2;
+		--bento-row: 1;
+	}
+	.root[data-recipe="duo-tall"] > .item:nth-child(1) {
+		--bento-col: 1;
+		--bento-row: 2;
+	}
+	.root[data-recipe="duo-tall"] > .item:nth-child(4) {
+		--bento-col: 2;
+		--bento-row: 1;
+	}
+	/* recipes:end */
+
+	/* ---------- Card ---------- */
+	.card {
+		--bento-pad: 24px;
+		/* A positioning context: AtmosphereMarks (and any decoration with inset: 0) sits on the card, not on the cell around it. */
+		position: relative;
+		box-sizing: border-box;
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		gap: 16px;
+		min-width: 0;
+		min-height: 0;
+		padding: var(--bento-pad);
+		border: 1px solid var(--a00-ink, #181918);
+		border-radius: var(--a00-radius-card, var(--a00-radius-md, 0));
+		color: var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		box-shadow: none;
+		font: 400 15px/1.55
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		overflow-wrap: anywhere;
+		text-wrap: pretty;
+	}
+	@container bento (max-width: 439px) {
+		.card {
+			--bento-pad: 20px;
+		}
+	}
+
+	/* Tones. Outlined is the default and follows the product choice of the material (paper, below). */
+	.card[data-tone="soft"] {
+		border-color: transparent;
+		background: var(--a00-soft, #eaece6);
+	}
+	.card[data-tone="accent"] {
+		border-color: transparent;
+		background: var(--a00-accent-fill, linear-gradient(145deg, #e0e0dd, #ededea));
+	}
+	.card[data-tone="accent"] .description {
+		color: var(--a00-ink, #181918);
+	}
+	.card[data-tone="open"] {
+		/* No inset, so a visual with bleed has nothing to cancel. */
+		--bento-pad: 0px;
+		padding: 0;
+		border-color: transparent;
+		background: none;
+	}
+	@media (forced-colors: active) {
+		.card[data-tone="soft"],
+		.card[data-tone="accent"] {
+			border-color: CanvasText;
+		}
+	}
+
+	/* Paper (00.md 7.1): chosen by the product with data-a00-card-material="paper" on an ancestor, or by tone="paper".
+	   Only outlined follows the choice; soft, accent and open do not change. The lit edge is white on purpose. */
+	[data-a00-card-material="paper"] .card[data-tone="outlined"],
+	[data-a00-card-material="paper"] .card[data-tone="holo"],
+	.card[data-tone="paper"] {
+		border-color: var(--a00-border, #d0d1cb);
+		box-shadow:
+			var(--a00-shadow-hard-sm, 2px 2px 0 #181918),
+			inset 0 1px 0 var(--a00-paper-edge, #fff);
+	}
+	/* Link lift (00.md 10.2): a paper card that is the direct child of a link cell rises 2 px and its border turns ink,
+	   on hover (fine pointer only) and on keyboard focus. Only the card moves, the link under it stays still. */
+	[data-a00-card-material="paper"] a.item > .card[data-tone="outlined"],
+	[data-a00-card-material="paper"] a.item > .card[data-tone="holo"],
+	a.item > .card[data-tone="paper"] {
+		transition:
+			translate var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			border-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	[data-a00-card-material="paper"] a.item:focus-visible > .card[data-tone="outlined"],
+	[data-a00-card-material="paper"] a.item:focus-visible > .card[data-tone="holo"],
+	a.item:focus-visible > .card[data-tone="paper"] {
+		translate: 0 -2px;
+		border-color: var(--a00-ink, #181918);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		[data-a00-card-material="paper"] a.item:hover > .card[data-tone="outlined"],
+		[data-a00-card-material="paper"] a.item:hover > .card[data-tone="holo"],
+		a.item:hover > .card[data-tone="paper"] {
+			translate: 0 -2px;
+			border-color: var(--a00-ink, #181918);
+		}
+	}
+
+	/* Holo (00.md 20.10): the foil is the one shared block of src/holo-foil.module.css,
+	   added by the class `holoFoilClass` next to data-tone="holo". */
+
+	/* ---------- Anatomy of a feature cell (00.md 20.12) ----------
+	   Opt-in through props of BentoCard (data-layout, data-grid, data-tint, data-corner); without them the card is the card above.
+
+	   The decoration is drawn in the layers of the card's own background, so the card gets no extra element: a corner tick (two
+	   one-pixel lines, bottom-right), a faint grid of dots and a soft tint of the foil palette in one corner. The tones that have a coat of
+	   their own (holo, accent) keep it: their rules are stronger than these. The tint peaks at 38 % in the corner, far from the title
+	   (top-right by default), so the muted description keeps 4.5:1 on it. Colours are tokens (ink, the holo palette), so an ink panel
+	   re-themes the whole cell. */
+	.card[data-corner] {
+		--bento-layer-tick-h: linear-gradient(
+			color-mix(in srgb, var(--a00-ink, #181918) 38%, transparent),
+			color-mix(in srgb, var(--a00-ink, #181918) 38%, transparent)
+		);
+		--bento-layer-tick-v: var(--bento-layer-tick-h);
+	}
+	.card[data-grid] {
+		--bento-layer-dots: radial-gradient(
+			circle at 1px 1px,
+			color-mix(in srgb, var(--a00-ink, #181918) 13%, transparent) 0.9px,
+			transparent 1.35px
+		);
+	}
+	.card[data-tint] {
+		--bento-tint-x: 100%;
+		--bento-tint-y: 0%;
+		--bento-layer-tint: radial-gradient(
+			72% 84% at var(--bento-tint-x) var(--bento-tint-y),
+			color-mix(in srgb, var(--bento-tint-color, var(--a00-holo-lilac, #d9c9f4)) 38%, transparent),
+			transparent 74%
+		);
+	}
+	.card[data-tint="lilac"] {
+		--bento-tint-color: var(--a00-holo-lilac, #d9c9f4);
+	}
+	.card[data-tint="mint"] {
+		--bento-tint-color: var(--a00-holo-mint, #bfead9);
+	}
+	.card[data-tint="blue"] {
+		--bento-tint-color: var(--a00-holo-blue, #c2dbf7);
+	}
+	.card[data-tint="pink"] {
+		--bento-tint-color: var(--a00-holo-pink, #f5c5db);
+	}
+	.card[data-tint="peach"] {
+		--bento-tint-color: var(--a00-holo-peach, #f8cfb5);
+	}
+	.card[data-tint="yellow"] {
+		--bento-tint-color: var(--a00-holo-yellow, #f2e7ae);
+	}
+	.card[data-tint-at="tl"] {
+		--bento-tint-x: 0%;
+		--bento-tint-y: 0%;
+	}
+	.card[data-tint-at="tr"] {
+		--bento-tint-x: 100%;
+		--bento-tint-y: 0%;
+	}
+	.card[data-tint-at="bl"] {
+		--bento-tint-x: 0%;
+		--bento-tint-y: 100%;
+	}
+	.card[data-tint-at="br"] {
+		--bento-tint-x: 100%;
+		--bento-tint-y: 100%;
+	}
+	.card[data-corner],
+	.card[data-grid],
+	.card[data-tint] {
+		background-image: var(--bento-layer-tick-h, none), var(--bento-layer-tick-v, none), var(--bento-layer-dots, none),
+			var(--bento-layer-tint, none);
+		background-size:
+			9px 1px,
+			1px 9px,
+			14px 14px,
+			100% 100%;
+		background-repeat: no-repeat, no-repeat, repeat, no-repeat;
+		background-position:
+			right 14px bottom 14px,
+			right 14px bottom 14px,
+			0 0,
+			0 0;
+	}
+	/* The coats of holo and accent are their own; nothing of the decoration leaks into them. */
+	.card[data-tone="accent"][data-corner],
+	.card[data-tone="accent"][data-grid],
+	.card[data-tone="accent"][data-tint] {
+		background-image: var(--a00-accent-fill, linear-gradient(145deg, #e0e0dd, #ededea));
+		background-size: auto;
+		background-repeat: no-repeat;
+		background-position: 0 0;
+	}
+	.card[data-tone="open"][data-corner],
+	.card[data-tone="open"][data-grid],
+	.card[data-tone="open"][data-tint] {
+		background-image: none;
+	}
+
+	/* The layout of a feature cell: the top row, the schematic in the middle, the title and the description at the bottom. The DOM order
+	   is top, header, art (the reading order); `order` only places them. */
+	.card[data-layout="schematic"] {
+		gap: 12px;
+	}
+	.card[data-layout="schematic"] > .top {
+		order: 1;
+	}
+	.card[data-layout="schematic"] > .art {
+		order: 2;
+	}
+	.card[data-layout="schematic"] > .header {
+		order: 3;
+	}
+	/* The corner tick (a cell with `corner`) keeps clear of the text, and only of the line that ends beside it: the description (or a
+	   title that is the last thing in the cell). A title that has a description under it uses the whole width, so a short name is not
+	   wrapped for a tick that is two lines away from it; a cell without a tick reserves nothing. */
+	.card[data-layout="schematic"][data-corner] > .header > .description,
+	.card[data-layout="schematic"][data-corner] > .header > .title:last-child {
+		padding-inline-end: 20px;
+	}
+	.top {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 24px;
+		min-width: 0;
+		color: var(--a00-muted, #696b66);
+	}
+	.topIcon {
+		display: inline-flex;
+		flex: none;
+	}
+	.topIndex {
+		font:
+			500 13px/1 var(--a00-font-ui, var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif)));
+		font-variant-numeric: tabular-nums;
+	}
+	/* The arrow of a link cell: hidden at rest, in on hover and on keyboard focus; where there is no hover (touch) it simply stays. */
+	.topArrow {
+		flex: none;
+		margin-inline-start: auto;
+		opacity: 0;
+		translate: -4px 4px;
+		color: var(--a00-ink, #181918);
+	}
+	@media (hover: none) {
+		.topArrow {
+			opacity: 0.6;
+			translate: 0 0;
+		}
+	}
+	a.item:focus-visible .topArrow,
+	.card:focus-within .topArrow {
+		opacity: 1;
+		translate: 0 0;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		a.item:hover .topArrow,
+		.card:hover .topArrow {
+			opacity: 1;
+			translate: 0 0;
+		}
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.topArrow {
+			transition:
+				opacity var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+				translate var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+		}
+	}
+	[dir="rtl"] .topArrow {
+		scale: -1 1;
+	}
+	/* The middle of the cell: the schematic is centred in the free height and never wider than the cell. */
+	.art {
+		display: flex;
+		flex: 1 1 auto;
+		align-items: center;
+		justify-content: center;
+		min-width: 0;
+		min-height: var(--bento-art-min, 112px);
+		container: bento-art / inline-size;
+	}
+
+	/* ---------- Light under the cursor (00.md 20.12) ----------
+	   A soft light follows the cursor inside the cell and the edge lights up around it. The motion runtime writes the cursor's place into
+	   --a00-px and --a00-py of the cell under it and sets data-a00-pointer (one listener for the document); here it is only paint: two
+	   pseudo-elements that do not take part in the layout and never take a click. The glow (::after) fills the cell; the lit edge (::before)
+	   is a band three pixels wide drawn through a mask over the cell's own border and two pixels outside it, so it shows on an ink outline,
+	   on a light paper border and on a cell without any border.
+
+	   The light never darkens a light surface. On paper, on soft and on accent cells the glow is a white core (the paper's own edge colour)
+	   over a wash of the cell's hue: its tint, else the signature of the product, drawn lightened to a pastel (a neutral graphite signature
+	   becomes a near-white, so a cell without a tint lights up instead of greying); the lit edge is that hue, a little deeper. Only on an ink
+	   surface (an ink panel) the light is the ink of the panel at 9 %, which is a glow there, and the edge is the ink. A holo
+	   cell glows in the colours of the foil and has no lit edge of its own (the foil has one). Keyboard focus inside the cell shows the
+	   same light, still, at the top. Not for touch (no pointer), not under reduced motion, not for `glow={false}`, not for the open tone. */
+	@media (prefers-reduced-motion: no-preference) {
+		/* The card is its own stacking context, so the light (z-index -1) sits above the card's surface and under its content: it never
+		   washes out a title or a schematic. The colours are worked out here, once per cell; the pseudo-elements below only read them. */
+		.card:not([data-tone="open"], [data-glow="off"]) {
+			isolation: isolate;
+			--bento-hue: var(--bento-tint-color, var(--a00-signature, var(--a00-accent, #181918)));
+			--bento-lit-core: color-mix(in srgb, var(--a00-paper-edge, #fff) 78%, transparent);
+			--bento-lit-wash: color-mix(in srgb, color-mix(in srgb, var(--bento-hue) 14%, var(--a00-paper-edge, #fff)) 80%, transparent);
+			--bento-lit-edge: color-mix(in srgb, var(--bento-hue) 62%, transparent);
+			--bento-lit-halo: color-mix(in srgb, var(--bento-hue) 30%, transparent);
+		}
+		@supports (color: oklch(from red l c h)) {
+			/* The signature at a fixed light lightness keeps its hue and its chroma, so a coloured product gets a pastel and a graphite one gets a
+			   near-white: lighter than the paper it lights, never a grey smudge. */
+			.card:not([data-tone="open"], [data-glow="off"]) {
+				--bento-lit-wash: oklch(from var(--bento-hue) 0.965 c h / 0.82);
+			}
+		}
+		/* A tinted cell glows in its tint, with the white core over it; its edge is the tint made a step deeper. */
+		.card[data-tint]:not([data-tone="open"], [data-glow="off"]) {
+			--bento-lit-wash: color-mix(in srgb, var(--bento-tint-color, var(--a00-holo-lilac, #d9c9f4)) 58%, transparent);
+			--bento-lit-edge: color-mix(in srgb, color-mix(in srgb, var(--bento-tint-color, var(--a00-holo-lilac, #d9c9f4)) 66%, var(--a00-ink, #181918)) 70%, transparent);
+			--bento-lit-halo: color-mix(in srgb, var(--bento-tint-color, var(--a00-holo-lilac, #d9c9f4)) 70%, transparent);
+		}
+		/* An ink surface: the ink of the panel is light there, so the light is plain ink at a low strength (a glow on a dark ground). */
+		[data-a00-surface="ink"] .card:not([data-tone="open"], [data-glow="off"]) {
+			--bento-lit-core: transparent;
+			--bento-lit-wash: color-mix(in srgb, var(--a00-ink, #181918) 9%, transparent);
+			--bento-lit-edge: color-mix(in srgb, var(--a00-ink, #181918) 62%, transparent);
+			--bento-lit-halo: color-mix(in srgb, var(--a00-ink, #181918) 14%, transparent);
+		}
+		[data-a00-surface="ink"] .card[data-tint]:not([data-tone="open"], [data-glow="off"]) {
+			--bento-lit-wash: color-mix(in srgb, var(--bento-tint-color, var(--a00-holo-lilac, #d9c9f4)) 58%, transparent);
+			--bento-lit-edge: color-mix(in srgb, var(--a00-ink, #181918) 52%, var(--bento-tint-color, var(--a00-holo-lilac, #d9c9f4)));
+			--bento-lit-halo: color-mix(in srgb, var(--bento-tint-color, var(--a00-holo-lilac, #d9c9f4)) 55%, transparent);
+		}
+		.card:not([data-tone="open"], [data-glow="off"])::after {
+			content: "";
+			position: absolute;
+			z-index: -1;
+			inset: 0;
+			border-radius: inherit;
+			pointer-events: none;
+			opacity: 0;
+			background:
+				radial-gradient(
+					calc(var(--bento-glow-size, 340px) * 0.55) circle at var(--a00-px, 50%) var(--a00-py, 0%),
+					var(--bento-lit-core),
+					transparent 70%
+				),
+				radial-gradient(
+					var(--bento-glow-size, 340px) circle at var(--a00-px, 50%) var(--a00-py, 0%),
+					var(--bento-glow, var(--bento-lit-wash)),
+					transparent 64%
+				);
+			transition: opacity 260ms var(--a00-ease, ease-out);
+		}
+		.card[data-tone="holo"]:not([data-glow="off"])::after {
+			background:
+				radial-gradient(
+					calc(var(--bento-glow-size, 340px) * 0.7) circle at var(--a00-px, 50%) var(--a00-py, 0%),
+					color-mix(in srgb, var(--a00-holo-pink, #f5c5db) 80%, transparent),
+					transparent 66%
+				),
+				radial-gradient(
+					calc(var(--bento-glow-size, 340px) * 0.6) circle at calc(var(--a00-px, 50%) - 110px) calc(var(--a00-py, 0%) + 60px),
+					color-mix(in srgb, var(--a00-holo-mint, #bfead9) 80%, transparent),
+					transparent 66%
+				),
+				radial-gradient(
+					calc(var(--bento-glow-size, 340px) * 0.6) circle at calc(var(--a00-px, 50%) + 110px) calc(var(--a00-py, 0%) + 50px),
+					color-mix(in srgb, var(--a00-holo-blue, #c2dbf7) 80%, transparent),
+					transparent 66%
+				);
+		}
+		/* The lit edge: the cell's own border drawn again as a one-pixel ring of the hue, with a hard halo ring outside it (a 4 px spread, 3 px beyond the border; no blur: the core has no soft shadows), and both shown only
+		   around the cursor (a radial mask that is allowed to reach 18 px beyond the box, `mask-clip: no-clip`, so the halo is not cut at the
+		   edge). The pseudo-element is the padding box of the cell; a spread of 1 px covers the border. */
+		.card:not([data-tone="open"], [data-tone="holo"], [data-glow="off"])::before {
+			content: "";
+			position: absolute;
+			z-index: -1;
+			inset: 0;
+			border-radius: inherit;
+			pointer-events: none;
+			opacity: 0;
+			box-shadow:
+				0 0 0 1px var(--bento-ring, var(--bento-lit-edge)),
+				0 0 0 4px var(--bento-lit-halo);
+			-webkit-mask-image: radial-gradient(
+				var(--bento-ring-size, 260px) circle at calc(var(--a00-px, 50%) + 18px) calc(var(--a00-py, 0%) + 18px),
+				#000,
+				transparent 70%
+			);
+			mask-image: radial-gradient(
+				var(--bento-ring-size, 260px) circle at calc(var(--a00-px, 50%) + 18px) calc(var(--a00-py, 0%) + 18px),
+				#000,
+				transparent 70%
+			);
+			mask-size: calc(100% + 36px) calc(100% + 36px);
+			mask-position: -18px -18px;
+			mask-repeat: no-repeat;
+			mask-origin: border-box;
+			mask-clip: no-clip;
+			transition: opacity 260ms var(--a00-ease, ease-out);
+		}
+		.card:not([data-tone="open"], [data-glow="off"]):focus-within::after,
+		a.item:focus-visible > .card:not([data-tone="open"], [data-glow="off"])::after {
+			opacity: 1;
+		}
+		.card:not([data-tone="open"], [data-tone="holo"], [data-glow="off"]):focus-within::before,
+		a.item:focus-visible > .card:not([data-tone="open"], [data-tone="holo"], [data-glow="off"])::before {
+			opacity: 1;
+		}
+	}
+	@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+		.card[data-a00-pointer]:not([data-tone="open"], [data-glow="off"])::after,
+		.card[data-a00-pointer]:not([data-tone="open"], [data-tone="holo"], [data-glow="off"])::before {
+			opacity: 1;
+		}
+	}
+	@media (forced-colors: active) {
+		.card::before,
+		.card::after {
+			display: none;
+		}
+	}
+
+	/* ---------- Parts ---------- */
+	/* The header is a wrapping row, and the title is always on its first line: the titles of the cells of one row start at the same
+	   height with or without an icon. The icon is put before the title in the DOM (it is decoration), `order` puts it after: it
+	   stands at the end of the title's line when the longest word of the title and the icon fit the line together (a title of
+	   several words then wraps beside it), otherwise the line breaks before the icon and it stands at the end of its own line
+	   under the title. The description always takes a whole line. */
+	.header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: 4px 12px;
+		min-width: 0;
+	}
+	.header > .title {
+		/* `min-width: auto` (not 0) is the point: the least width of the title is its longest word, and that is what the line
+		   breaks on. `max-width` caps it, so a word longer than the whole cell still wraps (below) instead of overflowing. */
+		order: 0;
+		flex: 1 1 0;
+		min-width: auto;
+		max-width: 100%;
+	}
+	.header > .icon {
+		order: 1;
+		margin-block: -4px 0;
+		margin-inline: auto -4px;
+	}
+	.header > .description {
+		order: 2;
+		flex: 1 1 100%;
+	}
+	.icon {
+		display: flex;
+		flex: none;
+	}
+	/* Every cell title is a heading and its level decides the look (shared class `heading`, 00.md 5.3): an h3 (the default) is
+	   H3, Lora 24 / 500; `render={<h2 />}` makes it H2. The dominant cell is told apart by area, content and icon, never by
+	   the size of its title: `size="feature"` changes nothing here. */
+	.title {
+		min-width: 0;
+		margin: 0;
+		color: inherit;
+		/* Unlike the `anywhere` of the card, `break-word` leaves the least width of the box at its longest word, so the header
+		   decides whether the icon fits beside the whole word; a word wider than the cell is still broken. */
+		overflow-wrap: break-word;
+		text-wrap: balance;
+	}
+	.description {
+		min-width: 0;
+		margin: 0;
+		color: var(--a00-muted, #696b66);
+		font-size: 14px;
+		line-height: 1.5;
+	}
+
+	/* The visual area. It takes the free height of the cell; --bento-media-min is what a cell as tall as its content leaves it.
+	   With bleed it reaches the edges: the inset of the card is cancelled on the sides it touches, and at the first and last
+	   place it takes the corners of the card (radius inherited) (the card is not clipped, so the focus rings of its buttons stay whole). */
+	.media {
+		/* Same reset as on the cell: a visual area inside another one (a grid in a chart cell) must not inherit its size. */
+		--bento-media-min: initial;
+		--bento-media-ratio: initial;
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		justify-content: flex-start;
+		gap: 8px;
+		min-width: 0;
+		min-height: var(--bento-media-min, 0px);
+	}
+	.media[data-align="center"] {
+		justify-content: center;
+	}
+	.media[data-align="end"] {
+		justify-content: flex-end;
+	}
+	.media[data-ratio] {
+		flex: none;
+		aspect-ratio: var(--bento-media-ratio, auto);
+		min-height: 0;
+	}
+	.media[data-bleed] {
+		margin-inline: calc(var(--bento-pad) * -1);
+		overflow: clip;
+	}
+	.media[data-bleed]:first-child {
+		margin-block-start: calc(var(--bento-pad) * -1);
+		border-start-start-radius: inherit;
+		border-start-end-radius: inherit;
+	}
+	.media[data-bleed]:last-child {
+		margin-block-end: calc(var(--bento-pad) * -1);
+		border-end-start-radius: inherit;
+		border-end-end-radius: inherit;
+	}
+	.media[data-bleed] > img,
+	.media[data-bleed] > picture,
+	.media[data-bleed] > svg {
+		display: block;
+		max-width: 100%;
+	}
+
+	.footer {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 16px;
+		min-width: 0;
+		margin-block-start: auto;
+	}
+	.action {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+		color: inherit;
+		font:
+			500 14px/1.4 var(--a00-font-ui, var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif)));
+		text-decoration: none;
+	}
+	.action[data-interactive] {
+		min-height: 44px;
+		text-decoration: underline;
+		text-decoration-color: rgba(var(--a00-tint-rgb, 48, 48, 48), 0.5);
+		text-underline-offset: 4px;
+	}
+	.action[data-interactive]:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+		border-radius: var(--a00-radius-xs, 0);
+	}
+	.arrow {
+		flex: none;
+	}
+	/* The arrow points along the reading direction; follows the `dir` attribute of an ancestor (README 17.4). */
+	[dir="rtl"] .arrow {
+		scale: -1 1;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		[data-a00-card-material="paper"] a.item > .card[data-tone="outlined"],
+		[data-a00-card-material="paper"] a.item > .card[data-tone="holo"],
+		a.item > .card[data-tone="paper"] {
+			transition: none;
+		}
+		[data-a00-card-material="paper"] a.item:focus-visible > .card[data-tone="outlined"],
+		[data-a00-card-material="paper"] a.item:focus-visible > .card[data-tone="holo"],
+		a.item:focus-visible > .card[data-tone="paper"],
+		[data-a00-card-material="paper"] a.item:hover > .card[data-tone="outlined"],
+		[data-a00-card-material="paper"] a.item:hover > .card[data-tone="holo"],
+		a.item:hover > .card[data-tone="paper"] {
+			translate: 0;
+		}
+	}
+	@media print {
+		.item {
+			break-inside: avoid;
+		}
+		/* Ink is not spent on shadows: three classes tie with the paper rules and, coming later, win. */
+		.card.card.card {
+			box-shadow: none;
+		}
+	}
+}

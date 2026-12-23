@@ -1,0 +1,134 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	.root {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+	}
+
+	/* ---------- Item: a hairline under every item but the last ---------- */
+	.item {
+		border-bottom: 1px solid var(--a00-border, #d0d1cb);
+	}
+	.item:last-child {
+		border-bottom: 0;
+	}
+
+	/* ---------- Trigger: the whole row is the button (min-height 44px) ---------- */
+	.header {
+		display: flex;
+		margin: 0;
+		font: inherit;
+	}
+	/* 11px + one 22.4px line + 11px is 44.4px, so a one-line title already reaches the 44px hit area. The 8px side
+	   padding keeps the text and the focus ring of controls inside the panel clear of the row edge. */
+	.trigger {
+		position: relative;
+		box-sizing: border-box;
+		display: flex;
+		flex: 1 1 auto;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 16px;
+		min-width: 0;
+		min-height: 44px;
+		margin: 0;
+		padding: 11px 8px;
+		border: 0;
+		border-radius: var(--a00-radius-md, 0);
+		color: var(--a00-ink, #181918);
+		background: transparent;
+		font: 500 16px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-align: start;
+		overflow-wrap: anywhere;
+		cursor: pointer;
+		-webkit-tap-highlight-color: transparent;
+		outline: none;
+	}
+	/* The row is as wide as the accordion, so the ring is drawn inside it (offset -2px, like the rows of a menu): a
+	   ring outside would be cut by any overflow:hidden ancestor. The doubled class lifts the rule above the theme's
+	   own ":focus-visible" rule whatever the bundle order. */
+	.trigger.trigger:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: -2px;
+	}
+	.trigger[data-disabled],
+	.trigger:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.trigger:not([data-disabled]):not(:disabled):hover {
+			text-decoration: underline;
+			text-decoration-thickness: 1px;
+			text-underline-offset: 4px;
+		}
+	}
+
+	/* The chevron is 20px; one 22.4px line centers it with a 1px offset. */
+	.icon {
+		flex: none;
+		margin-top: 1px;
+		color: var(--a00-muted, #696b66);
+		pointer-events: none;
+		transition: rotate var(--a00-duration-ui, 320ms) var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1));
+	}
+	.trigger[data-panel-open] .icon {
+		rotate: 180deg;
+	}
+
+	/* ---------- Panel: the height follows the Base UI variable, the padding sits on the inner box ---------- */
+	.panel {
+		box-sizing: border-box;
+		height: var(--accordion-panel-height);
+		overflow: hidden;
+		transition: height calc(var(--a00-duration-ui, 320ms) * 0.75)
+			var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1));
+	}
+	.panel[data-starting-style],
+	.panel[data-ending-style] {
+		height: 0;
+	}
+	/* The panel clips what overflows it, so the inner box leaves 6px (a 2px ring at a 4px offset) on three sides
+	   for the focus ring of a link or a button inside. */
+	.content {
+		padding: 6px 8px 16px;
+		color: var(--a00-ink, #181918);
+		font: 400 14px/1.6
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		overflow-wrap: anywhere;
+		text-wrap: pretty;
+	}
+	.content p {
+		margin: 0;
+	}
+	.content p:not(:last-child) {
+		margin-bottom: 16px;
+	}
+	.content a {
+		color: inherit;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 4px;
+	}
+	.content a:focus-visible {
+		border-radius: var(--a00-radius-xs, 0);
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.panel,
+		.icon {
+			transition: none;
+		}
+	}
+}

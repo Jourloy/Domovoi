@@ -1,0 +1,197 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.content {
+	composes: focusRing from "../_internal/shared.module.css";
+}
+@layer components {
+	/* ---------- Group: consecutive bubbles of one sender ---------- */
+	.group {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		min-inline-size: 0;
+	}
+
+	/* ---------- Root: the frame; the surface is the BubbleContent child ----------
+	   Width follows the text up to 80% of the row. The end alignment is an auto margin, so it works in a flex column
+	   and in a plain block alike; a bubble of a Message with align="end" follows the message. */
+	.root {
+		position: relative;
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		inline-size: fit-content;
+		max-inline-size: 80%;
+		min-inline-size: 0;
+		color: var(--a00-ink, #181918);
+		font: 400 14px/1.6
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	.root[data-align="end"],
+	[data-slot="message"][data-align="end"] .root {
+		margin-inline-start: auto;
+	}
+
+	/* ---------- Content: padding 12 x 16, radius lg ---------- */
+	.content {
+		box-sizing: border-box;
+		inline-size: fit-content;
+		max-inline-size: 100%;
+		min-inline-size: 0;
+		margin: 0;
+		padding: 12px 16px;
+		overflow: hidden;
+		border: 1px solid transparent;
+		border-radius: var(--a00-radius-lg, 0);
+		color: inherit;
+		background: transparent;
+		font: inherit;
+		text-align: start;
+		text-decoration: none;
+		overflow-wrap: anywhere;
+		text-wrap: pretty;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.content > p {
+		margin: 0;
+	}
+	.content > p + p {
+		margin-block-start: 12px;
+	}
+	/* Code is the one thing set in the code face. */
+	.content code {
+		font-family: var(--a00-font-code, ui-monospace, monospace);
+		font-size: 0.92em;
+	}
+	.content a {
+		color: inherit;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 4px;
+	}
+
+	/* A bubble that is a button or a link: a 44 px control that lifts 2 px under a mouse (00.md section 10.1). */
+	.content:is(button, a) {
+		min-block-size: 44px;
+		cursor: pointer;
+		transition: translate var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	.content:is(button, a):disabled {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.content:is(button, a):not(:disabled):hover {
+			translate: 0 -2px;
+		}
+	}
+	.content:is(button, a):not(:disabled):active {
+		translate: 0;
+	}
+
+	/* ---------- Variants ---------- */
+	/* default: the one dark plate, like the primary button. */
+	.default > [data-slot="bubble-content"] {
+		color: var(--a00-on-accent, #fafaf7);
+		background: var(--a00-primary-fill, var(--a00-accent, #181918));
+		border-color: var(--a00-accent, #181918);
+	}
+	/* secondary: a soft plate; the calm choice for the reader's own replies. */
+	.secondary > [data-slot="bubble-content"] {
+		background: var(--a00-soft, #eaece6);
+	}
+	/* muted: surface with a hairline; the calm choice for the replies of others. */
+	.muted > [data-slot="bubble-content"] {
+		background: var(--a00-surface, #fafaf7);
+		border-color: var(--a00-border, #d0d1cb);
+	}
+	/* tinted: a neutral tint a step darker than the soft plate. */
+	.tinted > [data-slot="bubble-content"] {
+		background: rgba(var(--a00-tint-rgb, 48, 48, 48), 0.1);
+	}
+	/* outline: surface with the ink contour of an outlined card. */
+	.outline > [data-slot="bubble-content"] {
+		background: var(--a00-surface, #fafaf7);
+		border-color: var(--a00-ink, #181918);
+	}
+	/* ghost: the text itself, no frame; it may take the full row. */
+	.ghost {
+		max-inline-size: 100%;
+	}
+	.ghost > [data-slot="bubble-content"] {
+		padding: 0;
+		border-radius: 0;
+		border-color: transparent;
+		background: transparent;
+	}
+	.ghost > [data-slot="bubble-content"]:is(button, a) {
+		padding-block: 11px;
+	}
+	.destructive > [data-slot="bubble-content"] {
+		color: var(--a00-danger, #9a3547);
+		background: var(--a00-danger-soft, #f6e6e9);
+	}
+
+	/* ---------- Reactions: a chip on the edge of the bubble ---------- */
+	.reactions {
+		position: absolute;
+		z-index: 10;
+		box-sizing: border-box;
+		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		inline-size: fit-content;
+		max-inline-size: 100%;
+		padding: 2px 6px;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		border: 1px solid var(--a00-border, #d0d1cb);
+		border-radius: var(--a00-radius-sm, 0);
+		font: 400 14px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	.reactions:has(button) {
+		padding: 0;
+	}
+	/* The buttons of a chip touch its edge (no padding): their corner is the chip's (8) less the border, which is the sm step. */
+	.reactions > :is(button, a) {
+		border-radius: var(--a00-radius-sm, 0);
+	}
+	/* Buttons of a chip are 32 px with an invisible 44 px layer: neighbours keep 12 px between them (4 + 8). */
+	.reactions > :is(button, a) + :is(button, a) {
+		margin-inline-start: 8px;
+	}
+	.reactions[data-side="top"] {
+		top: 0;
+		translate: 0 -75%;
+	}
+	.reactions[data-side="bottom"] {
+		bottom: 0;
+		translate: 0 75%;
+	}
+	.reactions[data-align="start"] {
+		inset-inline-start: 12px;
+	}
+	.reactions[data-align="end"] {
+		inset-inline-end: 12px;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.content:is(button, a) {
+			transition: none;
+		}
+		.content:is(button, a):not(:disabled):hover {
+			translate: 0;
+		}
+	}
+}

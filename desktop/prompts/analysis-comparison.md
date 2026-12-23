@@ -1,0 +1,5 @@
+Use only the brief and previous.context. Compare keeping today's behavior against the proposal on exactly the same criteria and time horizon. Make the strongest case for each. Explain the mechanism linking each benefit and drawback to what someone actually does. Include the ongoing cost of doing nothing. For the change consider implementation, migration, maintenance, testing and reversibility where material. Do not invent precise estimates or dependencies.
+
+Give 1–4 concrete contrasts in impact, one per affected audience or usage situation. Distinguish likely gains from losses and short-term novelty from lasting value. For a game include both the first session and returning players. Connect claims to the supplied evidence by name or label them as hypotheses. No verdict yet.
+
+{"current":{"benefit":"gain from keeping","drawback":"loss from keeping","cost":"maintenance and risks"},"proposed":{"benefit":"gain from changing","drawback":"loss from changing","cost":"work and risks"},"impact":[{"audience":"who and when","current":"what happens today and why","proposed":"how behavior could change and why"}]}

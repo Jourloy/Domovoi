@@ -1,0 +1,179 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	/* ---------- Frame: the control box (48px, radius control, 1px --a00-control-border) drawn by the group ---------- */
+	.root {
+		position: relative;
+		display: flex;
+		align-items: center;
+		box-sizing: border-box;
+		width: 100%;
+		min-width: 0;
+		min-height: 48px;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		border: 1px solid var(--a00-control-border, #82857e);
+		border-radius: var(--a00-radius-control, var(--a00-radius-md, 0));
+		font: 400 16px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		transition:
+			border-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			opacity var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	/* The field inside is focused: the frame, not the bare field, shows the ring (2px --a00-accent, offset 4px). */
+	.root:has([data-slot="input-group-control"]:focus-visible) {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+	}
+	/* The search field of an open combobox sits inside the popup, which has its own frame: no ring there. */
+	[data-slot="combobox-content"] .root:has([data-slot="input-group-control"]:focus-visible) {
+		outline: none;
+	}
+	.root:has([data-slot][aria-invalid="true"]) {
+		border-color: var(--a00-danger, #9a3547);
+	}
+	.root:has([data-slot="input-group-control"]:disabled),
+	.root[data-disabled="true"] {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+	/* A header or a footer addon stacks the group in a column. */
+	.root:has(> [data-align="block-start"]),
+	.root:has(> [data-align="block-end"]) {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	/* ---------- The field: bare, the frame belongs to the group ---------- */
+	.input.input {
+		flex: 1 1 0%;
+		min-width: 0;
+		min-height: 0;
+		border: 0;
+		border-radius: 0;
+		background: transparent;
+		box-shadow: none;
+		outline: none;
+	}
+	.input.input:focus-visible {
+		outline: none;
+	}
+	/* The soft fill of a read-only Input belongs to a standalone field; the group's own surface shows through here. */
+	.input.input[readonly] {
+		background: transparent;
+	}
+	/* The group already dims as a whole. */
+	.input.input:disabled {
+		opacity: 1;
+	}
+	.input.input:-webkit-autofill {
+		box-shadow: 0 0 0 100px var(--a00-surface, #fafaf7) inset;
+	}
+	/* Inline addons take the side padding of the field next to them down to 8px: the addon brings the other 12. */
+	.root:has(> [data-align="inline-start"]) > .input {
+		padding-inline-start: 8px;
+	}
+	.root:has(> [data-align="inline-end"]) > .input {
+		padding-inline-end: 8px;
+	}
+	.root:has(> [data-align="block-start"]) > .input,
+	.root:has(> [data-align="block-end"]) > .input {
+		flex: 1 1 auto;
+		width: 100%;
+	}
+	/* A textarea in a group is a compact message box (shadcn min-h-16); the standalone Textarea keeps 120. */
+	.input.textarea {
+		min-height: 64px;
+		resize: none;
+	}
+
+	/* ---------- Addons ---------- */
+	.addon {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		box-sizing: border-box;
+		padding-block: 0;
+		color: var(--a00-muted, #696b66);
+		font: 500 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		cursor: text;
+		user-select: none;
+	}
+	.addon svg {
+		flex: none;
+		width: 20px;
+		height: 20px;
+		stroke-width: 1.5;
+		pointer-events: none;
+	}
+	.inlineStart {
+		order: -1;
+		padding-inline: 12px 0;
+	}
+	.inlineEnd {
+		order: 1;
+		padding-inline: 0 12px;
+	}
+	.blockStart {
+		order: -1;
+		justify-content: flex-start;
+		width: 100%;
+		padding: 12px 12px 0;
+	}
+	.blockEnd {
+		order: 1;
+		justify-content: flex-start;
+		width: 100%;
+		padding: 0 12px 12px;
+	}
+	/* A button already has its own air around the glyph: the addon sits closer to the edge. */
+	.inlineStart:has(> [data-slot="button"]) {
+		padding-inline-start: 8px;
+	}
+	.inlineEnd:has(> [data-slot="button"]) {
+		padding-inline-end: 8px;
+	}
+	.root[data-disabled="true"] .addon,
+	.addon[data-disabled="true"] {
+		cursor: not-allowed;
+	}
+
+	/* ---------- Button and text inside an addon ---------- */
+	/* A smaller radius than the frame (12 - 1 border) so the corners read as nested. */
+	.button.button {
+		border-radius: var(--a00-radius-sm, 0);
+		box-shadow: none;
+	}
+	.text {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		color: var(--a00-muted, #696b66);
+		font: 500 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	.text svg {
+		flex: none;
+		width: 20px;
+		height: 20px;
+		stroke-width: 1.5;
+		pointer-events: none;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.root {
+			transition: none;
+		}
+	}
+}

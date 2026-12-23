@@ -1,0 +1,1035 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.srOnly {
+	composes: visuallyHidden from "../_internal/shared.module.css";
+}
+@layer components {
+	/* ============================================================================================================
+	   Palette. The rail is the dark neutral navigation of 00.md section 10.4: the look of AtmosphereAppShell and
+	   SidebarDarkTheme (ink plate on the light page, the active row is a lighter plate with a contrasting label, the
+	   focus ring is light). It is exposed through --ui-sidebar-* custom properties that are read, never declared, so an
+	   override on the provider, on an ancestor or in a theme wins. A product that wants a light rail sets them all
+	   (see the passport). The second link of every chain is the --a00-sidebar-* set that AtmosphereAppShell and
+	   SidebarDarkTheme hosts already declare; the last one is the neutral default.
+	   The sheet of a phone lives in a portal outside the provider: it gets the same chain on its own element, and the
+	   provider forwards the overridden values to it (sidebar.tsx, forwardedTokens).
+	   ============================================================================================================ */
+	.wrapper,
+	.mobile {
+		--sb-surface: var(--ui-sidebar-surface, var(--a00-sidebar-surface, #181918));
+		--sb-raised: var(--ui-sidebar-raised, var(--a00-sidebar-raised, #30332e));
+		--sb-text: var(--ui-sidebar-text, var(--a00-sidebar-text, #fafaf7));
+		--sb-muted: var(--ui-sidebar-muted, var(--a00-sidebar-muted, #d0d1cb));
+		--sb-border: var(--ui-sidebar-border, var(--a00-sidebar-border, rgb(250 250 247 / 16%)));
+		--sb-control-border: var(
+			--ui-sidebar-control-border,
+			var(--a00-sidebar-control-border, #82857e)
+		);
+		--sb-active: var(--ui-sidebar-active, var(--a00-sidebar-accent, #3c3d3b));
+		--sb-on-active: var(--ui-sidebar-on-active, var(--a00-sidebar-on-accent, #fafaf7));
+		--sb-focus: var(--ui-sidebar-focus, var(--a00-sidebar-focus, #d0d1cb));
+		--sb-duration: calc(var(--a00-duration-ui, 320ms) * 0.75);
+		--sb-ease: var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1));
+		/* The room around the panel of the inset, floating and frame variants; the frame makes it the seam of the bezel. */
+		--sb-seam: 8px;
+		/* The lit top edge of the panel in the frame: on the dark plate the colour of its border (the paper tone brings its own). */
+		--sb-edge: var(--sb-border);
+	}
+
+	/* ---------- Paint of the pixel icons on the dark plate ----------
+	   The ink plate is dark and, outside the frame variant, does not take the ink scope, so --a00-ink stays the graphite of the page and
+	   an AtmosphereIcon in a row would be graphite on graphite. The plate sets the three slots of its paint to currentColor, the colour of
+	   the row (muted at rest, on-active on the current row). The light plate (tone="paper") keeps the ink of its surface. */
+	.sidebar[data-tone="ink"] .inner,
+	.static[data-tone="ink"],
+	.mobile[data-tone="ink"] .mobileInner {
+		--a00-pixel-line: currentColor;
+		--a00-pixel-bright: currentColor;
+		--a00-pixel-muted: currentColor;
+	}
+
+	/* ---------- Tone: the light plate ----------
+	   The recipe of the light rail (README) as a prop: the plate is the ground of the page, the rows are ink on it, the current row
+	   lies on the soft plate. Declared on the panel (and on the sheet) and not on the provider, so one provider can hold both.
+	   --ui-sidebar-* still come first: a product that sets them wins. */
+	.tonePaper {
+		--sb-surface: var(--ui-sidebar-surface, var(--a00-ground, #f7f4e9));
+		--sb-raised: var(--ui-sidebar-raised, rgba(var(--a00-tint-rgb, 48, 48, 48), 0.06));
+		--sb-text: var(--ui-sidebar-text, var(--a00-ink, #181918));
+		--sb-muted: var(--ui-sidebar-muted, var(--a00-muted, #696b66));
+		--sb-border: var(--ui-sidebar-border, var(--a00-border, #d0d1cb));
+		--sb-control-border: var(--ui-sidebar-control-border, var(--a00-control-border, #82857e));
+		--sb-active: var(--ui-sidebar-active, var(--a00-soft, #eaece6));
+		--sb-on-active: var(--ui-sidebar-on-active, var(--a00-ink, #181918));
+		--sb-focus: var(--ui-sidebar-focus, var(--a00-accent, #181918));
+		--sb-edge: var(--a00-paper-edge, #fff);
+	}
+
+	/* ---------- Provider ----------
+	   Geometry is also custom properties: --ui-sidebar-width (16rem), --ui-sidebar-width-icon (3.75rem: 44px row + 2 x 8px),
+	   --ui-sidebar-width-mobile (18rem). --ui-sidebar-position: absolute and --ui-sidebar-height: 100% place the panel
+	   inside a block instead of the whole window (the wrapper is positioned for that). */
+	.wrapper {
+		position: relative;
+		box-sizing: border-box;
+		display: flex;
+		width: 100%;
+		min-height: var(--ui-sidebar-min-height, 100svh);
+		color: var(--a00-ink, #181918);
+		font: 400 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	/* The inset variant lays the whole page on the sidebar's ground (the frame variant lays it on the bezel, below).
+	   `.anchor` stands in for the panel while it is a sheet (sidebar.tsx), so the page does not change at the 1024px breakpoint. */
+	.wrapper:has(> :is(.sidebar, .anchor)[data-variant="inset"]) {
+		background: var(--sb-surface);
+	}
+	.wrapper:has(> :is(.sidebar, .anchor)[data-variant="inset"][data-tone="paper"]) {
+		background: var(--ui-sidebar-surface, var(--a00-ground, #f7f4e9));
+	}
+	.anchor {
+		display: none;
+	}
+
+	/* ---------- Desktop panel ---------- */
+	.sidebar {
+		display: block;
+		flex: none;
+		color: var(--sb-text);
+	}
+	/* The same breakpoint as useIsMobile (use-mobile.ts): below it only the sheet exists. */
+	@media (max-width: 1023px) {
+		.sidebar {
+			display: none;
+		}
+	}
+
+	/* The gap keeps the room of the fixed panel in the page flow and animates it away on collapse. */
+	.gap {
+		position: relative;
+		width: var(--ui-sidebar-width, 16rem);
+		background: transparent;
+		transition: width var(--sb-duration) var(--sb-ease);
+	}
+	.sidebar[data-collapsible="offcanvas"] .gap {
+		width: 0;
+	}
+	.sidebar[data-collapsible="icon"] .gap {
+		width: var(--ui-sidebar-width-icon, 3.75rem);
+	}
+	.sidebar[data-collapsible="icon"]:is([data-variant="floating"], [data-variant="inset"], [data-variant="frame"]) .gap {
+		width: calc(var(--ui-sidebar-width-icon, 3.75rem) + 2 * var(--sb-seam, 8px));
+	}
+
+	.container {
+		position: var(--ui-sidebar-position, fixed);
+		inset-block: 0;
+		z-index: 10;
+		box-sizing: border-box;
+		display: flex;
+		width: var(--ui-sidebar-width, 16rem);
+		height: var(--ui-sidebar-height, 100svh);
+		transition:
+			left var(--sb-duration) var(--sb-ease),
+			right var(--sb-duration) var(--sb-ease),
+			width var(--sb-duration) var(--sb-ease);
+	}
+	.container[data-side="left"] {
+		left: 0;
+	}
+	.container[data-side="right"] {
+		right: 0;
+	}
+	.sidebar[data-collapsible="offcanvas"] .container[data-side="left"] {
+		left: calc(var(--ui-sidebar-width, 16rem) * -1);
+	}
+	.sidebar[data-collapsible="offcanvas"] .container[data-side="right"] {
+		right: calc(var(--ui-sidebar-width, 16rem) * -1);
+	}
+	.sidebar[data-collapsible="icon"] .container {
+		width: var(--ui-sidebar-width-icon, 3.75rem);
+	}
+	/* Floating and inset leave a gap of 8px around the card (the seam of the frame in the frame variant). */
+	.sidebar:is([data-variant="floating"], [data-variant="inset"], [data-variant="frame"]) .container {
+		padding: var(--sb-seam, 8px);
+	}
+	.sidebar[data-collapsible="icon"]:is([data-variant="floating"], [data-variant="inset"], [data-variant="frame"]) .container {
+		width: calc(var(--ui-sidebar-width-icon, 3.75rem) + 2 * var(--sb-seam, 8px));
+	}
+	/* The ink scope of the frame variant paints a ground on its element; the panel (.inner) is what carries the ground. */
+	.container.toneInk {
+		background: transparent;
+	}
+
+	.inner,
+	.static,
+	.mobileInner {
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		color: var(--sb-text);
+		font: 400 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	.inner {
+		width: 100%;
+		height: 100%;
+		background: var(--sb-surface);
+	}
+	/* sidebar: flush, with a hairline on the edge that faces the page. */
+	.sidebar[data-variant="sidebar"][data-side="left"] .inner {
+		border-right: 1px solid var(--sb-border);
+	}
+	.sidebar[data-variant="sidebar"][data-side="right"] .inner {
+		border-left: 1px solid var(--sb-border);
+	}
+	/* floating: a square card with a hairline and a hard shadow. */
+	.sidebar[data-variant="floating"] .inner {
+		border: 1px solid var(--sb-border);
+		border-radius: var(--a00-radius-lg, 0);
+		box-shadow: var(--a00-shadow-hard, 4px 4px 0 #181918);
+	}
+	/* A panel that slid out of the screen takes its content out of the tab order once the slide is over. The rail stays. */
+	.sidebar[data-collapsible="offcanvas"] .inner {
+		visibility: hidden;
+		transition: visibility 0s linear var(--sb-duration);
+	}
+
+	/* Not collapsible: a plain column. */
+	.static {
+		width: var(--ui-sidebar-width, 16rem);
+		height: 100%;
+		background: var(--sb-surface);
+	}
+
+	/* ---------- Mobile sheet ----------
+	   The sheet (../sheet) brings the portal, the overlay, the focus trap and Escape. Its surface becomes the rail:
+	   the doubled class plus the attribute lift these rules above sheet.module.css whatever the bundle order. */
+	.mobile.mobile[data-slot="sidebar"] {
+		max-width: min(var(--ui-sidebar-width-mobile, 18rem), calc(100% - 32px));
+		gap: 0;
+		padding: 0;
+		overflow: hidden;
+		border-color: var(--sb-border);
+		color: var(--sb-text);
+		background: var(--sb-surface);
+		box-shadow: var(--a00-shadow-hard, 4px 4px 0 #181918);
+	}
+	.mobileInner {
+		flex: 1;
+		width: 100%;
+		min-height: 0;
+		padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px);
+	}
+
+	/* ---------- Trigger and rail ---------- */
+	/* The ghost button would keep its soft plate for as long as the sidebar is open (aria-expanded): the state is
+	   told to assistive technology, not painted. */
+	.trigger.trigger[aria-expanded="true"] {
+		background: transparent;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.trigger.trigger[aria-expanded="true"]:hover {
+			background: var(--a00-soft, #eaece6);
+		}
+	}
+	/* Mirrors by the `dir` attribute of an ancestor: the :dir pseudo-class is lowered to :lang() by Turbopack (README 17.4). */
+	[dir="rtl"] .triggerIcon {
+		scale: -1 1;
+	}
+
+	/* The rail belongs to the desktop panel only (a pointer aid, like shadcn's "hidden sm:flex"). In the sheet of a phone and
+	   in a panel that never collapses it has no edge to sit on: shown there it would be a 16px strip over the left edge of
+	   the content that closes the sheet when a row is tapped near its border. */
+	.rail {
+		position: absolute;
+		inset-block: 0;
+		z-index: 20;
+		display: none;
+		width: 16px;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		cursor: w-resize;
+		visibility: visible;
+		-webkit-tap-highlight-color: transparent;
+		transition: background-color var(--sb-duration) var(--sb-ease);
+	}
+	.sidebar .rail {
+		display: flex;
+	}
+	.sidebar[data-side="left"] .rail {
+		right: -16px;
+		translate: -50% 0;
+	}
+	.sidebar[data-side="right"] .rail {
+		left: 0;
+		translate: -50% 0;
+		cursor: e-resize;
+	}
+	.sidebar[data-state="collapsed"][data-side="left"] .rail {
+		cursor: e-resize;
+	}
+	.sidebar[data-state="collapsed"][data-side="right"] .rail {
+		cursor: w-resize;
+	}
+	/* Slid out: the rail is the 8px strip at the edge of the window that brings the panel back. */
+	.sidebar[data-collapsible="offcanvas"][data-side="left"] .rail {
+		right: -8px;
+		translate: 0;
+	}
+	.sidebar[data-collapsible="offcanvas"][data-side="right"] .rail {
+		left: -8px;
+		translate: 0;
+	}
+	.rail::after {
+		content: "";
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: 50%;
+		width: 2px;
+		translate: -50% 0;
+		background: transparent;
+		transition: background-color var(--sb-duration) var(--sb-ease);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.rail:hover::after {
+			background: var(--a00-control-border, #82857e);
+		}
+		.sidebar[data-collapsible="offcanvas"] .rail:hover {
+			background: var(--sb-surface);
+		}
+	}
+
+	/* ---------- Inset (the page) ---------- */
+	.inset {
+		position: relative;
+		display: flex;
+		flex: 1 1 0%;
+		flex-direction: column;
+		width: 100%;
+		min-width: 0;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-ground, #f7f4e9);
+	}
+	/* variant="inset": the page is a card on the sidebar's ground (square, like all of the core). Only where the panel is a panel, not a sheet.
+	   The complement of the "max-width: 1023px" query of the sheet (use-mobile.ts), so a fractional width such as 1023.5px
+	   (browser zoom) never has a panel without the card. The frame variant has a card of its own (below).
+	   A column of panels (layout="panels") is no card: there the panels bring their own surfaces. */
+	@media not all and (max-width: 1023px) {
+		.wrapper:has(> :is(.sidebar, .anchor)[data-variant="inset"]) > .inset:not([data-layout="panels"]) {
+			margin: var(--sb-seam, 8px);
+			border: 1px solid var(--a00-border, #d0d1cb);
+			border-radius: var(--a00-radius-xl, 0);
+		}
+		.wrapper:has(> .sidebar[data-variant="inset"][data-side="left"][data-state="expanded"]) > .inset:not([data-layout="panels"]) {
+			margin-left: 0;
+		}
+		.wrapper:has(> .sidebar[data-variant="inset"][data-side="right"][data-state="expanded"]) > .inset:not([data-layout="panels"]) {
+			margin-right: 0;
+		}
+	}
+
+	/* ---------- Header, footer, content ---------- */
+	.header,
+	.footer {
+		display: flex;
+		flex-direction: column;
+		flex: none;
+		gap: 8px;
+		padding: 8px;
+	}
+	.separator.separator[data-orientation] {
+		width: auto;
+		margin-inline: 8px;
+		background: var(--sb-border);
+	}
+	.content {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: 0;
+		min-height: 0;
+		overflow: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
+		scrollbar-color: var(--sb-control-border) transparent;
+	}
+	.sidebar[data-collapsible="icon"] .content {
+		overflow: hidden;
+	}
+
+	/* ---------- Group ---------- */
+	.group {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		min-width: 0;
+		padding: 8px;
+	}
+	.groupLabel {
+		box-sizing: border-box;
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: 8px;
+		min-height: 32px;
+		margin: 0;
+		padding: 0 12px;
+		border-radius: var(--a00-radius-md, 0);
+		color: var(--sb-muted);
+		font: 500 12px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		overflow-wrap: anywhere;
+		transition:
+			margin var(--sb-duration) var(--sb-ease),
+			opacity var(--sb-duration) var(--sb-ease),
+			visibility 0s linear;
+	}
+	.groupLabel svg {
+		flex: none;
+		width: 16px;
+		height: 16px;
+		stroke-width: 1.5;
+		pointer-events: none;
+	}
+	/* Composed with a trigger (render={<CollapsibleTrigger />}): a row of 44px. */
+	.groupLabel:is(button, a, [role="button"]) {
+		width: 100%;
+		min-height: 44px;
+		border: 0;
+		background: transparent;
+		text-align: start;
+		text-decoration: none;
+		cursor: pointer;
+		-webkit-tap-highlight-color: transparent;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.groupLabel:is(button, a, [role="button"]):hover {
+			color: var(--sb-text);
+			background: var(--sb-raised);
+		}
+	}
+	.sidebar[data-collapsible="icon"] .groupLabel {
+		margin-block-start: -32px;
+		opacity: 0;
+		visibility: hidden;
+		transition-delay: 0s, 0s, var(--sb-duration);
+	}
+	.sidebar[data-collapsible="icon"] .groupLabel:is(button, a, [role="button"]) {
+		margin-block-start: -44px;
+	}
+
+	.groupAction {
+		position: absolute;
+		top: 10px;
+		inset-inline-end: 12px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 28px;
+		height: 28px;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: var(--a00-radius-sm, 0);
+		color: var(--sb-muted);
+		background: transparent;
+		cursor: pointer;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.groupLabel:is(button, a, [role="button"]) ~ .groupAction {
+		top: 16px;
+	}
+	/* The hit area is 44px even though the plate is 28. */
+	.groupAction::after,
+	.menuAction::after {
+		content: "";
+		position: absolute;
+		inset: -8px;
+	}
+	.groupAction svg,
+	.menuAction svg {
+		flex: none;
+		width: 16px;
+		height: 16px;
+		stroke-width: 1.5;
+		pointer-events: none;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.groupAction:hover {
+			color: var(--sb-text);
+			background: var(--sb-raised);
+		}
+	}
+	.sidebar[data-collapsible="icon"] .groupAction {
+		display: none;
+	}
+	.groupContent {
+		width: 100%;
+		font-size: 14px;
+	}
+
+	/* ---------- Menu ---------- */
+	.menu {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		width: 100%;
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.menuItem {
+		position: relative;
+		min-width: 0;
+	}
+
+	.menuButton {
+		position: relative;
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		width: 100%;
+		min-height: 44px;
+		margin: 0;
+		padding: 10px 12px;
+		border: 0;
+		border-radius: var(--a00-radius-md, 0);
+		color: var(--sb-muted);
+		background: transparent;
+		font: 500 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-align: start;
+		text-decoration: none;
+		overflow-wrap: anywhere;
+		cursor: pointer;
+		-webkit-tap-highlight-color: transparent;
+		transition:
+			background-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	/* The size of the line icon of a row. An AtmosphereIcon is no line icon: its drawing is 16, 32, 48 or 64 px and its own sheet sets
+	   that (a cell of the drawing is a whole number of pixels), so its svg stays out of this rule and of the one for sub-rows below. */
+	.menuButton svg:where(:not([data-atmosphere-icon] *)),
+	.menuSubButton svg:where(:not([data-atmosphere-icon] *)) {
+		flex: none;
+		width: 20px;
+		height: 20px;
+		stroke-width: 1.5;
+		pointer-events: none;
+	}
+	/* Room for the action or the badge that is laid over the end of the row. */
+	.menuItem:has(> .menuAction) > .menuButton {
+		padding-inline-end: 44px;
+	}
+	.menuItem:has(> .menuBadge) > .menuButton {
+		padding-inline-end: 56px;
+	}
+
+	/* Current page: a lighter plate, the label in the contrasting color, weight 600 (contract table 8.1). */
+	.menuButton[data-active],
+	.menuSubButton[data-active] {
+		color: var(--sb-on-active);
+		background: var(--sb-active);
+		font-weight: 600;
+	}
+	/* The menu that the row opened. */
+	.menuButton[data-popup-open]:not([data-active]) {
+		color: var(--sb-text);
+		background: var(--sb-raised);
+	}
+	.menuButton:not([data-active]):not(:disabled, [aria-disabled="true"]):active,
+	.menuSubButton:not([data-active]):not([aria-disabled="true"]):active {
+		color: var(--sb-text);
+		background: var(--sb-raised);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.menuButton:not([data-active]):not(:disabled, [aria-disabled="true"]):hover,
+		.menuSubButton:not([data-active]):not([aria-disabled="true"]):hover {
+			color: var(--sb-text);
+			background: var(--sb-raised);
+		}
+	}
+	.menuButton:disabled,
+	.menuButton[aria-disabled="true"],
+	.menuButton[data-disabled],
+	.menuSubButton[aria-disabled="true"] {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+	.menuButton[aria-disabled="true"],
+	.menuSubButton[aria-disabled="true"] {
+		pointer-events: none;
+	}
+
+	/* The ring is inside the row (offset -2px): the content area clips what lies outside it. Doubled classes lift it above
+	   AtmosphereTheme's ":focus-visible" rule, and the color is the light one, not the graphite accent. */
+	.menuButton.menuButton:focus-visible,
+	.menuSubButton.menuSubButton:focus-visible,
+	.menuAction.menuAction:focus-visible,
+	.groupAction.groupAction:focus-visible,
+	.groupLabel.groupLabel:focus-visible,
+	.rail.rail:focus-visible {
+		outline: 2px solid var(--sb-focus);
+		outline-offset: -2px;
+	}
+	.inner.inner :focus-visible,
+	.static.static :focus-visible,
+	.mobileInner.mobileInner :focus-visible {
+		outline-color: var(--sb-focus);
+	}
+
+	/* Variants */
+	.variantDefault {
+		box-shadow: none;
+	}
+	.variantOutline {
+		background: var(--sb-surface);
+		box-shadow: inset 0 0 0 1px var(--sb-control-border);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.variantOutline:not([data-active]):not(:disabled, [aria-disabled="true"]):hover {
+			box-shadow: inset 0 0 0 1px var(--sb-text);
+		}
+	}
+
+	/* Sizes: the visible height is 44 / 40 / 56. The small row keeps a 44px hit area with a 2px layer above and below
+	   (the gap between rows is 2px, so the layers meet and do not overlap). */
+	.sizeDefault {
+		min-height: 44px;
+	}
+	.sizeSm {
+		min-height: 40px;
+		padding-block: 8px;
+		font-size: 13px;
+	}
+	.sizeSm::after,
+	.menuSubButton[data-size="sm"]::after {
+		content: "";
+		position: absolute;
+		inset-block: -2px;
+		inset-inline: 0;
+	}
+	.sizeLg {
+		min-height: 56px;
+		padding-block: 8px;
+	}
+
+	/* ---------- Action and badge, laid over the end of a row ---------- */
+	.menuAction {
+		position: absolute;
+		top: 8px;
+		inset-inline-end: 8px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 28px;
+		height: 28px;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: var(--a00-radius-sm, 0);
+		color: var(--sb-muted);
+		background: transparent;
+		cursor: pointer;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.menuButton[data-size="sm"] ~ .menuAction {
+		top: 6px;
+	}
+	.menuButton[data-size="lg"] ~ .menuAction {
+		top: 14px;
+	}
+	.menuButton[data-active] ~ .menuAction {
+		color: var(--sb-on-active);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.menuButton:hover ~ .menuAction {
+			color: var(--sb-text);
+		}
+		.menuAction:hover {
+			color: var(--sb-text);
+			background: var(--sb-raised);
+		}
+		/* showOnHover: out of sight until the row is pointed at or has focus. Touch screens always show it. */
+		.menuAction[data-show-on-hover] {
+			opacity: 0;
+			transition: opacity var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+		}
+		.menuItem:hover > .menuAction[data-show-on-hover],
+		.menuItem:focus-within > .menuAction[data-show-on-hover],
+		.menuAction[data-show-on-hover][aria-expanded="true"],
+		.menuAction[data-show-on-hover][data-popup-open] {
+			opacity: 1;
+		}
+	}
+
+	.menuBadge {
+		position: absolute;
+		top: 10px;
+		inset-inline-end: 8px;
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 24px;
+		height: 24px;
+		padding-inline: 6px;
+		border-radius: var(--a00-radius-sm, 0);
+		color: var(--sb-muted);
+		font: 500 12px/1
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		font-variant-numeric: tabular-nums;
+		pointer-events: none;
+		user-select: none;
+	}
+	.menuButton[data-size="sm"] ~ .menuBadge {
+		top: 8px;
+	}
+	.menuButton[data-size="lg"] ~ .menuBadge {
+		top: 16px;
+	}
+	.menuButton[data-active] ~ .menuBadge {
+		color: var(--sb-on-active);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.menuButton:hover ~ .menuBadge {
+			color: var(--sb-text);
+		}
+	}
+
+	/* ---------- Loading row ----------
+	   The skeleton paints with --a00-soft and sweeps with --a00-surface; on the rail those two are the raised plate and
+	   the active plate, so the placeholder is dark too. */
+	.menuSkeleton {
+		--a00-soft: var(--sb-raised);
+		--a00-surface: var(--sb-active);
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-height: 44px;
+		padding: 0 12px;
+		border-radius: var(--a00-radius-md, 0);
+	}
+	.skeletonIcon {
+		flex: none;
+		width: 20px;
+		height: 20px;
+		border-radius: var(--a00-radius-sm, 0);
+	}
+	.skeletonText {
+		flex: 1;
+		height: 16px;
+		max-width: var(--skeleton-width, 70%);
+	}
+
+	/* ---------- Nested list ---------- */
+	.menuSub {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+		margin-block: 2px;
+		margin-inline: 22px 0;
+		padding-block: 0;
+		padding-inline: 12px 0;
+		border-inline-start: 1px solid var(--sb-border);
+		list-style: none;
+	}
+	.menuSubItem {
+		position: relative;
+		min-width: 0;
+	}
+	.menuSubButton {
+		position: relative;
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+		min-height: 44px;
+		padding: 8px 12px;
+		border-radius: var(--a00-radius-md, 0);
+		color: var(--sb-muted);
+		font: 500 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-decoration: none;
+		overflow-wrap: anywhere;
+		cursor: pointer;
+		-webkit-tap-highlight-color: transparent;
+		transition:
+			background-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	.menuSubButton[data-size="sm"] {
+		min-height: 40px;
+		padding-block: 6px;
+		font-size: 13px;
+	}
+	.menuSubButton svg:where(:not([data-atmosphere-icon] *)) {
+		width: 16px;
+		height: 16px;
+	}
+
+	/* ---------- Search field ---------- */
+	.input.input {
+		width: 100%;
+		color: var(--sb-text);
+		background: var(--sb-raised);
+		border-color: var(--sb-control-border);
+	}
+	.input.input::placeholder {
+		color: var(--sb-muted);
+	}
+	.input.input:focus-visible {
+		outline: 2px solid var(--sb-focus);
+		outline-offset: 2px;
+	}
+
+	/* ---------- Shrunk to icons ----------
+	   A 44 x 44 square per row: the icon in its 12px padding, the label clipped. The 12px gap stays, so the label starts
+	   exactly at the edge of the box and is cut off whole. What cannot fit is hidden. */
+	.sidebar[data-collapsible="icon"] .menuButton {
+		width: 44px;
+		height: 44px;
+		min-height: 44px;
+		padding: 12px;
+		overflow: hidden;
+		white-space: nowrap;
+	}
+	.sidebar[data-collapsible="icon"] .menuButton[data-size="lg"] {
+		padding: 0 6px;
+	}
+	.sidebar[data-collapsible="icon"] .menuAction,
+	.sidebar[data-collapsible="icon"] .menuBadge,
+	.sidebar[data-collapsible="icon"] .menuSub,
+	.sidebar[data-collapsible="icon"] .input {
+		display: none;
+	}
+
+	/* ---------- Dash marker (marker="dash") ----------
+	   The row of AtmosphereFrameNav for a row without an icon: a dash of 1.5px in a slot of 28px (the labels stand in one line),
+	   12px of air, the label in Geist 15 / 500 in the muted colour; the current row has the full dash, the text colour and no
+	   plate; under a precise pointer the dash of another row grows to 20px and its label takes the text colour. 200ms, nothing
+	   moves under reduced motion. The row doubles its class to stay level with the row of a menu that opened a popup and with
+	   the shrunk rail (both three selectors deep): the dash row is later in the file and wins the tie. */
+	.menuButton.menuButton[data-marker="dash"] {
+		gap: 12px;
+		padding: 6px 8px 6px 12px;
+		border-radius: var(--a00-radius-sm, 0);
+		color: var(--sb-muted);
+		background: transparent;
+		font: 500 15px/1.35
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		transition: color 200ms var(--a00-ease, ease-out);
+	}
+	.menuButton[data-marker="dash"][data-active] {
+		color: var(--sb-text);
+		background: transparent;
+		font-weight: 500;
+	}
+	.menuButton[data-marker="dash"]:not([data-active]):not(:disabled, [aria-disabled="true"]):active {
+		color: var(--sb-text);
+		background: transparent;
+	}
+	.menuButton[data-marker="dash"] > .marker {
+		display: block;
+		position: relative;
+		flex: none;
+		width: 28px;
+		height: 1.5px;
+	}
+	.menuButton[data-marker="dash"] > .marker::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		background: currentColor;
+		transform: scaleX(0.5);
+		transform-origin: left center;
+		transition: transform 200ms var(--a00-ease, ease-out);
+	}
+	.menuButton[data-marker="dash"][data-active] > .marker::before {
+		transform: scaleX(1);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.menuButton[data-marker="dash"]:not([data-active]):not(:disabled, [aria-disabled="true"]):hover {
+			color: var(--sb-text);
+			background: transparent;
+		}
+		.menuButton[data-marker="dash"]:not([data-active]):not(:disabled, [aria-disabled="true"]):hover > .marker::before {
+			transform: scaleX(0.714);
+		}
+	}
+	/* A column of icons has no room for a dash: a row with a marker belongs to a sidebar that slides out (offcanvas). */
+	.sidebar[data-collapsible="icon"] .menuButton[data-marker="dash"] > .marker {
+		display: none;
+	}
+
+	/* ============================================================================================================
+	   Frame (00.md section 20.2): variant="frame". The panel is the side panel of a framed page, the
+	   provider is the bezel, the page next to it is a panel or, with layout="panels", the column of the panels you put in
+	   it. The seam between all of them is the frame gap: 10px from 960px, 8px from 600px, 6px below. The panel is a sheet below
+	   1024px; the anchor keeps the bezel and the page in place.
+	   ============================================================================================================ */
+	.wrapper.wrapper:has(> :is(.sidebar, .anchor)[data-variant="frame"]) {
+		--sb-seam: 10px;
+		/* The name AtmosphereFrame gives the same number: pages built for the frame read it for their own seams. */
+		--frame-gap: var(--sb-seam);
+		min-height: var(--ui-sidebar-min-height, 100dvh);
+		background: var(--a00-frame-bezel, #0e0f0e);
+	}
+	@media (max-width: 959px) {
+		.wrapper.wrapper:has(> :is(.sidebar, .anchor)[data-variant="frame"]) {
+			--sb-seam: 8px;
+		}
+	}
+	@media (max-width: 599px) {
+		.wrapper.wrapper:has(> :is(.sidebar, .anchor)[data-variant="frame"]) {
+			--sb-seam: 6px;
+		}
+	}
+	/* The page behind the bezel is the bezel colour as well, so there is no light strip when the page is scrolled past its edge or is
+	   shorter than the window (AtmosphereFrame does the same for its own bezel). Only the outermost provider does it: a frame inside another
+	   one (the demo of the sidebar on a page that already has a frame) belongs to that page. */
+	html:has(.wrapper:not(:where(.wrapper *)) > :is(.sidebar, .anchor)[data-variant="frame"]),
+	html:has(.wrapper:not(:where(.wrapper *)) > :is(.sidebar, .anchor)[data-variant="frame"]) body {
+		background: var(--a00-frame-bezel, #0e0f0e);
+	}
+	/* The panel: the plate with the lit top edge. The container is the room it stands in (the seam is its padding),
+	   and the bezel shows through it. */
+	.sidebar[data-variant="frame"] .inner {
+		border-radius: var(--a00-radius-xl, 0);
+		box-shadow: inset 0 1px 0 var(--sb-edge);
+	}
+	/* The dark plate (tone="ink"): the plate is the ground of the ink scope (the container, which carries the scope, is
+	   transparent), so the rows, the labels and the plates read the dark map. The sheet takes it too. */
+	.container.toneInk,
+	.mobile.toneInk {
+		--sb-surface: var(--ui-sidebar-surface, var(--a00-ground));
+		--sb-raised: var(--ui-sidebar-raised, var(--a00-surface));
+		--sb-text: var(--ui-sidebar-text, var(--a00-ink));
+		--sb-muted: var(--ui-sidebar-muted, var(--a00-muted));
+		--sb-border: var(--ui-sidebar-border, var(--a00-border));
+		--sb-control-border: var(--ui-sidebar-control-border, var(--a00-control-border));
+		--sb-active: var(--ui-sidebar-active, var(--a00-soft));
+		--sb-on-active: var(--ui-sidebar-on-active, var(--a00-ink));
+		--sb-focus: var(--ui-sidebar-focus, var(--a00-ink));
+		--sb-edge: var(--sb-border);
+	}
+	/* The page: a panel, or the column of panels with a seam between them. It sits against the panel (the container
+	   brings the seam) while the panel is open or shrunk to icons, and has its own seam on that side when the panel slid out. */
+	.wrapper.wrapper:has(> :is(.sidebar, .anchor)[data-variant="frame"]) > .inset {
+		margin: var(--sb-seam);
+		border: 0;
+		border-radius: var(--a00-radius-xl, 0);
+		box-shadow: inset 0 1px 0 var(--a00-paper-edge, #fff);
+		transition: margin var(--sb-duration) var(--sb-ease);
+	}
+	.wrapper.wrapper:has(> :is(.sidebar, .anchor)[data-variant="frame"]) > .inset[data-layout="panels"] {
+		gap: var(--sb-seam);
+		border-radius: 0;
+		background: transparent;
+		box-shadow: none;
+	}
+	/* The seam of the page moves with the panel, and not at all under reduced motion (the rule above out-weighs the general one below). */
+	@media (prefers-reduced-motion: reduce) {
+		.wrapper.wrapper:has(> :is(.sidebar, .anchor)[data-variant="frame"]) > .inset {
+			transition: none;
+		}
+	}
+	@media not all and (max-width: 1023px) {
+		.wrapper.wrapper:has(> .sidebar[data-variant="frame"][data-side="left"]:not([data-collapsible="offcanvas"])) > .inset {
+			margin-left: 0;
+		}
+		.wrapper.wrapper:has(> .sidebar[data-variant="frame"][data-side="right"]:not([data-collapsible="offcanvas"])) > .inset {
+			margin-right: 0;
+		}
+	}
+	/* The thin progress line in the groove of the top bezel, as AtmosphereFrame draws it (the pseudo-element of
+	   the provider; only where scroll-driven animations exist; a page that does not scroll shows nothing). Only the outermost
+	   provider draws it: a frame inside another one (a demo of the sidebar on the page of a framed catalog) belongs to the page
+	   that already has the line, and a second line of its own, as long as the window, would lie on the first. */
+	@supports (animation-timeline: scroll()) {
+		@media (prefers-reduced-motion: no-preference) {
+			.wrapper.wrapper:not(:where(.wrapper *)):has(> :is(.sidebar, .anchor)[data-variant="frame"])::before {
+				content: "";
+				position: fixed;
+				top: calc(var(--sb-seam) / 2 - 1px);
+				left: var(--sb-seam);
+				right: var(--sb-seam);
+				z-index: 20;
+				height: 2px;
+				border-radius: 0;
+				pointer-events: none;
+				background: color-mix(in srgb, var(--a00-signature, var(--a00-accent, #181918)) 45%, var(--a00-ground, #f7f4e9));
+				/* A page without overflow has no active scroll timeline, and an animation without a timeline has no effect:
+				   the line falls back to this resting scale, not to a full-width line across the bezel. */
+				transform: scaleX(0);
+				transform-origin: 0 50%;
+				animation: progress linear both;
+				animation-timeline: scroll(root block);
+			}
+			:global([data-a00-motion="paused"]) .wrapper.wrapper:has(> :is(.sidebar, .anchor)[data-variant="frame"])::before {
+				display: none;
+			}
+		}
+	}
+	@keyframes progress {
+		from {
+			transform: scaleX(0);
+		}
+		to {
+			transform: scaleX(1);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.gap,
+		.container,
+		.groupLabel,
+		.menuButton,
+		.menuSubButton,
+		.rail,
+		.rail::after,
+		.menuAction,
+		.inset {
+			transition: none;
+		}
+		.menuButton.menuButton[data-marker="dash"],
+		.menuButton[data-marker="dash"] > .marker::before {
+			transition: none;
+		}
+		.sidebar[data-collapsible="offcanvas"] .inner {
+			transition: none;
+		}
+	}
+}

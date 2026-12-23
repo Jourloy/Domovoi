@@ -1,0 +1,15 @@
+/* A cell is one pixel: buttons and lists must not stretch the sign to the size of their own. */
+.mark {
+	--a00-icon-size: 16px;
+	--a00-icon-slot-size: 16px;
+	flex: none;
+	width: 16px;
+	height: 16px;
+	vertical-align: -3px;
+}
+.line {
+	fill: var(--a00-pixel-line);
+}
+.fill {
+	fill: var(--a00-pixel-muted);
+}

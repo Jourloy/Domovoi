@@ -1,0 +1,114 @@
+/*
+ * The palette of labels and projects: a colour for the icon (4.4:1 or more to its tint, the page and a hovered row) and a tint under
+ * it, where the name stays in ink. Nothing else takes it: statuses keep the colours of 00 (00.md §3.3).
+ */
+.look {
+	--label-color: light-dark(#5f625c, #c3c6cf);
+	--label-soft: light-dark(#e4e6e0, #353746);
+	--label-fill: color-mix(in srgb, var(--label-color) 45%, var(--label-soft));
+}
+.brown {
+	--label-color: light-dark(#7a5636, #e4bc98);
+	--label-soft: light-dark(#efe4d8, #453631);
+}
+.red {
+	--label-color: light-dark(#bf2f39, #ff999f);
+	--label-soft: light-dark(#fae0df, #512d3c);
+}
+.orange {
+	--label-color: light-dark(#b04c12, #ffb188);
+	--label-soft: light-dark(#fbe3d0, #4b332d);
+}
+.yellow {
+	--label-color: light-dark(#806200, #f6d879);
+	--label-soft: light-dark(#f6eabb, #443c25);
+}
+.green {
+	--label-color: light-dark(#2f7a36, #98e298);
+	--label-soft: light-dark(#dcefd8, #233e35);
+}
+.teal {
+	--label-color: light-dark(#12726f, #79ded7);
+	--label-soft: light-dark(#d3ecea, #1f3d43);
+}
+.blue {
+	--label-color: light-dark(#2462b4, #99caff);
+	--label-soft: light-dark(#dae7f9, #263958);
+}
+.violet {
+	--label-color: light-dark(#6c4cc4, #cdb0ff);
+	--label-soft: light-dark(#e7e1fa, #393058);
+}
+.pink {
+	--label-color: light-dark(#ad3479, #f5a6d5);
+	--label-soft: light-dark(#f9def0, #482d49);
+}
+
+/* A cell is one pixel: buttons and menus must not stretch the icon to the size of their own. */
+.mark {
+	--mark-size: 16px;
+	--mark-line: var(--label-color);
+	--mark-fill: var(--label-fill);
+	--a00-icon-size: var(--mark-size);
+	--a00-icon-slot-size: var(--mark-size);
+	--a00-pixel-line: var(--mark-line);
+	--a00-pixel-bright: var(--mark-line);
+	--a00-pixel-muted: var(--mark-fill);
+	flex: none;
+	width: var(--mark-size);
+	height: var(--mark-size);
+	vertical-align: -3px;
+}
+.line {
+	fill: var(--mark-line);
+}
+.fill {
+	fill: var(--mark-fill);
+}
+.title {
+	--mark-size: 32px;
+}
+/* The margin makes the mark as wide as the 20 px icons of the menu. */
+.menu {
+	margin-inline: 2px;
+}
+
+.badge {
+	max-width: 160px;
+	padding-left: 6px;
+	background: var(--label-soft);
+}
+.name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.popover {
+	width: 354px;
+}
+.colors,
+.icons {
+	display: grid;
+	grid-template-columns: repeat(10, 1fr);
+	gap: 0;
+	width: 100%;
+}
+.icons {
+	grid-template-columns: repeat(8, 1fr);
+}
+.option {
+	min-width: 0;
+	width: 100%;
+	padding: 0;
+}
+/* The chosen one keeps its colours, so it is framed and not filled with ink. */
+.option[data-pressed] {
+	border-color: var(--a00-ink);
+	background: var(--label-soft);
+}
+.swatch {
+	width: 16px;
+	height: 16px;
+	background: var(--label-color);
+}

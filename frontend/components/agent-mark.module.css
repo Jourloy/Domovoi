@@ -1,0 +1,64 @@
+/* A ghost or a person blinks and hops by one cell, frame by frame (00.md §9.1), then stays on its first frame. */
+.portrait {
+	display: block;
+	flex: none;
+}
+.closed {
+	visibility: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.figure,
+	.open,
+	.closed {
+		animation: 2200ms step-end var(--delay, 0ms) 2;
+	}
+	.figure {
+		animation-name: hop;
+	}
+	.open {
+		animation-name: open;
+	}
+	.closed {
+		animation-name: closed;
+	}
+	:global([data-a00-motion="paused"]) :is(.figure, .open, .closed) {
+		animation: none;
+	}
+}
+@keyframes hop {
+	0%,
+	100% {
+		transform: none;
+	}
+	65% {
+		transform: translateY(-1px);
+	}
+	85% {
+		transform: none;
+	}
+}
+@keyframes open {
+	0%,
+	100% {
+		visibility: visible;
+	}
+	40% {
+		visibility: hidden;
+	}
+	48% {
+		visibility: visible;
+	}
+}
+@keyframes closed {
+	0%,
+	100% {
+		visibility: hidden;
+	}
+	40% {
+		visibility: visible;
+	}
+	48% {
+		visibility: hidden;
+	}
+}

@@ -1,0 +1,8 @@
+{{gameScope}}
+Check GAME_PLAN.md, tasks and results when available. If planning was skipped, derive the owner's requirements, format, required content and checks from the brief and scope before implementation. Integrate the entire requested game in the format the owner described. Keep the original target through asset requests and review fixes.
+
+Play through the requested experience in the running game from a fresh start to its outcome, in every requested mode. For progression verify all transitions to the ending, retries, save and resume after relaunch, and a clean restart. For multiplayer connect the required number of clients, play a full match or session, check that each client sees the same result, and test a player leaving and reconnecting. Combine automated tests with actual play across early and late content. Verify normal play can reach all of it.
+
+Then judge the look as a player would. Capture frames of the running game through the player's camera: each character up close and in motion, each place, the main actions, the menus and the HUD. Open every frame and look for stand-ins, missing materials, broken poses, sliding feet, flat lighting and empty places. Fix what you find and capture again.
+
+Record actual coverage and checks in GAME_PLAN.md when planned. For a playtime target compare measured samples with a realistic estimate for one route, separating measurements from extrapolation. If play falls short, add distinct challenges and decisions within scope, then retest. Withhold --action built while content or verification is missing, a requirement is unmet or a stand-in remains, even when review is disabled. Continue working unless genuinely blocked.

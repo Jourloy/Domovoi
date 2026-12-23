@@ -1,0 +1,35 @@
+@layer theme, base, components, utilities;
+@layer components {
+	/* The layer of the tag: it fills the box of its nearest positioned ancestor (the host gives it the stack order) and takes no pointer.
+	   `--a00-spray` is the paint, the token of the theme (#c84bf5, hue 284 against the plum 261 of the signature of Ritm: 4.65:1 to the ink of
+	   the panel, 3:1 is the least a mark needs there). It is not declared here, so that a page (or a test) can set it on the layer or on any
+	   ancestor: the script reads it and turns the colour into three steps of one tone (the body, a lighter middle, a dark blob). */
+	.root {
+		position: absolute;
+		inset: 0;
+		overflow: hidden;
+		overflow: clip;
+		pointer-events: none;
+		user-select: none;
+	}
+
+	/* One pixel of the canvas is one cell of the drawing. The script writes the size, a whole multiple of the cells, so the scaling is exact and
+	   the grain stays square (00.md section 9.1). The paint is a little translucent: where the tag crosses the wordmark the letters show through. */
+	.canvas {
+		position: absolute;
+		top: 0;
+		left: 0;
+		display: block;
+		max-width: none;
+		image-rendering: crisp-edges;
+		image-rendering: pixelated;
+		opacity: 0.92;
+	}
+
+	/* A forced palette hides the tag, which is decoration (the paint would not follow the system colours). */
+	@media (forced-colors: active) {
+		.root {
+			display: none;
+		}
+	}
+}

@@ -1,0 +1,640 @@
+/* A new project with agents: the steps on top, the form of the step and the card of the project beside it. */
+.wizard {
+	display: grid;
+	gap: 32px;
+	min-width: 0;
+}
+
+/* The steps: a bar of four segments; a passed one is filled, the current one striped like the bar of a window (00.md §20.6). */
+.steps {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 32px;
+}
+.back {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 44px;
+	color: var(--a00-muted);
+	font-size: 14px;
+	text-decoration: none;
+	transition: color var(--a00-duration-ui, 320ms) var(--a00-ease);
+}
+.back:hover {
+	color: var(--a00-ink);
+}
+.back:focus-visible,
+.steps button:focus-visible {
+	outline: 2px solid var(--a00-accent);
+	outline-offset: 2px;
+}
+.steps ol {
+	display: grid;
+	flex: 1 1 480px;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.steps li {
+	position: relative;
+	min-width: 0;
+	padding-top: 14px;
+	color: var(--a00-muted);
+	font-size: 14px;
+}
+.steps li::before,
+.steps li::after {
+	content: "";
+	position: absolute;
+	inset: 0 0 auto;
+	height: 8px;
+	box-sizing: border-box;
+}
+.steps li::before {
+	border: 1px solid var(--a00-border);
+	background: var(--a00-surface);
+}
+.steps li::after {
+	background: repeating-linear-gradient(90deg, var(--a00-ink) 0 1px, transparent 1px 3px);
+	transform: scaleX(0);
+	transform-origin: left;
+	transition: transform 600ms var(--a00-ease);
+}
+.steps li[data-state]::before {
+	border-color: var(--a00-ink);
+}
+.steps li[data-state]::after {
+	transform: none;
+}
+.steps li[data-state="done"]::after {
+	background: var(--a00-ink);
+}
+.steps li[data-state] {
+	color: var(--a00-ink);
+}
+.steps li[aria-current]::before {
+	background: var(--a00-sticker);
+}
+.steps li[aria-current] {
+	font-weight: 600;
+}
+.steps li > :is(button, span) {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	min-height: 32px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+}
+.steps button {
+	cursor: pointer;
+	text-decoration: underline;
+	text-decoration-color: var(--a00-border);
+	text-underline-offset: 0.25em;
+}
+.steps button:hover {
+	text-decoration-color: currentColor;
+}
+.stepIndex {
+	color: var(--a00-muted);
+	font-family: var(--a00-font-system-mono);
+	font-size: 12px;
+	font-weight: 400;
+}
+
+.layout {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	align-items: start;
+	gap: 48px;
+}
+.aside {
+	display: none;
+}
+@media (min-width: 1180px) {
+	.layout {
+		grid-template-columns: minmax(0, 1fr) 360px;
+	}
+	.aside {
+		position: sticky;
+		top: 32px;
+		display: block;
+		/* Room for the shadow of the window. */
+		padding: 0 4px 4px 0;
+	}
+}
+
+.step {
+	display: grid;
+	gap: 36px;
+	min-width: 0;
+}
+.stepHeader {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: end;
+	gap: 24px;
+}
+.stepHeader h1 {
+	width: fit-content;
+	rotate: -1deg;
+}
+.stepHeader h1:focus {
+	outline: none;
+	box-shadow: 0 3px var(--a00-correction);
+}
+.numeral {
+	rotate: -4deg;
+	color: var(--a00-pencil);
+	--numeral-size: clamp(64px, 5vw + 24px, 112px);
+}
+.fields {
+	display: grid;
+	gap: 32px;
+	min-width: 0;
+}
+.nameRow {
+	display: flex;
+	align-items: flex-end;
+	gap: 10px;
+}
+.nameRow > :last-child {
+	flex: 1;
+}
+.brief {
+	min-height: 220px;
+}
+
+/* The buttons stay at the bottom of the screen while a long step scrolls. */
+.actions {
+	position: sticky;
+	bottom: 0;
+	z-index: 2;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 12px;
+	padding-block: 16px;
+	border-top: 1px solid var(--a00-ink);
+	background: var(--a00-ground);
+}
+.error {
+	margin-right: auto;
+}
+
+/* Options: tiles for the main choice of a step, chips for the rest. The input covers the option and stays the real control. */
+.choices {
+	display: grid;
+	gap: 12px;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.legend {
+	margin-bottom: 12px;
+	padding: 0;
+	font-size: 14px;
+	font-weight: 600;
+}
+.chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.tiles {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+	gap: 16px;
+	/* The shadow of the chosen tile. */
+	padding: 0 6px 6px 0;
+}
+.chip,
+.tile {
+	position: relative;
+	box-sizing: border-box;
+	border: 1px solid var(--a00-border);
+	background: var(--a00-surface);
+	cursor: pointer;
+	transition:
+		translate var(--a00-duration-ui, 320ms) var(--a00-ease),
+		box-shadow var(--a00-duration-ui, 320ms) var(--a00-ease),
+		border-color var(--a00-duration-ui, 320ms) var(--a00-ease),
+		background-color var(--a00-duration-ui, 320ms) var(--a00-ease);
+}
+.chip input,
+.tile input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	opacity: 0;
+	cursor: inherit;
+}
+.chip:has(input:focus-visible),
+.tile:has(input:focus-visible) {
+	outline: 2px solid var(--a00-accent);
+	outline-offset: 3px;
+}
+.chip:has(input:disabled),
+.tile:has(input:disabled) {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+.chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 36px;
+	padding: 6px 12px;
+	font-size: 14px;
+}
+.chip:hover,
+.tile:hover {
+	border-color: var(--a00-ink);
+}
+.chip:has(input:checked) {
+	border-color: var(--a00-ink);
+	background: var(--a00-band-lilac);
+	box-shadow: var(--a00-shadow-hard-sm);
+	color: var(--a00-ink);
+	font-weight: 600;
+}
+.tile {
+	display: grid;
+	align-content: start;
+	gap: 6px;
+	min-height: 132px;
+	padding: 18px 16px 16px;
+	border-color: var(--a00-ink);
+}
+.tile:hover {
+	translate: -2px -2px;
+	box-shadow: 2px 2px 0 var(--a00-ink);
+}
+/* The chosen tile lifts on a hard shadow and gets the striped bar of a window. */
+.tile:has(input:checked) {
+	background: var(--a00-sticker);
+	--a00-muted: light-dark(#4a4435, #f3e7ca);
+	translate: -4px -4px;
+	box-shadow: 6px 6px 0 var(--a00-ink);
+}
+.tile::before {
+	content: "";
+	position: absolute;
+	inset: 0 0 auto;
+	height: 8px;
+	background: repeating-linear-gradient(180deg, var(--a00-ink) 0 1px, transparent 1px 3px);
+	transform: scaleY(0);
+	transform-origin: top;
+	transition: transform var(--a00-duration-ui, 320ms) var(--a00-ease);
+}
+.tile:has(input:checked)::before {
+	transform: none;
+}
+.tileIndex {
+	color: var(--a00-muted);
+	font-family: var(--a00-font-system-mono);
+	font-size: 12px;
+}
+.tileName {
+	font-family: var(--a00-font-display);
+	font-size: 19px;
+	line-height: 1.15;
+	overflow-wrap: anywhere;
+}
+.tileDetail {
+	color: var(--a00-muted);
+	font-size: 13px;
+	line-height: 1.4;
+}
+
+/* The stages on a dotted rail; a stage that is on is a window-like card on a hard shadow. */
+.rail {
+	position: relative;
+	display: grid;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.rail::before {
+	content: "";
+	position: absolute;
+	top: 32px;
+	bottom: 32px;
+	left: 19px;
+	width: 2px;
+	background: repeating-linear-gradient(180deg, var(--a00-ink) 0 4px, transparent 4px 8px);
+}
+.stageCard {
+	position: relative;
+	display: grid;
+	grid-template-columns: 40px minmax(0, 1fr);
+	gap: 20px;
+	padding-block: 10px;
+}
+.stageMarker {
+	position: relative;
+	z-index: 1;
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	margin-top: 12px;
+	box-sizing: border-box;
+	border: 1px solid var(--a00-ink);
+	background: var(--a00-surface);
+	font-family: var(--a00-font-system-mono);
+	font-size: 12px;
+	font-weight: 600;
+	transition:
+		background-color var(--a00-duration-ui, 320ms) var(--a00-ease),
+		color var(--a00-duration-ui, 320ms) var(--a00-ease);
+}
+.stageCard[data-on] .stageMarker {
+	background: var(--a00-ink);
+	color: var(--a00-ground);
+}
+.stageBody {
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+	margin-right: 6px;
+	padding: 16px 18px;
+	border: 1px dashed var(--a00-border);
+	transition:
+		translate var(--a00-duration-ui, 320ms) var(--a00-ease),
+		box-shadow var(--a00-duration-ui, 320ms) var(--a00-ease),
+		border-color var(--a00-duration-ui, 320ms) var(--a00-ease),
+		background-color var(--a00-duration-ui, 320ms) var(--a00-ease);
+}
+.stageCard[data-on] .stageBody {
+	border: 1px solid var(--a00-ink);
+	background: var(--a00-surface);
+	box-shadow: 4px 4px 0 var(--a00-ink);
+}
+.stageHead {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 40px;
+}
+.stageTitle {
+	flex: 1;
+	min-width: 0;
+}
+.stageCard:not([data-on]) :is(.stageTitle, .stageHead > span) {
+	opacity: 0.6;
+}
+.stageText {
+	max-width: 64ch;
+	margin: 0;
+	color: var(--a00-muted);
+	font-size: 14px;
+	line-height: 1.5;
+}
+.own {
+	margin-top: 8px;
+}
+.stageSettings {
+	display: grid;
+	gap: 20px;
+	margin-top: 8px;
+	padding-top: 16px;
+	border-top: 1px dashed var(--a00-border);
+}
+.checkpoint {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 32px;
+	padding-left: 60px;
+	color: var(--a00-muted);
+	font-size: 13px;
+}
+.checkpointMark {
+	position: absolute;
+	top: 50%;
+	left: 14px;
+	width: 12px;
+	height: 12px;
+	box-sizing: border-box;
+	border: 1px solid var(--a00-ink);
+	background: var(--a00-ground);
+	transform: translateY(-50%);
+}
+
+/* The card of the project */
+.preview {
+	min-width: 0;
+}
+.previewBody {
+	display: grid;
+	gap: 14px;
+	padding: 18px 16px;
+}
+.previewName {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+	font-family: var(--a00-font-display);
+	font-size: 22px;
+	line-height: 1.2;
+	overflow-wrap: anywhere;
+}
+.placeholder {
+	color: var(--a00-muted);
+}
+.previewText {
+	display: -webkit-box;
+	margin: 0;
+	overflow: hidden;
+	font-size: 14px;
+	line-height: 1.5;
+	white-space: pre-line;
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 4;
+}
+.badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.previewStages {
+	display: grid;
+	gap: 2px;
+	margin: 0;
+	padding: 12px 0 0;
+	border-top: 1px solid var(--a00-border);
+	list-style: none;
+}
+.previewStages li {
+	display: grid;
+	grid-template-columns: 22px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 8px;
+	min-height: 28px;
+	font-size: 13px;
+}
+.previewIndex {
+	color: var(--a00-muted);
+	font-family: var(--a00-font-system-mono);
+	font-size: 11px;
+}
+.previewStage {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.previewWho {
+	display: flex;
+	gap: 2px;
+}
+.you {
+	color: var(--a00-muted);
+	font-size: 12px;
+}
+
+@media (max-width: 599px) {
+	.steps li > :is(button, span) {
+		font-size: 13px;
+	}
+	.stepHeader {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 8px;
+	}
+	.stageCard {
+		grid-template-columns: 32px minmax(0, 1fr);
+		gap: 12px;
+	}
+	.stageMarker {
+		width: 32px;
+		height: 32px;
+	}
+	.rail::before {
+		left: 15px;
+	}
+	.checkpoint {
+		padding-left: 44px;
+	}
+	.checkpointMark {
+		left: 10px;
+	}
+}
+
+/*
+ * Moving between the steps: the old one leaves to the side it goes, the new one comes from the other, its parts one after another.
+ * New stages and settings rise into place. Under reduced motion and the pause of 00 nothing moves.
+ */
+@media (prefers-reduced-motion: no-preference) {
+	.step {
+		--from: 48px;
+	}
+	.step[data-direction="back"] {
+		--from: -48px;
+	}
+	.stepHeader,
+	.fields > *,
+	.actions {
+		animation: enter 640ms var(--a00-ease) backwards;
+	}
+	.fields > :nth-child(1) {
+		animation-delay: 90ms;
+	}
+	.fields > :nth-child(2) {
+		animation-delay: 160ms;
+	}
+	.fields > :nth-child(3) {
+		animation-delay: 230ms;
+	}
+	.fields > :nth-child(4) {
+		animation-delay: 300ms;
+	}
+	.fields > :nth-child(n + 5) {
+		animation-delay: 370ms;
+	}
+	.actions {
+		animation-name: fade;
+		animation-delay: 200ms;
+	}
+	.numeral {
+		animation: count 900ms var(--a00-ease) backwards;
+	}
+	.step[data-leaving] {
+		animation: leave 240ms ease-in both;
+	}
+	.step[data-leaving="back"] {
+		--to: 48px;
+	}
+	.rail > li {
+		animation: rise 520ms var(--a00-ease) backwards;
+	}
+	.rail > li:nth-child(2) {
+		animation-delay: 60ms;
+	}
+	.rail > li:nth-child(3) {
+		animation-delay: 120ms;
+	}
+	.rail > li:nth-child(4) {
+		animation-delay: 180ms;
+	}
+	.rail > li:nth-child(5) {
+		animation-delay: 240ms;
+	}
+	.rail > li:nth-child(n + 6) {
+		animation-delay: 300ms;
+	}
+	.stageSettings,
+	.previewStages li {
+		animation: rise 420ms var(--a00-ease) backwards;
+	}
+	:global([data-a00-motion="paused"]) :is(.step, .step *) {
+		animation: none;
+	}
+	:global([data-a00-motion="paused"]) .steps li::after {
+		transition: none;
+	}
+}
+@keyframes enter {
+	from {
+		opacity: 0;
+		transform: translateX(var(--from));
+	}
+}
+@keyframes leave {
+	to {
+		opacity: 0;
+		transform: translateX(var(--to, -48px));
+	}
+}
+@keyframes fade {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes count {
+	from {
+		opacity: 0;
+		transform: translateY(32%);
+	}
+}
+@keyframes rise {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}

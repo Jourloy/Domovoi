@@ -1,0 +1,81 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.srOnly {
+	composes: visuallyHidden from "../_internal/shared.module.css";
+}
+@layer components {
+	.root {
+		display: flex;
+		justify-content: center;
+		width: 100%;
+		margin-inline: auto;
+	}
+	/* The list wraps: seven 48px squares do not fit in 320px. */
+	.content {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	/* ---------- Link: the look is `buttonVariants`; here only what a page link adds ---------- */
+	.link {
+		font-variant-numeric: tabular-nums;
+	}
+	/* The current page: soft plate under the ink frame of the outline variant, weight 600 (00.md 8.1). The doubled
+	   class lifts the rule above the button module whatever the bundle order. */
+	.link.link[aria-current="page"] {
+		background: var(--a00-soft, #eaece6);
+		font-weight: 600;
+	}
+	/* A destination that does not exist (the page before the first) is not a link: text with aria-disabled. */
+	.link[aria-disabled="true"] {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.link.link[aria-disabled="true"]:hover {
+			translate: 0;
+		}
+	}
+	.arrow {
+		flex: none;
+	}
+	[dir="rtl"] .arrow {
+		scale: -1 1;
+	}
+	.text {
+		display: none;
+	}
+	@media (min-width: 640px) {
+		.text {
+			display: inline;
+		}
+	}
+	/* Previous and next lose their text under 640px and become 48px squares like the page links. */
+	@media (max-width: 639px) {
+		.link.step[data-slot="pagination-link"] {
+			min-width: 48px;
+			padding-inline: 0;
+		}
+	}
+
+	/* ---------- Gap in the list ---------- */
+	.ellipsis {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 48px;
+		height: 48px;
+		color: var(--a00-muted, #696b66);
+	}
+	.ellipsis svg {
+		width: 20px;
+		height: 20px;
+	}
+}

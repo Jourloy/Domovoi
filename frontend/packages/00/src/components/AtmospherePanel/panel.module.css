@@ -1,0 +1,121 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	/* A square panel (on the bezel of a frame). The padding is the inset the shell gives a section. The top edge catches a light
+	   hairline, the same lit edge as the paper card (--a00-paper-edge, white by default, 8% white inside an ink scope). The overflow
+	   is clipped: the glyph field, the marks and a scene are cut by the box of the panel, not by the page. */
+	.root {
+		--panel-pad: clamp(24px, 4vw, 64px);
+		position: relative;
+		box-sizing: border-box;
+		min-width: 0;
+		padding: var(--panel-pad);
+		border-radius: var(--a00-radius-xl, 0);
+		overflow: hidden;
+		overflow: clip;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-ground, #f7f4e9);
+		box-shadow: inset 0 1px 0 var(--a00-paper-edge, #fff);
+		font-family: var(
+			--a00-font,
+			var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+		);
+	}
+	.root[data-padding="lg"] {
+		--panel-pad: clamp(32px, 6vw, 96px);
+	}
+	.root[data-padding="none"] {
+		--panel-pad: 0px;
+	}
+	/* Colour bands (00.md section 3.1): a full-bleed section painted pink, green or lilac instead of the page ground. The graphite ink keeps
+	   above 11:1 on all three; the muted text (and the note and secondary roles, which are literal greys of the theme root) is the darker
+	   --a00-band-muted, 5.9:1 on the pink. The cards inside keep their paper. Only a paper panel has a band. */
+	.root[data-band] {
+		--a00-muted: var(--a00-band-muted, #4a4c48);
+		--a00-note: var(--a00-band-muted, #4a4c48);
+		--a00-secondary: var(--a00-band-muted, #4a4c48);
+		background: var(--a00-band-pink, #f6c9e1);
+	}
+	.root[data-band="lilac"] {
+		background: var(--a00-band-lilac, #d9d3ff);
+	}
+	.root[data-band="green"] {
+		background: var(--a00-band-green, #c9e8be);
+	}
+	/* The ink panel next to a light one needs no border: the ground itself (#1C1D1C against #F7F4E9) is the edge. The
+	   declarations of the scope are in AtmosphereTheme (.inkScope). */
+
+	/* ---------- Motion (00.md 20.11) ---------- */
+	/* Panel stack: a panel that leaves the top of the viewport settles back (scale .97, anchored at its lower edge, so
+	   the seam to the next panel stays where it is) and darkens a little toward the bezel while the next panel comes up. The settling
+	   takes the last three quarters of the exit, the darkening only the last half and by 16% at most (a leaving panel that is
+	   still half on screen stays a clean paper, not a grey one). Both are driven by the scroll through a view timeline of the
+	   panel itself (the exit range), run on the compositor (`scale` and the opacity of a pseudo-element) and exist only where
+	   scroll-driven animations are supported and motion is allowed (the bezel is what the panel darkens toward). */
+	@supports (animation-timeline: view()) {
+		@media (prefers-reduced-motion: no-preference) {
+			.root {
+				view-timeline: --a00-stack block;
+			}
+			.root:not([data-a00-motion="paused"] *) {
+				transform-origin: 50% 100%;
+				animation: stack linear both;
+				animation-timeline: --a00-stack;
+				animation-range: exit 25% exit 100%;
+			}
+			.root:not([data-a00-motion="paused"] *)::after {
+				content: "";
+				position: absolute;
+				inset: 0;
+				z-index: 3;
+				pointer-events: none;
+				background: var(--a00-frame-bezel, #0e0f0e);
+				opacity: 0;
+				animation: stackDim linear both;
+				animation-timeline: --a00-stack;
+				animation-range: exit 55% exit 100%;
+			}
+		}
+	}
+	@keyframes stack {
+		from {
+			scale: 1;
+		}
+		to {
+			scale: 0.97;
+		}
+	}
+	@keyframes stackDim {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 0.16;
+		}
+	}
+	/* A fine pointer: a soft light follows the pointer over an ink panel. The runtime writes the pointer's place into
+	   --a00-px and --a00-py of the panel under it and sets data-a00-pointer; the light is a pseudo-element under the content, at a very low
+	   strength, in the ink colour of the scope (light on the dark ground). */
+	@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+		.root[data-a00-surface="ink"] {
+			isolation: isolate;
+		}
+		.root[data-a00-surface="ink"]::before {
+			content: "";
+			position: absolute;
+			inset: 0;
+			z-index: -1;
+			pointer-events: none;
+			opacity: 0;
+			background: radial-gradient(
+				380px circle at var(--a00-px, 50%) var(--a00-py, 50%),
+				color-mix(in srgb, var(--a00-ink, #f2f1ec) 8%, transparent),
+				transparent 70%
+			);
+			transition: opacity 420ms var(--a00-ease, ease-out);
+		}
+		.root[data-a00-surface="ink"][data-a00-pointer]::before {
+			opacity: 1;
+		}
+	}
+}

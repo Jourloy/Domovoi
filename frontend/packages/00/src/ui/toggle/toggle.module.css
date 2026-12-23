@@ -1,0 +1,137 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.root {
+	composes: focusRing from "../_internal/shared.module.css";
+}
+@layer components {
+	/* Base: the box of Button (radius md, Geist 14/500), lifted to 48 px by the default size. */
+	.root {
+		position: relative;
+		box-sizing: border-box;
+		display: inline-flex;
+		flex-shrink: 0;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		min-width: 48px;
+		min-height: 48px;
+		max-width: 100%;
+		margin: 0;
+		padding: 12px 13px;
+		border: 1px solid transparent;
+		border-radius: var(--a00-radius-md, 0);
+		color: var(--a00-ink, #181918);
+		background: transparent;
+		font: 500 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-align: center;
+		overflow-wrap: anywhere;
+		cursor: pointer;
+		user-select: none;
+		-webkit-tap-highlight-color: transparent;
+		transition:
+			background-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			border-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	/* The hit area is at least 44 x 44 px (00.md 10.1) even where the visible box is smaller. */
+	.root::after {
+		content: "";
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: max(100%, 44px);
+		height: max(100%, 44px);
+		translate: -50% -50%;
+	}
+	/* Icons draw with the 1.5 px stroke of the system whatever the icon library puts in the attribute. */
+	.root svg {
+		flex: none;
+		width: 20px;
+		height: 20px;
+		stroke-width: 1.5;
+		pointer-events: none;
+	}
+	.root:has([data-icon="inline-start"]) {
+		padding-inline-start: 12px;
+	}
+	.root:has([data-icon="inline-end"]) {
+		padding-inline-end: 12px;
+	}
+
+	/* ---------- Variants ---------- */
+	.default {
+		background: transparent;
+	}
+	/* outline: the neutral control outline, like a field; pressed turns it into the accent fill. */
+	.outline {
+		background: var(--a00-surface, #fafaf7);
+		border-color: var(--a00-control-border, #82857e);
+	}
+	/* Pressed = on = accent fill with --a00-on-accent text (00.md 8.1); the doubled class wins over both variants. */
+	.root[data-pressed] {
+		color: var(--a00-on-accent, #fafaf7);
+		background: var(--a00-accent, #181918);
+		border-color: var(--a00-accent, #181918);
+	}
+	.root[aria-invalid="true"],
+	.root[data-invalid] {
+		border-color: var(--a00-danger, #9a3547);
+	}
+	.root[data-disabled] {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+
+	/* Hover (precise pointer only): a soft plate under a toggle that is off. Toggles do not lift: they sit in rows. */
+	@media (hover: hover) and (pointer: fine) {
+		.root:not([data-pressed], [data-disabled]):hover {
+			background: var(--a00-soft, #eaece6);
+		}
+	}
+
+	/* ---------- Sizes: 48 / 40 / 54, hit area kept at 44 by .root::after.
+	   The side padding is what makes a toggle with only an icon square: icon + 2 x padding + 2 x border = the height
+	   (20 + 26 + 2 = 48, 16 + 22 + 2 = 40, 20 + 32 + 2 = 54). ---------- */
+	.sizeDefault {
+		min-width: 48px;
+		min-height: 48px;
+	}
+	.sizeSm {
+		min-width: 40px;
+		min-height: 40px;
+		padding: 8px 11px;
+	}
+	.sizeSm svg {
+		width: 16px;
+		height: 16px;
+	}
+	.sizeSm:has([data-icon="inline-start"]) {
+		padding-inline-start: 8px;
+	}
+	.sizeSm:has([data-icon="inline-end"]) {
+		padding-inline-end: 8px;
+	}
+	.sizeLg {
+		min-width: 54px;
+		min-height: 54px;
+		padding: 14px 16px;
+	}
+
+	@media (forced-colors: active) {
+		.root[data-pressed] {
+			background: Highlight;
+			border-color: Highlight;
+			color: HighlightText;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.root {
+			transition: none;
+		}
+	}
+}

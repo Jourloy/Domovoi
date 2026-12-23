@@ -1,0 +1,871 @@
+"use client";
+
+import Link from "next/link";
+import {
+	CheckCheckIcon,
+	ChevronDownIcon,
+	ChevronRightIcon,
+	ChevronsDownUpIcon,
+	ChevronsUpDownIcon,
+	EyeOffIcon,
+	ListChecksIcon,
+	ListFilterIcon,
+	PlusIcon,
+	SearchIcon,
+	SquareIcon,
+	Trash2Icon,
+	XIcon,
+} from "lucide-react";
+import {memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode} from "react";
+import {Button} from "@jourloy/00/ui/button";
+import {Checkbox} from "@jourloy/00/ui/checkbox";
+import {
+	ContextMenu,
+	ContextMenuContent,
+	ContextMenuItem,
+	ContextMenuSeparator,
+	ContextMenuTrigger,
+} from "@jourloy/00/ui/context-menu";
+import {
+	DropdownMenu,
+	DropdownMenuCheckboxItem,
+	DropdownMenuContent,
+	DropdownMenuSeparator,
+	DropdownMenuSub,
+	DropdownMenuSubContent,
+	DropdownMenuSubTrigger,
+	DropdownMenuTrigger,
+} from "@jourloy/00/ui/dropdown-menu";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
+import {Input} from "@jourloy/00/ui/input";
+import {Skeleton} from "@jourloy/00/ui/skeleton";
+import {toast} from "@jourloy/00/ui/toast";
+import {api, errorText, type BatchFailure, type Issue, type IssueFilter, type IssueKind, type IssuePatch, type Status, type StatusType} from "@/lib/api";
+import {ago, count, formatDay, listOrder, mergeStatuses, priorityNames, priorityOrder, sameStatus, startedStep, today, type StartedStep} from "@/lib/format";
+import {bulkPatches, issueGroups, issueKind, issueNames, issuePage, openBlockers, scoreSummary, scoreTone, type BulkChange} from "@/lib/issues";
+import {modelStageNames} from "@/lib/models";
+import {stageNames} from "@/lib/videos";
+import {Attachments} from "./attachments";
+import {BulkMenuItems} from "./bulk-actions";
+import {Confirm} from "./confirm";
+import {announceIssuesChanged, deleteIssues, useCreateIssue, useIssuesChanged, type IssueDraftDefaults} from "./create-issue";
+import {PriorityIcon, StatusIcon, UserAvatar, WaitingIcon} from "./icons";
+import {GoalSteps, IssueMark, LightMark} from "./issue-kind";
+import {IssueMenu} from "./issue-menu";
+import {IssueView} from "./issue-view";
+import {LabelMark, ProjectMark} from "./label";
+import {useWorkspace} from "./workspace";
+import styles from "./issues.module.css";
+import waiting from "./waiting.module.css";
+
+/** Issues of a status, `status` only with `everyStatus`; questions and open goals get their own groups. */
+type Group = {key: string; name: string; type?: StatusType; step?: StartedStep; status?: Status; issues: Issue[]};
+type Filters = {kind: IssueKind[]; assignee: string[]; priority: number[]; label: string[]; project: string[]};
+const noFilters: Filters = {kind: [], assignee: [], priority: [], label: [], project: []};
+const DRAG_TYPE = "application/x-domovoi-issue";
+const icon = {"aria-hidden": true, size: 16, strokeWidth: 1.5} as const;
+const issuesWord = ["issue", "issues"] as [string, string];
+
+/** Saved filters of a page, or none when they were never saved or no longer read. */
+function savedFilters(key: string | undefined): Filters {
+	if (!key) return noFilters;
+	try {
+		const saved = JSON.parse(localStorage.getItem(key) ?? "null") as Partial<Filters> | null;
+		if (!saved || typeof saved !== "object") return noFilters;
+		const list = <K extends keyof Filters>(name: K) => (Array.isArray(saved[name]) ? saved[name] : []) as Filters[K];
+		return {kind: list("kind"), assignee: list("assignee"), priority: list("priority"), label: list("label"), project: list("project")};
+	} catch {
+		return noFilters;
+	}
+}
+
+/** The answer to a change does not say whether the issue was seen: who moves it has seen it, other changes keep the mark. */
+const changed = (before: Issue, after: Issue): Issue => ({...after, unseen: before.unseen && before.status.id === after.status.id});
+
+const withoutMark = (issues: Issue[] | null, ids: string[]) =>
+	issues?.map(issue => (ids.includes(issue.id) ? {...issue, unseen: false} : issue)) ?? null;
+
+/**
+ * Issues of the workspace, a project or a person: a list grouped by status, from the last status to the first, with search
+ * and filters. With `everyStatus` the statuses without issues show too, all but the canceled ones.
+ * Issues where an agent waits for an answer keep their status but stand first, in a group of their own.
+ * Finished issues the viewer has not opened yet come next, in one more group, and stay in their status as well.
+ * On a wide screen an issue opens beside the list; its link and a narrow screen open its own page.
+ * A right click on a group opens its menu: the same change for all of its issues. Checkboxes in the rows choose
+ * several issues, Shift adds the range within a group, and a bar under the list changes the chosen ones.
+ */
+export function IssuesView({
+	filter,
+	everyStatus = false,
+	defaults,
+	hide = [],
+	storageKey,
+	emptyTitle,
+	emptyText,
+}: {
+	filter: IssueFilter;
+	everyStatus?: boolean;
+	defaults: IssueDraftDefaults;
+	/** Filters that make no sense on this page: «my issues» has no assignee filter. A hidden project filter also hides the project in rows. */
+	hide?: (keyof Filters)[];
+	/** Where the chosen filters are kept between visits; without it they reset with the page. */
+	storageKey?: string;
+	emptyTitle: string;
+	emptyText: string;
+}) {
+	const ws = useWorkspace();
+	const create = useCreateIssue();
+	const [query, setQuery] = useState("");
+	const [q, setQ] = useState("");
+	const [filters, setFilters] = useState<Filters>(() => savedFilters(storageKey));
+	const [issues, setIssues] = useState<Issue[] | null>(null);
+	const [failed, setFailed] = useState(false);
+	const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(["completed", "canceled"]));
+	const [opened, setOpened] = useState<string | null>(null);
+	const [draggedId, setDraggedId] = useState<string | null>(null);
+	const [over, setOver] = useState<string | null>(null);
+	const [selected, setSelected] = useState<Set<string>>(() => new Set());
+	const [removing, setRemoving] = useState<Issue[] | null>(null);
+	const anchor = useRef<{group: string; id: string} | null>(null);
+
+	useEffect(() => {
+		const timer = window.setTimeout(() => setQ(query.trim()), 250);
+		return () => window.clearTimeout(timer);
+	}, [query]);
+
+	const request = useMemo<IssueFilter>(
+		() => ({
+			...filter,
+			q: q || undefined,
+			assignee: filters.assignee.length ? filters.assignee : filter.assignee,
+			priority: filters.priority.length ? filters.priority : undefined,
+			label: filters.label.length ? filters.label : undefined,
+			project: filters.project.length ? filters.project : filter.project,
+		}),
+		[filter, filters, q]
+	);
+	const requestKey = JSON.stringify(request);
+
+	const load = useCallback(async () => {
+		try {
+			const next = await api.issues(ws.slug, JSON.parse(requestKey) as IssueFilter);
+			setIssues(next);
+			setFailed(false);
+		} catch {
+			setFailed(true);
+		}
+	}, [ws.slug, requestKey]);
+
+	useEffect(() => {
+		void load();
+	}, [load]);
+	useIssuesChanged(load);
+	useEffect(() => {
+		const onFocus = () => void load();
+		window.addEventListener("focus", onFocus);
+		return () => window.removeEventListener("focus", onFocus);
+	}, [load]);
+
+	const visible = useMemo(
+		() => filters.kind.length ? issues?.filter(issue => filters.kind.includes(issueKind(issue))) : issues,
+		[issues, filters.kind]
+	);
+	const groups = useMemo<Group[]>(() => {
+		const {waiting, unseen, goals, regular: list} = issueGroups(visible ?? []);
+		const first: Group[] = [];
+		if (waiting.length) first.push({key: "waiting", name: "Waiting for your answer", issues: waiting});
+		if (unseen.length) first.push({key: "unseen", name: "Done, not seen", issues: unseen});
+		if (goals.length) first.push({key: "goals", name: "Active goals", issues: goals});
+		const statuses = mergeStatuses([...ws.statuses, ...list.map(issue => issue.status)]);
+		return [
+			...first,
+			...listOrder(statuses).map(status => ({
+				key: status.id,
+				name: status.name,
+				type: status.type,
+				step: startedStep(status, ws.statuses),
+				status: everyStatus ? status : undefined,
+				issues: list.filter(issue => sameStatus(issue.status, status)),
+			})),
+		];
+	}, [visible, ws, everyStatus]);
+
+	const openIssue = useCallback(
+		(issue: Issue | null) => {
+			setOpened(issue?.identifier ?? null);
+			// The opened issue tells the API itself; the mark goes away without waiting for it.
+			if (issue?.unseen) setIssues(current => withoutMark(current, [issue.id]));
+		},
+		[]
+	);
+
+	const seeAll = async (list: Issue[]) => {
+		const ids = list.map(issue => issue.id);
+		setIssues(current => withoutMark(current, ids));
+		try {
+			await api.seeIssues(ws.slug, ids);
+		} catch (cause) {
+			toast.add({title: errorText(cause, "Could not mark the issues as seen."), type: "error"});
+			void load();
+		}
+	};
+
+	const patch = useCallback(
+		async (issue: Issue, change: IssuePatch) => {
+			try {
+				const {issue: updated} = await api.updateIssue(ws.slug, issue.identifier, change);
+				setIssues(current => current?.map(item => (item.id === updated.id ? changed(item, updated) : item)) ?? current);
+				announceIssuesChanged();
+			} catch (cause) {
+				toast.add({title: errorText(cause, "Could not change the issue."), type: "error"});
+			}
+		},
+		[ws.slug]
+	);
+
+	const groupIds = useMemo(() => new Map(groups.map(group => [group.key, group.issues.map(issue => issue.id)])), [groups]);
+	const check = useCallback(
+		(group: string, id: string, on: boolean, range: boolean) => {
+			const from = anchor.current?.group === group ? anchor.current.id : null;
+			const shown = groupIds.get(group);
+			const list = range && from && shown?.includes(from) ? shown : undefined;
+			const [start, end] = list && from ? [list.indexOf(from), list.indexOf(id)].sort((a, b) => a - b) : [0, -1];
+			const ids = list ? list.slice(start, end + 1) : [id];
+			anchor.current = {group, id};
+			setSelected(current => {
+				const next = new Set(current);
+				for (const item of ids) {
+					if (on) next.add(item);
+					else next.delete(item);
+				}
+				return next;
+			});
+		},
+		[groupIds]
+	);
+	const choose = (list: Issue[], on: boolean) =>
+		setSelected(current => {
+			const next = new Set(current);
+			for (const issue of list) {
+				if (on) next.add(issue.id);
+				else next.delete(issue.id);
+			}
+			return next;
+		});
+	const chosen = useMemo(() => issues?.filter(issue => selected.has(issue.id)) ?? [], [issues, selected]);
+	const selecting = chosen.length > 0;
+
+	useEffect(() => {
+		if (!selecting) return;
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key !== "Escape") return;
+			if ((event.target as HTMLElement | null)?.closest("input, textarea, [role='menu'], [role='dialog']")) return;
+			setSelected(new Set());
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [selecting]);
+
+	const bulk = async (list: Issue[], change: BulkChange) => {
+		const {patches, locked} = bulkPatches(list, change);
+		const note = locked ? `Videos and 3D models change this on their own pages and were left as they are: ${locked}.` : undefined;
+		if (!patches.length) {
+			toast.add({title: locked ? "These issues change on their own pages" : "Nothing to change: the issues already have this value"});
+			return;
+		}
+		let updated: Issue[];
+		let failed: BatchFailure[];
+		try {
+			({issues: updated, failed} = await api.batchIssues(ws.slug, {
+				update: patches.map(({issue, patch}) => ({identifier: issue.identifier, ...patch})),
+			}));
+		} catch (cause) {
+			toast.add({title: `Could not change ${count(patches.length, issuesWord)}`, description: errorText(cause, "Try again."), type: "error"});
+			return;
+		}
+		const byId = new Map(updated.map(issue => [issue.id, issue]));
+		setIssues(current => current?.map(item => changed(item, byId.get(item.id) ?? item)) ?? current);
+		if (updated.length) announceIssuesChanged();
+		toast.add(
+			failed.length
+				? {
+						title: `Could not change ${count(failed.length, issuesWord)}`,
+						description: `${failed[0].identifier}: ${failed[0].message} Others changed: ${updated.length}.`,
+						type: "error",
+					}
+				: {title: `${count(updated.length, issuesWord)} changed`, description: note}
+		);
+	};
+
+	const removeMany = async (list: Issue[]) => {
+		let failures: BatchFailure[];
+		try {
+			failures = await deleteIssues(ws.slug, list.map(issue => issue.identifier));
+		} catch (cause) {
+			toast.add({title: `Could not delete ${count(list.length, issuesWord)}`, description: errorText(cause, "Try again."), type: "error"});
+			return;
+		}
+		choose(list, false);
+		if (list.some(issue => issue.identifier === opened)) openIssue(null);
+		toast.add(
+			failures.length
+				? {
+						title: `Could not delete ${count(failures.length, issuesWord)}`,
+						description: `${failures[0].identifier}: ${failures[0].message} Others deleted: ${list.length - failures.length}.`,
+						type: "error",
+					}
+				: {title: `${count(list.length, issuesWord)} deleted`}
+		);
+	};
+
+	const changeFilters = (update: (current: Filters) => Filters) => {
+		const next = update(filters);
+		setFilters(next);
+		if (!storageKey) return;
+		try {
+			localStorage.setItem(storageKey, JSON.stringify(next));
+		} catch {
+			// Private mode: the filters apply but are not remembered.
+		}
+	};
+
+	const toggleGroup = (key: string) =>
+		setCollapsed(current => {
+			const next = new Set(current);
+			if (next.has(key)) next.delete(key);
+			else next.add(key);
+			return next;
+		});
+
+	const filtered = Boolean(q) || Object.values(filters).some(values => values.length > 0);
+	const total = visible?.length ?? 0;
+	const hidden = (group: Group) => !group.issues.length && (filtered || !everyStatus || group.type === "canceled");
+	const dragged = draggedId ? issues?.find(issue => issue.id === draggedId) : undefined;
+	const finishDrag = () => {
+		setDraggedId(null);
+		setOver(null);
+	};
+
+	return (
+		<section className={styles.view} aria-label="Issues">
+			<div className={styles.toolbar}>
+				<Button onClick={() => create(defaults)}>
+					<PlusIcon aria-hidden="true" strokeWidth={1.5} />
+					New issue
+				</Button>
+				<div className={styles.search}>
+					<SearchIcon aria-hidden="true" size={16} strokeWidth={1.5} className={styles.searchIcon} />
+					<Input
+						aria-label="Search by title or number"
+						placeholder="Search by title or number"
+						value={query}
+						onChange={event => setQuery(event.target.value)}
+						className={styles.searchInput}
+					/>
+				</div>
+				<Button variant="outline" onClick={() => create({...defaults, kind: "goal"})}>
+					<IssueMark kind="goal" />
+					New goal
+				</Button>
+				<FilterMenu filters={filters} setFilters={changeFilters} hide={hide} />
+				{filtered ? (
+					<Button
+						variant="ghost"
+						onClick={() => {
+							changeFilters(() => noFilters);
+							setQuery("");
+						}}
+					>
+						<XIcon aria-hidden="true" strokeWidth={1.5} />
+						Clear
+					</Button>
+				) : null}
+				<p className={styles.summary} role="status">
+					{issues === null ? "Loading issues" : count(total, issuesWord)}
+				</p>
+			</div>
+
+			{failed && issues === null ? (
+				<Empty>
+					<EmptyHeader>
+						<EmptyTitle>Could not load the issues</EmptyTitle>
+						<EmptyDescription>The service did not respond. Your issues are unchanged.</EmptyDescription>
+					</EmptyHeader>
+					<EmptyContent>
+						<Button onClick={() => void load()}>Try again</Button>
+					</EmptyContent>
+				</Empty>
+			) : issues === null ? (
+				<div className={styles.skeleton} aria-hidden="true">
+					{[0, 1, 2, 3, 4].map(row => (
+						<Skeleton key={row} className={styles.skeletonRow} />
+					))}
+				</div>
+			) : total === 0 ? (
+				<Empty>
+					<EmptyHeader>
+						<EmptyTitle>{filtered ? "No results" : emptyTitle}</EmptyTitle>
+						<EmptyDescription>{filtered ? "Change the search or the filters." : emptyText}</EmptyDescription>
+					</EmptyHeader>
+					{filtered ? null : (
+						<EmptyContent>
+							<Button onClick={() => create(defaults)}>Create issue</Button>
+						</EmptyContent>
+					)}
+				</Empty>
+			) : (
+				<div className={opened ? styles.split : undefined}>
+					<div className={styles.list} onDragEnd={finishDrag}>
+						{groups
+							.filter(group => dragged || !hidden(group))
+							.map(group => {
+								const {type} = group;
+								const target = type && dragged ? ws.status(group.key) : undefined;
+								const canDrop = dragged && target && !sameStatus(dragged.status, target);
+								const closedKey = filtered ? `filtered-${group.key}` : type && collapsed.has(type) ? type : group.key;
+								const open = !collapsed.has(closedKey);
+								const headingId = `group-${group.key}`;
+								const status = type ? ws.status(group.key) : undefined;
+								const groupChosen = group.issues.filter(issue => selected.has(issue.id)).length;
+								return (
+									<section
+										key={group.key}
+										className={`${styles.group} ${group.key === "waiting" ? waiting.waiting : group.key === "unseen" ? styles.unseen : group.key === "goals" ? styles.goals : ""}`}
+										aria-labelledby={headingId}
+										data-revealed={hidden(group) || undefined}
+										data-drop-target={(canDrop && over === group.key) || undefined}
+										onDragOver={event => {
+											if (!canDrop || !event.dataTransfer.types.includes(DRAG_TYPE)) return;
+											event.preventDefault();
+											event.dataTransfer.dropEffect = "move";
+											setOver(group.key);
+										}}
+										onDragLeave={event => {
+											if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+											setOver(current => (current === group.key ? null : current));
+										}}
+										onDrop={event => {
+											if (!canDrop || event.dataTransfer.getData(DRAG_TYPE) !== dragged.id) return;
+											event.preventDefault();
+											finishDrag();
+											void patch(dragged, {statusId: target.id});
+										}}
+									>
+										<ContextMenu>
+										<ContextMenuTrigger render={<div className={`${styles.groupHeader} ${type ? styles.band : ""}`} />}>
+											<button
+												type="button"
+												className={styles.groupToggle}
+												aria-expanded={open}
+												onClick={() => toggleGroup(closedKey)}
+											>
+												{open ? (
+													<ChevronDownIcon aria-hidden="true" size={16} strokeWidth={1.5} />
+												) : (
+													<ChevronRightIcon aria-hidden="true" size={16} strokeWidth={1.5} />
+												)}
+												{type ? <StatusIcon type={type} name={group.name} step={group.step} /> : group.key === "goals" ? <IssueMark kind="goal" /> : group.key === "unseen" ? <EyeOffIcon aria-hidden="true" size={16} strokeWidth={1.5} /> : <WaitingIcon />}
+												<span id={headingId} className={styles.groupName}>
+													{group.name}
+												</span>
+												<span className={styles.groupCount}>{group.issues.length}</span>
+											</button>
+											{group.status ? (
+												<Button
+													variant="ghost"
+													size="icon-sm"
+													aria-label={`New issue in ${group.name}`}
+													onClick={() => create({...defaults, statusId: group.status?.id})}
+												>
+													<PlusIcon aria-hidden="true" strokeWidth={1.5} />
+												</Button>
+											) : null}
+											{group.key === "unseen" ? (
+												<Button
+													variant="ghost"
+													size="icon-sm"
+													aria-label="Mark all as seen"
+													title="Mark all as seen"
+													onClick={() => void seeAll(group.issues)}
+												>
+													<CheckCheckIcon aria-hidden="true" strokeWidth={1.5} />
+												</Button>
+											) : null}
+										</ContextMenuTrigger>
+										<ContextMenuContent aria-label={`Actions for ${group.name}`}>
+											{status ? (
+												<ContextMenuItem onClick={() => create({...defaults, statusId: status.id})}>
+													<PlusIcon {...icon} />
+													New issue
+												</ContextMenuItem>
+											) : null}
+											{group.issues.length && groupChosen < group.issues.length ? (
+												<ContextMenuItem onClick={() => choose(group.issues, true)}>
+													<ListChecksIcon {...icon} />
+													Select all issues
+												</ContextMenuItem>
+											) : null}
+											{groupChosen ? (
+												<ContextMenuItem onClick={() => choose(group.issues, false)}>
+													<SquareIcon {...icon} />
+													Clear selection
+												</ContextMenuItem>
+											) : null}
+											<ContextMenuItem onClick={() => toggleGroup(closedKey)}>
+												{open ? <ChevronsDownUpIcon {...icon} /> : <ChevronsUpDownIcon {...icon} />}
+												{open ? "Collapse" : "Expand"}
+											</ContextMenuItem>
+											{group.issues.length ? (
+												<>
+													<ContextMenuSeparator />
+													<BulkMenuItems
+														issues={group.issues}
+														statusId={status?.id}
+														onChange={change => void bulk(group.issues, change)}
+													/>
+													<ContextMenuSeparator />
+													<ContextMenuItem variant="destructive" onClick={() => setRemoving(group.issues)}>
+														<Trash2Icon {...icon} />
+														Delete all issues
+													</ContextMenuItem>
+												</>
+											) : null}
+										</ContextMenuContent>
+										</ContextMenu>
+										{open ? (
+											<ul className={styles.rows}>
+												{group.issues.map(issue => (
+													<IssueRow
+														key={issue.id}
+														issue={issue}
+														group={group.key}
+														onPatch={patch}
+														onDragIssue={setDraggedId}
+														showProject={!hide.includes("project")}
+														selected={issue.identifier === opened}
+														onOpen={openIssue}
+														checked={selected.has(issue.id)}
+														selecting={selecting}
+														onCheck={check}
+													/>
+												))}
+											</ul>
+										) : null}
+									</section>
+								);
+							})}
+						{selecting ? (
+							<div className={styles.selection} role="toolbar" aria-label="Selected issues">
+								<span className={styles.selectionCount}>{count(chosen.length, issuesWord)} selected</span>
+								<DropdownMenu>
+									<DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
+										Edit
+										<ChevronDownIcon aria-hidden="true" strokeWidth={1.5} />
+									</DropdownMenuTrigger>
+									<DropdownMenuContent>
+										<BulkMenuItems issues={chosen} onChange={change => void bulk(chosen, change)} />
+									</DropdownMenuContent>
+								</DropdownMenu>
+								<Button variant="ghost" size="sm" onClick={() => setRemoving(chosen)}>
+									<Trash2Icon aria-hidden="true" strokeWidth={1.5} />
+									Delete
+								</Button>
+								<Button variant="ghost" size="icon-sm" aria-label="Clear selection" title="Clear selection (Esc)" onClick={() => setSelected(new Set())}>
+									<XIcon aria-hidden="true" strokeWidth={1.5} />
+								</Button>
+							</div>
+						) : null}
+					</div>
+					{opened ? (
+						<div className={styles.detail}>
+							<Attachments key={opened} identifier={opened}>
+								<IssueView identifier={opened} onClose={() => openIssue(null)} />
+							</Attachments>
+						</div>
+					) : null}
+				</div>
+			)}
+			<Confirm
+				open={removing !== null}
+				onOpenChange={next => (next ? null : setRemoving(null))}
+				title={`Delete ${count(removing?.length ?? 0, issuesWord)}?`}
+				description="The issues, their comments, files, and history will be gone for good. Sub-issues and goal steps will stay but lose their parent."
+				action="Delete"
+				onConfirm={() => {
+					if (removing) void removeMany(removing);
+					setRemoving(null);
+				}}
+			/>
+		</section>
+	);
+}
+
+/** All the filters in one menu: a submenu each, the number of chosen values beside its name and the menu's. */
+function FilterMenu({
+	filters,
+	setFilters,
+	hide,
+}: {
+	filters: Filters;
+	setFilters: (update: (current: Filters) => Filters) => void;
+	hide: (keyof Filters)[];
+}) {
+	const ws = useWorkspace();
+	const toggle = <K extends keyof Filters>(key: K, value: Filters[K][number], on: boolean) =>
+		setFilters(current => {
+			const list = current[key] as Filters[K][number][];
+			const next = on ? [...list, value] : list.filter(item => item !== value);
+			return {...current, [key]: next};
+		});
+	const selected = Object.values(filters).reduce((sum, values) => sum + values.length, 0);
+	const sub = (label: string, chosen: number, children: ReactNode) => (
+		<DropdownMenuSub>
+			<DropdownMenuSubTrigger>{chosen ? `${label} · ${chosen}` : label}</DropdownMenuSubTrigger>
+			<DropdownMenuSubContent>{children}</DropdownMenuSubContent>
+		</DropdownMenuSub>
+	);
+	return (
+		<DropdownMenu>
+			<DropdownMenuTrigger render={<Button variant="outline" />}>
+				<ListFilterIcon aria-hidden="true" strokeWidth={1.5} />
+				{selected ? `Filter · ${selected}` : "Filter"}
+			</DropdownMenuTrigger>
+			<DropdownMenuContent>
+				{sub(
+					"Type",
+					filters.kind.length,
+					(Object.keys(issueNames) as IssueKind[]).map(kind => (
+						<DropdownMenuCheckboxItem
+							key={kind}
+							closeOnClick={false}
+							checked={filters.kind.includes(kind)}
+							onCheckedChange={on => toggle("kind", kind, on)}
+						>
+							<IssueMark kind={kind} />
+							{issueNames[kind]}
+						</DropdownMenuCheckboxItem>
+					))
+				)}
+				{hide.includes("assignee")
+					? null
+					: sub(
+							"Assignee",
+							filters.assignee.length,
+							<>
+								<DropdownMenuCheckboxItem
+									closeOnClick={false}
+									checked={filters.assignee.includes("none")}
+									onCheckedChange={on => toggle("assignee", "none", on)}
+								>
+									No assignee
+								</DropdownMenuCheckboxItem>
+								<DropdownMenuSeparator />
+								{ws.members.map(member => (
+									<DropdownMenuCheckboxItem
+										key={member.id}
+										closeOnClick={false}
+										checked={filters.assignee.includes(member.id)}
+										onCheckedChange={on => toggle("assignee", member.id, on)}
+									>
+										<UserAvatar user={member} size="sm" />
+										{member.name || "No name"}
+									</DropdownMenuCheckboxItem>
+								))}
+							</>
+						)}
+				{sub(
+					"Priority",
+					filters.priority.length,
+					priorityOrder.map(priority => (
+						<DropdownMenuCheckboxItem
+							key={priority}
+							closeOnClick={false}
+							checked={filters.priority.includes(priority)}
+							onCheckedChange={on => toggle("priority", priority, on)}
+						>
+							<PriorityIcon priority={priority} />
+							{priorityNames[priority]}
+						</DropdownMenuCheckboxItem>
+					))
+				)}
+				{ws.labels.length
+					? sub(
+							"Label",
+							filters.label.length,
+							ws.labels.map(label => (
+								<DropdownMenuCheckboxItem
+									key={label.id}
+									closeOnClick={false}
+									checked={filters.label.includes(label.id)}
+									onCheckedChange={on => toggle("label", label.id, on)}
+								>
+									<LabelMark {...label} />
+									{label.name}
+								</DropdownMenuCheckboxItem>
+							))
+						)
+					: null}
+				{hide.includes("project") || ws.projects.length === 0
+					? null
+					: sub(
+							"Project",
+							filters.project.length,
+							<>
+								<DropdownMenuCheckboxItem
+									closeOnClick={false}
+									checked={filters.project.includes("none")}
+									onCheckedChange={on => toggle("project", "none", on)}
+								>
+									No project
+								</DropdownMenuCheckboxItem>
+								<DropdownMenuSeparator />
+								{ws.projects.map(project => (
+									<DropdownMenuCheckboxItem
+										key={project.id}
+										closeOnClick={false}
+										checked={filters.project.includes(project.id)}
+										onCheckedChange={on => toggle("project", project.id, on)}
+									>
+										<LabelMark color={project.color} icon={project.icon} />
+										{project.name}
+									</DropdownMenuCheckboxItem>
+								))}
+							</>
+						)}
+			</DropdownMenuContent>
+		</DropdownMenu>
+	);
+}
+
+function Due({day}: {day: string}) {
+	const late = day < today();
+	return (
+		<span className={late ? styles.dueLate : styles.due} title={late ? "Past due" : "Due date"}>
+			{late ? "Overdue · " : ""}
+			{formatDay(day)}
+		</span>
+	);
+}
+
+/** A plain click opens the issue beside the list on a wide screen; with a modifier key, or on a narrow screen, the link goes. */
+function opensBeside(event: MouseEvent) {
+	return (
+		event.button === 0 &&
+		!event.metaKey &&
+		!event.ctrlKey &&
+		!event.shiftKey &&
+		!event.altKey &&
+		window.matchMedia("(min-width: 1024px)").matches
+	);
+}
+
+const IssueRow = memo(function IssueRow({
+	issue,
+	group,
+	onPatch,
+	onDragIssue,
+	showProject,
+	selected,
+	onOpen,
+	checked,
+	selecting,
+	onCheck,
+}: {
+	issue: Issue;
+	/** The key of the group the row is in: an unseen issue has a row in two. */
+	group: string;
+	onPatch: (issue: Issue, change: IssuePatch) => void;
+	onDragIssue: (id: string) => void;
+	/** Off on a project page, where every issue is in that project. */
+	showProject: boolean;
+	selected: boolean;
+	onOpen: (issue: Issue | null) => void;
+	checked: boolean;
+	/** Some issue of the list is chosen: every row shows its checkbox. */
+	selecting: boolean;
+	onCheck: (group: string, id: string, on: boolean, range: boolean) => void;
+}) {
+	const ws = useWorkspace();
+	const page = issuePage(issue);
+	const href = `/w/${ws.slug}/${page}/${issue.identifier}`;
+	const movable = page === "issue";
+	const kind = issueKind(issue);
+	const stage = issue.video ? stageNames[issue.video.stage]
+		: issue.model?.stage === "saved" && (kind === "asset" || kind === "set") ? "Saved"
+		: issue.model?.stage === "saved" && kind === "reference" ? "Ready"
+		: issue.model?.stage === "animating" ? "Creating motion"
+		: issue.model ? modelStageNames[issue.model.stage] : null;
+	const summary = issue.scores?.length ? scoreSummary(issue.scores) : null;
+	const blockers = openBlockers(issue);
+	return (
+		<IssueMenu
+			issue={issue}
+			onPatch={change => onPatch(issue, change)}
+			onDeleted={selected ? () => onOpen(null) : undefined}
+			render={
+				<li
+					className={styles.row}
+					data-kind={kind}
+					aria-current={selected || undefined}
+					data-checked={checked || undefined}
+					data-selecting={selecting || undefined}
+					draggable={movable}
+					onDragStart={event => {
+						if (!movable) return;
+						event.dataTransfer.setData(DRAG_TYPE, issue.id);
+						event.dataTransfer.effectAllowed = "move";
+						onDragIssue(issue.id);
+					}}
+				/>
+			}
+		>
+			<span className={styles.mark}>
+				<span className={styles.markIcon}><IssueMark kind={kind} /></span>
+				<Checkbox
+					className={styles.check}
+					checked={checked}
+					aria-label={`Select ${issue.identifier}`}
+					onClick={event => onCheck(group, issue.id, !checked, event.shiftKey)}
+				/>
+			</span>
+			<span className={styles.body}>
+				<Link
+					href={href}
+					draggable={false}
+					className={styles.title}
+					onClick={event => {
+						if (!movable || !opensBeside(event)) return;
+						event.preventDefault();
+						onOpen(issue);
+					}}
+				>
+					{issue.title}
+				</Link>
+				<span className={styles.meta}>
+					{kind !== "task" ? <span className={styles.kind}>{issueNames[kind]}</span> : null}
+					{stage ? <span>{stage}</span> : null}
+					{kind === "goal" || group === "unseen" ? <span>{issue.status.name}</span> : null}
+					{summary ? (
+						<span className={styles.score} data-tone={scoreTone(summary.lowest)}>
+							{summary.average} of 10 · {summary.passed ? "Good result" : "Needs work"}
+						</span>
+					) : null}
+					<span className={styles.identifier}>{issue.identifier}</span>
+					{showProject && issue.project ? (
+						<span className={styles.project}>
+							<ProjectMark id={issue.project.id} /> {issue.project.name}
+						</span>
+					) : null}
+					{blockers.length ? <span>Waiting for {blockers.map(item => item.identifier).join(", ")}</span> : null}
+					{issue.light ? <LightMark /> : null}
+					{issue.dueDate ? <Due day={issue.dueDate} /> : null}
+				</span>
+				{kind === "goal" ? <GoalSteps progress={issue.goalProgress} /> : null}
+			</span>
+			{issue.assignee ? <UserAvatar user={issue.assignee} size="sm" /> : <span className={styles.nobody} title="No assignee" />}
+			<time className={styles.updated} dateTime={issue.updatedAt}>
+				{ago(issue.updatedAt)}
+			</time>
+		</IssueMenu>
+	);
+});

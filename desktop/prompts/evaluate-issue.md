@@ -1,0 +1,1 @@
+Read `domovoi issue {{id}}` for the owner's request, projectBrief, comments and scope. Inspect the actual folder, project documentation and relevant implementation. Use local tests or run the project where needed to verify behaviour. Evaluate the existing project as a whole unless the owner narrowed the scope.

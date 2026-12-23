@@ -1,0 +1,8 @@
+**/target
+**/node_modules
+desktop
+frontend
+dev
+docs
+**/.env
+**/.env.*

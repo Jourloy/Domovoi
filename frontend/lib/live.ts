@@ -1,0 +1,89 @@
+/** The page "Now": what the tray app's computer is doing this very moment (`backend/src/live.rs`). */
+
+/** `id` is DOM-12, DOM-12#2 for a part of a 3D model, or the report's id for an analysis. */
+export type LiveJob = {id: string; title: string; agentId: string; kind: string; projectId: string | null};
+export type LiveRun = LiveJob & {
+	seconds: number;
+	/** It only waits for a heavy slot. */
+	waits: boolean;
+	stopping: boolean;
+	/** It can be told to wrap up, or has been; nothing for the runs that cannot and from an older app. */
+	wrapUp?: "ready" | "asked" | null;
+	/** The last lines of its log; empty for those who are not owners. */
+	lines: string[];
+};
+export type QueueState = "next" | "waits" | "paused" | "no_folder" | "blocked" | "agent_limit" | "daily_limit" | "project_limit";
+export type QueuedJob = LiveJob & {state: QueueState};
+export type HeavyProgram = {
+	job: string;
+	program: string;
+	/** It takes every slot. */
+	exclusive: boolean;
+	/** How many slots it takes or waits for; `null` from an older app. */
+	slots: number | null;
+	seconds: number;
+	/** Minutes it may run; `null` while it waits. */
+	limit: number | null;
+};
+export type Live = {
+	/** Percent and bytes; `null` is what the system does not tell. */
+	load: {cpu: number; cores: number; memoryUsed: number; memoryTotal: number; swap: number | null; gpu: number | null};
+	heavy: {
+		slots: number;
+		/** How many there would be without other programs; `null` when the owner sets the number. */
+		most: number | null;
+		/** What other programs have taken so that there are fewer slots now. */
+		shortOf: "memory" | "cpu" | "gpu" | null;
+		running: HeavyProgram[];
+		waiting: HeavyProgram[];
+	};
+	running: LiveRun[];
+	/** The first of those that wait, in the order they will be taken. */
+	queue: QueuedJob[];
+	queueTotal: number;
+	runsToday: number;
+};
+export type LiveCommand = {action: "stop" | "wrapUp" | "start"; job: string};
+/** A command the page has sent and the computer has not carried out yet. */
+export type Asked = LiveCommand & {at: number};
+
+/** The app looks at the site first, so a start takes longer than a stop. */
+const PATIENCE_MS = 30_000;
+
+export const queueStates: Record<QueueState, {label: string; tone: "success" | "warning" | "outline"}> = {
+	next: {label: "Next", tone: "success"},
+	waits: {label: "Queued", tone: "outline"},
+	paused: {label: "Paused", tone: "warning"},
+	no_folder: {label: "No folder", tone: "warning"},
+	blocked: {label: "Blocked", tone: "outline"},
+	agent_limit: {label: "Agent limit", tone: "warning"},
+	daily_limit: {label: "Daily limit", tone: "warning"},
+	project_limit: {label: "Project limit", tone: "warning"},
+};
+
+export function jobHref(slug: string, job: Pick<LiveJob, "id" | "kind">): string {
+	if (job.kind === "analysis") return `/w/${slug}/analysis/${job.id}`;
+	return `/w/${slug}/issue/${job.id.split("#")[0]}`;
+}
+
+/** The commands still on their way, and those the computer has left without an answer. */
+export function sortAsked(asked: Asked[], live: Live, now = Date.now()): {waiting: Asked[]; lost: Asked[]} {
+	const open = asked.filter(({action, job}) => {
+		if (action === "start") return live.queue.some(item => item.id === job);
+		const run = live.running.find(item => item.id === job);
+		return run && !run.stopping && (action === "stop" || run.wrapUp === "ready");
+	});
+	return {
+		waiting: open.filter(item => now - item.at < PATIENCE_MS),
+		lost: open.filter(item => now - item.at >= PATIENCE_MS),
+	};
+}
+
+const gigabytes = new Intl.NumberFormat("en-US", {maximumFractionDigits: 1});
+export const formatGigabytes = (bytes: number) => gigabytes.format(bytes / 1024 ** 3);
+
+/** How many slots the running programs take. */
+export const takenSlots = ({slots, running}: Live["heavy"]) =>
+	running.reduce((sum, item) => sum + (item.slots ?? (item.exclusive ? slots : 1)), 0);
+
+export const programName = (program: string) => program.replace(/\.exe$/i, "");

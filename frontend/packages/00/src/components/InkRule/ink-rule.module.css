@@ -1,0 +1,85 @@
+.root {
+	--ink: #111111;
+	--ink-paper: #f2f0ed;
+	--ink-paper-light: #faf9f6;
+	--ink-graphite: #2b2b2b;
+	--ink-muted: #a8a29a;
+	--ink-accent: #b8644b;
+	--ed-ink: var(--ink, #111111);
+	--ed-paper: var(--ink-paper, #f2f0ed);
+	--ed-paper-light: var(--ink-paper-light, #faf9f6);
+	--ed-graphite: var(--ink-graphite, #2b2b2b);
+	--ed-muted: var(--ink-muted, #a8a29a);
+	--ed-accent: var(--ink-accent, #b8644b);
+	--ed-font-ui: var(--font-ui, var(--font-sans, ui-sans-serif, system-ui, sans-serif));
+	--ed-font-display: var(--font-display, var(--font-display-face, var(--font-ui, var(--font-sans, ui-sans-serif, system-ui, sans-serif))));
+	--ed-font-marker: var(--font-marker, "Caveat", cursive);
+	position: relative;
+	display: block;
+	width: 100%;
+	height: 1px;
+	margin: 0;
+	border: 0;
+	background: var(--ed-hairline, var(--ed-ink));
+}
+
+.weightHair {
+	background: var(--ed-hairline, var(--ed-muted));
+}
+
+.weightInk {
+	background: var(--ed-ink);
+}
+
+.weightHeavy {
+	height: 2px;
+	background: var(--ed-ink);
+}
+
+.line {
+	position: absolute;
+	inset: 0;
+	display: block;
+	background: inherit;
+}
+
+.tonePaper {
+	background: var(--ed-paper);
+}
+
+.tonePaper.weightHair {
+	background: var(--ed-paper);
+}
+
+.tonePaper.weightInk,
+.tonePaper.weightHeavy {
+	background: var(--ed-paper);
+}
+
+.label {
+	position: absolute;
+	top: 50%;
+	padding-inline: 8px;
+	background: var(--ed-rule-label-surface, var(--ed-paper));
+	color: var(--ed-rule-label-color, var(--ed-graphite));
+	font-family: var(--ed-font-ui);
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.1em;
+	line-height: 1.2;
+	text-transform: uppercase;
+	transform: translateY(-50%);
+}
+
+.labelLeft .label {
+	left: 0;
+}
+
+.labelRight .label {
+	right: 0;
+}
+
+.tonePaper .label {
+	background: var(--ed-ink);
+	color: var(--ed-paper-light);
+}

@@ -1,0 +1,177 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.content {
+	composes: focusRing from "../_internal/shared.module.css";
+}
+@layer components {
+	/* ---------- Root: list above panels, or list beside panels when vertical ---------- */
+	.root {
+		display: flex;
+		gap: 8px;
+	}
+	.root[data-orientation="horizontal"] {
+		flex-direction: column;
+	}
+	.root[data-orientation="vertical"] {
+		flex-direction: row;
+		align-items: flex-start;
+	}
+
+	/* ---------- List ---------- */
+	/* Positioned on purpose: Base UI scrolls the active tab into view by summing offsetLeft up to the list, and that
+	   only stops at the list when the list is the offsetParent of the tabs. Without it the overflowing list jumps. */
+	.list {
+		position: relative;
+		box-sizing: border-box;
+		display: inline-flex;
+		align-items: center;
+		justify-content: flex-start;
+		gap: 2px;
+		width: fit-content;
+		max-width: 100%;
+		color: var(--a00-muted, #696b66);
+		font: 500 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	.list[data-orientation="horizontal"] {
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+	}
+	.list[data-orientation="vertical"] {
+		flex-direction: column;
+		align-items: stretch;
+		justify-content: flex-start;
+		height: fit-content;
+	}
+	/* Default: a soft track (radius md) holding 44px triggers (radius sm); the active one is filled with the accent,
+	   like the selected AtmosphereTabs tab. */
+	.listDefault {
+		padding: 4px;
+		scroll-padding-inline: 4px;
+		background: var(--a00-soft, #eaece6);
+		border-radius: var(--a00-radius-md, 0);
+	}
+	/* Line: no track, a hairline along the list and a 2px mark under the active trigger. */
+	.listLine {
+		gap: 4px;
+		padding: 0;
+		background: transparent;
+		border-radius: 0;
+	}
+	.listLine[data-orientation="horizontal"] {
+		border-bottom: 1px solid var(--a00-border, #d0d1cb);
+	}
+	.listLine[data-orientation="vertical"] {
+		border-inline-end: 1px solid var(--a00-border, #d0d1cb);
+	}
+
+	/* ---------- Trigger: min-height 44px, radius sm ---------- */
+	.trigger {
+		position: relative;
+		box-sizing: border-box;
+		display: inline-flex;
+		flex: 1 1 auto;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		min-height: 44px;
+		margin: 0;
+		padding: 8px 16px;
+		border: 0;
+		border-radius: var(--a00-radius-sm, 0);
+		color: inherit;
+		background: transparent;
+		font: inherit;
+		white-space: nowrap;
+		cursor: pointer;
+		user-select: none;
+		-webkit-tap-highlight-color: transparent;
+		outline: none;
+		transition:
+			color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			background-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	.list[data-orientation="vertical"] .trigger {
+		justify-content: flex-start;
+		width: 100%;
+	}
+	.trigger svg {
+		flex: none;
+		width: 20px;
+		height: 20px;
+		stroke-width: 1.5;
+		pointer-events: none;
+	}
+	/* The ring sits outside the plate, in the 4px of the track; the doubled class lifts the rule above the theme's own
+	   ":focus-visible" rule whatever the bundle order. */
+	.trigger.trigger:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 2px;
+	}
+	.listLine .trigger.trigger:focus-visible {
+		outline-offset: -2px;
+	}
+	.trigger[data-disabled],
+	.trigger:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+	.listDefault .trigger[data-active] {
+		color: var(--a00-on-accent, #fafaf7);
+		background: var(--a00-primary-fill, var(--a00-accent, #181918));
+	}
+	.listLine .trigger[data-active] {
+		color: var(--a00-ink, #181918);
+	}
+	/* The mark of the line variant. It is drawn on every trigger and shown on the active one. */
+	.trigger::after {
+		content: "";
+		position: absolute;
+		background: var(--a00-ink, #181918);
+		opacity: 0;
+		transition: opacity var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+		pointer-events: none;
+	}
+	.list[data-orientation="horizontal"] .trigger::after {
+		inset-inline: 0;
+		bottom: 0;
+		height: 2px;
+	}
+	.list[data-orientation="vertical"] .trigger::after {
+		inset-block: 0;
+		inset-inline-end: -1px;
+		width: 2px;
+	}
+	.listLine .trigger[data-active]::after {
+		opacity: 1;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.trigger:not([data-active], [data-disabled], :disabled):hover {
+			color: var(--a00-ink, #181918);
+		}
+	}
+
+	/* ---------- Panel ---------- */
+	.content {
+		flex: 1;
+		min-width: 0;
+		color: var(--a00-ink, #181918);
+		font: 400 14px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		outline: none;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.trigger,
+		.trigger::after {
+			transition: none;
+		}
+	}
+}

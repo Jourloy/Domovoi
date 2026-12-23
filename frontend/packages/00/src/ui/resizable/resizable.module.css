@@ -1,0 +1,147 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	/* ---------- Group ----------
+	   The library sets height, width, overflow, display and flex-direction inline; the frame is ours: 1px --a00-border and
+	   radius md (contract section 8.2, "container md"). The inline overflow: hidden clips the panels to the radius.
+	   A group nested in a panel has no frame of its own: the panel's group already draws one. */
+	.group {
+		box-sizing: border-box;
+		border: 1px solid var(--a00-border, #d0d1cb);
+		border-radius: var(--a00-radius-md, 0);
+		color: var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		font: 400 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	.panel .group {
+		border: 0;
+		border-radius: 0;
+		background: transparent;
+	}
+	.panel {
+		box-sizing: border-box;
+		min-width: 0;
+		min-height: 0;
+		overscroll-behavior: contain;
+	}
+
+	/* ---------- Handle ----------
+	   A 1px line of --a00-border. The library gives the separator aria-orientation of the LINE: "vertical" in a row of
+	   panels, "horizontal" in a column. Its pointer target (12px, 44px on touch) is set in resizable.tsx; the library
+	   measures it by geometry, so the line itself stays thin. */
+	.handle {
+		position: relative;
+		z-index: 1;
+		box-sizing: border-box;
+		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		margin: 0;
+		padding: 0;
+		background: var(--a00-border, #d0d1cb);
+		outline: none;
+		-webkit-tap-highlight-color: transparent;
+		transition: background-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	.handle[aria-orientation="vertical"] {
+		width: 1px;
+	}
+	.handle[aria-orientation="horizontal"] {
+		width: 100%;
+		height: 1px;
+	}
+
+	/* A 3px bar over the line says which handle is being dragged. It is only drawn for hover and drag, so at rest the
+	   handle is exactly the 1px line. */
+	.handle::before {
+		content: "";
+		position: absolute;
+		background: transparent;
+		pointer-events: none;
+		transition: background-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	.handle[aria-orientation="vertical"]::before {
+		inset-block: 0;
+		inset-inline-start: 50%;
+		width: 3px;
+		translate: -50% 0;
+	}
+	.handle[aria-orientation="horizontal"]::before {
+		inset-inline: 0;
+		top: 50%;
+		height: 3px;
+		translate: 0 -50%;
+	}
+	.handle[data-separator="active"]::before {
+		background: var(--a00-ink, #181918);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.handle[data-separator="hover"]::before {
+			background: var(--a00-control-border, #82857e);
+		}
+	}
+
+	/* Keyboard focus: the line turns --a00-accent and a 2px ring of the same color hugs it (offset 0), which reads as one
+	   solid 5px bar over the whole length of the handle. An offset of 4px would draw two lines a few pixels away and be
+	   cropped by the group's overflow. The doubled class lifts the rule above AtmosphereTheme's own ":focus-visible"
+	   rule whatever the bundle order. */
+	.handle.handle:focus-visible {
+		background: var(--a00-accent, #181918);
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 0;
+	}
+	.handle[data-separator="disabled"] {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+
+	/* ---------- Grip (withHandle) ---------- */
+	.grip {
+		z-index: 1;
+		box-sizing: border-box;
+		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: 20px;
+		height: 32px;
+		border: 1px solid var(--a00-control-border, #82857e);
+		border-radius: var(--a00-radius-sm, 0);
+		color: var(--a00-muted, #696b66);
+		background: var(--a00-surface, #fafaf7);
+		pointer-events: none;
+	}
+	.grip svg {
+		flex: none;
+		width: 16px;
+		height: 16px;
+	}
+	.handle[aria-orientation="horizontal"] .grip {
+		width: 32px;
+		height: 20px;
+	}
+	.handle[aria-orientation="horizontal"] .grip svg {
+		rotate: 90deg;
+	}
+	.handle[data-separator="active"] .grip {
+		color: var(--a00-ink, #181918);
+		border-color: var(--a00-ink, #181918);
+	}
+	.handle.handle:focus-visible .grip {
+		color: var(--a00-on-accent, #fafaf7);
+		background: var(--a00-accent, #181918);
+		border-color: var(--a00-accent, #181918);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.handle,
+		.handle::before {
+			transition: none;
+		}
+	}
+}

@@ -1,0 +1,179 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	/* 00.md contract table: a square of 32 (sm), 40 (default) or 48 (lg) px (no circle since the "Окна" edition); the fallback is initials on --a00-soft. A
+	   hairline ring over the picture keeps a light photo from melting into a light page. --ui-avatar-ring (not declared
+	   here, so an ancestor can set it) is the color of the gap between overlapping avatars and around the badge: it
+	   defaults to --a00-surface, set it to the surface the avatars lie on. */
+	.root {
+		--ui-avatar-size: 40px;
+		position: relative;
+		box-sizing: border-box;
+		display: inline-flex;
+		flex-shrink: 0;
+		width: var(--ui-avatar-size);
+		height: var(--ui-avatar-size);
+		border-radius: 0;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-soft, #eaece6);
+		vertical-align: middle;
+		user-select: none;
+	}
+	.root[data-size="sm"] {
+		--ui-avatar-size: 32px;
+	}
+	.root[data-size="lg"] {
+		--ui-avatar-size: 48px;
+	}
+	.root::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		border: 1px solid rgba(var(--a00-tint-rgb, 48, 48, 48), 0.14);
+		border-radius: 0;
+		pointer-events: none;
+	}
+	.image {
+		display: block;
+		flex: 1;
+		width: 100%;
+		height: 100%;
+		aspect-ratio: 1;
+		border-radius: 0;
+		object-fit: cover;
+	}
+	.fallback {
+		display: flex;
+		flex: 1;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		height: 100%;
+		border-radius: 0;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-soft, #eaece6);
+		font: 500 14px/1
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-transform: uppercase;
+		white-space: nowrap;
+	}
+	.fallback > svg {
+		flex: none;
+		width: 20px;
+		height: 20px;
+		stroke-width: 1.5;
+	}
+	.root[data-size="sm"] .fallback {
+		font-size: 12px;
+	}
+	.root[data-size="sm"] .fallback > svg {
+		width: 16px;
+		height: 16px;
+	}
+	.root[data-size="lg"] .fallback {
+		font-size: 16px;
+	}
+	.root[data-size="lg"] .fallback > svg {
+		width: 24px;
+		height: 24px;
+	}
+
+	/* ---------- Badge: a dot on the lower corner, an icon inside from the default size up ---------- */
+	.badge {
+		position: absolute;
+		inset-inline-end: 0;
+		bottom: 0;
+		z-index: 1;
+		box-sizing: border-box;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 14px;
+		height: 14px;
+		border-radius: 0;
+		color: var(--a00-on-accent, #fafaf7);
+		background: var(--a00-primary-fill, var(--a00-accent, #181918));
+		box-shadow: 0 0 0 2px var(--ui-avatar-ring, var(--a00-surface, #fafaf7));
+		user-select: none;
+	}
+	.badge > svg {
+		flex: none;
+		width: 10px;
+		height: 10px;
+		stroke-width: 2;
+		pointer-events: none;
+	}
+	.root[data-size="sm"] .badge {
+		width: 10px;
+		height: 10px;
+	}
+	.root[data-size="sm"] .badge > svg {
+		display: none;
+	}
+	.root[data-size="lg"] .badge {
+		width: 16px;
+		height: 16px;
+	}
+	.root[data-size="lg"] .badge > svg {
+		width: 12px;
+		height: 12px;
+	}
+
+	/* ---------- Group: overlapping avatars; the ring cuts the avatar underneath ---------- */
+	.group {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+	.group > * + * {
+		margin-inline-start: -8px;
+	}
+	.group > [data-slot="avatar"] {
+		box-shadow: 0 0 0 2px var(--ui-avatar-ring, var(--a00-surface, #fafaf7));
+	}
+	.count {
+		position: relative;
+		box-sizing: border-box;
+		display: flex;
+		flex-shrink: 0;
+		align-items: center;
+		justify-content: center;
+		width: 40px;
+		height: 40px;
+		border-radius: 0;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-soft, #eaece6);
+		box-shadow: 0 0 0 2px var(--ui-avatar-ring, var(--a00-surface, #fafaf7));
+		font: 500 14px/1
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		user-select: none;
+	}
+	.count > svg {
+		flex: none;
+		width: 16px;
+		height: 16px;
+		stroke-width: 1.5;
+	}
+	.group:has([data-size="sm"]) .count {
+		width: 32px;
+		height: 32px;
+		font-size: 12px;
+	}
+	.group:has([data-size="lg"]) .count {
+		width: 48px;
+		height: 48px;
+		font-size: 16px;
+	}
+	.group:has([data-size="lg"]) .count > svg {
+		width: 20px;
+		height: 20px;
+	}
+}

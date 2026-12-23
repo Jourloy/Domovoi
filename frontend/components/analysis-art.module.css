@@ -1,0 +1,82 @@
+.canvas {
+	display: grid;
+	place-items: center;
+	container-type: inline-size;
+	background: var(--a00-signature-soft);
+	padding-block: 24px;
+	border-bottom: 1px solid var(--a00-ink);
+}
+.canvas svg {
+	display: block;
+	width: 192px;
+}
+@container (min-width: 300px) {
+	.canvas svg {
+		width: 288px;
+	}
+}
+@container (min-width: 412px) {
+	.canvas svg {
+		width: 384px;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.float {
+		animation: hover 2.4s steps(3) 2;
+	}
+	.lens {
+		animation: scan 2.4s steps(8) 2;
+	}
+	.eyes {
+		animation: blink 2.4s step-end 2;
+	}
+	button:nth-child(2) .eyes {
+		animation-delay: 680ms;
+	}
+	.bar {
+		transform-origin: 0 35px;
+		animation: measure 2.4s steps(4) 2;
+	}
+	.shine {
+		animation: flash 2.4s step-end 2;
+	}
+	button:is(:hover, :focus-visible) .canvas * {
+		animation-iteration-count: infinite;
+	}
+	:global([data-a00-motion="paused"]) .canvas * {
+		animation: none;
+	}
+}
+@keyframes hover {
+	50% {
+		transform: translateY(-3px);
+	}
+}
+@keyframes scan {
+	50% {
+		transform: translate(-8px, -2px);
+	}
+}
+@keyframes blink {
+	45% {
+		transform: translateY(8px) scaleY(0.2);
+	}
+	51% {
+		transform: none;
+	}
+}
+@keyframes measure {
+	50% {
+		transform: scaleY(0.5);
+	}
+}
+@keyframes flash {
+	30%,
+	67% {
+		visibility: hidden;
+	}
+	47%,
+	74% {
+		visibility: visible;
+	}
+}

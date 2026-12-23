@@ -1,0 +1,292 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	/* ---------- FieldSet and FieldLegend ---------- */
+	.set {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+	.set:has(> [data-slot="checkbox-group"]),
+	.set:has(> [data-slot="radio-group"]) {
+		gap: 12px;
+	}
+	.legend {
+		margin: 0 0 6px;
+		padding: 0;
+		color: var(--a00-ink, #181918);
+		font: 600 16px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		overflow-wrap: anywhere;
+	}
+	/* The size of a field label, for a set nested in another one. */
+	.legend[data-variant="label"] {
+		font-weight: 500;
+		font-size: 14px;
+	}
+
+	/* ---------- FieldGroup: a stack of fields, and the container the responsive orientation measures ---------- */
+	.group {
+		container: field-group / inline-size;
+		display: flex;
+		flex-direction: column;
+		gap: 24px;
+		box-sizing: border-box;
+		width: 100%;
+		min-width: 0;
+	}
+	.group > [data-slot="field-group"] {
+		gap: 16px;
+	}
+	.group[data-slot="checkbox-group"] {
+		gap: 12px;
+	}
+
+	/* ---------- Field ---------- */
+	.field {
+		display: flex;
+		box-sizing: border-box;
+		gap: 8px;
+		width: 100%;
+		min-width: 0;
+	}
+	/* data-invalid / data-disabled are put on the Field by the consumer (shadcn) or by Base UI's Field.Root. */
+	.field[data-invalid]:not([data-invalid="false"]) .label,
+	.field[data-invalid]:not([data-invalid="false"]) .title {
+		color: var(--a00-danger, #9a3547);
+	}
+	.field[data-disabled]:not([data-disabled="false"]) .label,
+	.field[data-disabled]:not([data-disabled="false"]) .title {
+		opacity: 0.5;
+	}
+	.field.vertical,
+	.field.responsive {
+		flex-direction: column;
+	}
+	.field.vertical > *,
+	.field.responsive > * {
+		width: 100%;
+	}
+	/* A row with a checkbox, a radio or a switch is at least 44px tall, and the label fills it: that is the hit area. */
+	.field.horizontal {
+		flex-direction: row;
+		align-items: center;
+		min-height: 44px;
+	}
+	.field.horizontal:has(> [data-slot="field-content"]) {
+		align-items: flex-start;
+	}
+	.field.horizontal > [data-slot="field-label"] {
+		flex: auto;
+		align-self: stretch;
+		align-items: center;
+	}
+	.field.horizontal:has(> [data-slot="field-content"]) > :is([role="checkbox"], [role="radio"]) {
+		margin-top: 1px;
+	}
+	/* Responsive: a column until the FieldGroup around it is 448px wide (Tailwind's @md), then a row. */
+	@container field-group (min-width: 28rem) {
+		.field.responsive {
+			flex-direction: row;
+			align-items: center;
+			min-height: 44px;
+		}
+		.field.responsive > * {
+			width: auto;
+		}
+		.field.responsive:has(> [data-slot="field-content"]) {
+			align-items: flex-start;
+		}
+		.field.responsive > [data-slot="field-label"] {
+			flex: auto;
+			align-self: stretch;
+			align-items: center;
+		}
+		.field.responsive:has(> [data-slot="field-content"]) > :is([role="checkbox"], [role="radio"]) {
+			margin-top: 1px;
+		}
+	}
+
+	/* ---------- FieldContent ---------- */
+	.content {
+		display: flex;
+		flex: 1 1 0%;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+		line-height: 1.4;
+	}
+
+	/* ---------- FieldLabel and FieldTitle ---------- */
+	.label {
+		display: flex;
+		gap: 8px;
+		max-width: 100%;
+		line-height: 1.4;
+	}
+	.field.vertical > .label,
+	.field.responsive > .label {
+		width: fit-content;
+	}
+	.title {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: fit-content;
+		max-width: 100%;
+		color: var(--a00-ink, #181918);
+		font: 500 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		overflow-wrap: anywhere;
+	}
+	/* A label around a whole Field is a choice card: a framed row that is selected as one. */
+	.label:has(> [data-slot="field"]) {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 0;
+		box-sizing: border-box;
+		width: 100%;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		border: 1px solid var(--a00-control-border, #82857e);
+		border-radius: var(--a00-radius-control, var(--a00-radius-md, 0));
+		cursor: pointer;
+		transition:
+			border-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			background-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	.field.vertical > .label:has(> [data-slot="field"]),
+	.field.responsive > .label:has(> [data-slot="field"]) {
+		width: 100%;
+	}
+	.label:has(> [data-slot="field"]) > [data-slot="field"] {
+		padding: 16px;
+	}
+	.label:has(> [data-slot="field"]):has(:focus-visible) {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+	}
+	/* The card shows the ring; the control inside would draw a second one. */
+	.label:has(> [data-slot="field"])
+		:is([role="checkbox"], [role="radio"], [role="switch"], input):focus-visible {
+		outline: none;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.label:has(> [data-slot="field"]):not(:has(:disabled, [data-disabled])):hover {
+			background: var(--a00-soft, #eaece6);
+		}
+	}
+	.label.label:has(> [data-slot="field"]):has([data-checked], [aria-checked="true"], :checked) {
+		background: var(--a00-soft, #eaece6);
+		border-color: var(--a00-ink, #181918);
+	}
+
+	/* ---------- FieldDescription ---------- */
+	.description {
+		margin: 0;
+		color: var(--a00-muted, #696b66);
+		font: 400 14px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-align: start;
+		text-wrap: pretty;
+		overflow-wrap: anywhere;
+	}
+	.field.horizontal .description {
+		text-wrap: balance;
+	}
+	/* Close to what it explains: a legend or a label above it already leaves a gap. */
+	.legend[data-variant="legend"] + .description {
+		margin-top: -6px;
+	}
+	.label + .description {
+		margin-top: -4px;
+	}
+	.description a {
+		border-radius: var(--a00-radius-xs, 0);
+		color: var(--a00-ink, #181918);
+		text-decoration: underline;
+		text-underline-offset: 4px;
+	}
+	.description a:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.description a:hover {
+			text-decoration-thickness: 2px;
+		}
+	}
+
+	/* ---------- FieldSeparator: a line, and with text a line, the text, a line ---------- */
+	.separator {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-height: 20px;
+		margin-block: -8px;
+		color: var(--a00-muted, #696b66);
+		font: 400 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	.separator > .line.line {
+		flex: 1 1 0%;
+		width: auto;
+	}
+	/* The second half of the line is a pseudo-element: the text needs no background to hide a line behind it. */
+	.separator[data-content="true"]::after {
+		content: "";
+		flex: 1 1 0%;
+		height: 1px;
+		background: var(--a00-border, #d0d1cb);
+	}
+	.separatorContent {
+		flex: 0 1 auto;
+		min-width: 0;
+		max-width: 70%;
+		text-align: center;
+		overflow-wrap: anywhere;
+	}
+
+	/* ---------- FieldError ---------- */
+	.error {
+		margin: 0;
+		color: var(--a00-danger, #9a3547);
+		font: 400 14px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		overflow-wrap: anywhere;
+	}
+	.errorList {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		margin: 0;
+		padding: 0;
+		padding-inline-start: 16px;
+		list-style: disc;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.label:has(> [data-slot="field"]) {
+			transition: none;
+		}
+	}
+}

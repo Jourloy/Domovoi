@@ -1,0 +1,173 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.srOnly {
+	composes: visuallyHidden from "../_internal/shared.module.css";
+}
+@layer components {
+	.root {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		min-width: 0;
+		width: 100%;
+		color: var(--a00-ink, #181918);
+		font: 400 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+
+	/* ---------- Toolbar: search, the slot, then "Столбцы" at the end; wraps on a narrow screen ---------- */
+	.toolbar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 12px;
+	}
+	.toolbar .search {
+		flex: 1 1 220px;
+		width: auto;
+		max-width: 360px;
+	}
+	.toolbarEnd {
+		display: inline-flex;
+		margin-inline-start: auto;
+	}
+
+	/* ---------- Frame: a thin outline around the scroll container of Table ---------- */
+	.frame {
+		position: relative;
+		box-sizing: border-box;
+		min-width: 0;
+		border: 1px solid var(--a00-border, #d0d1cb);
+		border-radius: var(--a00-radius-md, 0);
+		background: var(--a00-surface, #fafaf7);
+		overflow: hidden;
+	}
+	.frame .empty {
+		height: auto;
+		padding: 32px 16px;
+		color: var(--a00-muted, #696b66);
+		text-align: center;
+		white-space: normal;
+	}
+	/* The empty row and the skeleton rows are not records: a precise pointer does not tint them. Doubled class beats the
+	   hover rule of Table whatever the order of the two stylesheets. */
+	@media (hover: hover) and (pointer: fine) {
+		.frame .passiveRow.passiveRow:hover {
+			background: transparent;
+		}
+	}
+	.skeleton {
+		width: min(100%, 120px);
+		height: 20px;
+	}
+	/* A numeric column's skeleton sits at the end of the cell, where its numbers will be. */
+	.frame [data-numeric] .skeleton {
+		margin-inline-start: auto;
+	}
+
+	/* ---------- Column header: title as a button with a menu ---------- */
+	.columnHeader {
+		display: flex;
+		align-items: center;
+		min-width: 0;
+	}
+	.columnHeader[data-align="end"] {
+		justify-content: flex-end;
+	}
+	/* The button is the size xs (32px, hit area 44) so the header row stays near 48px. Its text starts where the text
+	   of a plain header starts: the negative margin takes back the button's own padding. */
+	.columnHeader .sortButton {
+		margin-inline: -12px 0;
+		padding-inline: 12px;
+		gap: 6px;
+		color: inherit;
+		font-size: 13px;
+	}
+	.columnHeader[data-align="end"] .sortButton {
+		margin-inline: 0 -12px;
+	}
+	.columnHeader[data-sorted] .sortButton {
+		color: var(--a00-ink, #181918);
+	}
+	/* The first and the last header sit 4px from the edge of the scroll container, which clips the usual 4px outer ring
+	   (6px with its width). Inside a clipping layer the ring goes inward (-2px), as the contract says. */
+	.columnHeader .sortButton:focus-visible {
+		outline-offset: -2px;
+	}
+	.columnHeader .sortButton svg {
+		width: 16px;
+		height: 16px;
+	}
+
+	/* ---------- Menus of the parts ---------- */
+	.menu.menu {
+		min-width: 224px;
+	}
+	.facetBadge {
+		margin-inline-start: 4px;
+	}
+	.facetLabel {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+	.facetCount {
+		flex: none;
+		color: var(--a00-muted, #696b66);
+		font-size: 12px;
+		font-variant-numeric: tabular-nums;
+	}
+	/* Muted on the soft plate of a highlighted row is below 4.5:1: the count reads in full ink there. */
+	.menu [data-highlighted] .facetCount {
+		color: var(--a00-ink, #181918);
+	}
+
+	/* ---------- Pagination ---------- */
+	.pagination {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px 24px;
+	}
+	.selectedCount {
+		flex: 1 1 auto;
+		min-width: 0;
+		margin: 0;
+		color: var(--a00-muted, #696b66);
+		font-variant-numeric: tabular-nums;
+	}
+	.pager {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px 24px;
+	}
+	.pageSize {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.pageSizeLabel {
+		white-space: nowrap;
+	}
+	.pageSize .pageSizeSelect {
+		width: 84px;
+	}
+	.pageOf {
+		margin: 0;
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+	.steps {
+		display: flex;
+		gap: 8px;
+	}
+	[dir="rtl"] .flip {
+		scale: -1 1;
+	}
+}

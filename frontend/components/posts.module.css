@@ -1,0 +1,337 @@
+/* Telegram: settings, the list of posts and the post of an issue. */
+.entry {
+	display: grid;
+	gap: 4px;
+	flex: 1 1 260px;
+	min-width: 0;
+}
+.facts {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 12px;
+	color: var(--a00-muted);
+	font-size: 13px;
+}
+.error {
+	margin: 0;
+	color: var(--a00-danger);
+	font-size: 13px;
+	overflow-wrap: anywhere;
+}
+
+/* The post of an issue */
+/* The preview stands beside the editor where both fit, under it otherwise. */
+.layout {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+	align-items: start;
+	gap: 24px;
+}
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+.targets {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	border-top: 1px solid var(--a00-border);
+}
+.targets li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 12px;
+	min-height: 44px;
+	padding-block: 6px;
+	border-bottom: 1px solid var(--a00-border);
+	font-size: 14px;
+}
+.targetName {
+	font-weight: 500;
+	overflow-wrap: anywhere;
+}
+
+/* Subscribers' comments under the post */
+.comments {
+	display: grid;
+	gap: 8px;
+}
+.comments h3 {
+	margin: 0;
+}
+.comments ul {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	border-top: 1px solid var(--a00-border);
+}
+.comments li {
+	display: grid;
+	gap: 2px;
+	padding-block: 8px;
+	border-bottom: 1px solid var(--a00-border);
+	font-size: 14px;
+}
+.comments li.reply {
+	padding-inline-start: 24px;
+}
+.commentHead {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 12px;
+}
+.commentText {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+/* Editor */
+.editor {
+	display: grid;
+	gap: 24px;
+	min-width: 0;
+}
+.part {
+	display: grid;
+	gap: 12px;
+	min-width: 0;
+}
+.part + .part {
+	padding-top: 20px;
+	border-top: 1px solid var(--a00-border);
+}
+.partTitle {
+	margin: 0;
+	font: 600 16px/1.4 var(--a00-font);
+}
+.counter {
+	margin: 0;
+	color: var(--a00-muted);
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+.counter[data-over] {
+	color: var(--a00-danger);
+}
+.items {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	gap: 8px;
+}
+.item {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	padding: 8px;
+	border: 1px solid var(--a00-border);
+	background: var(--a00-sheet);
+}
+.itemMain {
+	flex: 1 1 180px;
+	min-width: 0;
+}
+.thumb {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 48px;
+	height: 48px;
+	border: 1px solid var(--a00-border);
+	background: var(--a00-soft);
+	object-fit: cover;
+}
+.check {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 14px;
+}
+.checks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px 24px;
+}
+.channels {
+	display: grid;
+	gap: 8px;
+}
+
+/* Preview: a message of a Telegram channel */
+.preview {
+	display: grid;
+	gap: 6px;
+	justify-items: stretch;
+	align-content: start;
+	padding: 16px;
+	border: 1px solid var(--a00-border);
+	background: var(--a00-soft);
+}
+.previewLabel {
+	margin: 0;
+	color: var(--a00-muted);
+	font-size: 13px;
+}
+.bubble {
+	display: grid;
+	overflow: hidden;
+	border: 1px solid var(--a00-ink);
+	background: var(--a00-sheet);
+	box-shadow: var(--a00-shadow-hard-sm);
+}
+.channelName {
+	margin: 0;
+	padding: 8px 12px 0;
+	font-size: 14px;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+.text {
+	margin: 0;
+	padding: 6px 12px 0;
+	font-size: 15px;
+	line-height: 1.45;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.text code,
+.text pre {
+	font-family: var(--a00-font-code);
+	font-size: 13px;
+}
+.text pre {
+	margin: 4px 0;
+	padding: 8px;
+	background: var(--a00-soft);
+	white-space: pre-wrap;
+}
+.text blockquote {
+	margin: 4px 0;
+	padding-left: 10px;
+	border-left: 3px solid var(--a00-ink);
+}
+.text a,
+.link {
+	color: var(--a00-accent);
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
+}
+.spoiler {
+	background: var(--a00-ink);
+	color: transparent;
+	cursor: pointer;
+}
+.spoiler:hover,
+.spoiler:focus-visible {
+	background: none;
+	color: inherit;
+}
+.time {
+	padding: 4px 12px 8px;
+	color: var(--a00-muted);
+	font-size: 12px;
+	text-align: right;
+}
+.media {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 2px;
+	margin-top: 8px;
+}
+.media[data-single] {
+	grid-template-columns: minmax(0, 1fr);
+}
+.mediaCell {
+	position: relative;
+	overflow: hidden;
+	aspect-ratio: 1;
+	background: var(--a00-soft);
+}
+.media[data-single] .mediaCell {
+	aspect-ratio: auto;
+	max-height: 360px;
+}
+.mediaCell img,
+.mediaCell video {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.mediaCell[data-spoiler] img,
+.mediaCell[data-spoiler] video {
+	filter: blur(16px);
+}
+.mediaFile {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 12px 0;
+	font-size: 14px;
+	overflow-wrap: anywhere;
+}
+.keyboard {
+	display: grid;
+	gap: 4px;
+}
+.keyboardRow {
+	display: flex;
+	gap: 4px;
+}
+.keyboardButton {
+	flex: 1 1 0;
+	min-width: 0;
+	padding: 8px;
+	border: 1px solid var(--a00-ink);
+	background: var(--a00-sheet);
+	color: var(--a00-ink);
+	font-size: 14px;
+	text-align: center;
+	text-decoration: none;
+	overflow-wrap: anywhere;
+}
+.poll {
+	display: grid;
+	gap: 8px;
+	padding: 10px 12px 0;
+	font-size: 14px;
+}
+.pollQuestion {
+	margin: 0;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+.pollOptions {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	gap: 6px;
+}
+.pollOptions li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	overflow-wrap: anywhere;
+}
+.pollMark {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	border: 1px solid var(--a00-ink);
+	border-radius: 50%;
+}
+.pollMark[data-multiple] {
+	border-radius: 0;
+}
+.pollMark[data-correct] {
+	background: var(--a00-ink);
+}

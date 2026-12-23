@@ -1,0 +1,141 @@
+/* The sky is the signature in three steps (00.md §20.7); the windows stand below its dense part. */
+.scene {
+	--dither-1: color-mix(in srgb, var(--a00-signature) 14%, transparent);
+	--dither-2: color-mix(in srgb, var(--a00-signature) 28%, transparent);
+	--dither-3: color-mix(in srgb, var(--a00-signature) 46%, transparent);
+	position: relative;
+	display: grid;
+	place-items: center;
+	min-width: 0;
+	padding: 76px 48px 44px;
+	box-sizing: border-box;
+	background: var(--a00-band-lilac);
+	border-left: 1px solid var(--a00-ink);
+}
+.windows {
+	position: relative;
+	display: grid;
+	width: min(100%, 560px);
+	min-width: 0;
+}
+.hint {
+	justify-self: start;
+	margin: 0 0 12px 8px;
+	padding: 5px 12px;
+	background: var(--dom-yellow);
+	color: var(--dom-on-yellow);
+	font-size: 16px;
+	font-weight: 600;
+	rotate: -2deg;
+}
+.windows > figure {
+	rotate: -0.8deg;
+}
+
+.group,
+.author {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	font-size: 14px;
+}
+.group {
+	min-height: 40px;
+	padding: 0 16px;
+	border-bottom: 1px solid var(--a00-border);
+	background: var(--a00-soft);
+	font-weight: 600;
+}
+.rows {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.row {
+	width: 100%;
+	border: 0;
+	color: inherit;
+	text-align: left;
+	background: var(--a00-sheet);
+	display: grid;
+	grid-template-columns: auto 56px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	padding: 0 16px;
+	border-bottom: 1px solid var(--a00-border);
+}
+.row:is(:hover, :focus-visible) {
+	background: var(--a00-band-lilac);
+	outline-offset: -3px;
+}
+.row[aria-pressed="true"] {
+	background: light-dark(#fff3bc, #493d23);
+	box-shadow: inset 5px 0 var(--a00-ink);
+}
+.muted {
+	color: var(--a00-muted);
+	font-size: 13px;
+	font-weight: 400;
+	font-variant-numeric: tabular-nums;
+}
+.title {
+	overflow: hidden;
+	font-size: 14px;
+	font-weight: 500;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.reply {
+	justify-self: end;
+	width: min(88%, 400px);
+	margin: 16px -24px 0 0;
+	min-height: 176px;
+	position: relative;
+	rotate: 1.3deg;
+}
+@keyframes stamp {
+	from { translate: 0 8px; rotate: -2deg; }
+}
+@media (prefers-reduced-motion: no-preference) {
+	.comment:not([data-a00-motion="paused"] *) {
+		animation: stamp 300ms var(--a00-spring);
+	}
+}
+.reply::before {
+	content: "";
+	position: absolute;
+	width: 84px;
+	height: 19px;
+	left: 38%;
+	z-index: 1;
+	top: -10px;
+	background: var(--dom-yellow);
+	rotate: -6deg;
+	clip-path: var(--dom-tape);
+}
+.agentTag {
+	padding: 0 6px;
+	border: 1px dashed var(--a00-ink);
+	font-size: 12px;
+	line-height: 1.6;
+}
+.text {
+	margin: 8px 0 0;
+	font-size: 14px;
+	line-height: 1.6;
+	text-wrap: pretty;
+}
+
+@media (max-width: 959px) {
+	.scene {
+		padding: 48px 20px;
+		border-top: 1px solid var(--a00-ink);
+		border-left: 0;
+	}
+	.reply {
+		margin-right: 0;
+	}
+}

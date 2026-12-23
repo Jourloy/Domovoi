@@ -1,0 +1,101 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	/* ---------- Group ---------- */
+	.group {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		min-inline-size: 0;
+	}
+
+	/* ---------- Row: avatar and column, 8 px apart; end alignment mirrors the row ----------
+	   --message-footer-size is the height a footer takes below the bubble (a 32 px icon-xs button), --message-gap the space
+	   between the bubble and the footer. The avatar rises by both, so it stays level with the bubble instead of the footer.
+	   A taller footer: set the property on the Message. */
+	.root {
+		--message-footer-size: 32px;
+		--message-gap: 10px;
+		position: relative;
+		box-sizing: border-box;
+		display: flex;
+		gap: 8px;
+		inline-size: 100%;
+		min-inline-size: 0;
+		color: var(--a00-ink, #181918);
+		font: 400 14px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	.root[data-align="end"] {
+		flex-direction: row-reverse;
+	}
+
+	/* ---------- Avatar: a square, level with the bottom of the bubble ----------
+	   40 px at least: the width of the default Avatar, so an empty slot on the earlier messages of a group keeps the column aligned. */
+	.avatar {
+		box-sizing: border-box;
+		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		align-self: flex-end;
+		inline-size: fit-content;
+		min-inline-size: 40px;
+		overflow: hidden;
+		border-radius: 0;
+		background: var(--a00-soft, #eaece6);
+	}
+	.root:has([data-slot="message-footer"]) .avatar {
+		translate: 0 calc((var(--message-footer-size) + var(--message-gap)) * -1);
+	}
+
+	/* ---------- Content column ---------- */
+	.content {
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		gap: var(--message-gap);
+		inline-size: 100%;
+		min-inline-size: 0;
+		overflow-wrap: anywhere;
+	}
+	.root[data-align="end"] .content > [data-slot] {
+		align-self: flex-end;
+	}
+
+	/* ---------- Header and footer: 12 px muted line, inset like the bubble text ---------- */
+	.header,
+	.footer {
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		max-inline-size: 100%;
+		min-inline-size: 0;
+		padding-inline: 12px;
+		color: var(--a00-muted, #696b66);
+		font: 500 12px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	.footer {
+		min-block-size: var(--message-footer-size);
+	}
+	/* Icon buttons of the footer are 32 px with an invisible 44 px layer (Button). Side by side the layers overlap and the later
+	   button takes the last 6 px of the earlier one, so neighbours keep 12 px between them. */
+	.footer > :is(button, a) + :is(button, a) {
+		margin-inline-start: 12px;
+	}
+	.root[data-align="end"] .footer {
+		justify-content: flex-end;
+	}
+	/* An unframed (ghost) bubble has no inset, so the lines above and below it have none either. */
+	.root:has([data-variant="ghost"]) .header,
+	.root:has([data-variant="ghost"]) .footer {
+		padding-inline: 0;
+	}
+}

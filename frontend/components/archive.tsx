@@ -1,0 +1,181 @@
+"use client";
+
+import Link from "next/link";
+import {ArchiveRestoreIcon} from "lucide-react";
+import {useCallback, useState} from "react";
+import {Button} from "@jourloy/00/ui/button";
+import {Empty, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
+import {ToggleGroup, ToggleGroupItem} from "@jourloy/00/ui/toggle-group";
+import {toast} from "@jourloy/00/ui/toast";
+import {modes} from "@/lib/analyses";
+import {api, errorText} from "@/lib/api";
+import {archiveItems, days, deletionText, type ArchiveItem, type ArchiveKind} from "@/lib/archive";
+import {count} from "@/lib/format";
+import {issueNames} from "@/lib/issues";
+import {announceIssuesChanged} from "./create-issue";
+import {LabelMark} from "./label";
+import {PageHeader} from "./page-header";
+import {PAGE, PagedList} from "./paged-list";
+import {useWorkspace} from "./workspace";
+import styles from "./archive.module.css";
+
+function Restore({kind, id, name, onRestored}: {kind: ArchiveKind; id: string; name: string; onRestored?: () => void}) {
+	const ws = useWorkspace();
+	const [busy, setBusy] = useState(false);
+	const restore = async () => {
+		setBusy(true);
+		try {
+			await api.restore(ws.slug, kind, id);
+			toast.add({title: "Restored from the archive"});
+			announceIssuesChanged();
+			onRestored?.();
+			// A failed refresh keeps the previous list of projects; the next change reads it again.
+			if (kind === "projects") await ws.reload().catch(() => {});
+		} catch (cause) {
+			toast.add({title: errorText(cause, "Could not restore from the archive."), type: "error"});
+		} finally {
+			setBusy(false);
+		}
+	};
+	return (
+		<Button
+			variant="outline"
+			size="sm"
+			aria-label={`Restore from the archive: ${name}`}
+			disabled={busy}
+			aria-busy={busy || undefined}
+			onClick={() => void restore()}
+		>
+			<ArchiveRestoreIcon aria-hidden="true" strokeWidth={1.5} data-icon="inline-start" />
+			Restore
+		</Button>
+	);
+}
+
+/** On the page of an archived issue or report: what will happen to it and the way back. */
+export function ArchiveNotice({
+	what,
+	deletesAt,
+	...item
+}: {
+	kind: ArchiveKind;
+	id: string;
+	name: string;
+	/** What it is, for a person. */
+	what: string;
+	deletesAt: string;
+	onRestored?: () => void;
+}) {
+	return (
+		<div className={styles.notice}>
+			<p>
+				<strong>{what} archived.</strong> {deletionText(deletesAt)}, files included.
+			</p>
+			<Restore {...item} />
+		</div>
+	);
+}
+
+function Row({item}: {item: ArchiveItem}) {
+	const {slug} = useWorkspace();
+	const base = `/w/${slug}`;
+	const shown =
+		item.list === "projects"
+			? {name: item.name, note: `Project · ${count(item.issueCount, ["issue", "issues"])}`}
+			: item.list === "issues"
+				? {
+						name: item.title,
+						href: `${base}/issue/${item.identifier}`,
+						note: [issueNames[item.kind], item.identifier, item.project].filter(Boolean).join(" · "),
+					}
+				: {name: item.name, href: `${base}/analysis/${item.id}`, note: modes[item.mode]};
+	return (
+		<li className={styles.row}>
+			<div className={styles.main}>
+				{shown.href ? (
+					<Link className={styles.name} href={shown.href}>
+						{shown.name}
+					</Link>
+				) : (
+					<span className={styles.name}>
+						{item.list === "projects" ? <LabelMark color={item.color} icon={item.icon} /> : null}
+						{shown.name}
+					</span>
+				)}
+				<span className={styles.quiet}>{shown.note}</span>
+			</div>
+			<span className={styles.quiet}>{deletionText(item.deletesAt)}</span>
+			<Restore kind={item.list} id={item.id} name={shown.name} />
+		</li>
+	);
+}
+
+const filters: {value: ArchiveKind | "all"; label: string}[] = [
+	{value: "all", label: "All"},
+	{value: "projects", label: "Projects"},
+	{value: "issues", label: "Issues"},
+	{value: "analyses", label: "Analysis"},
+];
+
+export function ArchivePage() {
+	const {slug, workspace, isOwner} = useWorkspace();
+	const [only, setOnly] = useState<ArchiveKind | "all">("all");
+	const load = useCallback(
+		async (offset: number) => {
+			const items = archiveItems(await api.archive(slug), only);
+			return {items: items.slice(offset, offset + PAGE), total: items.length};
+		},
+		[slug, only]
+	);
+	const {archiveAfter, deleteAfter} = workspace.archive;
+	return (
+		<>
+			<PageHeader
+				title="Archive"
+				description={
+					<>
+						Completed and canceled issues and analysis reports move here after {days(archiveAfter)}, projects when you archive them yourself.
+						After {days(deleteAfter)} in the archive, everything is deleted for good, files included.{" "}
+						{isOwner ? <Link href={`/w/${slug}/settings?tab=workspace`}>Change the periods</Link> : null}
+					</>
+				}
+			/>
+			<ToggleGroup
+				aria-label="What to show"
+				variant="outline"
+				size="sm"
+				value={[only]}
+				onValueChange={([next]) => next && setOnly(next as ArchiveKind | "all")}
+			>
+				{filters.map(({value, label}) => (
+					<ToggleGroupItem key={value} value={value}>
+						{label}
+					</ToggleGroupItem>
+				))}
+			</ToggleGroup>
+			<section aria-label="Archive">
+				<PagedList
+					load={load}
+					empty={
+						<Empty>
+							<EmptyHeader>
+								<EmptyTitle>Nothing here</EmptyTitle>
+								<EmptyDescription>
+									To archive a project, open it and choose “Archive” in the actions menu.
+								</EmptyDescription>
+							</EmptyHeader>
+						</Empty>
+					}
+				>
+					{(items: ArchiveItem[]) => (
+						<ul className={styles.rows}>
+							{items.map(item => (
+								<Row key={item.id} item={item} />
+							))}
+						</ul>
+					)}
+				</PagedList>
+			</section>
+		</>
+	);
+}

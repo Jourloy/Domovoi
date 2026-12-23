@@ -1,0 +1,107 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.link {
+	composes: focusRing from "../_internal/shared.module.css";
+}
+.srOnly {
+	composes: visuallyHidden from "../_internal/shared.module.css";
+}
+@layer components {
+	.root {
+		min-width: 0;
+		max-width: 100%;
+	}
+	.list {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		color: var(--a00-muted, #696b66);
+		font: 400 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		overflow-wrap: anywhere;
+	}
+	.item {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		min-width: 0;
+		max-width: 100%;
+	}
+
+	/* ---------- Link and current page: rows of 44px, plates of radius md ---------- */
+	.link,
+	.page {
+		box-sizing: border-box;
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		max-width: 100%;
+		padding: 8px 12px;
+		border-radius: var(--a00-radius-md, 0);
+	}
+	.link {
+		color: var(--a00-muted, #696b66);
+		text-decoration: none;
+		text-decoration-color: transparent;
+		text-underline-offset: 4px;
+		transition: color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	.link[data-disabled],
+	.link[aria-disabled="true"] {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+	/* The current place: soft plate, weight 600, full ink (00.md: "current in navigation"). */
+	.page {
+		color: var(--a00-ink, #181918);
+		background: var(--a00-soft, #eaece6);
+		font-weight: 600;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.link:not([data-disabled], [aria-disabled="true"]):hover {
+			color: var(--a00-ink, #181918);
+			text-decoration: underline;
+			text-decoration-color: currentColor;
+		}
+	}
+
+	/* ---------- Separator and ellipsis ---------- */
+	.separator {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		color: var(--a00-muted, #696b66);
+	}
+	.separator svg {
+		width: 16px;
+		height: 16px;
+	}
+	[dir="rtl"] .separator svg {
+		scale: -1 1;
+	}
+	.ellipsis {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 20px;
+		height: 20px;
+	}
+	.ellipsis svg {
+		width: 20px;
+		height: 20px;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.link {
+			transition: none;
+		}
+	}
+}

@@ -1,0 +1,166 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.title {
+	composes: heading from "../_internal/shared.module.css";
+}
+@layer components {
+	/* Outlined card of 00 (00.md section 7.1, 10.2), the box of AtmosphereCard: surface, 1px ink border, radius
+	   --a00-radius-card, no shadow. As in shadcn the root has only vertical padding and gaps; the sections carry the
+	   horizontal inset, so an image or a scroll area can reach the edge of the card. --card-spacing is the inset. */
+	.root {
+		--card-spacing: 28px;
+		/* A positioning context: AtmosphereMarks (and any decoration with inset: 0) sits on the card, not on the panel around it. */
+		position: relative;
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		gap: var(--card-spacing);
+		min-width: 0;
+		padding-block: var(--card-spacing);
+		border: 1px solid var(--a00-ink, #181918);
+		border-radius: var(--a00-radius-card, var(--a00-radius-md, 0));
+		color: var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		box-shadow: none;
+		font: 400 15px/1.55
+			var(
+				--a00-font,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		overflow-wrap: anywhere;
+		text-wrap: pretty;
+	}
+	.root[data-size="sm"] {
+		--card-spacing: 20px;
+	}
+	@media (max-width: 1000px) {
+		.root {
+			--card-spacing: 24px;
+		}
+		.root[data-size="sm"] {
+			--card-spacing: 16px;
+		}
+	}
+
+	/* Paper (the product choice, 00.md section 7.1): a light border and the hard small shadow (--a00-shadow-hard-sm) with an inner top
+	   highlight, on the same square corners. Switched on by data-a00-card-material="paper" on an ancestor (html or
+	   AtmosphereTheme cardMaterial) or on the card itself. The highlight is white on purpose (a lit edge), so it is
+	   an overridable hook with a fallback, not a palette color. */
+	[data-a00-card-material="paper"] .root,
+	.root[data-a00-card-material="paper"] {
+		border-color: var(--a00-border, #d0d1cb);
+		box-shadow:
+			var(--a00-shadow-hard-sm, 2px 2px 0 #181918),
+			inset 0 1px 0 var(--a00-paper-edge, #fff);
+	}
+	/* Link lift: a paper card that is the direct child of a link (<a> only). Only the card moves, so the hit area of
+	   the wrapper stays still under the pointer. */
+	[data-a00-card-material="paper"] a > .root,
+	a > .root[data-a00-card-material="paper"] {
+		transition:
+			translate var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			border-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	[data-a00-card-material="paper"] a:focus-visible > .root,
+	a:focus-visible > .root[data-a00-card-material="paper"] {
+		translate: 0 -2px;
+		border-color: var(--a00-ink, #181918);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		[data-a00-card-material="paper"] a:hover > .root,
+		a:hover > .root[data-a00-card-material="paper"] {
+			translate: 0 -2px;
+			border-color: var(--a00-ink, #181918);
+		}
+	}
+
+	/* Holo (00.md 20.10): the foil is the one shared block of src/holo-foil.module.css,
+	   added by the class `holoFoilClass` next to data-tone="holo". */
+
+	/* An image as the first child has no top inset and takes the top corners of the card (`border-radius: inherit`; one pixel less is
+	   the border); as the last child it takes the bottom ones. The corners are square since the "Окна" edition. */
+	.root:has(> img:first-child) {
+		padding-top: 0;
+	}
+	.root > img {
+		display: block;
+		max-width: 100%;
+	}
+	.root > img:first-child {
+		border-start-start-radius: inherit;
+		border-start-end-radius: inherit;
+	}
+	.root > img:last-child {
+		border-end-start-radius: inherit;
+		border-end-end-radius: inherit;
+	}
+
+	/* ---------- Parts ---------- */
+	.header {
+		display: grid;
+		grid-auto-rows: min-content;
+		align-items: start;
+		gap: 4px;
+		min-width: 0;
+		padding-inline: var(--card-spacing);
+	}
+	.header:has(> .action) {
+		grid-template-columns: minmax(0, 1fr) auto;
+		column-gap: 16px;
+	}
+	.header:has(> .description) {
+		grid-template-rows: auto auto;
+	}
+	.header:global(.border-b) {
+		padding-bottom: var(--card-spacing);
+	}
+	/* A card title is a heading and its level decides the look (shared class `heading`, 00.md 5.3): H3 by default (Lora
+	   24 / 500), H2 when it is an h2 or has role="heading" aria-level="2". Also at size="sm": the size changes the inset, never
+	   the heading. */
+	.title {
+		min-width: 0;
+		color: inherit;
+		text-wrap: balance;
+	}
+	.description {
+		min-width: 0;
+		color: var(--a00-muted, #696b66);
+		font-size: 14px;
+		line-height: 1.5;
+	}
+	.action {
+		grid-column-start: 2;
+		grid-row: 1 / span 2;
+		align-self: start;
+		justify-self: end;
+	}
+	.content {
+		min-width: 0;
+		padding-inline: var(--card-spacing);
+	}
+	.footer {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+		padding-inline: var(--card-spacing);
+	}
+	.footer:global(.border-t) {
+		padding-top: var(--card-spacing);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		[data-a00-card-material="paper"] a > .root,
+		a > .root[data-a00-card-material="paper"] {
+			transition: none;
+		}
+		[data-a00-card-material="paper"] a:hover > .root,
+		[data-a00-card-material="paper"] a:focus-visible > .root,
+		a:hover > .root[data-a00-card-material="paper"],
+		a:focus-visible > .root[data-a00-card-material="paper"] {
+			translate: 0;
+		}
+	}
+}

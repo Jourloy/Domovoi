@@ -1,0 +1,219 @@
+/* Rules and wording of the 3D model screens. */
+import type {Activity, Attachment, Comment, Model, ModelStage, ModelVersion, ModelWork, User} from "./api";
+
+export const modelStageNames: Record<ModelStage, string> = {
+	idea: "Description",
+	finding: "Finding a model",
+	source_review: "Choosing a model",
+	motion_references: "Motion references",
+	motion_review: "Key pose review",
+	animating: "Animation",
+	animation_review: "Animation review",
+	saving_animation: "Saving the animation",
+	references: "References",
+	references_review: "Reference review",
+	asset_plan: "Set contents",
+	assets: "Making assets",
+	planning: "Splitting into sub-issues",
+	parts: "Sub-issues",
+	modeling: "Modeling",
+	model_check: "Model evaluation",
+	model_review: "Model review",
+	saving: "Saving to the project",
+	saved: "Saved",
+};
+const animationStages: ModelStage[] = [
+	"finding", "source_review", "motion_references", "motion_review", "animating", "animation_review", "saving_animation",
+];
+const modelingStages: ModelStage[] = [
+	"references",
+	"references_review",
+	"asset_plan",
+	"assets",
+	"planning",
+	"parts",
+	"modeling",
+	"model_check",
+	"model_review",
+	"saving",
+];
+export const modelStageOrder: ModelStage[] = ["idea", ...animationStages, ...modelingStages, "saved"];
+/** The stages a project sets up. */
+export const modelWork: ModelWork[] = ["references", "planning", "modeling", "model_check"];
+
+/** The steps shown above a model: the parts are a share of the building, the check by an agent is there only if it is on. */
+export function modelSteps(stage: ModelStage, checked: boolean, {automatic, isAnimation, isReference, isSet, setIdentifier, variantOf}: Partial<Model> = {}) {
+	const steps: ModelStage[] = [];
+	if (isAnimation) steps.push("idea", ...animationStages);
+	else if (automatic) steps.push("references", "modeling");
+	else if (isReference) steps.push("idea", "references", "references_review");
+	else {
+		if (!setIdentifier) steps.push("idea", "references", "references_review");
+		// The assets of a variant are those of the original: there is nothing to plan.
+		if (isSet && variantOf) steps.push("assets");
+		else if (isSet) steps.push("asset_plan", "assets");
+		else {
+			steps.push("modeling");
+			if (checked || stage === "model_check") steps.push("model_check");
+			steps.push("model_review", "saving");
+		}
+	}
+	const at = stage === "planning" || stage === "parts" ? "modeling" : stage;
+	return {steps, current: stage === "saved" ? steps.length : steps.indexOf(at)};
+}
+
+/** What taking the last decision back is called, and what it leads to. */
+export function modelUndo(stage: ModelStage, to: ModelStage, isReference = false): {button: string; outcome: string} {
+	if (stage === "source_review") return {button: "Back to the description", outcome: "Pictures of the models found will stay in the issue."};
+	if (stage === "motion_review") return {button: "Back to choosing a model", outcome: "The references will stay in the issue."};
+	if (stage === "animation_review") return {button: "Back to reference review", outcome: "The animation versions will stay in the issue."};
+	if (stage === "references_review") return {button: "Back to the description", outcome: "The references will stay in the issue."};
+	if (stage === "model_review")
+		return {button: "Back to reference review", outcome: "The finished model versions will stay."};
+	if (stage === "saved")
+		return {
+			button: "Undo acceptance",
+			outcome: isReference ? "The references will come back to you for review." : "The version will come back to you for review. The files will stay in the project.",
+		};
+	const stop = "The agent will stop, and anything it has not shown yet will be lost.";
+	if (stage === "saving" || stage === "saving_animation")
+		return {
+			button: "Undo acceptance",
+			outcome: `The version will come back to you for review. ${stop} Files it has already put in the project will stay there.`,
+		};
+	if (to === "idea") return {button: "Back to the description", outcome: stop};
+	if (stage === "motion_references" && to === "source_review")
+		return {button: "Undo model choice", outcome: `The picture will come back to you for review. ${stop}`};
+	if (to === "model_review" || reviewStages[to] === stage)
+		return {button: "Undo requested changes", outcome: `You will be back at the review. ${stop} The text of your changes will stay in the discussion.`};
+	return {button: "Undo reference acceptance", outcome: `The references will come back to you for review. ${stop}`};
+}
+
+/** References have a section of their own; all the rest of `models` is under "3D models". */
+export function modelPage(model: Pick<Model, "isReference">) {
+	return model.isReference ? "reference" : "model";
+}
+
+/** Only Codex and Antigravity (Gemini) have an image tool; the API tells them by their names as well. */
+export function canDraw(user: Pick<User, "kind" | "name">): boolean {
+	const words = user.name.toLowerCase().split(/[^a-z]+/);
+	return user.kind === "app" && (words.includes("codex") || words.includes("antigravity"));
+}
+
+/** The next step is the viewer's: an agent's question, their model to describe or judge, or a stage nobody answers for. */
+export function modelWaitsFor(model: Pick<Model, "stage" | "assignee" | "questionId">, viewerId: string): boolean {
+	if (model.questionId) return true;
+	return model.stage !== "saved" && model.stage !== "assets" && (!model.assignee || model.assignee.id === viewerId);
+}
+
+/** A list shows a set in place of its assets, and the set waits for a person together with any of them. */
+export function modelList<T extends Pick<Model, "identifier" | "setIdentifier" | "stage" | "assignee" | "questionId">>(
+	models: T[],
+	viewerId: string
+) {
+	return models
+		.filter(model => !model.setIdentifier)
+		.map(model => {
+			const waitingAssets = models.filter(
+				asset => asset.setIdentifier === model.identifier && modelWaitsFor(asset, viewerId)
+			).length;
+			return {model, waitingAssets, waits: waitingAssets > 0 || modelWaitsFor(model, viewerId)};
+		});
+}
+
+const reviewStages: Partial<Record<ModelStage, ModelVersion["stage"]>> = {
+	source_review: "finding",
+	motion_review: "motion_references",
+	animation_review: "animating",
+	references_review: "references",
+	model_review: "modeling",
+	model_check: "modeling",
+};
+
+export function modelReviewVersion(model: Pick<Model, "stage" | "versions">) {
+	return model.versions.find(version => version.stage === reviewStages[model.stage]);
+}
+
+/** Follow the current work until a person chooses another tab. Undo leaves previous versions in place. */
+export function modelStartTab(model: Pick<Model, "stage" | "parts" | "versions" | "isSet">) {
+	if (model.isSet && (model.stage === "assets" || model.stage === "saved")) return "assets";
+	if (model.stage === "idea") return "description";
+	if (model.stage === "parts" && model.parts.length) return "parts";
+	const review = modelReviewVersion(model);
+	if (review) return review.stage;
+	if (model.stage === "saved") return model.versions[0]?.stage ?? "description";
+	if (animationStages.includes(model.stage)) {
+		const limit = animationStages.indexOf(model.stage);
+		// References the animation was made from are no stage of its own: they are older than the rest and come last.
+		return model.versions.find(version => animationStages.indexOf(version.stage) <= limit)?.stage ?? "description";
+	}
+	const drawing = model.stage === "references" || model.stage === "references_review";
+	if (!drawing && model.versions.some(version => version.stage === "modeling")) return "modeling";
+	return model.versions.some(version => version.stage === "references") ? "references" : "description";
+}
+
+export function assetList(text: string, total: number) {
+	const requestedAssets = text.split("\n").map(line => line.trim()).filter(Boolean);
+	const remaining = total - requestedAssets.length;
+	const error = remaining < 0
+		? "The list has more assets than you chose. Remove the extra lines or raise the number."
+		: requestedAssets.some(line => Array.from(line).length > 2000)
+			? "Shorten each asset description to 2,000 characters."
+			: null;
+	return {requestedAssets, remaining, error};
+}
+
+/** Keep the order and captions of the agent's Markdown, independently of upload order. */
+export function versionContents(body: string, attachments: Attachment[]) {
+	const byId = new Map(attachments.map(file => [file.id, file]));
+	const seen = new Set<string>();
+	const media: {id: string; url: string; caption: string; video: boolean}[] = [];
+	const files: Attachment[] = [];
+	const text = body.replace(
+		/!?\[((?:\\.|[^\]\\\n])*)\]\(attachment:([^\s)]+)\)/g,
+		(link, label: string, id: string, offset: number) => {
+			const file = byId.get(id);
+			if (!file?.downloadUrl) return link;
+			if (!seen.has(id)) {
+				seen.add(id);
+				if (file.url && /^(image|video)\//.test(file.contentType)) {
+					const caption = label.replace(/\\([\\[\]*`<])/g, "$1").trim() || file.fileName;
+					media.push({id, url: file.url, caption, video: file.contentType.startsWith("video/")});
+				} else {
+					files.push(file);
+				}
+			}
+			// A file on its own line is already in the gallery or the downloads. Keep links in prose intact.
+			const before = body.slice(body.lastIndexOf("\n", offset) + 1, offset);
+			const after = body.slice(offset + link.length).split("\n", 1)[0];
+			return before.trim() || after.trim() ? link : "";
+		}
+	);
+	return {media, files, text: text.trim()};
+}
+
+/** How the latest version of a model looks: from an angle if the agent has shown it so, a video only without pictures. */
+export function modelPicture(versions: ModelVersion[], attachments: Attachment[]) {
+	const version = versions.find(item => item.stage === "modeling");
+	if (!version) return undefined;
+	const {media} = versionContents(version.body, attachments);
+	const pictures = media.filter(item => !item.video);
+	const angled = new Set(attachments.filter(file => file.fileName.startsWith("three-quarter")).map(file => file.id));
+	return pictures.find(item => angled.has(item.id)) ?? pictures[0] ?? media[0];
+}
+
+/** Keep whole conversations with people, including the context of a question or a human reply, and why an agent has sent
+    back what a person had accepted: that comment is of the same moment as the change of the stage. */
+export function modelConversation(comments: Comment[], questionId: string | null, activity: Activity[] = []) {
+	const returns = new Set(
+		activity
+			.filter(item => item.kind === "stage" && item.from?.startsWith("saving") && item.to !== "saved")
+			.map(item => item.createdAt)
+	);
+	const threads = new Set(
+		comments
+			.filter(item => item.author.kind === "human" || item.evaluation || item.id === questionId || returns.has(item.createdAt))
+			.map(item => item.parentId ?? item.id)
+	);
+	return comments.filter(item => threads.has(item.parentId ?? item.id));
+}

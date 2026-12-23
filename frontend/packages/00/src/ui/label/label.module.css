@@ -1,0 +1,33 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	.root {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin: 0;
+		color: var(--a00-ink, #181918);
+		font: 500 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		overflow-wrap: anywhere;
+		user-select: none;
+	}
+	/* A label dims with its control: the control just before it (the checkbox-then-label order), the control
+	   right after it, a disabled field around it (Base UI Field and Fieldset set data-disabled), or the
+	   label itself marked data-disabled. */
+	.root[data-disabled],
+	.root[aria-disabled="true"],
+	:is(:disabled, [aria-disabled="true"], [data-disabled]) + .root,
+	.root:has(+ :is(:disabled, [aria-disabled="true"], [data-disabled])),
+	[data-disabled] .root {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+	.root:has(:disabled) {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+}

@@ -1,0 +1,134 @@
+# Domovoi on a server of your own. install.sh writes .env next to this file, update.sh replaces the file with a newer
+# one: keep changes of your own in compose.override.yaml, Docker Compose adds it by itself.
+# Not `domovoi`: that is the development database of the repository.
+name: domovoi-server
+x-safe: &safe
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}
+x-server: &server
+  DATABASE_DSN: ${DATABASE_DSN:-postgres://domovoi:${POSTGRES_PASSWORD}@db:5432/domovoi}
+  MINIO_ENDPOINT: ${MINIO_ENDPOINT:-${FILES_URL}}
+services:
+  api:
+    <<: *safe
+    image: ghcr.io/jourloy/domovoi-api:__VERSION__
+    env_file: .env
+    environment:
+      <<: *server
+      DOMOVOI_VERSION: "__VERSION__"
+      DOMOVOI_SOURCE: ${DOMOVOI_SOURCE:-}
+      TRIPO_REDIRECT_URI: ${SITE_URL}/tripo/callback
+      MESHY_REDIRECT_URI: http://127.0.0.1:13036/meshy/callback
+      YOUTUBE_REDIRECT_URI: ${SITE_URL}/youtube/callback
+    read_only: true
+    volumes: ["updates:/updates"]
+    depends_on:
+      db: {condition: service_healthy, required: false}
+      files: {condition: service_healthy, required: false}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8099/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  telegram:
+    <<: *safe
+    image: ghcr.io/jourloy/domovoi-telegram:__VERSION__
+    env_file: .env
+    environment: *server
+    read_only: true
+    depends_on:
+      api: {condition: service_healthy}
+  web:
+    <<: *safe
+    image: ghcr.io/jourloy/domovoi-web:__VERSION__
+    environment:
+      APP_ORIGIN: ${SITE_URL}
+      BACKEND_URL: http://api:8099
+      DOMOVOI_VERSION: "__VERSION__"
+    depends_on:
+      api: {condition: service_healthy}
+  # Takes the certificates and is the only one open to the outside.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_URL: ${SITE_URL}
+      FILES_URL: ${FILES_URL:-http://unused.invalid}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+    networks:
+      default:
+        # The API opens files by the same address as browsers, without leaving this computer.
+        aliases: ["${FILES_HOST:-unused.invalid}"]
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}
+  # Off without the profile: with a PostgreSQL or an S3 of your own, see README.md.
+  db:
+    image: postgres:18-alpine
+    profiles: [db]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: domovoi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: domovoi
+    volumes: ["postgres:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U domovoi"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  files:
+    <<: *safe
+    image: dxflrs/garage:v2.3.0
+    profiles: [files]
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-}
+      GARAGE_DEFAULT_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      GARAGE_DEFAULT_SECRET_KEY: ${MINIO_SECRET_KEY}
+      GARAGE_DEFAULT_BUCKET: domovoi
+    volumes: ["./garage.toml:/etc/garage.toml:ro", "files:/var/lib/garage"]
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  # Runs update.sh when the admin asks for it on the site. It holds Docker's socket, which is as good as root, so it has no
+  # network, and all others can do is leave a request. Without the profile, updates are started by hand.
+  updater:
+    <<: *safe
+    image: docker:29-cli
+    profiles: [updates]
+    network_mode: none
+    environment:
+      HOST_DIR: ${HOST_DIR:-}
+      DOMOVOI_SOURCE: ${DOMOVOI_SOURCE:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./:/domovoi:ro
+      - updates:/updates
+    # The update goes in a container apart, as it may replace this one. It works as the owner of the folder.
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        chmod 777 /updates
+        while touch /updates/alive; do
+          sleep 3
+          [ -e /updates/request ] || continue
+          rm -f /updates/state
+          echo running >/updates/state
+          chmod 666 /updates/state
+          rm -f /updates/request
+          docker run --rm -d --name domovoi-update \
+            --user "$$(stat -c %u:%g /domovoi)" --group-add "$$(stat -c %g /var/run/docker.sock)" \
+            -e HOME=/tmp -e DOMOVOI_SOURCE -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$$HOST_DIR:$$HOST_DIR" -v domovoi-server_updates:/updates --entrypoint sh docker:29-cli -c \
+            'sh "$$0/update.sh" >/updates/log 2>&1 && said=done || said=failed; echo $$said >/updates/state' "$$HOST_DIR" ||
+            echo failed >/updates/state
+        done
+volumes:
+  postgres:
+  updates:
+  files:
+  caddy:

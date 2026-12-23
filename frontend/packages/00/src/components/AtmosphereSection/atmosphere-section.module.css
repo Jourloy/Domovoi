@@ -1,0 +1,124 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	.shell {
+		box-sizing: border-box;
+		width: min(calc(100% - 2 * clamp(24px, 4vw, 56px)), var(--a00-shell-max, 1120px));
+		margin-inline: auto;
+		min-width: 0;
+	}
+	.section {
+		position: relative;
+		isolation: isolate;
+		padding-block: 104px;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-ground, #f7f4e9);
+		font-family: var(
+			--a00-font,
+			var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+		);
+	}
+	.section[data-expression="editorial"] {
+		padding-block: 112px;
+	}
+	.section[data-expression="expressive"] {
+		padding-block: 100px 112px;
+	}
+	.section[data-tone="surface"] {
+		background: var(--a00-surface, #fafaf7);
+		border-block: 1px solid var(--a00-border, #d0d1cb);
+	}
+	.section[data-tone="rose"] {
+		background:
+			radial-gradient(
+				ellipse at 80% 20%,
+				rgba(var(--a00-tint-rgb, 48, 48, 48), 0.05),
+				transparent 60%
+			),
+			var(--a00-rose, #eaece6);
+	}
+	/* Opt-in via the grid prop; editorial sections have no grid by default. */
+	.grid::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		pointer-events: none;
+		background-image:
+			linear-gradient(rgba(var(--a00-tint-rgb, 48, 48, 48), 0.03) 1px, transparent 1px),
+			linear-gradient(90deg, rgba(var(--a00-tint-rgb, 48, 48, 48), 0.03) 1px, transparent 1px);
+		background-size: 48px 48px;
+		mask-image: radial-gradient(ellipse at 65% 60%, #000, transparent 72%);
+	}
+	.heading {
+		margin: 0;
+		color: var(--a00-ink, #181918);
+		font-family: var(
+			--a00-font-display,
+			var(
+				--font-display,
+				"A00 Lora",
+				"Lora",
+				"A00 Lora Fallback",
+				Georgia,
+				serif
+			)
+		);
+		font-variant-numeric: lining-nums;
+		text-wrap: balance;
+		overflow-wrap: anywhere;
+	}
+	/* The weight follows the level of the tag (00.md 5.3): h1 700, h2 600, h3 500. `size` only picks the scale. */
+	.heading:where(h1) {
+		font-weight: var(--a00-heading-1-weight, 700);
+	}
+	.heading:where(h2) {
+		font-weight: var(--a00-heading-2-weight, 600);
+	}
+	.heading:where(h3) {
+		font-weight: var(--a00-heading-3-weight, 500);
+	}
+	/* The scale of a landing page: a section heading and the closing display. Both belong to level 2. */
+	.sectionHeading {
+		font-size: clamp(32px, 3.8vw, 50px);
+		line-height: 1.1;
+		letter-spacing: -0.03em;
+	}
+	.display {
+		font-size: clamp(40px, 6vw, 80px);
+		line-height: 1.12;
+		letter-spacing: -0.035em;
+	}
+	/* The scale of a working screen and a card: size, leading and tracking come from the level of the tag, as for every
+	   other heading of the system (--a00-heading-<level>-*). */
+	.card:where(h1) {
+		font-size: var(--a00-heading-1-size, clamp(36px, 2.5vw + 25px, 52px));
+		line-height: var(--a00-heading-1-leading, 1.1);
+		letter-spacing: var(--a00-heading-1-tracking, -0.025em);
+	}
+	.card:where(h2) {
+		font-size: var(--a00-heading-2-size, clamp(28px, 0.65vw + 25.6px, 32px));
+		line-height: var(--a00-heading-2-leading, 1.12);
+		letter-spacing: var(--a00-heading-2-tracking, -0.02em);
+	}
+	.card:where(h3) {
+		font-size: var(--a00-heading-3-size, 24px);
+		line-height: var(--a00-heading-3-leading, 1.15);
+		letter-spacing: var(--a00-heading-3-tracking, -0.015em);
+	}
+	@media (max-width: 640px) {
+		.shell {
+			width: calc(100% - 40px);
+		}
+		.section[data-expression] {
+			padding-block: 72px;
+		}
+		.sectionHeading {
+			font-size: 32px;
+		}
+		.display {
+			font-size: clamp(30px, 8.9vw, 48px);
+			line-height: 1.2;
+		}
+	}
+}

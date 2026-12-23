@@ -1,0 +1,133 @@
+@layer theme, base, components, utilities;
+@layer components {
+	/* Reduced motion: the first line as plain inline text. The ghost, the animated copy and the caret are not
+	   displayed. */
+	.root {
+		display: inline;
+	}
+	.ghost,
+	.live {
+		display: none;
+	}
+
+	/* Motion allowed: an inline grid whose one cell holds, one on top of the other, every line (invisible, drawn from
+	   `data-text` by a pseudo-element, so the DOM has no second copy of the text) and the animated copy. The cell is as wide as the
+	   widest line IN PIXELS plus the room of the caret (the ghost lines end with an empty box as wide as the caret), so the box does not
+	   change while it types and the caret, which takes its own room after the typed text, never lies over the word that follows
+	   the box. The real text is moved out of sight but stays in the page for assistive technology and for selection. The box does
+	   not wrap (the ghost and the animated copy must break the line in the same places, and they cannot while a word is half
+	   typed), so the longest phrase has to fit one line at the narrowest screen. */
+	@media (prefers-reduced-motion: no-preference) {
+		.root {
+			--caret-width: max(2px, 0.075em);
+			--caret-gap: 0.08em;
+			position: relative;
+			display: inline-grid;
+			max-width: 100%;
+			vertical-align: baseline;
+			white-space: nowrap;
+		}
+		.text {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			margin: -1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+		.ghost {
+			display: contents;
+		}
+		.phrase {
+			grid-area: 1 / 1;
+			visibility: hidden;
+			pointer-events: none;
+		}
+		.phrase::before {
+			content: attr(data-text);
+		}
+		.phrase::after {
+			content: "";
+			display: inline-block;
+			width: calc(var(--caret-width) + var(--caret-gap));
+		}
+		.live {
+			grid-area: 1 / 1;
+			display: block;
+			pointer-events: none;
+			user-select: none;
+			-webkit-user-select: none;
+		}
+		.typed {
+			white-space: pre;
+		}
+		.typed::before {
+			content: attr(data-text);
+		}
+		/* A caret in the signature colour: a bar as tall as the text and a hairline wide (7.5 hundredths of the type size, 2 px at least)
+		   after the last typed character, in room of its own. It is steady while the line is typed or erased and blinks (1 Hz, a hard
+		   step) while the line rests. */
+		.root[data-caret] .caret {
+			display: inline-block;
+			width: var(--caret-width);
+			height: 0.92em;
+			margin-inline-start: var(--caret-gap);
+			vertical-align: -0.1em;
+			background: var(--a00-signature, var(--a00-accent, #181918));
+		}
+		.root[data-caret][data-state="hold"] .caret,
+		.root[data-caret][data-state="idle"] .caret,
+		.root[data-caret][data-state="held"] .caret {
+			animation: blink 1060ms steps(1, end) infinite;
+			animation-play-state: var(--caret-play, running);
+		}
+		/* The pause is a custom property read by the animation above, so it wins whatever the specificity of the rule that starts the loop. */
+		[data-a00-motion="paused"] .caret {
+			--caret-play: paused;
+		}
+		/* From the first paint to the start of the script (the state is still the one the server rendered) the animated copy is not shown,
+		   so the word does not appear whole and then vanish to be typed. The animation is the way out for a page without script: after
+		   3 s the copy shows whatever happens. A paused page shows the whole line at once. */
+		.root[data-state="static"]:not([data-a00-motion="paused"] *) .live {
+			visibility: hidden;
+			animation: late 0s 3s forwards;
+		}
+	}
+	@keyframes blink {
+		0%,
+		55% {
+			opacity: 1;
+		}
+		56%,
+		100% {
+			opacity: 0;
+		}
+	}
+	@keyframes late {
+		to {
+			visibility: visible;
+		}
+	}
+	/* A printed page has the first phrase as plain text in the line, the same as the page under reduced motion: the animated copy and the
+	   ghost are not printed, and the real text, which the motion layout moves out of sight, is put back. */
+	@media print {
+		.root.root {
+			display: inline;
+			white-space: normal;
+		}
+		.root.root .ghost,
+		.root.root .live {
+			display: none;
+		}
+		.root.root .text {
+			position: static;
+			width: auto;
+			height: auto;
+			margin: 0;
+			overflow: visible;
+			clip-path: none;
+			white-space: normal;
+		}
+	}
+}

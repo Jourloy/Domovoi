@@ -1,0 +1,58 @@
+@layer theme, base, components, utilities;
+@layer components {
+	/* spacing is a number of 4 px steps (shadcn: gap-[--spacing(var(--gap))]); the group sets --gap inline. */
+	.group {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		gap: calc(var(--gap, 2) * 4px);
+		width: fit-content;
+		max-width: 100%;
+		min-width: 0;
+		flex-wrap: wrap;
+	}
+	.group[data-orientation="vertical"] {
+		flex-direction: column;
+		align-items: stretch;
+		flex-wrap: nowrap;
+	}
+	.item {
+		flex-shrink: 0;
+	}
+	/* A pressed or focused item sits above its neighbours so its border and ring are never cut. */
+	.item[data-pressed],
+	.item:focus-visible {
+		z-index: 1;
+	}
+
+	/* ---------- spacing 0: the items join into one control ---------- */
+	.group[data-spacing="0"] {
+		flex-wrap: nowrap;
+	}
+	.group[data-spacing="0"] .item {
+		border-radius: 0;
+	}
+	.group[data-spacing="0"][data-orientation="horizontal"] .item:first-child {
+		border-start-start-radius: var(--a00-radius-md, 0);
+		border-end-start-radius: var(--a00-radius-md, 0);
+	}
+	.group[data-spacing="0"][data-orientation="horizontal"] .item:last-child {
+		border-start-end-radius: var(--a00-radius-md, 0);
+		border-end-end-radius: var(--a00-radius-md, 0);
+	}
+	.group[data-spacing="0"][data-orientation="vertical"] .item:first-child {
+		border-start-start-radius: var(--a00-radius-md, 0);
+		border-start-end-radius: var(--a00-radius-md, 0);
+	}
+	.group[data-spacing="0"][data-orientation="vertical"] .item:last-child {
+		border-end-start-radius: var(--a00-radius-md, 0);
+		border-end-end-radius: var(--a00-radius-md, 0);
+	}
+	/* Joined outline items share one border line instead of doubling it. */
+	.group[data-spacing="0"][data-orientation="horizontal"] .item[data-variant="outline"]:not(:first-child) {
+		margin-inline-start: -1px;
+	}
+	.group[data-spacing="0"][data-orientation="vertical"] .item[data-variant="outline"]:not(:first-child) {
+		margin-block-start: -1px;
+	}
+}

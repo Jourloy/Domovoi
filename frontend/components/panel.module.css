@@ -1,0 +1,65 @@
+/* One card in the middle of the page: onboarding, invitations, connecting the tray app. */
+.page {
+	min-height: 100dvh;
+	background: var(--a00-band-lilac);
+	border: 7px solid var(--a00-ink);
+	display: grid;
+	place-items: center;
+	padding: 48px 20px;
+	box-sizing: border-box;
+}
+.card {
+	position: relative;
+	min-width: 0;
+	width: min(100%, 512px);
+	display: grid;
+	gap: 16px;
+	padding: 32px;
+	box-sizing: border-box;
+	background: var(--a00-surface);
+	border: 1px solid var(--a00-ink);
+	box-shadow: 6px 6px 0 var(--a00-ink);
+}
+.card::before {
+	content: "";
+	position: absolute;
+	top: -12px;
+	left: calc(50% - 60px);
+	width: 120px;
+	height: 26px;
+	clip-path: var(--dom-tape);
+	background: var(--dom-yellow);
+	rotate: -5deg;
+}
+.title {
+	margin: 8px 0;
+	overflow-wrap: anywhere;
+	rotate: -1deg;
+	font-family: var(--a00-font-display);
+	font-size: var(--a00-heading-1-size);
+	font-weight: var(--a00-heading-1-weight);
+	line-height: var(--a00-heading-1-leading);
+	letter-spacing: var(--a00-heading-1-tracking);
+	font-variant-numeric: lining-nums;
+	text-wrap: balance;
+}
+.lead {
+	margin: 0;
+	color: var(--a00-muted);
+	font-size: 15px;
+	line-height: 1.6;
+	text-wrap: pretty;
+}
+.status {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	color: var(--a00-muted);
+	font-size: 14px;
+}
+@media (max-width: 640px) {
+	.card {
+		padding: 24px;
+	}
+}

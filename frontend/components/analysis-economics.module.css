@@ -1,0 +1,102 @@
+.earnings,
+.scenarios,
+.scenario {
+	display: grid;
+	gap: 12px;
+}
+.earnings h2 {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+.scenarios {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.scenario {
+	background: var(--a00-soft);
+	padding: 16px;
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+	grid-template-rows: auto auto 1fr 1fr auto;
+}
+.scenario > strong {
+	font-size: 18px;
+}
+.scenario > span {
+	margin-top: -10px;
+	color: var(--a00-muted);
+}
+.scenario > div {
+	display: flex;
+	align-content: end;
+	align-items: baseline;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 4px 8px;
+}
+.scenario b {
+	font-size: 16px;
+}
+.track {
+	position: relative;
+	flex-basis: 100%;
+	height: 12px;
+	background: var(--a00-border);
+	color: var(--a00-signature);
+}
+.track span,
+.track i {
+	position: absolute;
+	height: 100%;
+	background: currentColor;
+}
+.track i {
+	width: 1px;
+	color: var(--a00-ink);
+}
+.profit b,
+.profit .track {
+	color: var(--a00-success);
+}
+.profit[data-loss="true"] b,
+.profit[data-loss="true"] .track {
+	color: var(--a00-danger);
+}
+.note {
+	border-left: 3px solid var(--a00-warning);
+	padding-left: 14px;
+}
+.inputs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px 32px;
+	margin: 0;
+	font-size: 14px;
+}
+.inputs dt,
+.inputs small {
+	color: var(--a00-muted);
+}
+.inputs dd {
+	margin: 0;
+	font-weight: 550;
+	font-variant-numeric: tabular-nums;
+}
+.inputs small {
+	margin-left: 8px;
+	font-size: inherit;
+	font-weight: 400;
+}
+.earnings summary,
+.earnings a {
+	color: var(--a00-signature);
+	cursor: pointer;
+}
+.earnings details p {
+	margin-top: 8px;
+}
+@container (max-width: 760px) {
+	.scenarios {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

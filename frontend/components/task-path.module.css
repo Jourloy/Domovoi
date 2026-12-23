@@ -1,0 +1,169 @@
+/* The path of an issue: statuses in order, each with what happens to an issue there. */
+.path {
+	display: grid;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	border: 1px solid var(--a00-border);
+	background: var(--a00-surface);
+}
+.row {
+	position: relative;
+	display: grid;
+	grid-template-columns: minmax(140px, 200px) minmax(0, 1fr) auto;
+	align-items: start;
+	gap: 8px 16px;
+	padding: 12px 16px;
+}
+.row + .row {
+	border-top: 1px solid var(--a00-border);
+}
+/* A status with a step stands out: that is where agents act. */
+.row[data-step] {
+	background: var(--a00-soft, var(--a00-surface));
+	box-shadow: inset 3px 0 0 var(--a00-ink);
+}
+.status {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 36px;
+	font-size: 14px;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+.body {
+	min-width: 0;
+	padding-top: 6px;
+}
+.idle {
+	margin: 0;
+	color: var(--a00-muted);
+	font-size: 14px;
+	line-height: 1.5;
+}
+.actions {
+	display: flex;
+	gap: 4px;
+}
+.step {
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+}
+.stepHead {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+}
+.who {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 14px;
+	font-weight: 500;
+}
+.lines {
+	display: grid;
+	gap: 4px;
+}
+.next {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 6px;
+	color: var(--a00-muted);
+	font-size: 14px;
+	line-height: 1.5;
+}
+.next > svg {
+	flex: none;
+	width: 14px;
+	height: 14px;
+}
+.flow {
+	flex: 1 1 0;
+	min-width: 0;
+}
+.note {
+	color: var(--a00-muted);
+	font-size: 14px;
+	line-height: 1.5;
+}
+.chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 0 6px;
+	border: 1px solid var(--a00-border);
+	background: var(--a00-surface);
+	color: var(--a00-ink);
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 24px;
+}
+.warning {
+	margin: 0;
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+.dialog {
+	width: min(100% - 32px, 600px);
+	max-width: 600px;
+}
+.dialogForm {
+	display: grid;
+	gap: 16px;
+}
+.hint {
+	margin: 0;
+	color: var(--a00-muted);
+	font-size: 14px;
+	line-height: 1.5;
+}
+/* The bar of a review: three short fields in a row. */
+.bar {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px 16px;
+}
+.barNote {
+	grid-column: 1 / -1;
+}
+.members {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+	gap: 0 16px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.members > legend {
+	padding: 0 0 4px;
+	font-size: 14px;
+	font-weight: 500;
+}
+.check {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 44px;
+	font-size: 14px;
+	cursor: pointer;
+}
+
+@media (max-width: 640px) {
+	.bar {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.row {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+	.body {
+		grid-column: 1 / -1;
+		grid-row: 2;
+		padding-top: 0;
+	}
+}

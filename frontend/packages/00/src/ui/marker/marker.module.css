@@ -1,0 +1,163 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.root {
+	composes: focusRing from "../_internal/shared.module.css";
+}
+@layer components {
+	/* A line of a conversation: muted Geist 14, the icon and the text on one row, 8 px apart. Rendered as a link or a
+	   button (`render`), it becomes a control: 44 px tall, underlined, ink on hover. */
+	.root {
+		position: relative;
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		inline-size: 100%;
+		min-block-size: 16px;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: var(--a00-radius-xs, 0);
+		color: var(--a00-muted, #696b66);
+		background: transparent;
+		font: 400 14px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-align: start;
+		text-decoration: none;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.root:is(a, button) {
+		min-block-size: 44px;
+		cursor: pointer;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 4px;
+	}
+	.root:is(a, button):disabled {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+	.root svg {
+		flex: none;
+		stroke-width: 1.5;
+		pointer-events: none;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.root:is(a, button):not(:disabled):hover {
+			color: var(--a00-ink, #181918);
+		}
+	}
+
+	/* ---------- Variants ---------- */
+	/* A labelled divider: a rule on each side of the text. The rules are the only part that shrinks to nothing; the text
+	   wraps before it overflows. */
+	.separator::before,
+	.separator::after {
+		content: "";
+		flex: 1 1 0;
+		min-inline-size: 0;
+		block-size: 1px;
+		background: var(--a00-border, #d0d1cb);
+	}
+	.separator::before {
+		margin-inline-end: 4px;
+	}
+	.separator::after {
+		margin-inline-start: 4px;
+	}
+	/* The rule under the row. */
+	.border {
+		padding-block-end: 8px;
+		border-block-end: 1px solid var(--a00-border, #d0d1cb);
+		border-radius: 0;
+	}
+	.border:is(a, button) {
+		padding-block-end: 8px;
+	}
+
+	/* ---------- Parts ---------- */
+	/* 16 px icon slot; a spinner or an icon of lucide fills it. */
+	.icon {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		inline-size: 16px;
+		block-size: 16px;
+	}
+	.icon svg {
+		inline-size: 16px;
+		block-size: 16px;
+		stroke-width: 1.5;
+	}
+	.content {
+		min-inline-size: 0;
+		overflow-wrap: anywhere;
+		text-wrap: pretty;
+	}
+	.separator .content {
+		flex: 0 1 auto;
+		text-align: center;
+	}
+	.content a {
+		color: inherit;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 4px;
+	}
+	.content a:focus-visible {
+		border-radius: var(--a00-radius-xs, 0);
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.content a:hover {
+			color: var(--a00-ink, #181918);
+		}
+	}
+
+	/* ---------- Shimmer: one slow pass of light over the text of a streaming status ---------- */
+	.content[data-shimmer] {
+		color: transparent;
+		background-image: linear-gradient(
+			90deg,
+			var(--a00-muted, #696b66) 0%,
+			var(--a00-muted, #696b66) 35%,
+			var(--a00-ink, #181918) 50%,
+			var(--a00-muted, #696b66) 65%,
+			var(--a00-muted, #696b66) 100%
+		);
+		background-size: 250% 100%;
+		background-repeat: no-repeat;
+		-webkit-background-clip: text;
+		background-clip: text;
+		animation: shimmer 2400ms linear infinite;
+	}
+	@keyframes shimmer {
+		from {
+			background-position: 100% 0;
+		}
+		to {
+			background-position: -100% 0;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.content[data-shimmer] {
+			color: var(--a00-muted, #696b66);
+			background-image: none;
+			animation: none;
+		}
+	}
+	@media (forced-colors: active) {
+		.content[data-shimmer] {
+			color: CanvasText;
+			background-image: none;
+			animation: none;
+		}
+	}
+}

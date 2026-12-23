@@ -1,0 +1,54 @@
+:is(.stars, .waves, .dawn)[data-animated] {
+	position: relative;
+	padding-bottom: 36px;
+	--a00-muted: light-dark(#595b60, #c1c4d8);
+	background: var(--tint);
+}
+.stars {
+	--tint: light-dark(#eeeffc, #2d3053);
+}
+.waves {
+	--tint: light-dark(#e4f5f4, #1c393e);
+}
+.dawn {
+	--tint: light-dark(#fff0e2, #412f2c);
+}
+.scene {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	width: min(160px, 100%);
+	height: auto;
+	color: var(--a00-signature);
+	pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	[data-animated="true"] > .scene .twinkle {
+		animation: twinkle 1400ms steps(3) 2;
+	}
+	[data-animated="true"] > .scene .sail {
+		animation: sail 1800ms steps(3) 2;
+	}
+	[data-animated="true"] > .scene .sun {
+		animation: sunrise 1600ms steps(6);
+	}
+	:global([data-a00-motion="paused"]) .scene :is(.twinkle, .sail, .sun) {
+		animation: none;
+	}
+}
+@keyframes twinkle {
+	50% {
+		opacity: 0.25;
+	}
+}
+@keyframes sail {
+	50% {
+		transform: translate(-3px, -1px);
+	}
+}
+@keyframes sunrise {
+	from {
+		transform: translateY(6px);
+	}
+}

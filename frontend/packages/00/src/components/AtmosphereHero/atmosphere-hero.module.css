@@ -1,0 +1,412 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	.root {
+		/* The supporting copy (lead, note, label of the scene) lies over the aura, which is the darkest ground of the page (a worst pixel of
+		   about 225 under the lead on a phone, where the dimming ellipse of the backdrop reaches the least): the muted colour alone gives
+		   4.1:1 to 4.3:1 there, under the 4.5:1 of body text. One fifth of the ink in it gives 5.3:1 and more at the worst pixel at 375 and
+		   at 1440 px, and keeps the lead lighter than the title. Measured, not estimated: `tests/ui/hero.spec.ts`. */
+		--hero-copy: color-mix(in srgb, var(--a00-ink, #181918) 20%, var(--a00-muted, #696b66));
+		position: relative;
+		isolation: isolate;
+		overflow: clip;
+		padding: 92px 0 112px;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-ground, #f7f4e9);
+		font-family: var(
+			--a00-font,
+			var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+		);
+	}
+	.shell {
+		position: relative;
+		z-index: 2;
+	}
+	.backdrop {
+		position: absolute;
+		z-index: 0;
+		inset: 0;
+		overflow: hidden;
+		pointer-events: none;
+	}
+	/* Opt-in via the grid prop; the default hero has no grid. */
+	.withGrid::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		background-image:
+			linear-gradient(rgba(var(--a00-tint-rgb, 48, 48, 48), 0.035) 1px, transparent 1px),
+			linear-gradient(90deg, rgba(var(--a00-tint-rgb, 48, 48, 48), 0.035) 1px, transparent 1px);
+		background-size: 80px 80px;
+		mask-image: radial-gradient(ellipse at 50% 45%, #000, transparent 70%);
+	}
+	.backdrop::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		background:
+			radial-gradient(
+				ellipse at 45% 32%,
+				color-mix(in srgb, var(--a00-ground, #f7f4e9) 86%, transparent),
+				color-mix(in srgb, var(--a00-ground, #f7f4e9) 48%, transparent) 24%,
+				transparent 51%
+			),
+			linear-gradient(0deg, var(--a00-ground, #f7f4e9), transparent 24%);
+	}
+	/* The light of the hero (00.md 7.3): two neutral spots of a radial gradient softened by a blur. It is light, not a shadow, so it is
+	   the one blur that stays in the core; the ban on soft shadows (00.md 7) concerns `box-shadow` of surfaces and layers. */
+	.aura {
+		position: absolute;
+		border-radius: 0;
+		filter: blur(54px);
+	}
+	.rose {
+		width: 720px;
+		height: 590px;
+		left: calc(50% - 170px);
+		top: -140px;
+		background: var(
+			--a00-hero-accent-light,
+			radial-gradient(ellipse, #cbccc6, #e2e3dd 37%, transparent 70%)
+		);
+		opacity: 0.72;
+	}
+	.gold {
+		width: 700px;
+		height: 550px;
+		left: calc(50% - 760px);
+		top: 120px;
+		background: var(
+			--a00-hero-gold-light,
+			radial-gradient(ellipse, #e3e4de, #efefeb 35%, transparent 70%)
+		);
+		opacity: 0.8;
+	}
+	.orbit {
+		position: absolute;
+		width: 1050px;
+		height: 660px;
+		left: calc(50% - 510px);
+		top: -15px;
+		border: 1px solid rgba(var(--a00-tint-rgb, 48, 48, 48), 0.14);
+		border-radius: 0;
+		transform: rotate(-24deg);
+		box-shadow:
+			0 0 0 36px rgba(255, 255, 255, 0.18),
+			0 0 0 37px rgba(var(--a00-tint-rgb, 48, 48, 48), 0.045);
+	}
+	/* The texture slot (00.md 20.7): a layer of its own above the ground fade (.backdrop::after) and below the text (.shell is
+	   z-index 2). The field inside fills it and draws its own mask; the layer takes no pointer. */
+	.texture {
+		position: absolute;
+		z-index: 1;
+		inset: 0;
+		pointer-events: none;
+	}
+	.artwork {
+		position: absolute;
+		z-index: 1;
+		top: 6px;
+		left: calc(50% + 225px);
+		width: 365px;
+		height: 555px;
+		opacity: 0.55;
+		mask-image: linear-gradient(to bottom, #000 38%, transparent 95%);
+	}
+	.artwork > * {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: contain;
+		object-position: center top;
+		mix-blend-mode: multiply;
+	}
+	.copy {
+		position: relative;
+		max-width: 940px;
+		min-width: 0;
+		margin-inline: auto;
+		text-align: center;
+	}
+	.title {
+		margin: 0;
+		font-family: var(
+			--a00-font-display,
+			var(
+				--font-display,
+				"A00 Lora",
+				"Lora",
+				"A00 Lora Fallback",
+				Georgia,
+				serif
+			)
+		);
+		font-size: clamp(44px, 6.6vw, 86px);
+		font-weight: var(--a00-heading-1-weight, 700);
+		line-height: 1.1;
+		letter-spacing: -0.025em;
+		font-variant-numeric: lining-nums;
+		text-wrap: balance;
+		overflow-wrap: anywhere;
+	}
+	.description {
+		max-width: 480px;
+		margin: 34px auto 0;
+		color: var(--hero-copy);
+		font-size: 16px;
+		line-height: 1.75;
+	}
+	.actions {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex-wrap: wrap;
+		gap: 26px;
+		margin-top: 30px;
+	}
+	.note {
+		margin: 20px auto 0;
+		color: var(--hero-copy);
+		font-size: 11px;
+		line-height: 1.6;
+	}
+	.scene {
+		margin-top: 78px;
+		min-width: 0;
+	}
+	/* Built-in scenario scene (`scenarioScene`): a little closer to the text than a custom scene. */
+	.scene.sceneScenarios {
+		margin-top: 72px;
+	}
+	.sceneLabel {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 16px;
+		margin: 0 0 30px;
+		font-size: 11px;
+		letter-spacing: 0.025em;
+		color: var(--hero-copy);
+	}
+	.sceneLabel::before {
+		content: "";
+		width: 24px;
+		height: 1px;
+		flex: none;
+		background: rgb(var(--a00-tint-rgb, 48, 48, 48));
+	}
+	.animated .aura {
+		animation: light 24s ease-in-out infinite alternate;
+		animation-play-state: paused;
+	}
+	.animated .gold {
+		animation-delay: -12s;
+		animation-direction: alternate-reverse;
+	}
+	.animated[data-in-view="true"] .aura {
+		animation-play-state: running;
+	}
+	/* The light drifts for as long as the hero is on screen, which is longer than five seconds: the global pause of the motion layer
+	   (00.md 20.11, WCAG 2.2.2) holds it too. */
+	[data-a00-motion="paused"] .animated[data-in-view] .aura {
+		animation-play-state: paused;
+	}
+	@keyframes light {
+		from {
+			transform: translate3d(-16px, 0, 0) scale(0.98);
+		}
+		to {
+			transform: translate3d(20px, 16px, 0) scale(1.06);
+		}
+	}
+	@media (min-width: 641px) and (max-width: 1000px) {
+		.root {
+			padding-top: 72px;
+		}
+		.title {
+			font-size: clamp(48px, 7vw, 70px);
+		}
+		.artwork {
+			left: calc(50% + 140px);
+			top: 4px;
+			width: 300px;
+			height: 470px;
+			opacity: 0.36;
+		}
+		.scene {
+			margin-top: 64px;
+		}
+	}
+	@media (max-width: 640px) {
+		.root {
+			padding: 64px 0 68px;
+		}
+		.title {
+			font-size: clamp(28px, 9.1vw, 56px);
+			line-height: 1.14;
+			letter-spacing: -0.04em;
+		}
+		.description {
+			max-width: 325px;
+			margin-top: 28px;
+			font-size: 14px;
+		}
+		.actions {
+			flex-direction: column;
+			gap: 22px;
+			margin-top: 26px;
+		}
+		.note {
+			max-width: 265px;
+			font-size: 10px;
+		}
+		.backdrop::after {
+			background:
+				radial-gradient(
+					ellipse at 40% 30%,
+					color-mix(in srgb, var(--a00-ground, #f7f4e9) 82%, transparent),
+					transparent 60%
+				),
+				linear-gradient(0deg, var(--a00-ground, #f7f4e9), transparent 55%);
+		}
+		.rose {
+			left: -40px;
+			top: -30px;
+			width: 580px;
+			height: 500px;
+		}
+		.gold {
+			left: -320px;
+			top: 260px;
+		}
+		.orbit {
+			width: 680px;
+			height: 440px;
+			left: calc(50% - 300px);
+			top: 0;
+		}
+		.artwork {
+			left: calc(50% + 40px);
+			top: 24px;
+			width: 230px;
+			height: 350px;
+			opacity: 0.23;
+		}
+		.scene {
+			margin-top: 50px;
+		}
+		.scene.sceneScenarios {
+			margin-top: 50px;
+		}
+		.sceneLabel {
+			gap: 10px;
+			margin-bottom: 24px;
+			font-size: 10px;
+		}
+	}
+	/* Archetypes. Center is the base composition above; split and record align left and drop the artwork. */
+	.root[data-layout="split"] .copy,
+	.root[data-layout="record"] .copy {
+		margin-inline: 0;
+		text-align: left;
+	}
+	.root[data-layout="split"] .copy {
+		max-width: 560px;
+	}
+	.root[data-layout="record"] .copy {
+		max-width: 820px;
+	}
+	.root[data-layout="split"] .description,
+	.root[data-layout="record"] .description,
+	.root[data-layout="split"] .note,
+	.root[data-layout="record"] .note {
+		margin-inline: 0;
+	}
+	.root[data-layout="split"] .actions,
+	.root[data-layout="record"] .actions,
+	.root[data-layout="split"] .sceneLabel,
+	.root[data-layout="record"] .sceneLabel {
+		justify-content: flex-start;
+	}
+	.root[data-layout="split"] .sceneLabel,
+	.root[data-layout="record"] .sceneLabel {
+		margin-bottom: 20px;
+	}
+	.root[data-layout="split"] .rose,
+	.root[data-layout="record"] .rose {
+		opacity: 0.5;
+	}
+	.root[data-layout="split"] .gold,
+	.root[data-layout="record"] .gold {
+		opacity: 0.55;
+	}
+	.root[data-layout="record"] .scene {
+		margin-top: 56px;
+	}
+	@media (min-width: 901px) {
+		.root[data-layout="split"] .shell {
+			display: grid;
+			grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+			column-gap: 48px;
+			align-items: center;
+		}
+		.root[data-layout="split"] .scene {
+			margin-top: 0;
+		}
+	}
+	@media (max-width: 900px) {
+		.root[data-layout="split"] .scene {
+			margin-top: 56px;
+		}
+	}
+	@media (min-width: 1001px) {
+		.root[data-layout="split"] .title {
+			font-size: clamp(44px, 5.2vw, 68px);
+		}
+		.root[data-layout="record"] .title {
+			font-size: clamp(44px, 5.8vw, 76px);
+		}
+	}
+	@media (min-width: 641px) {
+		.root[data-layout="split"] .rose {
+			left: calc(50% - 20px);
+			top: -120px;
+		}
+		.root[data-layout="record"] .rose {
+			left: calc(50% - 620px);
+			top: -160px;
+		}
+		.root[data-layout="record"] .gold {
+			left: calc(50% + 120px);
+			top: 160px;
+		}
+		.root[data-layout="split"] .backdrop::after,
+		.root[data-layout="record"] .backdrop::after {
+			background:
+				radial-gradient(
+					ellipse at 28% 32%,
+					color-mix(in srgb, var(--a00-ground, #f7f4e9) 86%, transparent),
+					color-mix(in srgb, var(--a00-ground, #f7f4e9) 48%, transparent) 24%,
+					transparent 51%
+				),
+				linear-gradient(0deg, var(--a00-ground, #f7f4e9), transparent 24%);
+		}
+	}
+	@media (max-width: 640px) {
+		.root[data-layout="split"] .actions,
+		.root[data-layout="record"] .actions {
+			align-items: flex-start;
+		}
+		.root[data-layout="split"] .scene {
+			margin-top: 48px;
+		}
+		.root[data-layout="record"] .scene {
+			margin-top: 40px;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.animated .aura {
+			animation: none;
+		}
+	}
+}

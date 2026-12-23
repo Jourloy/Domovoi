@@ -1,0 +1,146 @@
+.root {
+	--ink: #111111;
+	--ink-paper: #f2f0ed;
+	--ink-paper-light: #faf9f6;
+	--ink-graphite: #2b2b2b;
+	--ink-muted: #a8a29a;
+	--ink-accent: #b8644b;
+	--ed-ink: var(--ink, #111111);
+	--ed-paper: var(--ink-paper, #f2f0ed);
+	--ed-paper-light: var(--ink-paper-light, #faf9f6);
+	--ed-graphite: var(--ink-graphite, #2b2b2b);
+	--ed-muted: var(--ink-muted, #a8a29a);
+	--ed-accent: var(--ink-accent, #b8644b);
+	--ed-font-ui: var(--font-ui, var(--font-sans, ui-sans-serif, system-ui, sans-serif));
+	--ed-font-display: var(--font-display, var(--font-display-face, var(--font-ui, var(--font-sans, ui-sans-serif, system-ui, sans-serif))));
+	--ed-font-marker: var(--font-marker, "Caveat", cursive);
+	position: relative;
+	display: inline-flex;
+	vertical-align: middle;
+}
+
+.control {
+	position: relative;
+	z-index: 1;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	border: 1px solid transparent;
+	border-radius: 0;
+	font-family: var(--ed-font-ui);
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	line-height: 1;
+	text-align: center;
+	text-decoration: none;
+	text-transform: uppercase;
+	transition: transform 220ms cubic-bezier(.2,.8,.2,1), background-color 220ms cubic-bezier(.2,.8,.2,1), border-color 220ms cubic-bezier(.2,.8,.2,1), color 220ms cubic-bezier(.2,.8,.2,1);
+}
+
+.sizeMD {
+	padding: 16px 28px;
+}
+
+.sizeLG {
+	padding: 18px 32px;
+	font-size: 13px;
+}
+
+.primary {
+	background: var(--ed-ink);
+	color: var(--ed-paper-light);
+}
+
+.primary:hover {
+	transform: translate(2px, 2px);
+}
+
+.primary.tonePaper {
+	background: var(--ed-paper);
+	color: var(--ed-ink);
+}
+
+.secondary {
+	border-color: var(--ed-ink);
+	background: transparent;
+	color: var(--ed-ink);
+}
+
+.secondary:hover {
+	background: var(--ed-ink);
+	color: var(--ed-paper-light);
+}
+
+.secondary.tonePaper {
+	background: var(--ed-paper-light);
+	color: var(--ed-ink);
+}
+
+.text {
+	padding: 0;
+	border-color: transparent;
+	background: transparent;
+	color: var(--ed-ink);
+	text-decoration-line: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 6px;
+}
+
+.text:hover {
+	text-decoration-thickness: 2px;
+}
+
+.text.tonePaper {
+	color: var(--ed-paper-light);
+}
+
+.shapeBanner {
+	clip-path: polygon(0 0, 96% 0, 100% 50%, 96% 100%, 0 100%);
+}
+
+.shapeRough {
+	clip-path: polygon(3% 8%, 92% 0%, 100% 48%, 88% 95%, 7% 100%, 0% 52%);
+}
+
+.underlay {
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	background: var(--ed-ink);
+	clip-path: polygon(0 0, 96% 0, 100% 50%, 96% 100%, 0 100%);
+	transform: translate(4px, 4px);
+}
+
+.underlayRough {
+	clip-path: polygon(3% 8%, 92% 0%, 100% 48%, 88% 95%, 7% 100%, 0% 52%);
+}
+
+.icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	line-height: 0;
+}
+
+.disabled {
+	cursor: not-allowed;
+	opacity: 0.5;
+	pointer-events: none;
+}
+
+.control:focus-visible {
+	outline: 2px solid var(--ed-ink);
+	outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.control {
+		transition-duration: 0.01ms;
+	}
+
+	.primary:hover {
+		transform: none;
+	}
+}

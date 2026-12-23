@@ -1,0 +1,21 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.positioner {
+	composes: layerPopup from "../_internal/shared.module.css";
+}
+.content {
+	composes: popup popupMotion from "../_internal/shared.module.css";
+}
+@layer components {
+	/* The same surface as a popover, one step narrower (256 px, as w-64 in shadcn). Padding 16, content wraps. */
+	.content {
+		width: 256px;
+		max-height: var(--available-height, none);
+		padding: 16px;
+		overflow-wrap: anywhere;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		transform-origin: var(--transform-origin);
+	}
+}

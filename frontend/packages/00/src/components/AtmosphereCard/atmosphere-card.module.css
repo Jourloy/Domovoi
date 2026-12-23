@@ -1,0 +1,256 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	.root {
+		/* A positioning context: AtmosphereMarks (and any decoration with inset: 0) sits on the card, not on the panel around it. */
+		position: relative;
+		box-sizing: border-box;
+		min-width: 0;
+		padding: 28px;
+		border: 1px solid var(--a00-border, #d0d1cb);
+		border-radius: var(--a00-radius-card, var(--a00-radius-md, 0));
+		color: var(--a00-ink, #181918);
+		font: 400 15px/1.55
+			var(
+				--a00-font,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		background: var(--a00-surface, #fafaf7);
+		box-shadow: var(--a00-shadow, none);
+		overflow-wrap: anywhere;
+		text-wrap: pretty;
+	}
+	.outlined {
+		border-color: var(--a00-ink, #181918);
+		box-shadow: none;
+	}
+	/* Paper: light border and the hard small shadow (--a00-shadow-hard-sm) with an inner top highlight on the same (square) corners. The highlight is a lit
+	   edge, white by default, and the overridable hook --a00-paper-edge (as in ui/card): an ink panel makes it a faint white.
+	   The product default (data-a00-card-material="paper" on html or AtmosphereTheme) turns every
+	   outlined card into paper; raised, glass, accent and open are untouched. */
+	.paper,
+	[data-a00-card-material="paper"] .outlined {
+		border-color: var(--a00-border, #d0d1cb);
+		box-shadow:
+			var(--a00-shadow-hard-sm, 2px 2px 0 #181918),
+			inset 0 1px 0 var(--a00-paper-edge, #fff);
+	}
+	/* Link lift: a paper card that is the direct child of a link (<a> only: the card renders block
+	   elements and a heading, which are invalid inside <button>). Only the card moves, so the hit
+	   area of the wrapper stays still under the pointer. */
+	a > .paper,
+	[data-a00-card-material="paper"] a > .outlined,
+	[data-a00-card-material="paper"] a > .holo {
+		transition:
+			translate var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			border-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	a:focus-visible > .paper,
+	[data-a00-card-material="paper"] a:focus-visible > .outlined,
+	[data-a00-card-material="paper"] a:focus-visible > .holo {
+		translate: 0 -2px;
+		border-color: var(--a00-ink, #181918);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		a:hover > .paper,
+		[data-a00-card-material="paper"] a:hover > .outlined,
+		[data-a00-card-material="paper"] a:hover > .holo {
+			translate: 0 -2px;
+			border-color: var(--a00-ink, #181918);
+		}
+	}
+	.metadata {
+		display: flex;
+		justify-content: space-between;
+		gap: 16px;
+		flex-wrap: wrap;
+		margin-bottom: 28px;
+		font: 500 12px/1.5 var(--a00-font-ui, var(--font-ui, "A00 Geist", "Geist", sans-serif));
+	}
+	.feature .header {
+		align-items: center;
+	}
+	.feature .headingGroup {
+		flex: 1;
+	}
+	.feature .icon {
+		order: 1;
+	}
+	.outlined .body,
+	.paper .body,
+	.holo .body {
+		color: var(--a00-muted, #696b66);
+	}
+	.outlined .footer,
+	.paper .footer,
+	.holo .footer {
+		padding-top: 0;
+		border: 0;
+	}
+	.outlined .footer > a,
+	.outlined .footer > button,
+	.paper .footer > a,
+	.paper .footer > button,
+	.holo .footer > a,
+	.holo .footer > button {
+		width: 100%;
+		justify-content: space-between;
+		text-align: left;
+	}
+	.open {
+		background: transparent;
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
+		padding: 0;
+	}
+	.raised {
+		background: var(--a00-raised-fill, linear-gradient(145deg, #fff, #f7f7f4));
+		box-shadow: var(--a00-shadow-hard-sm, 2px 2px 0 #181918);
+	}
+	.glass {
+		background: var(
+			--a00-glass-fill,
+			linear-gradient(155deg, rgb(255 255 255 / 42%), rgb(252 252 249 / 18%))
+		);
+		border-color: rgb(255 255 255 / 45%);
+		box-shadow: inset 0 0 0 1px rgba(var(--a00-tint-rgb, 48, 48, 48), 0.04);
+		-webkit-backdrop-filter: blur(16px);
+		backdrop-filter: blur(16px);
+	}
+	@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+		.glass {
+			background: var(--a00-surface, #fafaf7);
+		}
+	}
+	.accent {
+		background: var(--a00-accent-fill, linear-gradient(145deg, #e0e0dd, #ededea));
+		border-color: transparent;
+		box-shadow: none;
+	}
+	/* Holo (00.md 20.10): the foil itself is the one shared block of src/holo-foil.module.css, added to the card by
+	   the class `holoFoilClass` next to data-tone="holo". Here the holo card keeps the anatomy of the outlined card (body, footer)
+	   and the link lift of the paper material above and below. */
+	.root[data-pose="left"] {
+		transform: perspective(1400px) rotateY(10deg) rotate(-3deg) translateY(16px);
+	}
+	.root[data-pose="center"] {
+		transform: translateY(-8px);
+	}
+	.root[data-pose="right"] {
+		transform: perspective(1400px) rotateY(-8deg) rotate(3deg) translateY(14px);
+	}
+	.header {
+		display: flex;
+		align-items: flex-start;
+		gap: 18px;
+	}
+	.headingGroup {
+		min-width: 0;
+	}
+	.icon {
+		display: grid;
+		place-items: center;
+		width: 56px;
+		height: 56px;
+		flex: none;
+	}
+	.icon > img,
+	.icon > svg {
+		display: block;
+		width: 48px;
+		height: 48px;
+		object-fit: contain;
+	}
+	.caption {
+		margin: 8px 0 0;
+		color: var(--a00-muted, #696b66);
+		font-size: 12px;
+		line-height: 1.5;
+	}
+	/* Every card title is a heading and its level decides the look (00.md 5.3): H3 by default, Lora 24 / 500
+	   (--a00-heading-3-*); `headingAs="h2"` makes it H2, Lora 28 to 32 / 600 (--a00-heading-2-*), the same as every other
+	   H2. An h4 stays H3: Lora is never below that level. `titleSize="feature"` changes the layout of the header (the icon
+	   moves to the end of the line) and never the title. */
+	.title {
+		margin: 0;
+		color: inherit;
+		font-family: var(
+			--a00-font-display,
+			var(
+				--font-display,
+				"A00 Lora",
+				"Lora",
+				"A00 Lora Fallback",
+				Georgia,
+				serif
+			)
+		);
+		font-size: var(--a00-heading-3-size, 24px);
+		font-weight: var(--a00-heading-3-weight, 500);
+		line-height: var(--a00-heading-3-leading, 1.15);
+		letter-spacing: var(--a00-heading-3-tracking, -0.015em);
+		font-variant-numeric: lining-nums;
+		text-wrap: balance;
+	}
+	.title:where(h2) {
+		font-size: var(--a00-heading-2-size, clamp(28px, 0.65vw + 25.6px, 32px));
+		font-weight: var(--a00-heading-2-weight, 600);
+		line-height: var(--a00-heading-2-leading, 1.12);
+		letter-spacing: var(--a00-heading-2-tracking, -0.02em);
+	}
+	.body {
+		min-width: 0;
+	}
+	.header + .body {
+		margin-top: 16px;
+	}
+	.footer {
+		margin-top: 24px;
+		padding-top: 16px;
+		border-top: 1px solid var(--a00-border, #d0d1cb);
+		color: var(--a00-muted, #696b66);
+		font-size: 12px;
+		line-height: 1.6;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.root[data-pose] {
+			transform: none;
+		}
+		a > .paper,
+		[data-a00-card-material="paper"] a > .outlined,
+		[data-a00-card-material="paper"] a > .holo {
+			transition: none;
+		}
+		a:hover > .paper,
+		a:focus-visible > .paper,
+		[data-a00-card-material="paper"] a:hover > .outlined,
+		[data-a00-card-material="paper"] a:focus-visible > .outlined,
+		[data-a00-card-material="paper"] a:hover > .holo,
+		[data-a00-card-material="paper"] a:focus-visible > .holo {
+			translate: 0;
+		}
+	}
+	@media (max-width: 1000px) {
+		.root:not(.open) {
+			padding: 24px;
+		}
+	}
+	@media (max-width: 640px) {
+		.root[data-pose] {
+			transform: none;
+		}
+		.header {
+			gap: 12px;
+		}
+		.icon {
+			width: 44px;
+			height: 44px;
+		}
+		.icon > img,
+		.icon > svg {
+			width: 40px;
+			height: 40px;
+		}
+	}
+}

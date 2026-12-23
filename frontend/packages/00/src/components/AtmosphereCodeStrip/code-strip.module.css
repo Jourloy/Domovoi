@@ -1,0 +1,67 @@
+@layer theme, base, components, utilities;
+@layer components {
+	/* Below 768px the edge of the host belongs to the copy: no strip. */
+	.strip {
+		display: none;
+	}
+	/* The strip lies behind its host, so a negative layer needs an ancestor stacking context, or it would slip under the host's own background:
+	   the :has() rule makes the parent isolated (the same rule as the glyph field). */
+	:has(> .strip) {
+		isolation: isolate;
+	}
+	@media (min-width: 768px) {
+		/* A narrow column along the edge, clear of the marks at the corners of a panel (the text fades out before them). */
+		.strip {
+			position: absolute;
+			inset-block: 48px;
+			inset-inline-start: clamp(8px, 1.4vw, 20px);
+			z-index: -1;
+			display: block;
+			width: 12px;
+			overflow: hidden;
+			pointer-events: none;
+			user-select: none;
+			-webkit-mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
+			mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
+		}
+		.strip[data-side="end"] {
+			inset-inline-start: auto;
+			inset-inline-end: clamp(8px, 1.4vw, 20px);
+		}
+	}
+	/* The line runs from the top down: vertical text, Latin letters turned sideways. It is one line, longer than the box, and the box clips it.
+	   10 px is below the floor of 12 px on purpose: the string is aria-hidden decoration (documented exception, README). */
+	.text {
+		display: block;
+		height: 100%;
+		color: color-mix(in srgb, var(--a00-ink, #181918) 38%, transparent);
+		font: 400 10px/12px
+			var(--a00-font-system-mono, ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace);
+		white-space: nowrap;
+		writing-mode: vertical-rl;
+	}
+
+	/* The one entrance: the strip fades in a moment after the first paint. Not a loop; the pause and reduced motion show it at once. */
+	@media (prefers-reduced-motion: no-preference) {
+		.strip {
+			animation: strip-in 1600ms var(--a00-ease, ease-out) 600ms backwards;
+		}
+		html[data-a00-motion="paused"] .strip {
+			animation: none;
+		}
+	}
+	@keyframes strip-in {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+	/* Forced colours and print draw the page in their own few colours; a decoration drops out. */
+	@media (forced-colors: active), print {
+		.strip {
+			display: none;
+		}
+	}
+}

@@ -1,0 +1,131 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	/* A static list of steps: the index beside the title and the text. */
+	.root {
+		--steps-gap: clamp(36px, 6vw, 88px);
+		--steps-index: clamp(56px, 8vw, 140px);
+		position: relative;
+		display: grid;
+		gap: var(--steps-gap);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		color: var(--a00-ink, #181918);
+		font-family: var(--a00-font, var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif)));
+	}
+	.step {
+		display: grid;
+		grid-template-columns: var(--steps-index) minmax(0, 1fr);
+		column-gap: clamp(16px, 3vw, 40px);
+		align-items: start;
+		min-width: 0;
+	}
+	.index {
+		justify-self: start;
+	}
+	.body {
+		min-width: 0;
+	}
+	.title {
+		margin: 0;
+		color: var(--a00-ink, #181918);
+		font-family: var(--a00-font-display, var(--font-display, "A00 Lora", "Lora", Georgia, serif));
+		font-size: var(--a00-heading-3-size, 24px);
+		font-weight: var(--a00-heading-3-weight, 500);
+		line-height: var(--a00-heading-3-leading, 1.2);
+		letter-spacing: var(--a00-heading-3-tracking, 0);
+		font-variant-numeric: lining-nums;
+		text-wrap: balance;
+	}
+	.description {
+		margin-top: 8px;
+		color: var(--a00-muted, #696b66);
+		font-size: 16px;
+		line-height: 1.55;
+		max-width: 52ch;
+	}
+	@media (max-width: 599px) {
+		.step {
+			grid-template-columns: minmax(0, 1fr);
+			row-gap: 8px;
+		}
+	}
+
+	/* With scroll-driven animations (and motion allowed) the steps follow the viewport. Each step has a view timeline of its own; while the
+	   middle of the viewport is inside it (the cover range from "its top at the middle" to "its bottom at the middle", written as
+	   `cover 30vh` to `cover calc(100% - 30vh)`) it is at full strength, and it recedes to .62 on either side. At .62 text keeps 4.5:1 only
+	   when it is in the ink colour (the title at .62 is 4.8:1 on paper, 6.5:1 on ink), so the description of a step is ink here and
+	   not the muted colour of the static list (the muted colour at .62 is 2.4:1 on paper): the step recedes as a whole and stays
+	   readable. The first step is not dimmed before it is reached and the last is not dimmed after it, so the ends of a list near the
+	   edge of a page stay readable. The line along the left edge is a track and a fill that grows over the same range for the whole
+	   list. */
+	@supports (animation-timeline: view()) {
+		@media (prefers-reduced-motion: no-preference) {
+			.root {
+				view-timeline: --a00-steps block;
+				padding-inline-start: 28px;
+			}
+			.root::before,
+			.root::after {
+				content: "";
+				position: absolute;
+				inset-block: 0;
+				inset-inline-start: 0;
+				width: 2px;
+				border-radius: 0;
+			}
+			.root::before {
+				background: var(--a00-border, #d0d1cb);
+			}
+			.root:not([data-a00-motion="paused"] *)::after {
+				background: var(--a00-signature, var(--a00-accent, #181918));
+				transform-origin: 50% 0;
+				animation: fill linear both;
+				animation-timeline: --a00-steps;
+				animation-range: cover 50vh cover calc(100% - 50vh);
+			}
+			.step:not([data-a00-motion="paused"] *) {
+				animation: focus linear both;
+				animation-timeline: view();
+				animation-range: cover 30vh cover calc(100% - 30vh);
+			}
+			.step:not([data-a00-motion="paused"] *):first-child {
+				animation-fill-mode: forwards;
+			}
+			.step:not([data-a00-motion="paused"] *):last-child {
+				animation-fill-mode: backwards;
+			}
+			[data-a00-motion="paused"] .root::before {
+				display: none;
+			}
+			/* The index numeral and the description are ink here: the active step reads in ink, the others recede with the whole step. */
+			.step .index[data-slot="numeral"] {
+				--numeral-ink: var(--a00-ink, #181918);
+			}
+			.step:not([data-a00-motion="paused"] *) .description {
+				color: var(--a00-ink, #181918);
+			}
+		}
+	}
+	@keyframes focus {
+		0% {
+			opacity: 0.62;
+		}
+		18%,
+		82% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 0.62;
+		}
+	}
+	@keyframes fill {
+		from {
+			transform: scaleY(0);
+		}
+		to {
+			transform: scaleY(1);
+		}
+	}
+}

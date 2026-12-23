@@ -1,0 +1,119 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.overlay {
+	composes: backdrop layerModal backdropMotion from "../_internal/shared.module.css";
+}
+.content {
+	composes: modal layerModal modalMotion from "../_internal/shared.module.css";
+}
+.title {
+	composes: heading2 from "../_internal/shared.module.css";
+}
+@layer components {
+	/* Backdrop: --a00-overlay on the whole viewport, layer 60, fades with the dialog (shared classes). */
+	.overlay {
+		min-height: 100dvh;
+	}
+
+	/* Window: modal surface (radius xl, --a00-border, --a00-overlay-shadow), centered by `inset: 0` + `margin: auto`
+	   so the `translate` property stays free for the enter and exit motion. */
+	.content {
+		--dialog-gap: 16px;
+		position: fixed;
+		inset: 0;
+		display: flex;
+		flex-direction: column;
+		gap: var(--dialog-gap);
+		/* The width is capped by max-width, so a consumer class (sm:max-w-[720px]) can narrow the window and widen it too. */
+		width: 100%;
+		max-width: min(560px, calc(100% - 32px));
+		height: fit-content;
+		max-height: calc(100dvh - 48px);
+		margin: auto;
+		padding: 24px;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		/* A dialog with another one open on top steps back and up, so its edge shows: Base UI sets --nested-dialogs on the popup. */
+		scale: calc(1 - var(--nested-dialogs, 0) * 0.04);
+		translate: 0 calc(var(--nested-dialogs, 0) * -16px);
+		transition-property: opacity, translate, scale;
+	}
+	/* AtmosphereTheme draws a 4px focus outline on every :focus-visible descendant; the window itself takes focus only
+	   as a fallback and must stay without a ring. The doubled class lifts the rule above the theme's. */
+	.content.content:focus-visible {
+		outline: none;
+	}
+
+	/* Corner close button: absolute, so the 44px hit area of the 40px icon button sits in the corner. */
+	.content .close {
+		position: absolute;
+		top: 12px;
+		inset-inline-end: 12px;
+	}
+	/* The header keeps clear of the corner button. */
+	.content:has(> .close) .header {
+		padding-inline-end: 32px;
+	}
+
+	.header {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		min-width: 0;
+	}
+
+	/* Heading: the title of a layer opens its own hierarchy, so it is always H2 (shared class `heading2`, 00.md 5.3). */
+	.title {
+		margin: 0;
+		color: var(--a00-ink, #181918);
+		text-wrap: balance;
+		overflow-wrap: anywhere;
+	}
+
+	.description {
+		margin: 0;
+		color: var(--a00-muted, #696b66);
+		font: 400 16px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		overflow-wrap: anywhere;
+	}
+	.description a {
+		color: var(--a00-ink, #181918);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	/* Actions sit on the right and wrap; on a phone they stack, the primary one (last in the DOM) on top. */
+	.footer {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 12px;
+	}
+	@media (max-width: 480px) {
+		.footer {
+			flex-direction: column-reverse;
+			align-items: stretch;
+		}
+	}
+
+	@media (max-width: 359px) {
+		.content {
+			padding: 16px;
+		}
+		/* The corner button keeps its 12px inset, so with the 16px padding the header clears it at 16 + 40 = 56px. */
+		.content:has(> .close) .header {
+			padding-inline-end: 40px;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.content {
+			transition-property: opacity;
+		}
+	}
+}

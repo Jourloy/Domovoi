@@ -1,0 +1,290 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	.root {
+		position: relative;
+		isolation: isolate;
+		--af-pt: 80px;
+		--af-pb: 28px;
+		/* The footer spans the whole width of its box; the page gutter is the one of the shell of the page (AtmosphereShell), 20 px on a phone. */
+		--af-gutter: clamp(24px, 4vw, 56px);
+		/* The rhythm of the lists of links: a row is 24 px tall and the pitch is 30 px with a mouse or a trackpad; a touch screen keeps the
+		   44 px target of 00.md section 15 (see the coarse-pointer rule below). The heading of a group sits 12 px above its first row. */
+		--af-link-h: 24px;
+		--af-link-gap: 6px;
+		--af-heading-gap: 12px;
+		padding: var(--af-pt) 0 var(--af-pb);
+		border-top: 1px solid var(--a00-border, #d0d1cb);
+		background: var(--a00-surface, #fafaf7);
+		color: var(--a00-ink, #181918);
+		font-family: var(--a00-font, var(--font-ui, var(--font-sans, "Inter", system-ui, sans-serif)));
+		font-size: 16px;
+		line-height: 1.5;
+		overflow-wrap: anywhere;
+	}
+	.root,
+	.root *,
+	.root *::before,
+	.root *::after {
+		box-sizing: border-box;
+	}
+	.root :focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+	}
+	/* A finger needs the 44 px target (00.md section 15); a mouse and a trackpad do not, so the rows are tight only there. */
+	@media (pointer: coarse) {
+		.root {
+			--af-link-h: 44px;
+			--af-link-gap: 8px;
+		}
+	}
+	/* The content spans the whole width of the footer, from gutter to gutter, not a centred 1120 px box. The shell of the page
+	   (AtmosphereShell) sets its width in another module of the same layer, so bundle order is not guaranteed: the doubled class beats it
+	   whichever stylesheet comes last. A host that wants another gutter sets --af-gutter on the footer. */
+	.shellFull.shellFull {
+		width: calc(100% - 2 * var(--af-gutter));
+		max-width: none;
+	}
+	.watermark {
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		overflow: hidden;
+		pointer-events: none;
+		user-select: none;
+	}
+	.watermark > span {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		transform: translate(-50%, -50%);
+		font-size: clamp(100px, 22vw, 330px);
+		font-weight: 600;
+		letter-spacing: -0.08em;
+		white-space: nowrap;
+		color: var(--a00-ink, #181918);
+		opacity: 0.035;
+	}
+	/* The `wordmark` prop (00.md 20.8): the name of the product sits behind the columns of the footer like the watermark of somivyn, but set in the
+	   display face (Lora 700) and fitted to the width of the shell exactly. The word is the last child of the shell, which is its positioned parent, so it follows the real width
+	   of the shell whatever the host sets on it (--af-pt and --af-pb are the padding of the footer, so the centre of the word is the centre of
+	   the footer). The footer clips what the word shows beyond its edges (a short word is tall). Without the prop the footer is the plain
+	   footer. */
+	.root[data-has-wordmark] {
+		overflow: hidden;
+		overflow: clip;
+		/* The muted text of the footer stands on the strokes of the word, where the ground is darker by the strength of the word: under a stem of Lora 700 at
+		   5% of ink the paper is 234, and the muted 12 px links (#696b66) measured 4.43 to 4.47:1 there, below 4.5. With the word, the muted text of the footer takes
+		   a seventh of the way toward the ink (5.4:1 at the worst pixel of a stem); the word keeps its strength. In an ink panel the same step makes the text lighter,
+		   which is the right way there too. */
+		--af-muted: color-mix(in srgb, var(--a00-muted, #696b66) 86%, var(--a00-ink, #181918));
+	}
+	.shellWord {
+		position: relative;
+	}
+	/* The word is centred by its top edge, not by a transform: its box is as tall as its ink (--wm-ink em at --wm-size px, both written by the
+	   word once it has measured the face; before that it is hidden), so half of that goes above the centre. The scroll drift of the word reads the
+	   position of its box, and a transform would not move it. */
+	.wordmark {
+		position: absolute;
+		inset-inline: 0;
+		top: calc(50% - (var(--af-pt) - var(--af-pb)) / 2 - var(--wm-ink, 0) * var(--wm-size, 0px) / 2);
+		z-index: -1;
+	}
+	.grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+		gap: 40px;
+	}
+	.grid[data-columns="4"] {
+		grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.9fr) minmax(0, 0.8fr) minmax(0, 1.1fr);
+	}
+	.brand,
+	.support,
+	.group {
+		min-width: 0;
+	}
+	.brandLink {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		max-width: 100%;
+		gap: 9px;
+		color: var(--a00-ink, #181918);
+		font-size: 23px;
+		font-weight: 600;
+		letter-spacing: -0.055em;
+		text-decoration: none;
+	}
+	.brandLink > span {
+		min-width: 0;
+	}
+	/* The name of the product is set in the display face, like the name in the bar (AtmosphereChipNav) and the wordmark: Lora, the weight of h1, lining
+	   figures so that the zero of «0trace0» reads as a zero. The tracking is tuned for Lora (-0.02em); the -0.055em of the link is
+	   tuned for Geist and is left to the one-letter mark. */
+	.brandName {
+		font-family: var(
+			--a00-font-display,
+			var(--font-display, "A00 Lora", "Lora", "A00 Lora Fallback", Georgia, serif)
+		);
+		font-weight: var(--a00-heading-1-weight, 700);
+		font-variant-numeric: lining-nums;
+		letter-spacing: -0.02em;
+	}
+	.brandMark {
+		display: grid;
+		place-items: center;
+		flex: 0 0 auto;
+		width: 32px;
+		height: 32px;
+		padding-bottom: 3px;
+		border-radius: var(--a00-radius-md, 0);
+		background: var(--a00-accent, #181918);
+		color: var(--a00-on-accent, #fafaf7);
+		font-size: 23px;
+	}
+	.description {
+		max-width: 255px;
+		margin-block: 24px;
+		color: var(--af-muted, var(--a00-muted, #696b66));
+		font-size: 14px;
+		line-height: 1.75;
+	}
+	.legalDetails {
+		margin-top: 24px;
+		color: var(--af-muted, var(--a00-muted, #696b66));
+		font-size: 11px;
+		line-height: 1.8;
+	}
+	.legalDetails address {
+		font-style: normal;
+	}
+	.description p,
+	.legalDetails p,
+	.supportDescription p,
+	.copyright p {
+		margin: 0;
+	}
+	.heading {
+		margin: 0 0 var(--af-heading-gap, 12px);
+		color: var(--a00-ink, #181918);
+		font-size: 12px;
+		font-weight: 600;
+		line-height: 1.5;
+	}
+	.supportDescription {
+		margin-bottom: 16px;
+		color: var(--af-muted, var(--a00-muted, #696b66));
+		font-size: 13px;
+		line-height: 1.75;
+	}
+	.links {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--af-link-gap, 6px);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	/* A flex item, not a line box: in a line box the link sits on the text baseline of the 16 px item and the box grows by a pixel or two,
+	   so the pitch of the rows would not be exactly the row plus the gap. */
+	.links > li {
+		display: flex;
+		min-width: 0;
+		max-width: 100%;
+	}
+	.link {
+		display: inline-flex;
+		align-items: center;
+		min-height: var(--af-link-h, 24px);
+		max-width: 100%;
+		color: var(--af-muted, var(--a00-muted, #696b66));
+		font-size: 12px;
+		line-height: 1.6;
+		text-decoration: underline;
+		text-decoration-color: transparent;
+		text-underline-offset: 4px;
+	}
+	.link:hover,
+	.brandLink[href]:hover {
+		color: var(--a00-accent, #181918);
+		text-decoration-color: currentColor;
+	}
+	.emphasis {
+		color: var(--a00-accent, #181918);
+		font-size: 13px;
+	}
+	/* The links of the support block keep the same pitch as the links of the groups. */
+	.supportLinks {
+		gap: var(--af-link-gap, 6px);
+	}
+	.content {
+		margin-top: 40px;
+	}
+	.bottom {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		margin-top: 64px;
+		padding-top: 24px;
+		border-top: 1px solid var(--a00-border, #d0d1cb);
+		color: var(--af-muted, var(--a00-muted, #696b66));
+		font-size: 11px;
+	}
+	.bottom > * {
+		min-width: 0;
+		max-width: 100%;
+	}
+	.copyright {
+		font-size: inherit;
+	}
+	.bottomLinks {
+		flex-direction: row;
+		flex-wrap: wrap;
+		gap: var(--af-link-gap, 6px) 24px;
+	}
+	.bottomLink {
+		font-size: 11px;
+	}
+	@media (max-width: 1000px) {
+		.grid,
+		.grid[data-columns="4"] {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.grid[data-columns="1"] {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	@media (max-width: 640px) {
+		.root {
+			--af-pt: 56px;
+			--af-gutter: 20px;
+		}
+		.grid {
+			gap: 32px 24px;
+		}
+		.brand,
+		.support {
+			grid-column: 1 / -1;
+		}
+		.brandLink {
+			font-size: 21px;
+		}
+		.brandMark {
+			width: 28px;
+			height: 28px;
+			border-radius: var(--a00-radius-sm, 0);
+			font-size: 21px;
+		}
+		.description {
+			max-width: 380px;
+		}
+		.bottom {
+			margin-top: 32px;
+		}
+	}
+}

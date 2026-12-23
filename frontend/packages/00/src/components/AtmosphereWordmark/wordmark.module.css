@@ -1,0 +1,120 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	/* A block of the whole container width, as tall as the ink of its word. It is the query container of
+	   its own line, so the line can size the word from this width (`cqi`) before the script has measured the face. The box clips
+	   sideways only: the footer that holds the word clips it at its own edges, and the drift of the scroll must not be cut at the
+	   edge of the ink. Print and forced colours do not show it (the last rule of the file). */
+	.root {
+		display: block;
+		box-sizing: border-box;
+		width: 100%;
+		min-width: 0;
+		container-type: inline-size;
+		overflow-x: clip;
+		pointer-events: none;
+		user-select: none;
+		-webkit-user-select: none;
+	}
+	/* The strength of the word is the property --wordmark-opacity (a property of the component, not a token of the theme): 0.05 of the
+	   ink on paper and 0.06 in an ink panel (a light word on a dark ground needs a little more to read as the same texture); whatever a
+	   product sets, it never exceeds 0.065: the muted 12 px text of a footer on top of the word keeps 4.5:1 at the worst pixel of a stem (the ground under a stem
+	   is 234 at 5% and 230 at the cap; the footer takes a darker muted tone while it has the word, AtmosphereFooter: 5.28 at 5%, 5.09 at the cap). */
+	[data-a00-surface="ink"] .root {
+		--wordmark-opacity: 0.06;
+	}
+	/* The line carries the size. --wm-size is written by the component from the measured ink box; until then the fallback is an estimate
+	   (--wm-em, the width of the word in em from the advances of the face) divided into the container width and capped at 1600 px like the
+	   measured size (a one-letter word would otherwise jump when measured), and for a browser without container units a viewport clamp.
+	   The line is as tall as the ink of the word (--wm-ink em, measured; before that the estimate of the letters) and the word is lifted by the space
+	   above its ink (--wm-top em), so the box of the word is its ink box and a parent can centre it. */
+	.line {
+		box-sizing: border-box;
+		/* A block formatting context: the negative margin that lifts the word must not collapse through the line and shorten the box. */
+		display: flow-root;
+		height: calc(var(--wm-ink, var(--wm-est-ink, 0.64)) * 1em);
+		/* The display face: Lora, the face of every heading of 00 (a host may replace it by --font-display). Bold, so that a word
+		   of several hundred px at a few percent of ink still reads as a mass and not as a hairline. */
+		font-family: var(
+			--a00-font-display,
+			var(--font-display, "A00 Lora", "Lora", "A00 Lora Fallback", Georgia, serif)
+		);
+		font-size: clamp(56px, 16vw, 360px);
+		font-weight: 700;
+		line-height: 1;
+		/* Lining figures are forced, like in every heading (00.md 5.2), so that the zero of a name like «0trace0» always reads as a zero,
+		   whichever face a host sets. The text inherits it. The fit measures the word in the DOM, which applies the property (a probe in the root, see
+		   measureInk in index.tsx), and takes the ink of the figures from the lining table of the face: a canvas ignores font-variant-numeric. */
+		font-variant-numeric: lining-nums;
+	}
+	@supports (width: 1cqi) {
+		.line {
+			font-size: var(--wm-size, min(1600px, calc(100cqi / var(--wm-em, 4))));
+		}
+	}
+	/* Hidden until the browser has measured the face (the whole box, so that a box that then moves or grows is not a layout shift of anything
+	   the viewer can see): the estimate only reserves room, and a word that is then resized by a few percent would be a visible jump. It is
+	   decoration, so without script it shows nothing. */
+	.root:not([data-fit]) {
+		visibility: hidden;
+	}
+	/* The word: the display face, tracked a little tight (-0.03 em: the letters of a name almost touch, as the headings of 00 do at -0.025 em), in the opaque ink of the page. The strength is the opacity of the word
+	   as a whole (a group: the letters are painted opaque, overlapping where the tracking pulls them together, and the finished word is faded
+	   once), never an alpha in the colour: with an alpha the overlaps would be painted twice and show as hairline seams. The opacity of the
+	   root stays free for the entrance. */
+	.text {
+		display: block;
+		width: max-content;
+		margin-top: calc(var(--wm-top, var(--wm-est-top, 0.18)) * -1em);
+		margin-inline-start: var(--wm-shift, 0px);
+		letter-spacing: -0.03em;
+		white-space: nowrap;
+		color: var(--a00-ink, #181918);
+		opacity: min(var(--wordmark-opacity, 0.05), 0.065);
+		font-kerning: normal;
+		/* A word with a letter spacing has no ligatures anyway; said out loud so that the measure (a probe of the DOM with the same properties, and the canvas for the ink of one letter at a time) and the page agree. */
+		font-variant-ligatures: none;
+	}
+	/* ---------- Motion (00.md 20.11) ---------- */
+	/* The word fades in once, when it first comes on screen (the component marks it with data-in), and stays. The fade is the opacity of
+	   the box and is slow (1.4 s): a texture that settles, not an entrance. Without script the word is not shown anyway; under reduced motion and the pause it
+	   is simply there. */
+	@media (prefers-reduced-motion: no-preference) {
+		.root:not([data-a00-motion="paused"] *) {
+			transition: opacity 1.4s cubic-bezier(0.22, 1, 0.36, 1);
+		}
+		.root:not([data-in]):not([data-a00-motion="paused"] *) {
+			opacity: 0;
+		}
+	}
+	/* The word drifts slower than the page, a parallax inside the footer. While the box of the word comes in (the first four fifths of the entry range of its
+	   view timeline) the line settles from a tenth of its height above its place to the place and stays there, so at the end of the page
+	   the word is where the footer put it. Nothing stretches: it is a translation. The line moves inside the box and the footer clips it. On the
+	   compositor, only where scroll-driven animations are supported and motion is allowed. */
+	@supports (animation-timeline: view()) {
+		@media (prefers-reduced-motion: no-preference) {
+			.root {
+				view-timeline: --a00-wordmark block;
+			}
+			.line:not([data-a00-motion="paused"] *) {
+				animation: settle linear both;
+				animation-timeline: --a00-wordmark;
+				animation-range: entry 0% entry 80%;
+			}
+		}
+	}
+	@keyframes settle {
+		from {
+			translate: 0 -10%;
+		}
+		to {
+			translate: 0 0;
+		}
+	}
+	/* Decoration is not printed and not forced into system colours. */
+	@media print, (forced-colors: active) {
+		.root {
+			display: none;
+		}
+	}
+}

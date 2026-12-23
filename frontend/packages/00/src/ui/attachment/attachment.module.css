@@ -1,0 +1,299 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	/* ---------- Tile: a compact outlined row, surface with a hairline contour, radius md ----------
+	   Padding is 8 around the media; a tile with text takes 10 on the sides. The media sits beside the text
+	   (horizontal) or above it (vertical, 96 px wide, 128 with text). */
+	.root {
+		position: relative;
+		/* The trigger (10) and the actions (20) stay inside the tile: they must not rise above a sticky header of the page. */
+		isolation: isolate;
+		box-sizing: border-box;
+		display: flex;
+		flex: none;
+		flex-wrap: wrap;
+		gap: 8px;
+		inline-size: fit-content;
+		max-inline-size: 100%;
+		min-inline-size: 0;
+		margin: 0;
+		padding: 8px;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		border: 1px solid var(--a00-border, #d0d1cb);
+		border-radius: var(--a00-radius-md, 0);
+		font: 400 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		transition:
+			background-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			border-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	.root:has([data-slot="attachment-content"]) {
+		padding-inline: 10px;
+	}
+	/* A file waiting to be uploaded: a dashed contour in the control colour (3:1 to the ground). */
+	.root[data-state="idle"] {
+		border-style: dashed;
+		border-color: var(--a00-control-border, #82857e);
+	}
+	.root[data-state="error"] {
+		border-color: var(--a00-danger, #9a3547);
+	}
+
+	/* Sizes */
+	.root[data-size="sm"] {
+		gap: 10px;
+		padding: 6px;
+		font-size: 12px;
+	}
+	.root[data-size="sm"]:has([data-slot="attachment-content"]) {
+		padding-inline: 8px;
+	}
+	.root[data-size="xs"] {
+		gap: 6px;
+		padding: 4px;
+		border-radius: var(--a00-radius-sm, 0);
+		font-size: 12px;
+	}
+	.root[data-size="xs"]:has([data-slot="attachment-content"]) {
+		padding-inline: 6px;
+	}
+	/* Orientation */
+	.root[data-orientation="horizontal"] {
+		align-items: center;
+		min-inline-size: min(160px, 100%);
+	}
+	.root[data-orientation="vertical"] {
+		flex-direction: column;
+		inline-size: 96px;
+	}
+	.root[data-orientation="vertical"]:has([data-slot="attachment-content"]) {
+		inline-size: 128px;
+	}
+	/* A tile with controls is a 44 px row at least, whatever its size. */
+	.root:has([data-slot="attachment-trigger"], [data-slot="attachment-action"]) {
+		min-block-size: 44px;
+	}
+
+	/* Hover (precise pointer only): the tile that opens something takes the soft plate. */
+	@media (hover: hover) and (pointer: fine) {
+		.root:has(> [data-slot="attachment-trigger"]):hover {
+			background: var(--a00-soft, #eaece6);
+		}
+	}
+
+	/* ---------- Media: a square plate (40 px; 32 for sm, 28 for xs; the full width when vertical) ---------- */
+	.media {
+		position: relative;
+		box-sizing: border-box;
+		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		aspect-ratio: 1;
+		inline-size: 40px;
+		overflow: hidden;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-soft, #eaece6);
+		/* The plate takes the xs radius; every radius of the core is 0 since the "Окна" edition, so nothing is nested or concentric any more. */
+		border-radius: var(--a00-radius-xs, 0);
+	}
+	.root[data-orientation="horizontal"][data-size="sm"] .media {
+		inline-size: 32px;
+	}
+	.root[data-orientation="horizontal"][data-size="xs"] .media {
+		inline-size: 28px;
+	}
+	.root[data-orientation="vertical"] .media {
+		inline-size: 100%;
+	}
+	.root[data-state="error"] .media {
+		color: var(--a00-danger, #9a3547);
+		background: var(--a00-danger-soft, #f6e6e9);
+	}
+	/* Icons are 20 px (16 on the smaller plates, 24 above the text): the 00.md icon sizes. */
+	.media svg {
+		flex: none;
+		inline-size: 20px;
+		block-size: 20px;
+		stroke-width: 1.5;
+		pointer-events: none;
+	}
+	.root[data-size="sm"] .media svg,
+	.root[data-size="xs"] .media svg {
+		inline-size: 16px;
+		block-size: 16px;
+	}
+	.root[data-orientation="vertical"] .media svg {
+		inline-size: 24px;
+		block-size: 24px;
+	}
+	/* An image fills the plate; it is dimmed while it uploads, processes or failed. */
+	.media[data-variant="image"] {
+		opacity: 0.6;
+	}
+	.root[data-state="done"] .media[data-variant="image"],
+	.root[data-state="idle"] .media[data-variant="image"] {
+		opacity: 1;
+	}
+	.media[data-variant="image"] > img {
+		display: block;
+		inline-size: 100%;
+		aspect-ratio: 1;
+		object-fit: cover;
+	}
+
+	/* ---------- Text ---------- */
+	.content {
+		flex: 1 1 0%;
+		min-inline-size: 0;
+		max-inline-size: 100%;
+		line-height: 1.25;
+	}
+	.root[data-orientation="vertical"] .content {
+		padding-inline: 2px;
+	}
+	/* A long Russian name wraps instead of being cut: the end of the name and the extension stay readable. */
+	.title {
+		display: block;
+		min-inline-size: 0;
+		max-inline-size: 100%;
+		font-weight: 500;
+		overflow-wrap: anywhere;
+	}
+	.description {
+		display: block;
+		min-inline-size: 0;
+		max-inline-size: 100%;
+		margin-block-start: 2px;
+		color: var(--a00-muted, #696b66);
+		font-size: 12px;
+		line-height: 1.4;
+		overflow-wrap: anywhere;
+	}
+	.root[data-state="error"] .description {
+		color: var(--a00-danger, #9a3547);
+	}
+	/* Shimmer: a slow dim pass over the name while the file is uploading or processing. */
+	.root[data-state="uploading"] .title,
+	.root[data-state="processing"] .title {
+		color: transparent;
+		background-image: linear-gradient(
+			90deg,
+			var(--a00-ink, #181918) 0%,
+			var(--a00-ink, #181918) 35%,
+			var(--a00-muted, #696b66) 50%,
+			var(--a00-ink, #181918) 65%,
+			var(--a00-ink, #181918) 100%
+		);
+		background-size: 250% 100%;
+		background-repeat: no-repeat;
+		-webkit-background-clip: text;
+		background-clip: text;
+		animation: shimmer 2400ms linear infinite;
+	}
+	@keyframes shimmer {
+		from {
+			background-position: 100% 0;
+		}
+		to {
+			background-position: -100% 0;
+		}
+	}
+
+	/* ---------- Actions: above the trigger, so both stay clickable ---------- */
+	.actions {
+		position: relative;
+		z-index: 20;
+		display: flex;
+		flex: none;
+		align-items: center;
+		/* The buttons are 32 px with an invisible 44 px layer: 12 px between them keep the layers apart. */
+		gap: 12px;
+	}
+	.root[data-orientation="vertical"] .actions {
+		position: absolute;
+		inset-block-start: 12px;
+		inset-inline-end: 12px;
+	}
+	/* A button 9 px from the corner of a 12 px tile is concentric at 3 px; a button in the vertical tile is 12 px from the corner, far enough to keep its own. */
+	.root[data-orientation="horizontal"] .actions [data-slot="attachment-action"] {
+		border-radius: var(--a00-radius-xs, 0);
+	}
+	/* Over a picture a transparent button would vanish: give it the surface plate. */
+	.root[data-orientation="vertical"] .actions [data-slot="attachment-action"] {
+		background: var(--a00-surface, #fafaf7);
+		border: 1px solid var(--a00-border, #d0d1cb);
+	}
+
+	/* ---------- Trigger: the whole tile ---------- */
+	.trigger {
+		position: absolute;
+		inset: 0;
+		z-index: 10;
+		display: block;
+		box-sizing: border-box;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: inherit;
+		color: inherit;
+		background: transparent;
+		cursor: pointer;
+		outline: none;
+		-webkit-tap-highlight-color: transparent;
+	}
+	/* Doubled class: AtmosphereTheme draws its own outer ring on every :focus-visible, and this one is inner. */
+	.trigger.trigger:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: -2px;
+	}
+
+	/* ---------- Group: a row that scrolls sideways and snaps to the tiles ---------- */
+	.group {
+		display: flex;
+		min-inline-size: 0;
+		gap: 12px;
+		padding-block: 4px;
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scroll-snap-type: x mandatory;
+		scroll-padding-inline: 4px;
+		scrollbar-width: thin;
+		scrollbar-color: var(--a00-control-border, #82857e) transparent;
+	}
+	.group > [data-slot="attachment"] {
+		flex: none;
+		scroll-snap-align: start;
+	}
+	.group.group:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 2px;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.root {
+			transition: none;
+		}
+		.group {
+			scroll-behavior: auto;
+		}
+		.root[data-state="uploading"] .title,
+		.root[data-state="processing"] .title {
+			color: var(--a00-ink, #181918);
+			background-image: none;
+			animation: none;
+		}
+	}
+	@media (forced-colors: active) {
+		.root[data-state="uploading"] .title,
+		.root[data-state="processing"] .title {
+			color: CanvasText;
+			background-image: none;
+			animation: none;
+		}
+	}
+}

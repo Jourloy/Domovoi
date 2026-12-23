@@ -1,0 +1,128 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	.root {
+		position: relative;
+		display: inline-block;
+		max-width: 100%;
+		isolation: isolate;
+		overflow-wrap: anywhere;
+	}
+	.selection {
+		padding: 0.015em 0.16em 0.08em;
+		margin-top: 0.12em;
+		color: var(--a00-on-signature, var(--a00-on-accent, #fafaf7));
+		background: var(--a00-signature, var(--a00-accent, #181918));
+		border: 1px solid rgba(255, 255, 255, 0.3);
+		border-radius: var(--a00-radius-sm, 0);
+		box-shadow: var(--a00-shadow-hard-sm, 2px 2px 0 #181918);
+		letter-spacing: -0.055em;
+	}
+	.handles::before,
+	.handles::after {
+		content: "";
+		position: absolute;
+		width: 7px;
+		height: 7px;
+		border: 2px solid var(--a00-ground, #f7f4e9);
+		border-radius: 0;
+		background: var(--a00-signature, var(--a00-accent, #181918));
+		pointer-events: none;
+	}
+	.handles::before {
+		top: -5px;
+		left: -5px;
+	}
+	.handles::after {
+		right: -5px;
+		bottom: -5px;
+	}
+	.marker {
+		color: var(--a00-ink, #181918);
+	}
+	.marker::before {
+		content: "";
+		position: absolute;
+		z-index: -1;
+		inset: 14% -0.04em 0;
+		background: var(--a00-signature-soft, var(--a00-marker, #d0d1cb));
+		transform: skew(-4deg);
+		border-radius: var(--a00-radius-xs, 0);
+		pointer-events: none;
+	}
+	.motion {
+		vertical-align: baseline;
+	}
+	.motion[data-reveal="waiting"] > .selection {
+		opacity: 0;
+	}
+	.motion[data-reveal="playing"] > .selection {
+		animation: selection 1300ms var(--a00-ease, ease-out) var(--a00-highlight-delay, 0ms) both;
+	}
+	.motion[data-reveal="playing"] > .handles::before,
+	.motion[data-reveal="playing"] > .handles::after {
+		animation: handle 600ms ease-out calc(var(--a00-highlight-delay, 0ms) + 900ms) both;
+	}
+	.motion[data-reveal="waiting"] > .marker::before,
+	.motion[data-reveal="waiting"] > .underline::after {
+		scale: 0 1;
+	}
+	.motion[data-reveal="playing"] > .marker::before,
+	.motion[data-reveal="playing"] > .underline::after {
+		animation: mark 1000ms var(--a00-ease, ease-out) var(--a00-highlight-delay, 0ms) both;
+		transform-origin: left center;
+	}
+	.underline::after {
+		content: "";
+		position: absolute;
+		inset: auto 0 -0.12em;
+		height: 1.5px;
+		background: var(--a00-signature, var(--a00-accent, #181918));
+		pointer-events: none;
+	}
+	@keyframes selection {
+		from {
+			opacity: 0;
+			clip-path: inset(-12px 100% -12px -12px);
+			transform: translateY(12px);
+		}
+		to {
+			opacity: 1;
+			clip-path: inset(-12px);
+			transform: none;
+		}
+	}
+	@keyframes handle {
+		from {
+			opacity: 0;
+			scale: 0;
+		}
+		to {
+			opacity: 1;
+			scale: 1;
+		}
+	}
+	@keyframes mark {
+		from {
+			scale: 0 1;
+		}
+		to {
+			scale: 1 1;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.motion[data-reveal] > .root,
+		.motion[data-reveal] > .root::before,
+		.motion[data-reveal] > .root::after {
+			animation: none;
+			opacity: 1;
+			scale: none;
+		}
+	}
+	.underline {
+		text-decoration-line: none;
+		text-decoration-color: var(--a00-signature, var(--a00-accent, #181918));
+		text-decoration-thickness: 1.5px;
+		text-underline-offset: 0.2em;
+	}
+}

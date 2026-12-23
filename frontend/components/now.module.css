@@ -1,0 +1,173 @@
+.skeleton {
+	height: 320px;
+}
+.device {
+	max-width: 360px;
+}
+/* On a phone: who works, the computer, the queue. On a wide screen the computer stands beside both lists. */
+.page {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 24px;
+	align-items: start;
+}
+@media (min-width: 1280px) {
+	.page {
+		grid-template-columns: minmax(0, 1fr) 360px;
+		grid-template-rows: auto 1fr;
+	}
+	.load {
+		grid-column: 2;
+		grid-row: 1 / span 2;
+	}
+	.running,
+	.queue {
+		grid-column: 1;
+	}
+}
+.list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.item {
+	display: grid;
+	gap: 12px;
+	padding: 14px;
+}
+.item + .item {
+	border-top: 1px solid var(--a00-border);
+}
+.empty {
+	margin: 0;
+	padding: 24px 14px;
+	color: var(--a00-muted);
+	font-size: 14px;
+}
+.head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+}
+.what {
+	display: grid;
+	flex: 1 1 200px;
+	gap: 2px;
+	min-width: 0;
+}
+.title {
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.5;
+	text-decoration: none;
+	overflow-wrap: anywhere;
+}
+.title:hover {
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
+}
+.number {
+	font-family: var(--a00-font-code);
+	font-size: 13px;
+	font-weight: 500;
+}
+.meta {
+	color: var(--a00-muted);
+	font-size: 13px;
+	line-height: 1.5;
+}
+.log {
+	display: flex;
+	flex-direction: column-reverse;
+	max-height: 220px;
+	overflow-y: auto;
+	border: 1px solid var(--a00-border);
+	background: var(--a00-soft);
+}
+.log pre {
+	margin: 0;
+	padding: 10px 12px;
+	font-family: var(--a00-font-code);
+	font-size: 12px;
+	line-height: 1.6;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.log:focus-visible {
+	outline: 2px solid var(--a00-accent);
+	outline-offset: 2px;
+}
+.meters {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+	gap: 20px 24px;
+	padding: 14px;
+}
+.meter {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	align-items: baseline;
+	gap: 4px 12px;
+}
+.meterLabel {
+	font-size: 14px;
+	font-weight: 500;
+}
+.meter strong {
+	font-size: 20px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+.meter .meta {
+	grid-column: 1 / -1;
+	order: 1;
+}
+.meter .meta:empty {
+	display: none;
+}
+.meter > :last-child {
+	grid-column: 1 / -1;
+}
+.heavy {
+	display: grid;
+	gap: 12px;
+	padding: 14px;
+	border-top: 1px solid var(--a00-border);
+}
+.heavyHead {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 4px 12px;
+}
+.heavyHead h2 {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 600;
+}
+.programs {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 14px;
+}
+.programs li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 2px 10px;
+}
+.programs .meta {
+	margin-left: auto;
+}
+/* A finger on a phone gets the whole row. */
+@media (max-width: 640px) {
+	.action {
+		flex: 1 1 100%;
+		min-height: 44px;
+	}
+}

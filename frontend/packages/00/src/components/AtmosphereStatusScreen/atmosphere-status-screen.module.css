@@ -1,0 +1,358 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	.root {
+		--st-display: var(
+			--a00-font-display,
+			var(
+				--font-display,
+				"A00 Lora",
+				"Lora",
+				"A00 Lora Fallback",
+				Georgia,
+				serif
+			)
+		);
+		--st-text: var(
+			--a00-font-ui,
+			var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+		);
+		--st-pad: 24px;
+		--st-ease: var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1));
+		--st-ease-inout: var(--a00-ease-inout, cubic-bezier(0.65, 0, 0.35, 1));
+		box-sizing: border-box;
+		position: relative;
+		isolation: isolate;
+		container-type: inline-size;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		place-items: center;
+		width: 100%;
+		min-height: 100vh;
+		min-height: 100dvh;
+		padding: 48px var(--st-pad);
+		overflow: clip;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-ground, #f7f4e9);
+		font-family: var(--st-text);
+		text-align: center;
+	}
+	.root *,
+	.root *::before,
+	.root *::after {
+		box-sizing: border-box;
+	}
+	.root[data-fullscreen="false"] {
+		flex: 1 1 auto;
+		height: 100%;
+		min-height: 100%;
+	}
+	/* Pending keeps the word on the middle line of the screen: two equal rows around it, the text below
+	   hangs from the top of the lower one. */
+	.root[data-tone="pending"] {
+		grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+	}
+
+	/* The one soft light of the screen (00.md §7.3): a pale halo behind the word. Error tints it with the
+	   danger surface, which is the whole of the status hint. */
+	.root::before {
+		content: "";
+		position: absolute;
+		z-index: -1;
+		left: 50%;
+		top: 50%;
+		width: min(1200px, 150vw);
+		height: min(760px, 100vw);
+		translate: -50% -50%;
+		border-radius: 0;
+		background: radial-gradient(
+			closest-side,
+			color-mix(in srgb, var(--a00-surface, #fafaf7) 100%, transparent) 0%,
+			color-mix(in srgb, var(--a00-surface, #fafaf7) 62%, transparent) 46%,
+			transparent 100%
+		);
+		pointer-events: none;
+	}
+	.root[data-tone="error"]::before {
+		background: radial-gradient(
+			closest-side,
+			color-mix(in srgb, var(--a00-danger-soft, #f6e6e9) 78%, transparent) 0%,
+			color-mix(in srgb, var(--a00-danger-soft, #f6e6e9) 36%, transparent) 50%,
+			transparent 100%
+		);
+	}
+
+	.visuallyHidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		padding: 0;
+		overflow: hidden;
+		border: 0;
+		white-space: nowrap;
+		clip-path: inset(50%);
+	}
+
+	/* ---------------------------------------------------------------------------------------------
+	   The word. One inline line of cells. The line box comes from the word's own strut (display face,
+	   line-height .9) and every cell has line-height 0, so a letter never grows the line. */
+	.word {
+		grid-row: 2;
+		display: block;
+		min-width: 0;
+		margin: 0;
+		color: var(--a00-ink, #181918);
+		font-family: var(--st-display);
+		font-size: min(
+			clamp(64px, 14vw, 220px),
+			calc((100vw - 2 * var(--st-pad)) / var(--st-fit-em, 5.6))
+		);
+		font-size: min(clamp(64px, 14cqw, 220px), calc(100cqw / var(--st-fit-em, 5.6)));
+		font-weight: var(--a00-heading-1-weight, 700);
+		line-height: 0.9;
+		white-space: nowrap;
+		text-align: center;
+		text-transform: uppercase;
+		/* Lining figures are forced, like in every heading (00.md 5.2), so that the zero of a name like «0trace0» always reads as a
+		   zero, whichever face a host sets. The cells are as wide as the letters they draw, so the widths are measured in the DOM (a probe inside the word, see
+		   measureGlyphs): canvas 2D does not apply font-variant-numeric and would measure the default figures of the face. The SVG glyphs, the
+		   fallback text and the copies of the exit all inherit the property from here (the exit copies it explicitly). */
+		font-variant-numeric: lining-nums;
+		font-synthesis: none;
+		user-select: none;
+		pointer-events: none;
+	}
+	/* Width is the display glyph of the letter held, set from the measured advance (--w, in em). Before
+	   the measurement, and without JS, the cell is as wide as its text. The negative margin is the
+	   tracking: -.02em between letters. The glide takes as long as a morph (--st-morph). The glyph is
+	   anchored to the start of the cell: a cell that closes or opens keeps its letter in place while the
+	   line re-centres. */
+	.cell {
+		display: inline-flex;
+		justify-content: flex-start;
+		flex: none;
+		width: calc(var(--w) * 1em);
+		margin-inline: -0.01em;
+		line-height: 0;
+		white-space: pre;
+		vertical-align: baseline;
+		transition:
+			width var(--st-morph, 300ms) var(--st-ease),
+			margin-inline var(--st-morph, 300ms) var(--st-ease);
+	}
+	.cell[data-on="false"] {
+		width: 0;
+		margin-inline: 0;
+	}
+
+	/* The letter is drawn by the SVG of its cell (a liquid morph is an SVG filter on SVG text, see
+	   atmosphere-status-liquid.ts). Until the widths are measured, and without JS, the letter is plain
+	   text in the cell, which also gives the cell its width; once measured the SVG takes over in the same
+	   commit, with the same width and the same baseline, so nothing moves. */
+	.glyphs {
+		display: none;
+		flex: none;
+		width: 100%;
+		/* The SVG is 1em tall and sits on the baseline of the line: its margin box is zero tall (the cell is
+		   zero tall as well), so the height of the word stays that of its own strut. The text is placed at
+		   x 50 % and y 100 %: centred, on the baseline. */
+		height: 1em;
+		margin-top: -1em;
+		overflow: visible;
+		transition: visibility 0s linear 0s;
+	}
+	.word[data-measured="true"] .glyphs {
+		display: block;
+	}
+	.word[data-measured="true"] .fallback {
+		display: none;
+	}
+	/* A cell that closes (a letter that melts away) or opens (one that grows out of a droplet) keeps its
+	   letter at its full width while the cell itself glides: the letter melts or swells where it stands. */
+	.glyphs[data-kind="melt"],
+	.glyphs[data-kind="grow"] {
+		width: calc(var(--w) * 1em);
+	}
+	/* A cell that holds nothing is not drawn; the one that is melting is, until its morph is over. */
+	.cell[data-on="false"] .glyphs {
+		visibility: hidden;
+		transition: visibility 0s linear var(--st-morph, 300ms);
+	}
+	.glyph {
+		fill: currentColor;
+		text-anchor: middle;
+	}
+
+	/* ---------------------------------------------------------------------------------------------
+	   Text under the word, or the whole group of the error screen. */
+	.content {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		width: min(100%, 640px);
+		min-width: 0;
+	}
+	.below {
+		grid-row: 3;
+		align-self: start;
+		padding-top: clamp(20px, 3.4cqw, 32px);
+	}
+	.title {
+		margin: 0;
+		max-width: 22ch;
+		color: var(--a00-ink, #181918);
+		font-family: var(--st-display);
+		font-size: clamp(36px, 6vw, 64px);
+		font-size: clamp(36px, 6cqw, 64px);
+		font-weight: var(--a00-heading-1-weight, 700);
+		line-height: 1.05;
+		letter-spacing: -0.02em;
+		font-variant-numeric: lining-nums;
+		text-wrap: balance;
+		overflow-wrap: anywhere;
+	}
+	.description {
+		margin: 0;
+		max-width: 44ch;
+		color: var(--a00-secondary, #696b66);
+		font-size: 16px;
+		line-height: 1.6;
+		text-wrap: pretty;
+		overflow-wrap: anywhere;
+	}
+	.title + .description {
+		margin-top: 20px;
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: 12px 24px;
+		margin-top: 32px;
+	}
+	.below > :first-child {
+		margin-top: 0;
+	}
+	.footer {
+		margin-top: 48px;
+		color: var(--a00-secondary, #696b66);
+		font-size: 13px;
+		line-height: 1.5;
+	}
+
+	/* ---------------------------------------------------------------------------------------------
+	   Exit. The screen lies over the page the caller has already rendered: fixed, above the app layers
+	   (§7.2: 80), blind to the pointer. The text goes first. The ground stays opaque over the page, so the
+	   liquid never crosses its content; the exit cuts it open around the menu with an inline clip-path (see
+	   atmosphere-status-exit.tsx) and, once the last strand is in, sets data-exit-ground="fade": the ground
+	   and its halo fade in 260 ms (EXIT.ground) and the page shows. With nowhere to go the whole screen only
+	   fades (data-exit-mode="fade", set by the word or by the error exit). */
+	.root[data-exiting="true"] {
+		z-index: 80;
+		overflow: visible;
+		pointer-events: none;
+	}
+	.root[data-exiting="true"][data-fullscreen="true"] {
+		position: fixed;
+		inset: 0 auto auto 0;
+		width: 100vw;
+		height: 100vh;
+		height: 100dvh;
+		min-height: 0;
+	}
+	.root[data-exiting="true"] .below {
+		animation: leave 180ms var(--st-ease) both;
+	}
+	.root[data-exiting="true"][data-exit-ground="fade"] {
+		animation: ground 260ms var(--st-ease) both;
+	}
+	.root[data-exiting="true"][data-exit-ground="fade"]::before {
+		animation: halo 260ms var(--st-ease) both;
+	}
+	.root[data-exiting="true"][data-exit-mode="fade"] {
+		animation: fade 250ms var(--st-ease) both;
+	}
+	.root[data-exiting="true"][data-exit-mode="fade"]::before,
+	.root[data-exiting="true"][data-exit-mode="fade"] .below {
+		animation: none;
+	}
+	/* The word hands its letters to the overlay of the exit (atmosphere-status-exit.tsx): it keeps its
+	   place but is no longer drawn, the cells stop gliding. */
+	.word[data-exit="suck"] {
+		visibility: hidden;
+	}
+	.word[data-exit="suck"] .cell {
+		transition: none;
+	}
+	/* A menu item that has just swallowed a letter (the exit puts this class and \`data-a00-absorbing\` on it
+	   for the length of the gulp): it swells by a few percent and settles. \`scale\` is the only property
+	   that moves, so the item's own transform and colours stay as they are. */
+	.absorbing[data-a00-absorbing] {
+		animation: gulp 240ms var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1)) both;
+	}
+	@keyframes gulp {
+		from {
+			scale: 1.06;
+		}
+		to {
+			scale: 1;
+		}
+	}
+	@keyframes ground {
+		to {
+			background-color: transparent;
+		}
+	}
+	@keyframes halo {
+		to {
+			opacity: 0;
+		}
+	}
+	@keyframes leave {
+		to {
+			opacity: 0;
+		}
+	}
+	@keyframes fade {
+		to {
+			opacity: 0;
+		}
+	}
+
+	@media (max-width: 640px) {
+		.root {
+			--st-pad: 20px;
+			padding: 32px 20px;
+		}
+		.description {
+			font-size: 15px;
+		}
+		.actions {
+			flex-direction: column;
+			align-items: stretch;
+			width: min(100%, 320px);
+			gap: 12px;
+		}
+		.footer {
+			margin-top: 32px;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.root *,
+		.root *::before,
+		.root *::after {
+			transition: none;
+		}
+		.absorbing {
+			animation: none;
+		}
+	}
+	@media (forced-colors: active) {
+		.root::before {
+			display: none;
+		}
+	}
+}

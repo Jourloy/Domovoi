@@ -1,0 +1,86 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	/* The band: a wireframe of the product's form on a canvas that fills the box, behind a huge wordmark. It is the top of a product footer, so it is
+	   meant to stand on an ink panel (00.md section 20.14); the colours come from the host, nothing is declared here.
+	   --wire-line: the line of the frame and of the word (default --a00-ink, the text of the ink panel).
+	   --wire-tint: the tinted dashes and the mark (default --a00-signature, which the product sets to its on-ink signature inside ink panels).
+	   Both are read by the script with a probe and are component-private properties, not tokens of the theme. */
+	.root {
+		position: relative;
+		isolation: isolate;
+		display: grid;
+		place-items: center;
+		box-sizing: border-box;
+		min-height: clamp(480px, 60vw, 860px);
+		padding-inline: 16px;
+		border-bottom: 1px solid var(--a00-border, currentColor);
+		overflow: hidden;
+		overflow: clip;
+		user-select: none;
+		-webkit-user-select: none;
+	}
+	/* A tall form needs a taller stage to read whole. */
+	@media (min-width: 761px) {
+		.root[data-tall] {
+			min-height: clamp(480px, 74vw, 1040px);
+		}
+	}
+	@media (max-width: 760px) {
+		.root {
+			min-height: 440px;
+			padding-inline: 12px;
+		}
+	}
+	.canvas {
+		position: absolute;
+		inset: 0;
+		z-index: 0;
+		display: block;
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+	}
+	/* The word: the heading face, Lora 700, tightened like the wordmark (00.md section 20.8), lining figures, one line. The size is fitted by the script to
+	   the width of the band (until then it is a viewport clamp that fits the longest names; the box clips anyway). The mark is as tall as the capitals
+	   (0.7em) and sits on the baseline. */
+	.word {
+		position: relative;
+		z-index: 1;
+		display: flex;
+		align-items: baseline;
+		gap: 0.16em;
+		margin: 0;
+		color: var(--wire-line, var(--a00-ink, currentColor));
+		font-family: var(
+			--a00-font-display,
+			var(--font-display, "A00 Lora", "Lora", "A00 Lora Fallback", Georgia, serif)
+		);
+		font-size: clamp(40px, 13vw, 240px);
+		font-weight: 700;
+		font-variant-numeric: lining-nums;
+		letter-spacing: -0.03em;
+		line-height: 1;
+		white-space: nowrap;
+		pointer-events: none;
+	}
+	.mark {
+		flex: none;
+		display: block;
+		width: 0.7em;
+		height: 0.7em;
+		color: var(--wire-tint, var(--a00-signature, currentColor));
+	}
+	.mark > svg {
+		display: block;
+		width: 100%;
+		height: 100%;
+		overflow: visible;
+	}
+	/* Decoration: the page reads the same without it. */
+	@media print, (forced-colors: active) {
+		.canvas {
+			display: none;
+		}
+	}
+}

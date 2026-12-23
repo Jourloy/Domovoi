@@ -1,0 +1,108 @@
+/* The schedule in the dialog of an issue */
+.repeat {
+	display: grid;
+	gap: 12px;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.legend {
+	margin-bottom: 8px;
+	padding: 0;
+	font-size: 14px;
+	font-weight: 500;
+}
+.pair {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+}
+.weekdays {
+	flex-wrap: wrap;
+}
+.hint {
+	margin: 0;
+	color: var(--a00-muted);
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+/* The list of the workspace */
+.rows {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	background: var(--a00-sheet);
+	border-block: 1px solid var(--a00-ink);
+}
+.row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 140px 148px auto;
+	align-items: center;
+	gap: 8px 16px;
+	min-height: 60px;
+	padding: 8px 12px;
+	border-bottom: 1px solid var(--a00-border);
+	font-size: 14px;
+}
+.row:last-child {
+	border-bottom: 0;
+}
+.main,
+.last {
+	display: grid;
+	justify-items: start;
+	gap: 2px;
+	min-width: 0;
+}
+.name {
+	max-width: 100%;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--a00-ink);
+	font: inherit;
+	font-weight: 500;
+	text-align: left;
+	overflow-wrap: anywhere;
+	cursor: pointer;
+}
+.name:hover {
+	text-decoration: underline;
+}
+.name:focus-visible,
+.last a:focus-visible {
+	outline: 2px solid var(--a00-accent);
+	outline-offset: 2px;
+}
+.last a {
+	color: var(--a00-ink);
+	text-underline-offset: 0.2em;
+}
+.quiet {
+	color: var(--a00-muted);
+	font-size: 13px;
+}
+.actions {
+	display: flex;
+	gap: 4px;
+}
+@media (max-width: 899px) {
+	.row {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+	.last,
+	.next {
+		grid-column: 1;
+	}
+	.actions {
+		grid-column: 2;
+		grid-row: 1;
+	}
+}
+@media (max-width: 479px) {
+	.pair {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

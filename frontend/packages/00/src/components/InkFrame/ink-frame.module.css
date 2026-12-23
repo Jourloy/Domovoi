@@ -1,0 +1,109 @@
+.root {
+	--ink: #111111;
+	--ink-paper: #f2f0ed;
+	--ink-paper-light: #faf9f6;
+	--ink-graphite: #2b2b2b;
+	--ink-muted: #a8a29a;
+	--ink-accent: #b8644b;
+	--ed-ink: var(--ink, #111111);
+	--ed-paper: var(--ink-paper, #f2f0ed);
+	--ed-paper-light: var(--ink-paper-light, #faf9f6);
+	--ed-graphite: var(--ink-graphite, #2b2b2b);
+	--ed-muted: var(--ink-muted, #a8a29a);
+	--ed-accent: var(--ink-accent, #b8644b);
+	--ed-font-ui: var(--font-ui, var(--font-sans, ui-sans-serif, system-ui, sans-serif));
+	--ed-font-display: var(--font-display, var(--font-display-face, var(--font-ui, var(--font-sans, ui-sans-serif, system-ui, sans-serif))));
+	--ed-font-marker: var(--font-marker, "Caveat", cursive);
+	position: relative;
+	display: block;
+	box-sizing: border-box;
+	border-radius: 0;
+	background: var(--ed-paper);
+	color: var(--ed-ink);
+}
+
+.body {
+	position: relative;
+	z-index: 1;
+}
+
+.pad16 .body {
+	padding: 16px;
+}
+
+.pad24 .body {
+	padding: 24px;
+}
+
+.pad32 .body {
+	padding: 32px;
+}
+
+.pad48 .body {
+	padding: 48px;
+}
+
+.tonePaper {
+	background: var(--ed-paper);
+	color: var(--ed-ink);
+}
+
+.tonePaperLight {
+	background: var(--ed-paper-light);
+	color: var(--ed-ink);
+}
+
+.toneInk {
+	background: var(--ed-ink);
+	color: var(--ed-paper-light);
+}
+
+.variantPlain {
+	border: 0;
+}
+
+.variantHairline {
+	border: 1px solid var(--ed-hairline, var(--ed-muted));
+}
+
+.variantHard {
+	border: 1px solid var(--ed-ink);
+}
+
+.variantRuleLeft {
+	border: 0;
+	border-left: 2px solid var(--ed-ink);
+}
+
+.variantOffset {
+	border: 1px solid var(--ed-ink);
+	box-shadow: 6px 6px 0 var(--ed-ink);
+}
+
+.variantRough {
+	border: 0;
+}
+
+.variantTorn {
+	border: 0;
+	clip-path: polygon(0 3%, 13% 0, 27% 2%, 42% 0, 58% 3%, 74% 0, 88% 2%, 100% 0, 98% 100%, 81% 97%, 66% 100%, 49% 98%, 33% 100%, 17% 97%, 0 100%);
+}
+
+.roughBorder {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	display: block;
+	width: 100%;
+	height: 100%;
+	color: var(--ed-ink);
+	pointer-events: none;
+}
+
+.toneInk .roughBorder {
+	color: var(--ed-paper-light);
+}
+
+.tilt {
+	transform: rotate(-1deg);
+}

@@ -1,0 +1,149 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	.root {
+		display: flex;
+		align-items: stretch;
+		box-sizing: border-box;
+		width: fit-content;
+		max-width: 100%;
+		/* Keeps the z-index of a focused child inside the group. */
+		isolation: isolate;
+	}
+	/* A focused part lifts above its neighbours so its ring (offset 4px) is not covered by them. */
+	.root > :focus-within {
+		position: relative;
+		z-index: 1;
+	}
+	.root > input {
+		flex: 1 1 0%;
+		min-width: 0;
+	}
+	/* A button with a text label may shrink and wrap it at the spaces (Button itself never shrinks); the longest word
+	   stays whole (break-word does not lower the minimum width, unlike the Button's own anywhere); an icon-only
+	   button keeps its width. */
+	.root > [data-slot="button"]:not(:has(> svg:only-child)) {
+		flex-shrink: 1;
+		overflow-wrap: break-word;
+	}
+	/* Groups inside a group are separate clusters with a gap, like "[+] [message ... ]". */
+	.root:has(> [data-slot="button-group"]) {
+		gap: 8px;
+	}
+	.root > [data-slot="select-trigger"] {
+		width: fit-content;
+	}
+
+	/* ---------- Horizontal: squared corners between neighbours, one border instead of two ---------- */
+	.horizontal > [data-slot] {
+		border-start-end-radius: 0;
+		border-end-end-radius: 0;
+	}
+	.horizontal > [data-slot]:not(:has(~ [data-slot])) {
+		border-start-end-radius: var(--a00-radius-control, var(--a00-radius-md, 0));
+		border-end-end-radius: var(--a00-radius-control, var(--a00-radius-md, 0));
+	}
+	.horizontal > [data-slot] ~ [data-slot] {
+		border-start-start-radius: 0;
+		border-end-start-radius: 0;
+		border-inline-start-width: 0;
+	}
+
+	/* NativeSelect draws its frame on the <select> inside a wrapper, so the same rules reach through the wrapper. */
+	.horizontal > [data-slot="native-select-wrapper"] > select {
+		border-start-end-radius: 0;
+		border-end-end-radius: 0;
+	}
+	.horizontal > [data-slot="native-select-wrapper"]:not(:has(~ [data-slot])) > select {
+		border-start-end-radius: var(--a00-radius-control, var(--a00-radius-md, 0));
+		border-end-end-radius: var(--a00-radius-control, var(--a00-radius-md, 0));
+	}
+	.horizontal > [data-slot] ~ [data-slot="native-select-wrapper"] > select {
+		border-start-start-radius: 0;
+		border-end-start-radius: 0;
+		border-inline-start-width: 0;
+	}
+
+	/* ---------- Vertical ---------- */
+	.vertical {
+		flex-direction: column;
+	}
+	.vertical > [data-slot] {
+		border-end-start-radius: 0;
+		border-end-end-radius: 0;
+	}
+	.vertical > [data-slot]:not(:has(~ [data-slot])) {
+		border-end-start-radius: var(--a00-radius-control, var(--a00-radius-md, 0));
+		border-end-end-radius: var(--a00-radius-control, var(--a00-radius-md, 0));
+	}
+	.vertical > [data-slot] ~ [data-slot] {
+		border-start-start-radius: 0;
+		border-start-end-radius: 0;
+		border-block-start-width: 0;
+	}
+
+	.vertical > [data-slot="native-select-wrapper"] > select {
+		border-end-start-radius: 0;
+		border-end-end-radius: 0;
+	}
+	.vertical > [data-slot="native-select-wrapper"]:not(:has(~ [data-slot])) > select {
+		border-end-start-radius: var(--a00-radius-control, var(--a00-radius-md, 0));
+		border-end-end-radius: var(--a00-radius-control, var(--a00-radius-md, 0));
+	}
+	.vertical > [data-slot] ~ [data-slot="native-select-wrapper"] > select {
+		border-start-start-radius: 0;
+		border-start-end-radius: 0;
+		border-block-start-width: 0;
+	}
+
+	/* A raised segment would tear the joined shape apart: inside a group buttons do not lift on hover. */
+	@media (hover: hover) and (pointer: fine) {
+		.root > [data-slot="button"]:not(:disabled, [data-disabled]):hover {
+			translate: 0;
+		}
+	}
+
+	/* ---------- ButtonGroupText: a caption cell with the height and the frame of the buttons ---------- */
+	.text {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		box-sizing: border-box;
+		min-height: 48px;
+		padding: 0 16px;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-soft, #eaece6);
+		border: 1px solid var(--a00-control-border, #82857e);
+		border-radius: var(--a00-radius-control, var(--a00-radius-md, 0));
+		font: 500 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		overflow-wrap: anywhere;
+	}
+	.text svg {
+		flex: none;
+		width: 20px;
+		height: 20px;
+		stroke-width: 1.5;
+		pointer-events: none;
+	}
+
+	/* ---------- ButtonGroupSeparator ---------- */
+	.separator.separator {
+		position: relative;
+		align-self: stretch;
+		background: var(--a00-control-border, #82857e);
+	}
+	.separator.separator[data-orientation="vertical"] {
+		width: 1px;
+		height: auto;
+		margin-block: 1px;
+	}
+	.separator.separator[data-orientation="horizontal"] {
+		width: auto;
+		height: 1px;
+		margin-inline: 1px;
+	}
+}

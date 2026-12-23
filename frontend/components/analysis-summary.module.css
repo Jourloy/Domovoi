@@ -1,0 +1,227 @@
+.tabs,
+.summary {
+	gap: 24px;
+	min-width: 0;
+}
+.toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+.summary {
+	display: grid;
+	font-size: 16px;
+	line-height: 1.5;
+}
+.overview,
+.columns,
+.gauges {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.overview {
+	grid-template-columns: 3fr 2fr;
+	align-items: center;
+	gap: 24px;
+	padding: clamp(16px, 2cqi, 32px);
+}
+.lead {
+	display: grid;
+	gap: 16px;
+}
+.lead > p:first-child {
+	font: 500 clamp(21px, 2cqi, 28px)/1.32 var(--a00-font-display);
+	letter-spacing: -0.025em;
+	text-wrap: balance;
+}
+.lead > div {
+	border-left: 3px solid var(--a00-signature);
+	padding-left: 14px;
+}
+.lead > p:last-child,
+.columns h2 + p {
+	font-size: 14px;
+}
+.gauges {
+	gap: 12px;
+}
+.gauge {
+	display: grid;
+	align-content: start;
+	justify-items: center;
+	gap: 12px;
+	text-align: center;
+	background: var(--a00-soft);
+	padding: 20px 12px;
+}
+.gauge > span {
+	color: var(--a00-muted);
+	font-size: 14px;
+}
+.gauge svg {
+	width: min(85%, 148px);
+	color: var(--a00-signature);
+}
+.gauge[data-verdict="similar"] svg {
+	color: var(--a00-warning);
+}
+.gauge:is([data-verdict="clear"], [data-verdict="sparse"]) svg {
+	color: var(--a00-success);
+}
+.gauge:is([data-verdict="collision"], [data-verdict="crowded"]) svg {
+	color: var(--a00-danger);
+}
+.gauge strong {
+	line-height: 1.3;
+	text-wrap: balance;
+}
+.columns {
+	gap: clamp(24px, 4cqi, 64px);
+}
+.charts {
+	display: grid;
+	align-content: start;
+	gap: 24px;
+}
+.columns h2 {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-bottom: 12px;
+}
+.columns summary {
+	display: grid;
+	align-items: center;
+	min-height: 52px;
+	cursor: pointer;
+}
+.row summary {
+	grid-template-columns: minmax(0, 1fr) auto auto;
+	align-content: center;
+	gap: 6px 12px;
+	font-size: 15px;
+}
+.row strong,
+.direction summary span {
+	color: var(--a00-signature);
+	font-variant-numeric: tabular-nums;
+}
+.track {
+	grid-column: 1/-1;
+	background: var(--a00-soft);
+	height: 12px;
+	mask: repeating-linear-gradient(to right, black 0 10px, transparent 10px 12px);
+}
+.track span {
+	display: block;
+	height: 100%;
+	background: var(--a00-signature);
+}
+.direction {
+	border-bottom: 1px solid var(--a00-border);
+}
+.direction summary {
+	grid-template-columns: auto 1fr auto;
+	gap: 12px;
+	font-weight: 550;
+}
+.columns summary::-webkit-details-marker {
+	display: none;
+}
+.columns summary:hover {
+	color: var(--a00-signature);
+}
+.columns details[open] summary svg {
+	rotate: 180deg;
+}
+.columns details p {
+	padding-bottom: 12px;
+	font-size: 15px;
+}
+.facts {
+	display: grid;
+	gap: 12px;
+	font-size: 15px;
+}
+.facts h2 {
+	margin-bottom: 0;
+}
+.facts h2 + p {
+	font-size: inherit;
+}
+.domains {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.domains li {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	border-top: 1px solid var(--a00-border);
+	padding-block: 8px;
+}
+.domains b {
+	color: var(--a00-muted);
+	font-weight: 500;
+}
+.domains [data-status="registered"] b {
+	color: var(--a00-danger);
+}
+.domains [data-status="missing"] b {
+	color: var(--a00-success);
+}
+@container (max-width: 850px) {
+	.overview {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.gauge svg {
+		width: min(80%, 116px);
+	}
+}
+@container (max-width: 680px) {
+	.columns {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.gauge {
+		font-size: 14px;
+		padding: 14px 6px;
+	}
+}
+@container (max-width: 490px) {
+	.toolbar > * {
+		width: 100%;
+	}
+	.toolbar [role="tab"] {
+		padding-inline: 8px;
+	}
+}
+.examined {
+	font: 600 clamp(30px, 4cqi, 56px)/1.2 var(--a00-font-display);
+	color: var(--a00-signature);
+	align-self: center;
+}
+.gauge:has(.examined) {
+	grid-template-rows: auto 1fr auto;
+}
+.direction [data-slot="button"] {
+	margin: 4px 0 16px;
+}
+.criteria {
+	display: grid;
+	gap: 12px;
+	font-size: 15px;
+}
+.criteria > div {
+	border-left: 3px solid var(--a00-signature);
+	background: var(--a00-soft);
+	padding: 10px 14px;
+}
+.criteria > div:nth-child(2) {
+	border-color: var(--a00-success);
+}
+.criteria > div:last-child {
+	border-color: var(--a00-danger);
+}

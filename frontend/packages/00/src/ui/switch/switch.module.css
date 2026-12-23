@@ -1,0 +1,104 @@
+@layer theme, base, components, utilities;
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.root {
+	composes: focusRing from "../_internal/shared.module.css";
+}
+@layer components {
+	/* The size of AtmosphereSwitch: 44 x 26, thumb 16, 4 px between the thumb and the inside of the border. The numbers are
+	   variables so the `sm` size only changes them. */
+	.root {
+		--switch-width: 44px;
+		--switch-height: 26px;
+		--switch-thumb: 16px;
+		--switch-gap: 4px;
+		position: relative;
+		box-sizing: border-box;
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		width: var(--switch-width);
+		height: var(--switch-height);
+		margin: 0;
+		padding: 0 var(--switch-gap);
+		border: 1px solid var(--a00-control-border, #82857e);
+		border-radius: 0;
+		background: var(--a00-surface, #fafaf7);
+		cursor: pointer;
+		-webkit-tap-highlight-color: transparent;
+		transition:
+			background-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			border-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	.root[data-size="sm"] {
+		--switch-width: 36px;
+		--switch-height: 22px;
+		--switch-thumb: 12px;
+	}
+	/* Hit area: 44 px high even when the visible switch is 22 or 26. */
+	.root::after {
+		content: "";
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: max(100%, 44px);
+		height: max(100%, 44px);
+		translate: -50% -50%;
+	}
+	.root[data-checked] {
+		background: var(--a00-accent, #181918);
+		border-color: var(--a00-accent, #181918);
+	}
+	.root[aria-invalid="true"],
+	.root[data-invalid] {
+		border-color: var(--a00-danger, #9a3547);
+	}
+	.root[data-disabled] {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+	.root[data-readonly] {
+		cursor: default;
+	}
+
+	.thumb {
+		display: block;
+		flex: none;
+		width: var(--switch-thumb);
+		height: var(--switch-thumb);
+		border-radius: 0;
+		background: var(--a00-accent, #181918);
+		pointer-events: none;
+		transition:
+			translate var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			background-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	/* Travel = inner width (outer minus 2 borders) minus the thumb minus the gaps on both sides: 18 px by default. */
+	.thumb[data-checked] {
+		background: var(--a00-on-accent, #fafaf7);
+		translate: calc(var(--switch-width) - 2px - var(--switch-thumb) - 2 * var(--switch-gap)) 0;
+	}
+	/* Right to left: the thumb starts at the right edge (the flex row is mirrored), so it travels left. The rule follows the
+	   `dir` attribute of an ancestor, the root or a wrapper (README 17.4). */
+	[dir="rtl"] .thumb[data-checked] {
+		translate: calc(-1 * (var(--switch-width) - 2px - var(--switch-thumb) - 2 * var(--switch-gap))) 0;
+	}
+
+	@media (forced-colors: active) {
+		.root[data-checked] {
+			background: Highlight;
+			border-color: Highlight;
+		}
+		.thumb {
+			background: ButtonText;
+		}
+		.thumb[data-checked] {
+			background: HighlightText;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.root,
+		.thumb {
+			transition: none;
+		}
+	}
+}

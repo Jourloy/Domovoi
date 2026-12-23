@@ -1,0 +1,598 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	/* ============================================================================================================
+	   Timeline mode of the scroll scene (00.md section 20.13). The scene around it is `AtmosphereScrollScene`: the same root, track, sticky
+	   stage, view timeline and `--a00-scene-progress`; this file only says what the stage holds. Two layouts:
+
+	   VERTICAL (this block, and everything that is not "pinned" below): a list of units from the top, each with a dot on a thin rail, its
+	   label, and its items under it, all in their final state. This is what the page is under reduced motion,
+	   without script, under the global pause, and on a window narrower than 720 px or shorter than 600 px.
+
+	   PINNED (the media query below, repeated in PIN_QUERY of scene.tsx and in scene.module.css: keep the three equal): the frame covers
+	   the stage, a marker stands at `--tl-x0`, and the track (the intro and the board of units) pans to the start side, one unit per
+	   `step` of the pinned scroll between `--tl-lead` and `1 - --tl-tail`. The items, the labels and the columns follow the same scroll
+	   by shares that `timeline.tsx` writes into the style of every part (`--beat-from`, `--beat-to`, `--u-a0`...`--u-r1`).
+	   ============================================================================================================ */
+	.root {
+		--tl-units: 1;
+		/* The whole board and the way the board travels, in units of weight 1 (`timeline.tsx` writes them: a unit is `weight` wide, and the
+		   board goes from the first unit at the marker to the last one there, which is every weight but the last). */
+		--tl-total: 1;
+		--tl-travel: 0;
+		--tl-lanes: 3;
+		--tl-now: 0.3;
+		--tl-show: 2.6;
+		--tl-lead: 0.05;
+		--tl-tail: 0.2;
+		--tl-gap: 12px;
+		--tl-head: 76px;
+		--tl-foot: 40px;
+		/* The marker: a share of the stage from the start edge, never closer than 280 px so the intro fits to the start side of it. */
+		--tl-x0: max(calc(var(--tl-now) * 100cqw), 280px);
+		/* One unit: what is left to the end side of the marker over how many units are in view there; never narrower than 240 px. */
+		--tl-unit: max(240px, calc((100cqw - var(--tl-x0)) / var(--tl-show)));
+		/* How far the board travels: to the last unit at the marker. */
+		--tl-pan: calc(var(--tl-travel) * var(--tl-unit));
+		/* Where a label that stays at the start edge stands: past the fade of the frame (72 px) with a little air. */
+		--tl-stick: 80px;
+		/* The scale of an item in a short window (the compact block below sets it): the label's travel is measured in screen pixels. */
+		--tl-compact: 1;
+	}
+	.frame {
+		position: relative;
+		min-width: 0;
+	}
+	.track {
+		display: block;
+		min-width: 0;
+	}
+	.marker {
+		display: none;
+	}
+	.intro {
+		margin: 0 0 28px;
+		max-width: 46ch;
+	}
+	.board {
+		display: flex;
+		flex-direction: column;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.unit {
+		position: relative;
+		min-width: 0;
+		padding-inline-start: 32px;
+		padding-block-end: 22px;
+	}
+	.unit:last-child {
+		padding-block-end: 0;
+	}
+	/* The rail from this unit's dot to the next one. */
+	.unit::after {
+		content: "";
+		position: absolute;
+		inset-block: 22px -6px;
+		inset-inline-start: 5.25px;
+		width: 1.5px;
+		background: var(--a00-border, #d0d1cb);
+	}
+	.unit:last-child::after {
+		display: none;
+	}
+	.head {
+		position: relative;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 2px 12px;
+		min-height: 30px;
+		box-sizing: border-box;
+	}
+	.head::before {
+		content: "";
+		position: absolute;
+		inset-block-start: 6px;
+		inset-inline-start: -32px;
+		box-sizing: border-box;
+		width: 12px;
+		height: 12px;
+		border: 2px solid var(--a00-ink, #181918);
+		border-radius: 0;
+		background: var(--a00-ground, #f7f4e9);
+		z-index: 1;
+	}
+	.unit[data-empty] .head::before {
+		border-color: var(--a00-muted, #696b66);
+	}
+	.label {
+		color: var(--a00-ink, #181918);
+		font: 600 17px/1.3 var(--a00-font-ui, var(--font-ui, "A00 Geist", "Geist", system-ui, sans-serif));
+		font-variant-numeric: lining-nums tabular-nums;
+	}
+	.unit[data-empty] .label {
+		color: var(--a00-muted, #696b66);
+	}
+	.caption {
+		color: var(--a00-muted, #696b66);
+		font: 400 14px/1.4 var(--a00-font-ui, var(--font-ui, "A00 Geist", "Geist", system-ui, sans-serif));
+	}
+	.items {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		margin-block-start: 10px;
+		min-width: 0;
+	}
+	.item {
+		position: relative;
+		box-sizing: border-box;
+		min-width: 0;
+		max-width: 100%;
+	}
+	.body {
+		position: relative;
+		min-width: 0;
+	}
+	/* The name of an object that lasts: the first line of the item here, a tag that stays at the start edge of the stage on the pinned board. */
+	.stick {
+		margin-block-end: 8px;
+		min-width: 0;
+		max-width: 100%;
+	}
+	.stickText {
+		display: inline-block;
+		max-width: 100%;
+		box-sizing: border-box;
+		padding: 4px 10px;
+		border: 1px solid var(--a00-border, #d0d1cb);
+		border-radius: var(--a00-radius-sm, 0);
+		background: var(--a00-ground, #f7f4e9);
+		color: var(--a00-ink, #181918);
+		font: 600 15px/1.3 var(--a00-font-ui, var(--font-ui, "A00 Geist", "Geist", system-ui, sans-serif));
+		font-variant-numeric: lining-nums tabular-nums;
+	}
+	/* A sticker stands on a corner of its item: in the stacked layout it is not turned. */
+	.sticker {
+		position: absolute;
+		z-index: 1;
+		inset-block-start: -22px;
+		inset-inline-end: 6px;
+		display: block;
+		line-height: 0;
+		pointer-events: none;
+	}
+	.sticker[data-corner="bottom-end"] {
+		inset-block: auto -22px;
+	}
+	.sticker[data-corner="top-start"] {
+		inset-inline: 6px auto;
+	}
+	.sticker[data-corner="bottom-start"] {
+		inset-block: auto -22px;
+		inset-inline: 6px auto;
+	}
+
+	/* ============================================================================================================
+	   PINNED. Screen only, a window with room for a stage, no reduced motion, script on (the media query of the scene).
+	   ============================================================================================================ */
+	@media screen and (min-width: 720px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+		/* The frame covers the whole stage (the canvas of the scene is inset by its padding): the board pans across all of it and goes
+		   off at the start edge through a short fade. The units are laid out in the container units of the frame. */
+		.root:not([data-a00-motion="paused"] *) .frame {
+			position: absolute;
+			inset: calc(var(--scene-pad) * -1);
+			container-type: inline-size;
+			overflow: hidden;
+			overflow: clip;
+			-webkit-mask-image: linear-gradient(to right, transparent 0, #000 72px);
+			mask-image: linear-gradient(to right, transparent 0, #000 72px);
+		}
+		[dir="rtl"] .root:not([data-a00-motion="paused"] *) .frame {
+			-webkit-mask-image: linear-gradient(to left, transparent 0, #000 72px);
+			mask-image: linear-gradient(to left, transparent 0, #000 72px);
+		}
+		.root:not([data-a00-motion="paused"] *) .track {
+			position: absolute;
+			inset-block: 0;
+			inset-inline-start: var(--tl-x0);
+			width: calc(var(--tl-total) * var(--tl-unit));
+		}
+		/* The intro stands to the start side of the first unit, between the edge and the marker. */
+		.root:not([data-a00-motion="paused"] *) .intro {
+			position: absolute;
+			inset-block-start: var(--tl-head);
+			inset-inline-end: 100%;
+			box-sizing: border-box;
+			width: calc(var(--tl-x0) - var(--scene-pad) - 24px);
+			max-width: none;
+			margin: 0;
+			padding-inline-end: 32px;
+		}
+		.root:not([data-a00-motion="paused"] *) .board {
+			position: absolute;
+			inset: 0;
+			flex-direction: row;
+		}
+		.root:not([data-a00-motion="paused"] *) .unit,
+		.root:not([data-a00-motion="paused"] *) .unit:last-child {
+			flex: 0 0 calc(var(--u-w, 1) * var(--tl-unit));
+			width: calc(var(--u-w, 1) * var(--tl-unit));
+			height: 100%;
+			padding: 0;
+		}
+		/* The guide: the start edge of the unit, a hairline from the top down to the foot, where only the marker stands. The marker lies under it when the unit is at "now". */
+		.root:not([data-a00-motion="paused"] *) .unit::after,
+		.root:not([data-a00-motion="paused"] *) .unit:last-child::after {
+			display: block;
+			inset-block: 0 var(--tl-foot);
+			inset-inline-start: 0;
+			width: 1px;
+			background: var(--a00-border, #d0d1cb);
+		}
+		/* The light of the current unit: a faint column of ink behind its content, so that the marker under it shows through (it lights as the unit comes to the marker and goes out as the next one does). */
+		.root:not([data-a00-motion="paused"] *) .unit::before {
+			content: "";
+			position: absolute;
+			inset: 0;
+			background: color-mix(in srgb, var(--a00-ink, #181918) 6.5%, transparent);
+			opacity: 0;
+			pointer-events: none;
+		}
+		.root:not([data-a00-motion="paused"] *) .head {
+			position: absolute;
+			inset-block-start: 0;
+			inset-inline: 0;
+			display: block;
+			height: var(--tl-head);
+			min-height: 0;
+			padding: 22px 16px 0;
+		}
+		.root:not([data-a00-motion="paused"] *) .head::before {
+			display: none;
+		}
+		.root:not([data-a00-motion="paused"] *) .label {
+			display: block;
+			font-size: 16px;
+		}
+		.root:not([data-a00-motion="paused"] *) .caption {
+			display: block;
+			margin-block-start: 4px;
+			font-size: 13px;
+		}
+		/* The lanes: the part of the unit under its label is cut into `--tl-lanes` rows, an item takes `--item-lane-span` of them from `--item-lane`. */
+		.root:not([data-a00-motion="paused"] *) .items {
+			position: absolute;
+			inset-block: var(--tl-head) var(--tl-foot);
+			inset-inline: 0;
+			display: grid;
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: repeat(var(--tl-lanes), minmax(0, 1fr));
+			gap: 0;
+			margin: 0;
+		}
+		/* An item is as wide as the units it covers, minus the air at both ends, and may run over into the next units: it has no other place. */
+		.root:not([data-a00-motion="paused"] *) .item {
+			grid-column: 1;
+			grid-row: var(--item-lane, 1) / span var(--item-lane-span, 1);
+			justify-self: start;
+			align-self: center;
+			--item-w: calc(var(--item-weight, var(--item-span, 1)) * var(--tl-unit) - 2 * var(--tl-gap));
+			width: var(--item-w);
+			max-width: none;
+			margin: 6px var(--tl-gap);
+			rotate: calc(var(--beat-tilt, 0deg) * var(--scene-dir, 1));
+		}
+		.root:not([data-a00-motion="paused"] *) .item[data-align="start"] {
+			align-self: start;
+		}
+		.root:not([data-a00-motion="paused"] *) .item[data-align="end"] {
+			align-self: end;
+		}
+		.root:not([data-a00-motion="paused"] *) .item[data-align="stretch"] {
+			align-self: stretch;
+		}
+		/* A short window (600 to 699 px) has less room for the lanes: the label row and the foot get thinner and the items are drawn at 88 %
+		   from their start edge, so three lanes of ordinary cards still stand apart. */
+		@media (max-height: 699px) {
+			.root:not([data-a00-motion="paused"] *) {
+				--tl-head: 60px;
+				--tl-foot: 28px;
+				--tl-compact: 0.88;
+			}
+			.root:not([data-a00-motion="paused"] *) .body {
+				scale: var(--tl-compact);
+				transform-origin: 0 50%;
+			}
+			[dir="rtl"] .root:not([data-a00-motion="paused"] *) .body {
+				transform-origin: 100% 50%;
+			}
+			/* A sticker is a pixel drawing (00.md 9.1): a fractional scale would give its cells uneven widths. It stands on the
+			   corner of the item, which is drawn at --tl-compact, but the drawing itself is brought back to its whole size by the
+			   inverse scale about its own centre (the product of the two is 1, and `scale` of the pop is a separate property that
+			   multiplies with `transform`). The centre stays where the scaled item put it, so the sticker stays on its corner. */
+			.root:not([data-a00-motion="paused"] *) .sticker {
+				transform: scale(calc(1 / var(--tl-compact)));
+			}
+		}
+		/* An item that has gone by recedes to .62, and text keeps 4.5:1 at .62 only in the ink colour (the muted colour is 2.4:1 there), so
+		   inside the pinned board the muted text of an item is ink: the hierarchy is the size and the weight. The stacked layout keeps the muted colour. */
+		.root:not([data-a00-motion="paused"] *) .body {
+			--a00-muted: var(--a00-ink, #181918);
+		}
+		.root:not([data-a00-motion="paused"] *) .sticker {
+			rotate: calc(var(--sticker-tilt, 0deg) * var(--scene-dir, 1));
+		}
+		/* The name of an object that lasts stands over its start edge and stays at the start edge of the stage (`--tl-stick` from it) for as
+		   long as the object is on the stage. The board pans by transform, so `position: sticky` has nothing to stick to: the label is
+		   moved by the same pan, `--tl-pos` (how many units of weight 1 the board has gone, a registered number below), by the distance
+		   the object's start edge has gone past the stick line, and never further than the object's end edge allows (`100%` in a
+		   `translate` is the label's own width). In a short window the item is drawn at `--tl-compact`, so the distance is divided by it. */
+		.root:not([data-a00-motion="paused"] *) .stick {
+			position: absolute;
+			inset-block-end: 100%;
+			inset-inline-start: 0;
+			margin: 0 0 8px;
+			translate: calc(
+					clamp(
+						0px,
+						calc(
+							((var(--tl-pos, 0) - var(--item-prefix, 0)) * var(--tl-unit) - (var(--tl-x0) + var(--tl-gap) - var(--tl-stick))) /
+								var(--tl-compact, 1)
+						),
+						calc(var(--item-w) - 100%)
+					) * var(--scene-dir, 1)
+				)
+				0;
+		}
+		/* The marker: a thin line in the colour of the signature from the top to the bottom of the stage, with a dot (and a short word) at the foot. It stands under the track, so the items go over it. */
+		.root:not([data-a00-motion="paused"] *) .marker {
+			position: absolute;
+			display: block;
+			inset-block: 0;
+			inset-inline-start: var(--tl-x0);
+			width: 0;
+			pointer-events: none;
+		}
+		.root:not([data-a00-motion="paused"] *) .marker::before {
+			content: "";
+			position: absolute;
+			inset-block: 0;
+			inset-inline-start: -0.75px;
+			width: 1.5px;
+			background: var(--a00-signature, var(--a00-accent, #181918));
+			opacity: 0.7;
+		}
+		.root:not([data-a00-motion="paused"] *) .marker::after {
+			content: "";
+			position: absolute;
+			inset-block-end: calc(var(--tl-foot) / 2 - 5px);
+			inset-inline-start: -5px;
+			width: 10px;
+			height: 10px;
+			border-radius: 0;
+			background: var(--a00-signature, var(--a00-accent, #181918));
+		}
+		.root:not([data-a00-motion="paused"] *) .markerLabel {
+			position: absolute;
+			inset-block-end: calc(var(--tl-foot) / 2 - 9px);
+			inset-inline-start: 14px;
+			color: var(--a00-ink, #181918);
+			font: 500 13px/18px var(--a00-font-ui, var(--font-ui, "A00 Geist", "Geist", system-ui, sans-serif));
+			white-space: nowrap;
+		}
+		/* Without an engine (a browser that has neither scroll-driven animations nor script yet) the labels stand in their current colour. */
+		.root:not([data-a00-motion="paused"] *) .unit[data-first] .label {
+			color: var(--a00-ink, #181918);
+		}
+	}
+
+	/* ============================================================================================================
+	   NATIVE engine: scroll-driven animations on the view timeline of the track of the scene (`--a00-scene`, declared by the scene).
+	   The board pans linearly between the lead and the tail; the light of a unit, the colour of its label and the recession of an item
+	   that has gone by run over the shares that `timeline.tsx` writes. Keyframe offsets cannot be variables, so the ranges are cut to fixed
+	   proportions: a unit lights over the half-step before it reaches the marker and goes out over the last 0.4 of the step after it, so
+	   its range (0.5 + 1 steps) has the turning points at 1/3 and 11/15 of it. `animation-fill-mode: both` keeps the first look before the
+	   range and the last after it.
+	   ============================================================================================================ */
+	@supports (animation-timeline: view()) {
+		@media screen and (min-width: 720px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) .track {
+				animation-name: pan;
+				animation-timing-function: linear;
+				animation-fill-mode: both;
+				animation-timeline: --a00-scene;
+				animation-range-start: contain calc(var(--tl-lead) * 100%);
+				animation-range-end: contain calc((1 - var(--tl-tail)) * 100%);
+			}
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) .unit::before,
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) .label {
+				animation-timing-function: linear;
+				animation-fill-mode: both;
+				animation-timeline: --a00-scene;
+				animation-range-start: contain calc(var(--u-a0, 0) * 100%);
+				animation-range-end: contain calc(var(--u-r1, 1) * 100%);
+			}
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) .unit::before {
+				animation-name: washMid;
+			}
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) .label {
+				animation-name: labelMid;
+			}
+			/* The first unit is current from the start: it only goes out. */
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) .unit[data-first]::before {
+				animation-name: washFirst;
+				animation-range-start: contain calc(var(--u-r0, 0) * 100%);
+			}
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) .unit[data-first] .label {
+				animation-name: labelFirst;
+				animation-range-start: contain calc(var(--u-r0, 0) * 100%);
+			}
+			/* The last one never becomes past: it only lights. */
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) .unit[data-last]::before {
+				animation-name: washLast;
+				animation-range-end: contain calc(var(--u-a1, 1) * 100%);
+			}
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) .unit[data-last] .label {
+				animation-name: labelLast;
+				animation-range-end: contain calc(var(--u-a1, 1) * 100%);
+			}
+			/* A unit that is the first and the last one is simply lit. */
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) .unit[data-first][data-last]::before {
+				animation: none;
+				opacity: 0.7;
+			}
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) .unit[data-first][data-last] .label {
+				animation: none;
+			}
+			/* The label of an object that lasts follows the pan of the board: `--tl-pos` runs from 0 to the whole travel between the lead and the tail. */
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) .stick {
+				animation-name: travel;
+				animation-timing-function: linear;
+				animation-fill-mode: both;
+				animation-timeline: --a00-scene;
+				animation-range-start: contain calc(var(--tl-lead) * 100%);
+				animation-range-end: contain calc((1 - var(--tl-tail)) * 100%);
+			}
+			/* An item that is over (the unit after its last one has come) recedes; one that covers the last unit stays. */
+			.root:not([data-engine="js"]):not([data-a00-motion="paused"] *) .item[data-passes] .body {
+				animation-name: recede;
+				animation-timing-function: linear;
+				animation-fill-mode: both;
+				animation-timeline: --a00-scene;
+				animation-range-start: contain calc(var(--u-r0, 0) * 100%);
+				animation-range-end: contain calc(var(--u-r1, 1) * 100%);
+			}
+		}
+	}
+	/* The pan of the board as a number, so that CSS can compute where the start edge of an object is (the sticky label). Registered, or the
+	   keyframes could not interpolate it; a browser that cannot register it has no scroll-driven animations either and runs the script engine. */
+	@property --tl-pos {
+		syntax: "<number>";
+		inherits: false;
+		initial-value: 0;
+	}
+	@keyframes travel {
+		from {
+			--tl-pos: 0;
+		}
+		to {
+			--tl-pos: var(--tl-travel);
+		}
+	}
+	@keyframes pan {
+		from {
+			translate: 0 0;
+		}
+		to {
+			translate: calc(var(--tl-pan) * -1 * var(--scene-dir, 1)) 0;
+		}
+	}
+	@keyframes washMid {
+		0% {
+			opacity: 0;
+		}
+		33.333% {
+			opacity: 0.7;
+		}
+		73.333% {
+			opacity: 0.7;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+	@keyframes washFirst {
+		from {
+			opacity: 0.7;
+		}
+		to {
+			opacity: 0;
+		}
+	}
+	@keyframes washLast {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 0.7;
+		}
+	}
+	@keyframes labelMid {
+		0% {
+			color: var(--a00-muted, #696b66);
+		}
+		33.333% {
+			color: var(--a00-ink, #181918);
+		}
+		73.333% {
+			color: var(--a00-ink, #181918);
+		}
+		100% {
+			color: color-mix(in srgb, var(--a00-ink, #181918) 62%, var(--a00-ground, #f7f4e9));
+		}
+	}
+	@keyframes labelFirst {
+		from {
+			color: var(--a00-ink, #181918);
+		}
+		to {
+			color: color-mix(in srgb, var(--a00-ink, #181918) 62%, var(--a00-ground, #f7f4e9));
+		}
+	}
+	@keyframes labelLast {
+		from {
+			color: var(--a00-muted, #696b66);
+		}
+		to {
+			color: var(--a00-ink, #181918);
+		}
+	}
+	@keyframes recede {
+		from {
+			opacity: 1;
+		}
+		to {
+			opacity: 0.62;
+		}
+	}
+
+	/* ============================================================================================================
+	   JS engine: where the browser has no scroll-driven animations (or `engine="js"` asks for it) the scene writes `--a00-scene-progress`
+	   on its root and the same things are computed here with calc(): `--pan` is how far the board has gone (0 to 1 between the lead and
+	   the tail), `--ua` how far a unit has turned current and `--ur` how far it has become past, `--ir` the same for an item.
+	   ============================================================================================================ */
+	@media screen and (min-width: 720px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+		.root[data-engine="js"]:not([data-a00-motion="paused"] *) .track {
+			--pan: clamp(
+				0,
+				calc((var(--a00-scene-progress, 0) - var(--tl-lead)) / (1 - var(--tl-lead) - var(--tl-tail))),
+				1
+			);
+			translate: calc(var(--tl-pan) * -1 * var(--scene-dir, 1) * var(--pan)) 0;
+		}
+		.root[data-engine="js"]:not([data-a00-motion="paused"] *) .unit {
+			--ua: clamp(0, calc((var(--a00-scene-progress, 0) - var(--u-a0)) / (var(--u-a1) - var(--u-a0))), 1);
+			--ur: clamp(0, calc((var(--a00-scene-progress, 0) - var(--u-r0)) / (var(--u-r1) - var(--u-r0))), 1);
+		}
+		.root[data-engine="js"]:not([data-a00-motion="paused"] *) .unit::before {
+			opacity: calc(var(--ua) * (1 - var(--ur)) * 0.7);
+		}
+		.root[data-engine="js"]:not([data-a00-motion="paused"] *) .label {
+			color: color-mix(
+				in srgb,
+				color-mix(in srgb, var(--a00-ink, #181918) calc(var(--ua) * 100%), var(--a00-muted, #696b66)) calc((1 - var(--ur)) * 100%),
+				color-mix(in srgb, var(--a00-ink, #181918) 62%, var(--a00-ground, #f7f4e9))
+			);
+		}
+		.root[data-engine="js"]:not([data-a00-motion="paused"] *) .stick {
+			--tl-pos: calc(var(--pan, 0) * var(--tl-travel));
+		}
+		.root[data-engine="js"]:not([data-a00-motion="paused"] *) .item[data-passes] .body {
+			--ir: clamp(0, calc((var(--a00-scene-progress, 0) - var(--u-r0)) / (var(--u-r1) - var(--u-r0))), 1);
+			opacity: calc(1 - 0.38 * var(--ir));
+		}
+	}
+}

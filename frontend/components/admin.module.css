@@ -1,0 +1,129 @@
+.brand {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	font: 700 22px var(--a00-font-display);
+}
+
+.metrics {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	margin: 0;
+	border: 1px solid var(--a00-ink);
+	box-shadow: var(--dom-sheet-shadow);
+	background: var(--a00-sheet);
+}
+.metric {
+	display: grid;
+	gap: 4px;
+	padding: 16px;
+	font-size: 14px;
+}
+.metric dd {
+	margin: 0;
+}
+.value {
+	font-size: 28px;
+	font-weight: 600;
+	line-height: 1.2;
+	font-variant-numeric: tabular-nums;
+}
+.note {
+	color: var(--a00-muted);
+	font-size: 13px;
+}
+.metricsSkeleton {
+	height: 112px;
+}
+.tableSkeleton {
+	height: 240px;
+}
+@media (max-width: 640px) {
+	.metrics {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		column-gap: 16px;
+	}
+}
+
+.name {
+	font-weight: 500;
+}
+.slug {
+	display: block;
+	color: var(--a00-muted);
+	font-size: 13px;
+	font-weight: 400;
+}
+.wrap {
+	min-width: 200px;
+	white-space: normal;
+}
+.quiet {
+	color: var(--a00-muted);
+	font-weight: 400;
+}
+.account {
+	font-family: var(--a00-font-code);
+	font-size: 13px;
+	text-underline-offset: 0.2em;
+}
+.account:focus-visible {
+	outline: 2px solid var(--a00-accent);
+	outline-offset: 2px;
+}
+.pager {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.pager > :first-child {
+	margin-right: auto;
+}
+
+.runs {
+	display: grid;
+	gap: 12px;
+	min-width: 0;
+}
+/* The tables of one page line up: the same columns in the same places. */
+.runs table {
+	min-width: 560px;
+	table-layout: fixed;
+}
+.runs th:first-child {
+	width: 36%;
+}
+.comparison {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+.filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.models table {
+	min-width: 680px;
+}
+.models th {
+	white-space: normal;
+}
+.model {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	white-space: normal;
+}
+.who {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+.person {
+	display: grid;
+	gap: 24px;
+	min-width: 0;
+	margin-top: 16px;
+}

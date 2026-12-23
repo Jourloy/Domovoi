@@ -1,0 +1,139 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	/* Wrapper the library renders around the input. It already carries position: relative and the text cursor. */
+	.container {
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		max-width: 100%;
+		min-width: 0;
+		color: var(--a00-ink, #181918);
+		font: 400 16px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	/* The invisible input lies over the cells. The cells show the focus, so the input draws none. */
+	.input {
+		outline: none;
+	}
+	.input:disabled {
+		cursor: not-allowed;
+	}
+	.container:has(.input:disabled) {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+
+	.group {
+		display: flex;
+		flex: 0 1 auto;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+	}
+
+	/* Cell: the look of OtpCodeInput slots, radius md, 52 px high (at least 48). The width starts at 44 px and shrinks
+	   so six cells fit into 280 px. */
+	.slot {
+		position: relative;
+		box-sizing: border-box;
+		display: flex;
+		flex: 0 1 44px;
+		align-items: center;
+		justify-content: center;
+		width: 44px;
+		min-width: 0;
+		height: 52px;
+		padding: 0;
+		border: 1px solid var(--a00-control-border, #82857e);
+		border-radius: var(--a00-radius-md, 0);
+		color: var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		font: 600 clamp(20px, 6vw, 24px)/1
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		font-variant-numeric: tabular-nums;
+		user-select: none;
+		transition:
+			border-color calc(var(--a00-duration-ui, 320ms) * 0.55) var(--a00-ease, ease-out),
+			background-color calc(var(--a00-duration-ui, 320ms) * 0.55) var(--a00-ease, ease-out);
+	}
+	/* A filled cell leans toward the accent, as in OtpCodeInput. */
+	.slot[data-filled="true"] {
+		border-color: color-mix(in srgb, var(--a00-accent, #181918) 55%, var(--a00-control-border, #82857e));
+		background: color-mix(in srgb, var(--a00-soft, #eaece6) 62%, var(--a00-surface, #fafaf7));
+	}
+	/* The cell that takes the next character: accent border plus the focus ring of 00.md (2 px, offset). */
+	.slot[data-active="true"] {
+		z-index: 1;
+		border-color: var(--a00-accent, #181918);
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+	}
+
+	/* Invalid: every cell gets the danger border, set on the input (aria-invalid) or on a cell. */
+	.container:has(.input[aria-invalid="true"]) .slot,
+	.slot[aria-invalid="true"] {
+		border-color: var(--a00-danger, #9a3547);
+	}
+	.container:has(.input[aria-invalid="true"]) .slot[data-active="true"],
+	.slot[aria-invalid="true"][data-active="true"] {
+		outline-color: var(--a00-danger, #9a3547);
+	}
+
+	.caretBox {
+		position: absolute;
+		inset: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		pointer-events: none;
+	}
+	.caret {
+		width: 2px;
+		height: 1.2em;
+		border-radius: var(--a00-radius-xs, 0);
+		background: var(--a00-accent, #181918);
+		animation: caret-blink 1000ms steps(1, end) infinite;
+	}
+	@keyframes caret-blink {
+		50% {
+			opacity: 0;
+		}
+	}
+
+	.separator {
+		display: flex;
+		flex: none;
+		align-items: center;
+		color: var(--a00-muted, #696b66);
+	}
+	.separator svg {
+		flex: none;
+		width: 16px;
+		height: 16px;
+	}
+
+	@media (forced-colors: active) {
+		.slot[data-active="true"] {
+			outline-color: Highlight;
+		}
+		.caret {
+			background: CanvasText;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.slot {
+			transition: none;
+		}
+		.caret {
+			animation: none;
+		}
+	}
+}

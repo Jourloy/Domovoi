@@ -1,0 +1,68 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.trigger {
+	composes: focusRing from "../_internal/shared.module.css";
+}
+@layer components {
+	/* ---------- Trigger ----------
+	   The plain look sits in :where(), at zero specificity: a trigger composed with a ready button through
+	   `render` (`<CollapsibleTrigger render={<Button variant="ghost" />}>`) keeps the look of that button
+	   whatever the order of the style sheets. */
+	:where(.trigger) {
+		box-sizing: border-box;
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 44px;
+		margin: 0;
+		padding: 8px 12px;
+		border: 0;
+		border-radius: var(--a00-radius-md, 0);
+		color: var(--a00-ink, #181918);
+		background: transparent;
+		font: 500 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-align: start;
+		/* Text with no chevron and no frame would read as plain text: the underline tells that it is a control. */
+		text-decoration: underline;
+		text-decoration-color: rgba(var(--a00-tint-rgb, 48, 48, 48), 0.6);
+		text-decoration-thickness: 1px;
+		text-underline-offset: 4px;
+		overflow-wrap: anywhere;
+		cursor: pointer;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.trigger[data-disabled],
+	.trigger:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+
+	/* ---------- Panel: the height follows the Base UI variable ----------
+	   The panel clips along the block axis only: clip-path reaches 8px past the box at the sides, so the focus ring
+	   (2px at a 4px offset) of a field that fills the panel is not cut off, while the content is still cut at the top
+	   and the bottom as the height runs to zero. flow-root keeps the margins of the children inside the measured
+	   height; a consumer class such as "flex" or "grid" still wins and is a formatting context of its own. */
+	.content {
+		box-sizing: border-box;
+		display: flow-root;
+		height: var(--collapsible-panel-height);
+		clip-path: inset(0 -8px);
+		transition: height calc(var(--a00-duration-ui, 320ms) * 0.75)
+			var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1));
+	}
+	.content[data-starting-style],
+	.content[data-ending-style] {
+		height: 0;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.content {
+			transition: none;
+		}
+	}
+}

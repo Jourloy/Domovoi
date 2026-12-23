@@ -1,0 +1,21 @@
+{
+	"compilerOptions": {
+		"esModuleInterop": true,
+		"ignoreDeprecations": "6.0",
+		"isolatedModules": true,
+		"jsx": "react-jsx",
+		"lib": ["es2022", "DOM", "DOM.Iterable"],
+		"module": "NodeNext",
+		"moduleDetection": "force",
+		"moduleResolution": "NodeNext",
+		"noUncheckedIndexedAccess": true,
+		"resolveJsonModule": true,
+		"skipLibCheck": true,
+		"strict": true,
+		"target": "ES2022",
+		"outDir": "dist",
+		"baseUrl": "."
+	},
+	"include": ["src"],
+	"exclude": ["node_modules", "dist"]
+}

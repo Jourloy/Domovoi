@@ -1,0 +1,256 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.viewport {
+	composes: layerToast from "../_internal/shared.module.css";
+}
+.status {
+	composes: visuallyHidden from "../_internal/shared.module.css";
+}
+@layer components {
+	/* ---------- Viewport: bottom right, layer 70 ----------
+	   The toasts are positioned absolutely inside it and stack on top of each other (Base UI sets --toast-index,
+	   --toast-height, --toast-offset-y and the swipe movement). `--a00-toast-bottom` is the same lift the older
+	   AtmosphereToast reads, so an application with a bottom navigation sets it once. */
+	.viewport {
+		position: fixed;
+		right: 16px;
+		bottom: var(--a00-toast-bottom, calc(16px + env(safe-area-inset-bottom, 0px)));
+		width: min(380px, calc(100% - 32px));
+		pointer-events: none;
+	}
+	/* F6 moves focus to the viewport itself, an empty box: it needs no ring (the toasts show theirs). */
+	.viewport.viewport:focus-visible {
+		outline: none;
+	}
+
+	/* ---------- One toast ----------
+	   Outline plus a 4px status stripe on the start edge, no shadow, no common backdrop (00.md section 10.6).
+	   The collapsed stack scales the toasts behind the front one; hover or focus on the viewport expands it. */
+	.toast {
+		--gap: 12px;
+		--peek: 12px;
+		--stripe: var(--a00-control-border, #82857e);
+		--scale: calc(max(0, 1 - (var(--toast-index, 0) * 0.1)));
+		--shrink: calc(1 - var(--scale));
+		--height: var(--toast-frontmost-height, var(--toast-height));
+		--offset-y: calc(
+			var(--toast-offset-y, 0px) * -1 + (var(--toast-index, 0) * var(--gap) * -1) +
+				var(--toast-swipe-movement-y, 0px)
+		);
+		--rest: translateX(var(--toast-swipe-movement-x, 0px))
+			translateY(
+				calc(
+					var(--toast-swipe-movement-y, 0px) - (var(--toast-index, 0) * var(--peek)) -
+						(var(--shrink) * var(--height, 0px))
+				)
+			)
+			scale(var(--scale));
+		position: absolute;
+		right: 0;
+		bottom: 0;
+		z-index: calc(1000 - var(--toast-index, 0));
+		box-sizing: border-box;
+		width: 100%;
+		height: var(--height);
+		color: var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		border: 1px solid var(--a00-border, #d0d1cb);
+		border-inline-start: 4px solid var(--stripe);
+		border-radius: var(--a00-radius-lg, 0);
+		box-shadow: none;
+		font: 400 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		pointer-events: auto;
+		transform-origin: bottom;
+		transform: var(--rest);
+		transition:
+			transform calc(var(--a00-duration-ui, 320ms) * 1.5) cubic-bezier(0.22, 1, 0.36, 1),
+			opacity calc(var(--a00-duration-ui, 320ms) * 0.75) var(--a00-ease, ease-out),
+			height 160ms var(--a00-ease, ease-out);
+		user-select: none;
+		outline: none;
+	}
+	/* Keeps the pointer inside the viewport while it travels the gap between two toasts. */
+	.toast::after {
+		content: "";
+		position: absolute;
+		top: 100%;
+		left: 0;
+		width: 100%;
+		height: calc(var(--gap) + 1px);
+	}
+	.toast.toast:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 2px;
+	}
+	.toast[data-expanded] {
+		--rest: translateX(var(--toast-swipe-movement-x, 0px)) translateY(var(--offset-y));
+		height: var(--toast-height);
+	}
+	.toast[data-limited] {
+		opacity: 0;
+	}
+	.toast[data-starting-style] {
+		transform: translateY(150%);
+	}
+	.toast[data-ending-style] {
+		opacity: 0;
+		transform: translateY(150%);
+	}
+	.toast[data-ending-style][data-swipe-direction="up"] {
+		transform: translateY(calc(var(--toast-swipe-movement-y, 0px) - 150%));
+	}
+	.toast[data-ending-style][data-swipe-direction="down"] {
+		transform: translateY(calc(var(--toast-swipe-movement-y, 0px) + 150%));
+	}
+	.toast[data-ending-style][data-swipe-direction="left"] {
+		transform: translateX(calc(var(--toast-swipe-movement-x, 0px) - 150%)) translateY(var(--offset-y));
+	}
+	.toast[data-ending-style][data-swipe-direction="right"] {
+		transform: translateX(calc(var(--toast-swipe-movement-x, 0px) + 150%)) translateY(var(--offset-y));
+	}
+
+	/* Status: the stripe takes the status color. The word for it is in the (hidden) text of the icon. */
+	.toast[data-type="success"] {
+		--stripe: var(--a00-success, #35634b);
+	}
+	.toast[data-type="info"] {
+		--stripe: var(--a00-info, #405f7b);
+	}
+	.toast[data-type="warning"] {
+		--stripe: var(--a00-warning, #795314);
+	}
+	.toast[data-type="error"],
+	.toast[data-type="danger"],
+	.toast[data-type="destructive"] {
+		--stripe: var(--a00-danger, #9a3547);
+	}
+	.toast[data-type="loading"] {
+		--stripe: var(--a00-muted, #696b66);
+	}
+
+	/* ---------- Content row: icon, text, action, close ---------- */
+	.content {
+		display: flex;
+		align-items: flex-start;
+		gap: 12px;
+		box-sizing: border-box;
+		height: 100%;
+		padding: 16px;
+		overflow: hidden;
+		transition: opacity 250ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	.content[data-behind] {
+		opacity: 0;
+	}
+	.content[data-expanded] {
+		opacity: 1;
+	}
+	.text {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: 4px;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	/* An <h2> (Base UI): its default 1.5em is reset only by a Tailwind preflight, so the size and the line height are
+	   written here, the same 14/1.4 the toast sets for its text. The face is written too: an app rule that sets its headings
+	   in Lora reaches this h2 directly and would beat the Geist the title inherits from .toast. */
+	.title {
+		margin: 0;
+		color: var(--a00-ink, #181918);
+		font: 600 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	.description {
+		margin: 0;
+		color: var(--a00-muted, #696b66);
+	}
+	/* The action sits under the text, so a long label never squeezes the message into a thin column. */
+	.action {
+		align-self: flex-start;
+		margin-top: 8px;
+	}
+	/* The close button is 40px with a 44px hit area; the negative margins keep a one-line toast compact. */
+	.close {
+		flex-shrink: 0;
+		margin-block: -8px;
+		margin-inline-end: -8px;
+		color: var(--a00-muted, #696b66);
+	}
+
+	/* Icon tile: the status color on its soft background; the status word is read by assistive technology. */
+	.icon {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: 32px;
+		height: 32px;
+		margin-block: -4px;
+		border-radius: var(--a00-radius-md, 0);
+		color: var(--a00-ink, #181918);
+		background: var(--a00-soft, #eaece6);
+	}
+	.icon svg {
+		width: 20px;
+		height: 20px;
+		pointer-events: none;
+	}
+	.icon[data-tone="success"] {
+		color: var(--a00-success, #35634b);
+		background: var(--a00-success-soft, #e5eee7);
+	}
+	.icon[data-tone="info"] {
+		color: var(--a00-info, #405f7b);
+		background: var(--a00-info-soft, #e7edf3);
+	}
+	.icon[data-tone="warning"] {
+		color: var(--a00-warning, #795314);
+		background: var(--a00-warning-soft, #f6ecd7);
+	}
+	.icon[data-tone="danger"] {
+		color: var(--a00-danger, #9a3547);
+		background: var(--a00-danger-soft, #f6e6e9);
+	}
+	.spin {
+		animation: spin 900ms linear infinite;
+	}
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
+	@media (max-width: 359px) {
+		.content {
+			padding: 12px;
+		}
+	}
+
+	/* Reduced motion: no sliding or stacking transitions. The toast fades in and out where it stands, the spinner
+	   stops (its glyph stays visible). Swiping with a finger still follows the finger. */
+	@media (prefers-reduced-motion: reduce) {
+		.toast {
+			transition:
+				opacity 160ms var(--a00-ease, ease-out),
+				height 0ms;
+		}
+		.toast[data-starting-style],
+		.toast[data-ending-style]:not([data-swipe-direction]) {
+			opacity: 0;
+			transform: var(--rest);
+		}
+		.spin {
+			animation: none;
+		}
+	}
+}

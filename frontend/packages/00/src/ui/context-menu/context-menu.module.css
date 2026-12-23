@@ -1,0 +1,112 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.positioner {
+	composes: layerPopup from "../_internal/shared.module.css";
+}
+.content {
+	composes: popup popupMotion from "../_internal/shared.module.css";
+}
+.item {
+	composes: item from "../_internal/shared.module.css";
+}
+.destructive {
+	composes: itemDestructive from "../_internal/shared.module.css";
+}
+.subTrigger {
+	composes: item from "../_internal/shared.module.css";
+}
+.selectItem {
+	composes: item from "../_internal/shared.module.css";
+}
+.indicator {
+	composes: itemIndicator from "../_internal/shared.module.css";
+}
+.label {
+	composes: groupLabel from "../_internal/shared.module.css";
+}
+.separator {
+	composes: menuSeparator from "../_internal/shared.module.css";
+}
+.shortcut {
+	composes: shortcut from "../_internal/shared.module.css";
+}
+@layer components {
+	/* The area that opens the menu: no text selection and no iOS callout while the finger is held. */
+	.trigger {
+		-webkit-touch-callout: none;
+		user-select: none;
+	}
+	/* The positioned element carries the anchored layer: z-index 65, above modals and below toasts. */
+	.positioner {
+		outline: none;
+	}
+	/* Surface, border, radius lg, shadow and Geist 14/1.4 come from the shared popup; enter and exit from popupMotion. */
+	.content {
+		min-width: 160px;
+		max-height: var(--available-height, none);
+		padding: 6px;
+		overflow-x: hidden;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		transform-origin: var(--transform-origin);
+	}
+	/* A submenu opens at the inline end of its row (right in LTR, left in RTL); the shared popupMotion slides it in from the
+	   row by data-side and the direction the content reports (data-direction). */
+	.subContent {
+		min-width: 160px;
+	}
+
+	/* ---------- Rows ---------- */
+	.item svg,
+	.selectItem svg,
+	.subTrigger svg {
+		width: 20px;
+		height: 20px;
+		stroke-width: 1.5;
+	}
+	/* Inset aligns a plain row with rows that carry an indicator: 12 padding + 20 indicator + 8 gap. */
+	.item[data-inset="true"],
+	.selectItem[data-inset="true"],
+	.subTrigger[data-inset="true"] {
+		padding-inline-start: 40px;
+	}
+	.subTrigger[data-popup-open] {
+		background: var(--a00-soft, #eaece6);
+	}
+	.chevron {
+		margin-inline-start: auto;
+	}
+	[dir="rtl"] .chevron {
+		scale: -1 1;
+	}
+	.selectItem {
+		padding-inline-end: 40px;
+	}
+	.indicator {
+		position: absolute;
+		inset-inline-end: 12px;
+		top: 50%;
+		translate: 0 -50%;
+		pointer-events: none;
+	}
+	.dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 0;
+		background: currentColor;
+	}
+
+	/* ---------- Label, separator, shortcut ---------- */
+	.label[data-inset="true"] {
+		padding-inline-start: 40px;
+	}
+	.shortcut {
+		white-space: nowrap;
+	}
+	.item[data-highlighted] .shortcut,
+	.selectItem[data-highlighted] .shortcut,
+	.subTrigger[data-highlighted] .shortcut {
+		color: var(--a00-ink, #181918);
+	}
+}

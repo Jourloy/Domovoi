@@ -1,0 +1,134 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.selectItem {
+	composes: item from "../_internal/shared.module.css";
+}
+.indicator {
+	composes: itemIndicator from "../_internal/shared.module.css";
+}
+@layer components {
+	/* ---------- The bar: a row of menu triggers on a bordered track (radius md, 48px like a field) ---------- */
+	/* Positioned on purpose: Base UI scrolls the focused trigger into view by summing offsetLeft up to the bar, and that
+	   only stops at the bar when the bar is the offsetParent of the triggers. */
+	.root {
+		position: relative;
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		width: fit-content;
+		max-width: 100%;
+		min-height: 48px;
+		padding: 3px;
+		scroll-padding-inline: 3px;
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		border: 1px solid var(--a00-control-border, #82857e);
+		border-radius: var(--a00-radius-md, 0);
+		font: 500 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+
+	/* ---------- Trigger: 40px plate (radius sm, so 8 + 4 of track padding = 12), hit area 44px ---------- */
+	.trigger {
+		position: relative;
+		box-sizing: border-box;
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		min-height: 40px;
+		margin: 0;
+		padding: 8px 12px;
+		border: 0;
+		border-radius: var(--a00-radius-sm, 0);
+		color: var(--a00-ink, #181918);
+		background: transparent;
+		font: 500 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		white-space: nowrap;
+		cursor: default;
+		user-select: none;
+		-webkit-tap-highlight-color: transparent;
+		outline: none;
+	}
+	.trigger::after {
+		content: "";
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: max(100%, 44px);
+		height: max(100%, 44px);
+		translate: -50% -50%;
+	}
+	.trigger svg {
+		flex: none;
+		width: 20px;
+		height: 20px;
+		stroke-width: 1.5;
+		pointer-events: none;
+	}
+	.trigger[data-popup-open],
+	.trigger[aria-expanded="true"] {
+		background: var(--a00-soft, #eaece6);
+	}
+	/* The ring is inside the plate: the track has no room around its triggers. The doubled class lifts the rule above
+	   the theme's own ":focus-visible" rule whatever the bundle order. */
+	.trigger.trigger:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: -2px;
+	}
+	.trigger[data-disabled],
+	.trigger:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.trigger:not([data-disabled], :disabled):hover {
+			background: var(--a00-soft, #eaece6);
+		}
+	}
+
+	/* ---------- Content: the dropdown surface, a little wider than the trigger row ----------
+	   The doubled class beats the dropdown-menu rule whatever the order of the two CSS modules in the bundle. */
+	.content.content {
+		min-width: 192px;
+	}
+
+	/* ---------- Checkbox and radio rows: the indicator sits at the inline start (shadcn menubar) ---------- */
+	.selectItem {
+		padding-inline-start: 40px;
+	}
+	.selectItem svg {
+		width: 20px;
+		height: 20px;
+		stroke-width: 1.5;
+	}
+	.indicator {
+		position: absolute;
+		inset-inline-start: 12px;
+		top: 50%;
+		translate: 0 -50%;
+		pointer-events: none;
+	}
+	.dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 0;
+		background: currentColor;
+	}
+	/* A shortcut inside such a row reads in full ink on the highlight, as in the dropdown rows. */
+	.selectItem[data-highlighted] [data-slot="menubar-shortcut"] {
+		color: var(--a00-ink, #181918);
+	}
+}

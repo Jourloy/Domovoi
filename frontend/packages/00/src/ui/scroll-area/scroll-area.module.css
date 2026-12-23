@@ -1,0 +1,49 @@
+@layer theme, base, components, utilities;
+@layer components {
+	/* The scrollbars are absolutely positioned against the root, so the root is the containing block. */
+	.root {
+		position: relative;
+		box-sizing: border-box;
+		border-radius: var(--a00-radius-md, 0);
+	}
+
+	/* ---------- Viewport: the native scroller, 100% of the root ----------
+	   max-height is inherited too, so an area sized with `max-height` alone scrolls. */
+	.viewport {
+		box-sizing: border-box;
+		width: 100%;
+		height: 100%;
+		max-height: inherit;
+		border-radius: inherit;
+		outline: none;
+	}
+	/* The viewport is a scroller inside a clipped box: the ring is drawn inside it (offset -2px). The doubled class
+	   lifts the rule above the theme's own ":focus-visible" rule whatever the bundle order. */
+	.viewport.viewport:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: -2px;
+	}
+
+	/* ---------- Scrollbar: a 12px track around an 8px thumb ---------- */
+	.scrollbar {
+		box-sizing: border-box;
+		display: flex;
+		padding: 2px;
+		touch-action: none;
+		user-select: none;
+	}
+	.scrollbar[data-orientation="vertical"] {
+		width: 12px;
+	}
+	.scrollbar[data-orientation="horizontal"] {
+		flex-direction: column;
+		height: 12px;
+	}
+	/* Base UI sets the thumb length through --scroll-area-thumb-height / -width; flex fills the other axis. */
+	.thumb {
+		position: relative;
+		flex: 1;
+		border-radius: 0;
+		background: var(--a00-control-border, #82857e);
+	}
+}

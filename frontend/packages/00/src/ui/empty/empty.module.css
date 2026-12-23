@@ -1,0 +1,104 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.title {
+	composes: heading from "../_internal/shared.module.css";
+}
+@layer components {
+	/* 00.md contract table: radius md. The state has no border of its own (as in shadcn): the border color and the
+	   dashed style are ready, so `border` (width) is all an outline needs. */
+	.root {
+		box-sizing: border-box;
+		display: flex;
+		flex: 1 1 0%;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 16px;
+		width: 100%;
+		min-width: 0;
+		padding: 48px 24px;
+		border: 0 dashed var(--a00-control-border, #82857e);
+		border-radius: var(--a00-radius-md, 0);
+		color: var(--a00-ink, #181918);
+		font: 400 14px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		text-align: center;
+		text-wrap: balance;
+		overflow-wrap: anywhere;
+	}
+	.header {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 8px;
+		max-width: 384px;
+		min-width: 0;
+	}
+	.media {
+		display: flex;
+		flex-shrink: 0;
+		align-items: center;
+		justify-content: center;
+		margin-bottom: 8px;
+	}
+	.media svg {
+		flex-shrink: 0;
+		pointer-events: none;
+	}
+	.mediaIcon {
+		width: 40px;
+		height: 40px;
+		border-radius: var(--a00-radius-md, 0);
+		color: var(--a00-ink, #181918);
+		background: var(--a00-soft, #eaece6);
+	}
+	.mediaIcon svg {
+		width: 20px;
+		height: 20px;
+		stroke-width: 1.5;
+	}
+	/* The empty-state title is a heading and its level decides the look (shared class `heading`, 00.md 5.3): H3 by default
+	   (Lora 24 / 500), H2 for an h2 or role="heading" aria-level="2". */
+	.title {
+		color: inherit;
+		text-wrap: balance;
+	}
+	.description {
+		color: var(--a00-muted, #696b66);
+		font-size: 14px;
+		line-height: 1.6;
+		text-wrap: pretty;
+	}
+	.description > a {
+		color: inherit;
+		text-decoration: underline;
+		text-decoration-color: rgba(var(--a00-tint-rgb, 48, 48, 48), 0.6);
+		text-underline-offset: 4px;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.description > a:hover {
+			color: var(--a00-ink, #181918);
+			text-decoration-color: currentColor;
+		}
+	}
+	.content {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 12px;
+		width: 100%;
+		max-width: 384px;
+		min-width: 0;
+		font-size: 14px;
+		text-wrap: balance;
+	}
+	@media (max-width: 640px) {
+		.root {
+			padding: 32px 16px;
+		}
+	}
+}

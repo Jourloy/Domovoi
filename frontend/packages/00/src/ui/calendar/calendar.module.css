@@ -1,0 +1,352 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+@layer components {
+	/* ---------- Frame ----------
+	   --cell-size is the height of a day (44 px, the hit area of 00.md section 10.1) and the nominal width. A narrow
+	   container shrinks the width only, so seven columns always fit; a consumer overrides --cell-size on className. */
+	.root {
+		--cell-size: 44px;
+		box-sizing: border-box;
+		width: fit-content;
+		max-width: 100%;
+		padding: 8px;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		font: 400 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	/* Inside a popover or a card the calendar takes the surface of its container. */
+	[data-slot="popover-content"] .root,
+	[data-slot="card-content"] .root {
+		background: transparent;
+	}
+	.months {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+	}
+	@media (min-width: 768px) {
+		.months {
+			flex-direction: row;
+		}
+	}
+	.month {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		width: calc(var(--cell-size) * 7);
+		max-width: 100%;
+		/* The width is set above, not by the content, so inline-size containment changes nothing in the layout;
+		   it lets the caption adapt to the width the month really gets (see the container query below). */
+		container-type: inline-size;
+	}
+	.month:has(.weekNumberHeader) {
+		width: calc(var(--cell-size) * 8);
+	}
+
+	/* ---------- Navigation ---------- */
+	.nav {
+		position: absolute;
+		inset-inline: 0;
+		top: 0;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 4px;
+		width: 100%;
+		height: var(--cell-size);
+		pointer-events: none;
+	}
+	/* The arrows are Button icons; the doubled class wins over the Button's own size rules whatever the CSS order. */
+	.navButton.navButton {
+		width: var(--cell-size);
+		height: var(--cell-size);
+		min-height: 0;
+		padding: 0;
+		/* The arrows stand in the corners of the calendar (12 px), 9 px from the edges: concentric at 3 px (00.md 6, nested radii). */
+		border-radius: var(--a00-radius-xs, 0);
+		pointer-events: auto;
+		user-select: none;
+	}
+	/* DayPicker's default navigation always draws the arrows for left-to-right text; right-to-left turns them around.
+	   DayPicker puts its `dir` prop on the root element, so the rule follows that attribute (README 17.4). */
+	[dir="rtl"] .navButton > svg {
+		rotate: 180deg;
+	}
+	.navButton[aria-disabled="true"] {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+
+	/* ---------- Caption ---------- */
+	.monthCaption {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		height: var(--cell-size);
+		padding-inline: var(--cell-size);
+	}
+	.captionLabel {
+		color: var(--a00-ink, #181918);
+		font: 500 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		user-select: none;
+	}
+	.dropdowns {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 12px;
+		width: 100%;
+		height: var(--cell-size);
+	}
+	/* Month and year are native selects: invisible, laid over the visible label so the system list opens on tap.
+	   The box is 40 px with a 1 px border; the select reaches 3 px past it above and below (44 px) and 1 px to the sides. */
+	.dropdownRoot {
+		position: relative;
+		box-sizing: border-box;
+		display: inline-flex;
+		align-items: center;
+		min-width: 0;
+		height: 40px;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		border: 1px solid var(--a00-control-border, #82857e);
+		border-radius: var(--a00-radius-md, 0);
+	}
+	.dropdownRoot:has(.dropdown:focus-visible) {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+	}
+	.dropdownRoot[data-disabled="true"] {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+	.dropdown {
+		position: absolute;
+		top: -3px;
+		inset-inline-start: -1px;
+		width: calc(100% + 2px);
+		height: calc(100% + 6px);
+		margin: 0;
+		padding: 0;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		border: 0;
+		opacity: 0;
+		cursor: pointer;
+		appearance: none;
+		font-size: 16px;
+	}
+	.dropdown:disabled {
+		cursor: not-allowed;
+	}
+	.captionLabelDropdown {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		min-width: 0;
+		height: 100%;
+		padding-inline: 12px 8px;
+		white-space: nowrap;
+		pointer-events: none;
+	}
+	.captionLabelDropdown svg {
+		flex: none;
+		color: var(--a00-muted, #696b66);
+	}
+
+	/* A month squeezed below 273 px (a 320 px screen) has no room for two labelled lists: the arrows of the lists go, the
+	   side space for the navigation buttons shrinks by 4 px and the paddings tighten, so "Сентябрь 2026" still fits. */
+	@container (max-width: 272px) {
+		.monthCaption {
+			padding-inline: calc(var(--cell-size) - 4px);
+		}
+		.dropdowns {
+			gap: 8px;
+		}
+		.captionLabelDropdown {
+			gap: 0;
+			padding-inline: 10px;
+		}
+		.captionLabelDropdown svg {
+			display: none;
+		}
+	}
+
+	/* ---------- Grid ---------- */
+	.monthGrid {
+		width: 100%;
+		border-collapse: collapse;
+	}
+	.weekdays {
+		display: flex;
+	}
+	.weekday {
+		display: flex;
+		flex: 1 1 0;
+		align-items: center;
+		justify-content: center;
+		min-width: 0;
+		height: 32px;
+		padding: 0;
+		color: var(--a00-muted, #696b66);
+		font: 500 12px/1
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		user-select: none;
+	}
+	.week {
+		display: flex;
+		width: 100%;
+		margin-top: 4px;
+	}
+	.weekNumberHeader {
+		flex: none;
+		width: var(--cell-size);
+		padding: 0;
+		user-select: none;
+	}
+	.weekNumber {
+		flex: none;
+		width: var(--cell-size);
+		padding: 0;
+		font-weight: 400;
+		user-select: none;
+	}
+	.weekNumberCell {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		height: var(--cell-size);
+		color: var(--a00-muted, #696b66);
+		font: 400 12px/1
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* ---------- Day cell and day button ---------- */
+	.day {
+		position: relative;
+		box-sizing: border-box;
+		flex: 1 1 0;
+		min-width: 0;
+		height: var(--cell-size);
+		padding: 0;
+		text-align: center;
+		user-select: none;
+	}
+	.day[data-focused="true"] {
+		z-index: 1;
+	}
+	/* The day is a ghost icon Button (hit area 44 px, ripple-free); the doubled class beats the Button's size rules. */
+	.dayButton.dayButton {
+		width: 100%;
+		height: 100%;
+		min-width: 0;
+		min-height: 0;
+		padding: 0;
+		flex-direction: column;
+		gap: 2px;
+		border-radius: var(--a00-radius-md, 0);
+		color: var(--a00-ink, #181918);
+		font:
+			400 14px/1
+				var(
+					--a00-font-ui,
+					var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+				);
+		font-variant-numeric: tabular-nums;
+	}
+	.dayButton > span {
+		font-size: 12px;
+		opacity: 0.7;
+	}
+	.dayButton.dayButton:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 2px;
+	}
+	.dayButton[aria-disabled="true"] {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+
+	/* Today: a 1 px ink ring (00 section 8.2). */
+	.today .dayButton.dayButton {
+		border-color: var(--a00-ink, #181918);
+	}
+	/* Days of the neighbouring months and days that cannot be picked read as secondary text. */
+	.outside .dayButton.dayButton,
+	.disabled .dayButton.dayButton {
+		color: var(--a00-muted, #696b66);
+	}
+	.hidden {
+		visibility: hidden;
+	}
+
+	/* Selected day and the two ends of a range: the graphite fill of the primary button. */
+	.dayButton.dayButton[data-selected-single="true"],
+	.dayButton.dayButton[data-range-start="true"],
+	.dayButton.dayButton[data-range-end="true"] {
+		color: var(--a00-on-accent, #fafaf7);
+		background: var(--a00-primary-fill, var(--a00-accent, #181918));
+		border-color: var(--a00-accent, #181918);
+		font-weight: 500;
+	}
+	/* Inside a range: the soft plate, square so that neighbours join into a band. */
+	.dayButton.dayButton[data-range-middle="true"] {
+		border-radius: 0;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-soft, #eaece6);
+	}
+	/* The cell of an end carries the plate behind its fill, so the band meets the end without a notch. */
+	.rangeStart {
+		background: var(--a00-soft, #eaece6);
+		border-start-start-radius: var(--a00-radius-md, 0);
+		border-end-start-radius: var(--a00-radius-md, 0);
+	}
+	.rangeEnd {
+		background: var(--a00-soft, #eaece6);
+		border-start-end-radius: var(--a00-radius-md, 0);
+		border-end-end-radius: var(--a00-radius-md, 0);
+	}
+	.rangeStart.rangeEnd,
+	.day:last-child.rangeStart,
+	.day:first-child.rangeEnd,
+	.weekNumber + .day.rangeEnd {
+		background: transparent;
+	}
+	/* A band that wraps to the next week row rounds at the row edge. */
+	.day:first-child[data-selected="true"] .dayButton.dayButton,
+	.weekNumber + .day[data-selected="true"] .dayButton.dayButton {
+		border-start-start-radius: var(--a00-radius-md, 0);
+		border-end-start-radius: var(--a00-radius-md, 0);
+	}
+	.day:last-child[data-selected="true"] .dayButton.dayButton {
+		border-start-end-radius: var(--a00-radius-md, 0);
+		border-end-end-radius: var(--a00-radius-md, 0);
+	}
+
+	/* Hover (precise pointer only): the ghost Button paints the soft plate; a filled day keeps its fill. */
+	@media (hover: hover) and (pointer: fine) {
+		.dayButton.dayButton[data-selected-single="true"]:hover,
+		.dayButton.dayButton[data-range-start="true"]:hover,
+		.dayButton.dayButton[data-range-end="true"]:hover {
+			background: var(--a00-primary-fill, var(--a00-accent, #181918));
+		}
+	}
+}

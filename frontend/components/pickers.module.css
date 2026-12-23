@@ -1,0 +1,83 @@
+.row {
+	width: 100%;
+	justify-content: flex-start;
+	gap: 8px;
+	padding-inline: 8px;
+	min-width: 0;
+}
+.chip {
+	gap: 8px;
+	max-width: 240px;
+	min-width: 0;
+}
+.icon {
+	flex: none;
+}
+.text {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: 500;
+}
+.labelName + .labelName {
+	margin-left: 8px;
+}
+
+.popover {
+	width: 280px;
+	display: grid;
+	gap: 12px;
+}
+.labelForm {
+	margin: 0;
+}
+.checkList {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	max-height: 240px;
+	overflow-y: auto;
+	display: grid;
+}
+.check {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 40px;
+	padding-inline: 4px;
+	font-size: 14px;
+	cursor: pointer;
+}
+.check:hover {
+	background: var(--a00-soft);
+}
+.blocker {
+	min-width: 0;
+	padding-block: 6px;
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+}
+.blockerId {
+	color: var(--a00-muted);
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.hint {
+	margin: 0;
+	color: var(--a00-muted);
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+.calendar {
+	width: auto;
+}
+.srOnly {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}

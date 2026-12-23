@@ -1,0 +1,283 @@
+.body {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+	min-width: 0;
+	padding: 16px;
+}
+.calendarSkeleton {
+	height: 212px;
+}
+.timelineSkeleton {
+	height: 160px;
+}
+
+/* The calendar: a column a week, from Monday down. */
+.activity {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 24px 40px;
+	min-width: 0;
+}
+.chart {
+	--cell: 24px;
+	--gap: 3px;
+	display: flex;
+	gap: 8px;
+	min-width: 0;
+	color: var(--a00-muted);
+	font-size: 12px;
+}
+.weekdays {
+	display: grid;
+	grid-template-rows: repeat(3, var(--cell));
+	gap: calc(var(--cell) + 2 * var(--gap));
+	align-items: center;
+	padding-top: 24px;
+}
+.scroller {
+	min-width: 0;
+	/* Room for the focus ring of the outer days. */
+	margin: -4px;
+	padding: 4px;
+	overflow-x: auto;
+}
+.months,
+.days {
+	display: grid;
+	grid-template-columns: repeat(26, var(--cell));
+	gap: var(--gap);
+	width: max-content;
+}
+.months {
+	height: 24px;
+	white-space: nowrap;
+}
+.months > span {
+	grid-row: 1;
+}
+.days {
+	grid-template-rows: repeat(7, var(--cell));
+	grid-auto-flow: column;
+}
+.day,
+.swatch {
+	--ink: 0%;
+	border: 1px solid var(--a00-border);
+	background: color-mix(in srgb, var(--a00-ink) var(--ink), var(--a00-sheet));
+}
+.day {
+	padding: 0;
+}
+:is(.day, .swatch)[data-level="1"] {
+	--ink: 22%;
+}
+:is(.day, .swatch)[data-level="2"] {
+	--ink: 45%;
+}
+:is(.day, .swatch)[data-level="3"] {
+	--ink: 70%;
+}
+:is(.day, .swatch)[data-level="4"] {
+	--ink: 100%;
+}
+.day:focus-visible,
+.day[aria-pressed="true"] {
+	outline: 2px solid var(--a00-pencil);
+	outline-offset: 1px;
+}
+.side {
+	display: grid;
+	flex: 1 1 200px;
+	align-content: space-between;
+	gap: 16px;
+}
+.summary {
+	display: grid;
+	gap: 12px;
+	margin: 0;
+	font-size: 14px;
+}
+.summary dt {
+	color: var(--a00-muted);
+	font-size: 13px;
+}
+.summary dd {
+	margin: 0;
+	font-weight: 600;
+}
+.scale,
+.legend {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+	color: var(--a00-muted);
+	font-size: 13px;
+}
+.swatch {
+	width: 14px;
+	height: 14px;
+}
+
+/* The timeline: a row an agent, as many lanes as it had runs at once. */
+.pager {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.timeline {
+	min-width: 0;
+	overflow-x: auto;
+}
+.rows {
+	display: grid;
+	gap: 12px;
+	min-width: 760px;
+	padding: 4px 20px 0 4px;
+}
+.row {
+	display: grid;
+	grid-template-columns: 132px minmax(0, 1fr);
+	gap: 12px;
+	align-items: center;
+}
+.agent {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	overflow-wrap: anywhere;
+	font-size: 14px;
+	font-weight: 500;
+}
+.track {
+	position: relative;
+	height: calc(var(--lanes) * var(--lane-step, 27px) - 3px);
+}
+.lines {
+	position: absolute;
+	inset: -6px 0;
+}
+.lines > i {
+	position: absolute;
+	inset-block: 0;
+	width: 1px;
+	background: var(--a00-border);
+}
+.bar {
+	position: absolute;
+	top: calc(var(--lane) * var(--lane-step, 27px));
+	height: calc(var(--lane-step, 27px) - 3px);
+}
+.bar,
+.sample {
+	border: 1px solid var(--a00-sheet);
+	background: var(--a00-ink);
+}
+:is(.bar, .sample)[data-failed] {
+	border-color: var(--a00-danger);
+	background: repeating-linear-gradient(135deg, var(--a00-danger) 0 2px, var(--a00-sheet) 2px 6px);
+}
+/* The runs of agents are many: thinner lanes, and ink light enough for the failed ones to stand out. */
+.runs {
+	--lane-step: 19px;
+}
+.runs .bar:not([data-failed]),
+.keys .sample:not([data-failed]) {
+	background: color-mix(in srgb, var(--a00-ink) 60%, var(--a00-sheet));
+}
+.runs .bar:hover {
+	z-index: 1;
+	outline: 1px solid var(--a00-ink);
+}
+.keys {
+	flex-wrap: wrap;
+	gap: 6px 18px;
+}
+.keys > span {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+/* Short runs as one bar: a number in a frame. */
+:is(.runs .bar, .keys .sample)[data-count] {
+	display: grid;
+	place-items: center;
+	padding: 0;
+	border-color: var(--a00-muted);
+	background: var(--a00-sheet);
+	color: var(--a00-ink);
+	font: 600 11px/1 var(--a00-font-system-mono);
+}
+:is(.runs .bar, .keys .sample)[data-count][data-failed] {
+	border-color: var(--a00-danger);
+	color: var(--a00-danger);
+}
+.group {
+	max-height: 320px;
+	overflow-y: auto;
+}
+.group ul {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 14px;
+}
+.bar:focus-visible {
+	z-index: 1;
+	outline: 2px solid var(--a00-pencil);
+	outline-offset: 1px;
+}
+.axis {
+	position: relative;
+	height: 16px;
+	color: var(--a00-muted);
+	font: 12px/16px var(--a00-font-system-mono);
+}
+.axis > span {
+	position: absolute;
+	translate: -50% 0;
+}
+.sample {
+	width: 20px;
+	height: 12px;
+}
+.sample:not(:first-child) {
+	margin-inline-start: 12px;
+}
+.more {
+	padding-inline: 0;
+	color: var(--a00-muted);
+	font-weight: 400;
+	text-decoration: none;
+}
+.more:hover {
+	color: var(--a00-ink);
+}
+.more[data-panel-open] > svg {
+	rotate: 180deg;
+}
+.list {
+	min-width: 760px;
+}
+.issue {
+	min-width: 220px;
+	white-space: normal;
+}
+.project {
+	display: block;
+	color: var(--a00-muted);
+	font-size: 13px;
+}
+
+/* The totals under the charts have a period of their own. */
+.totals {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}

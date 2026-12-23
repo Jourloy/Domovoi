@@ -1,0 +1,165 @@
+@layer theme, base, components, utilities;
+@layer components {
+	/* Four marks on the corners of the nearest positioned ancestor. */
+	.root {
+		display: block;
+		position: absolute;
+		inset: 0;
+		z-index: 0;
+		pointer-events: none;
+		user-select: none;
+		color: var(--a00-muted, #696b66);
+		opacity: 0.55;
+		--marks-inset: 12px;
+	}
+	.root[data-variant="cross"] {
+		--marks-inset: 16px;
+	}
+	.mark {
+		position: absolute;
+		display: block;
+		width: 12px;
+		height: 12px;
+	}
+	/* L brackets: two sides of a 12 px box, 1 px line. */
+	.root[data-variant="corners"] .mark:nth-child(1) {
+		top: var(--marks-inset);
+		left: var(--marks-inset);
+		border-top: 1px solid currentColor;
+		border-left: 1px solid currentColor;
+	}
+	.root[data-variant="corners"] .mark:nth-child(2) {
+		top: var(--marks-inset);
+		right: var(--marks-inset);
+		border-top: 1px solid currentColor;
+		border-right: 1px solid currentColor;
+	}
+	.root[data-variant="corners"] .mark:nth-child(3) {
+		bottom: var(--marks-inset);
+		left: var(--marks-inset);
+		border-bottom: 1px solid currentColor;
+		border-left: 1px solid currentColor;
+	}
+	.root[data-variant="corners"] .mark:nth-child(4) {
+		right: var(--marks-inset);
+		bottom: var(--marks-inset);
+		border-right: 1px solid currentColor;
+		border-bottom: 1px solid currentColor;
+	}
+	/* Registration crosses: a "+" of two 1 px lines in an 11 px box. */
+	.root[data-variant="cross"] .mark {
+		width: 11px;
+		height: 11px;
+	}
+	.root[data-variant="cross"] .mark::before,
+	.root[data-variant="cross"] .mark::after {
+		content: "";
+		position: absolute;
+		background: currentColor;
+	}
+	.root[data-variant="cross"] .mark::before {
+		top: 5px;
+		left: 0;
+		width: 11px;
+		height: 1px;
+	}
+	.root[data-variant="cross"] .mark::after {
+		top: 0;
+		left: 5px;
+		width: 1px;
+		height: 11px;
+	}
+	.root[data-variant="cross"] .mark:nth-child(1) {
+		top: var(--marks-inset);
+		left: var(--marks-inset);
+	}
+	.root[data-variant="cross"] .mark:nth-child(2) {
+		top: var(--marks-inset);
+		right: var(--marks-inset);
+	}
+	.root[data-variant="cross"] .mark:nth-child(3) {
+		bottom: var(--marks-inset);
+		left: var(--marks-inset);
+	}
+	.root[data-variant="cross"] .mark:nth-child(4) {
+		right: var(--marks-inset);
+		bottom: var(--marks-inset);
+	}
+	@media (forced-colors: active) {
+		.root {
+			opacity: 1;
+		}
+	}
+
+	/* ---------- Motion (00.md 20.11) ---------- */
+	/* The marks draw in after their parent (a panel, a card or a window that the runtime shows once). The corners grow out
+	   of their own corner, the crosses turn from 45 degrees to upright, each mark a step after the previous. The hidden state
+	   exists only while the parent has not been shown (data-a00-in), with the runtime ready. */
+	@media (prefers-reduced-motion: no-preference) {
+		[data-a00-rt] [data-a00-enter]:not([data-a00-in]):not([data-a00-motion="paused"] *) .root .mark {
+			opacity: 0;
+			scale: 0;
+		}
+		[data-a00-rt] [data-a00-enter]:not([data-a00-in]):not([data-a00-motion="paused"] *) .root[data-variant="cross"] .mark {
+			scale: 0.4;
+			rotate: 45deg;
+		}
+		[data-a00-rt] [data-a00-enter][data-a00-in="playing"] .root .mark {
+			--mark-delay: 480ms;
+			transition:
+				opacity 400ms var(--a00-ease, ease-out) calc(var(--a00-enter-delay, 0ms) + var(--mark-delay)),
+				scale 640ms var(--a00-ease, ease-out) calc(var(--a00-enter-delay, 0ms) + var(--mark-delay)),
+				rotate 640ms var(--a00-ease, ease-out) calc(var(--a00-enter-delay, 0ms) + var(--mark-delay));
+		}
+		[data-a00-rt] [data-a00-enter][data-a00-in="playing"] .root .mark:nth-child(2) {
+			--mark-delay: 560ms;
+		}
+		[data-a00-rt] [data-a00-enter][data-a00-in="playing"] .root .mark:nth-child(3) {
+			--mark-delay: 640ms;
+		}
+		[data-a00-rt] [data-a00-enter][data-a00-in="playing"] .root .mark:nth-child(4) {
+			--mark-delay: 720ms;
+		}
+		/* A corner grows out of its own corner. */
+		.root[data-variant="corners"] .mark:nth-child(1) {
+			transform-origin: 0 0;
+		}
+		.root[data-variant="corners"] .mark:nth-child(2) {
+			transform-origin: 100% 0;
+		}
+		.root[data-variant="corners"] .mark:nth-child(3) {
+			transform-origin: 0 100%;
+		}
+		.root[data-variant="corners"] .mark:nth-child(4) {
+			transform-origin: 100% 100%;
+		}
+	}
+	/* A printed page shows every mark drawn: corners at full size, crosses upright. The hide rules above reach the specificity (0,6,0) and
+	   (0,7,0) (the cross); this one is (0,8,0), so it wins whatever the order in the bundle. */
+	@media print {
+		[data-a00-rt] [data-a00-enter] .root.root.root.root[data-variant] .mark {
+			opacity: 1;
+			scale: none;
+			rotate: none;
+			transition: none;
+		}
+	}
+	/* A fine pointer: while the pointer is over the parent, every mark slides 4 px outward, away from the content. */
+	@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+		.mark {
+			transition: translate 360ms var(--a00-ease, ease-out);
+		}
+		:hover > .root .mark:nth-child(1) {
+			translate: -4px -4px;
+		}
+		:hover > .root .mark:nth-child(2) {
+			translate: 4px -4px;
+		}
+		:hover > .root .mark:nth-child(3) {
+			translate: -4px 4px;
+		}
+		:hover > .root .mark:nth-child(4) {
+			translate: 4px 4px;
+		}
+	}
+}

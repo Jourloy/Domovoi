@@ -1,0 +1,123 @@
+@layer theme, base, components, utilities;
+@layer components {
+	/* The cover: the whole window, over everything but nothing that takes a pointer. Its ground is the ground of the page, so when it fades the
+	   page is already under it. The animation is a safety net for a page whose script never runs: it fades the cover after 2.6 s on its own
+	   (the script removes the cover long before). It has no backwards fill, so it cannot hold the opacity that the fade of the script sets.
+	   `contained` makes the cover fill the nearest positioned ancestor instead of the window (a preview box, a frame of a demo). */
+	.overlay {
+		position: fixed;
+		inset: 0;
+		z-index: 60;
+		box-sizing: border-box;
+		display: grid;
+		place-items: center;
+		padding: 24px;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-ground, #f7f4e9);
+		pointer-events: none;
+		animation: bootSafety 300ms ease-out 2600ms forwards;
+	}
+	.overlay[data-contained="true"] {
+		position: absolute;
+		z-index: 2;
+	}
+	.overlay[data-phase="out"] {
+		opacity: 0;
+		transition: opacity 240ms ease-out;
+	}
+	/* A screen of dots under the window: 2 px squares on a checker, in the ink at a tenth of its strength. */
+	.overlay::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		background: var(--a00-ink, #181918);
+		opacity: 0.1;
+		-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='2' height='2'/%3E%3Crect x='4' y='4' width='2' height='2'/%3E%3C/svg%3E");
+		mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='2' height='2'/%3E%3Crect x='4' y='4' width='2' height='2'/%3E%3C/svg%3E");
+		-webkit-mask-size: 8px 8px;
+		mask-size: 8px 8px;
+	}
+	@keyframes bootSafety {
+		to {
+			opacity: 0;
+		}
+	}
+	/* No loader for a visitor who asked for less motion or paused the layer; the script also takes it out of the page. */
+	@media (prefers-reduced-motion: reduce) {
+		.overlay {
+			display: none;
+		}
+	}
+	html[data-a00-motion="paused"] .overlay {
+		display: none;
+	}
+	@media print {
+		.overlay {
+			display: none;
+		}
+	}
+
+	.window {
+		position: relative;
+		width: min(340px, 100%);
+	}
+	.head {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+	}
+	.mark {
+		flex: none;
+		display: block;
+	}
+	.lines {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+	.line {
+		font-size: 15px;
+		font-weight: 600;
+		line-height: 1.4;
+	}
+	.hint {
+		color: var(--lw-muted);
+		font-size: 12px;
+		line-height: 1.4;
+	}
+
+	/* The bar: a frame with an inner margin of 2 px and a fill of diagonal stripes drawn on a grid of 2 px cells. The fill is the whole
+	   width, clipped to the figure (`--p`, set by the script), so the stripes never stretch. */
+	.meter {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin-top: 16px;
+	}
+	.track {
+		flex: 1;
+		box-sizing: border-box;
+		height: 18px;
+		min-width: 0;
+		padding: 2px;
+		background: var(--lw-face);
+		border: 1px solid var(--lw-line);
+	}
+	.fill {
+		height: 100%;
+		background: var(--lw-line);
+		-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='2' height='2'/%3E%3Crect x='2' y='0' width='2' height='2'/%3E%3Crect x='0' y='2' width='2' height='2'/%3E%3Crect x='6' y='2' width='2' height='2'/%3E%3Crect x='4' y='4' width='2' height='2'/%3E%3Crect x='6' y='4' width='2' height='2'/%3E%3Crect x='2' y='6' width='2' height='2'/%3E%3Crect x='4' y='6' width='2' height='2'/%3E%3C/svg%3E");
+		mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='2' height='2'/%3E%3Crect x='2' y='0' width='2' height='2'/%3E%3Crect x='0' y='2' width='2' height='2'/%3E%3Crect x='6' y='2' width='2' height='2'/%3E%3Crect x='4' y='4' width='2' height='2'/%3E%3Crect x='6' y='4' width='2' height='2'/%3E%3Crect x='2' y='6' width='2' height='2'/%3E%3Crect x='4' y='6' width='2' height='2'/%3E%3C/svg%3E");
+		-webkit-mask-size: 8px 8px;
+		mask-size: 8px 8px;
+		clip-path: inset(0 calc(100% - var(--p, 0) * 1%) 0 0);
+	}
+	.percent {
+		flex: none;
+		min-width: 4ch;
+		font-size: 12px;
+		font-variant-numeric: tabular-nums;
+		text-align: end;
+	}
+}

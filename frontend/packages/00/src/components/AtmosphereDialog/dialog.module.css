@@ -1,0 +1,102 @@
+@layer theme, base, components, utilities;
+@layer components {
+	.dialog {
+		position: fixed;
+		width: min(560px, calc(100% - 32px));
+		max-width: calc(100% - 32px);
+		max-height: calc(100dvh - 48px);
+		margin: auto;
+		padding: 24px;
+		border: 1px solid var(--a00-border, #d0d1cb);
+		border-radius: var(--a00-radius-xl, 0);
+		background: var(--a00-surface, #fafaf7);
+		box-shadow: var(--a00-overlay-shadow, 4px 4px 0 #181918);
+		overscroll-behavior: contain;
+		overflow: auto;
+	}
+	.dialog[open] {
+		animation: enter 240ms ease-out;
+	}
+	.dialog::backdrop {
+		background: var(--a00-overlay, rgb(32 32 32 / 38%));
+	}
+	.header {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 16px;
+	}
+	/* The title of a layer opens its own hierarchy: always H2, Lora 28 to 32 / 600 (--a00-heading-2-*, 00.md 5.3). */
+	.title {
+		margin: 0;
+		font-family: var(
+			--a00-font-display,
+			"A00 Lora",
+			"Lora",
+			"A00 Lora Fallback",
+			Georgia,
+			serif
+		);
+		font-size: var(--a00-heading-2-size, clamp(28px, 0.65vw + 25.6px, 32px));
+		font-weight: var(--a00-heading-2-weight, 600);
+		line-height: var(--a00-heading-2-leading, 1.12);
+		letter-spacing: var(--a00-heading-2-tracking, -0.02em);
+		font-variant-numeric: lining-nums;
+		text-wrap: balance;
+	}
+	.description {
+		margin-top: 12px;
+		color: var(--a00-secondary, #696b66);
+	}
+	.body {
+		margin-top: 24px;
+	}
+	.body:empty {
+		display: none;
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+		justify-content: flex-end;
+		margin-top: 24px;
+	}
+	.sheet {
+		inset: auto 0 0;
+		margin: 0 auto;
+		width: min(640px, 100%);
+		max-width: 100%;
+		max-height: 85dvh;
+		border-radius: var(--a00-radius-xl, 0) var(--a00-radius-xl, 0) 0 0;
+		padding-bottom: max(24px, env(safe-area-inset-bottom));
+		animation-name: slide;
+	}
+	@keyframes enter {
+		from {
+			opacity: 0;
+			transform: translateY(12px);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+	@keyframes slide {
+		from {
+			transform: translateY(100%);
+		}
+		to {
+			transform: none;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.dialog[open] {
+			animation: none;
+		}
+	}
+	@media (max-width: 359px) {
+		.dialog {
+			padding: 16px;
+		}
+	}
+}

@@ -1,0 +1,328 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/*
+ * Building blocks of the ui layer (@jourloy/00/ui). A component module pulls them in with a top-level rule that
+ * holds only `composes` (Turbopack rejects `composes` inside the nested rules of @layer), placed before its own
+ * `@layer components` block:
+ *
+ *     .content { composes: popup layerPopup popupMotion from "../_internal/shared.module.css"; }
+ *     @layer components { .content { width: 288px; ... } }
+ *
+ * so the shared declarations are emitted before the component's own and the component can override them.
+ * Every rule reads only --a00-* tokens (each with the theme default as fallback) and every selector
+ * contains a local class (Next "pure" CSS Modules). Contract: ../README.md, section "Общие блоки".
+ */
+@layer components {
+	/* ---------- Layers: apply to the POSITIONED element (Positioner, Backdrop, Popup, Viewport) ----------
+	   Levels are documented in docs/design/00.md section 7.2 and mirrored in layers.ts. */
+	.layerModal {
+		z-index: 60;
+	}
+	.layerPopup {
+		z-index: 65;
+	}
+	.layerToast {
+		z-index: 70;
+	}
+
+	/* ---------- Focus ring (00.md section 10.1): 2px --a00-accent, offset 4px ---------- */
+	.focusRing:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+	}
+
+	/* ---------- Heading levels (00.md section 5.3): the level decides the look ----------
+	   Lora, one row per level, read from --a00-heading-<n>-size / -weight / -leading / -tracking with the theme default as
+	   the fallback (a portal outside the theme takes the values from :root or from here). Only the face, lining figures and the four
+	   metrics: margin, colour and wrapping stay with the component. Lining figures are forced so that «0trace0» and «1:1» always read as
+	   written, whichever face a host sets; every heading row sets lining-nums (00.md 5.2).
+	   `heading` follows the element: an `h1` or `role="heading" aria-level="1"` is H1, an `h2` or aria-level 2 is H2, and
+	   everything else (h3, h4, a plain div) is H3, because a Lora heading is never below H3. `heading1`, `heading2` and
+	   `heading3` fix the level whatever the tag: the title of a layer is H2 even when a consumer renders it as another tag.
+	   The level is picked with :where(), so every rule here keeps the specificity of one class and a component can override it. */
+	.heading,
+	.heading1,
+	.heading2,
+	.heading3 {
+		font-family: var(
+			--a00-font-display,
+			var(
+				--font-display,
+				"A00 Lora",
+				"Lora",
+				"A00 Lora Fallback",
+				Georgia,
+				serif
+			)
+		);
+		font-variant-numeric: lining-nums;
+	}
+	.heading,
+	.heading3 {
+		font-size: var(--a00-heading-3-size, 24px);
+		font-weight: var(--a00-heading-3-weight, 500);
+		line-height: var(--a00-heading-3-leading, 1.15);
+		letter-spacing: var(--a00-heading-3-tracking, -0.015em);
+	}
+	.heading:where(h2, [role="heading"][aria-level="2"]),
+	.heading2 {
+		font-size: var(--a00-heading-2-size, clamp(28px, 0.65vw + 25.6px, 32px));
+		font-weight: var(--a00-heading-2-weight, 600);
+		line-height: var(--a00-heading-2-leading, 1.12);
+		letter-spacing: var(--a00-heading-2-tracking, -0.02em);
+	}
+	.heading:where(h1, [role="heading"][aria-level="1"]),
+	.heading1 {
+		font-size: var(--a00-heading-1-size, clamp(36px, 2.5vw + 25px, 52px));
+		font-weight: var(--a00-heading-1-weight, 700);
+		line-height: var(--a00-heading-1-leading, 1.1);
+		letter-spacing: var(--a00-heading-1-tracking, -0.025em);
+	}
+
+	/* ---------- Anchored popup surface: popover, menus, select, combobox, tooltip, hover card ---------- */
+	.popup {
+		box-sizing: border-box;
+		max-width: calc(100vw - 16px);
+		color: var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		border: 1px solid var(--a00-control-border, #82857e);
+		border-radius: var(--a00-radius-lg, 0);
+		box-shadow: var(--a00-overlay-shadow, 4px 4px 0 #181918);
+		font: 400 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		outline: none;
+	}
+
+	/* ---------- Modal surface: dialog, alert dialog, sheet, drawer ---------- */
+	.modal {
+		box-sizing: border-box;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		border: 1px solid var(--a00-border, #d0d1cb);
+		border-radius: var(--a00-radius-xl, 0);
+		box-shadow: var(--a00-overlay-shadow, 4px 4px 0 #181918);
+		font: 400 16px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		outline: none;
+	}
+	.backdrop {
+		position: fixed;
+		inset: 0;
+		background: var(--a00-overlay, rgb(32 32 32 / 38%));
+	}
+
+	/* ---------- Menu and listbox row ----------
+	   Base UI marks the row with data-highlighted (pointer or keyboard), data-disabled, data-checked
+	   (checkbox and radio items) or data-selected (select and combobox options). */
+	.item {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		box-sizing: border-box;
+		min-height: 44px;
+		padding: 10px 12px;
+		border-radius: var(--a00-radius-md, 0);
+		color: var(--a00-ink, #181918);
+		font: 400 14px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		overflow-wrap: anywhere;
+		cursor: default;
+		user-select: none;
+		outline: none;
+	}
+	.item[data-highlighted] {
+		background: var(--a00-soft, #eaece6);
+	}
+	/* Soft is only 1.2:1 against the surface, so keyboard focus also draws an inset ring (3:1). The doubled
+	   class lifts the rule above AtmosphereTheme's own ":focus-visible" rule whatever the bundle order. */
+	.item.item:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: -2px;
+	}
+	.item[data-checked],
+	.item[data-selected] {
+		font-weight: 500;
+	}
+	.item[data-disabled],
+	.item[aria-disabled="true"] {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+	.itemDestructive {
+		color: var(--a00-danger, #9a3547);
+	}
+	.itemDestructive[data-highlighted] {
+		background: var(--a00-danger-soft, #f6e6e9);
+	}
+	.itemIndicator {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: 20px;
+		height: 20px;
+	}
+	.item svg {
+		flex: none;
+		pointer-events: none;
+	}
+	.groupLabel {
+		padding: 8px 12px 4px;
+		color: var(--a00-muted, #696b66);
+		font: 500 12px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	.shortcut {
+		margin-inline-start: auto;
+		padding-inline-start: 16px;
+		color: var(--a00-muted, #696b66);
+		font: 400 12px/1.5
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+	}
+	.menuSeparator {
+		height: 1px;
+		margin: 4px -6px;
+		background: var(--a00-border, #d0d1cb);
+	}
+
+	/* ---------- Control box: input, textarea, select trigger, combobox input, input group ---------- */
+	.control {
+		box-sizing: border-box;
+		width: 100%;
+		min-height: 48px;
+		padding: 12px;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		border: 1px solid var(--a00-control-border, #82857e);
+		border-radius: var(--a00-radius-control, var(--a00-radius-md, 0));
+		font: 400 16px/1.4
+			var(
+				--a00-font-ui,
+				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
+			);
+		transition:
+			border-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out),
+			opacity var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
+	}
+	.control::placeholder {
+		color: var(--a00-muted, #696b66);
+		opacity: 1;
+	}
+	.control:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: 4px;
+	}
+	.control[aria-invalid="true"],
+	.control[data-invalid] {
+		border-color: var(--a00-danger, #9a3547);
+	}
+	.control:disabled,
+	.control[data-disabled],
+	.control[aria-disabled="true"] {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+
+	/* ---------- Enter and exit (Base UI data-starting-style / data-ending-style) ----------
+	   The popup fades and moves 4px away from the anchor; an overlay fades and moves 12px. 0.75 x
+	   --a00-duration-ui is 240 ms (00.md section 11.1: popover and dialog 180-240 ms). Reduced motion
+	   zeroes the shift, so only opacity changes. */
+	.popupMotion,
+	.modalMotion {
+		--ui-shift: 4px;
+		transition-property: opacity, translate;
+		transition-duration: calc(var(--a00-duration-ui, 320ms) * 0.75);
+		transition-timing-function: var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1));
+	}
+	.modalMotion {
+		--ui-shift: 12px;
+	}
+	.popupMotion[data-starting-style],
+	.popupMotion[data-ending-style],
+	.modalMotion[data-starting-style],
+	.modalMotion[data-ending-style] {
+		opacity: 0;
+		translate: 0 var(--ui-shift);
+	}
+	.popupMotion[data-side="bottom"][data-starting-style],
+	.popupMotion[data-side="bottom"][data-ending-style] {
+		translate: 0 calc(var(--ui-shift) * -1);
+	}
+	.popupMotion[data-side="left"][data-starting-style],
+	.popupMotion[data-side="left"][data-ending-style] {
+		translate: var(--ui-shift) 0;
+	}
+	.popupMotion[data-side="right"][data-starting-style],
+	.popupMotion[data-side="right"][data-ending-style] {
+		translate: calc(var(--ui-shift) * -1) 0;
+	}
+	/* Logical sides. A popup placed with side="inline-start" / "inline-end" (a submenu, a popover beside a row) keeps the
+	   logical name in data-side, while Base UI turns it into left or right by DirectionProvider, not by a dir attribute.
+	   inline-end is the right of the anchor in ltr, so the popup comes from it like side="right"; in rtl it is the left,
+	   like side="left". The content parts report the direction they placed with in data-direction and it decides. A dir
+	   attribute on the popup is read only when the part reports nothing (no data-direction), because dir alone does not
+	   move Base UI's placement. Without either the layout is read as ltr. */
+	.popupMotion[data-side="inline-end"][data-starting-style],
+	.popupMotion[data-side="inline-end"][data-ending-style] {
+		translate: calc(var(--ui-shift) * -1) 0;
+	}
+	.popupMotion[data-side="inline-start"][data-starting-style],
+	.popupMotion[data-side="inline-start"][data-ending-style] {
+		translate: var(--ui-shift) 0;
+	}
+	.popupMotion[data-side="inline-end"][data-direction="rtl"][data-starting-style],
+	.popupMotion[data-side="inline-end"][data-direction="rtl"][data-ending-style],
+	.popupMotion[data-side="inline-end"][dir="rtl"]:not([data-direction])[data-starting-style],
+	.popupMotion[data-side="inline-end"][dir="rtl"]:not([data-direction])[data-ending-style] {
+		translate: var(--ui-shift) 0;
+	}
+	.popupMotion[data-side="inline-start"][data-direction="rtl"][data-starting-style],
+	.popupMotion[data-side="inline-start"][data-direction="rtl"][data-ending-style],
+	.popupMotion[data-side="inline-start"][dir="rtl"]:not([data-direction])[data-starting-style],
+	.popupMotion[data-side="inline-start"][dir="rtl"]:not([data-direction])[data-ending-style] {
+		translate: calc(var(--ui-shift) * -1) 0;
+	}
+	.backdropMotion {
+		transition: opacity calc(var(--a00-duration-ui, 320ms) * 0.75)
+			var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1));
+	}
+	.backdropMotion[data-starting-style],
+	.backdropMotion[data-ending-style] {
+		opacity: 0;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.popupMotion,
+		.modalMotion {
+			--ui-shift: 0px;
+		}
+	}
+
+	/* ---------- Helpers ---------- */
+	.visuallyHidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		padding: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+		border: 0;
+	}
+}

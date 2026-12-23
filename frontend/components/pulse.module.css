@@ -1,0 +1,52 @@
+.skeleton {
+	height: 260px;
+}
+/* On a phone the whole day fits: narrower names, every other hour. */
+@media (max-width: 640px) {
+	.rows.rows {
+		min-width: 0;
+	}
+	.rows > * {
+		grid-template-columns: 88px minmax(0, 1fr);
+	}
+	.rows > :last-child span:nth-child(even) {
+		display: none;
+	}
+}
+.reading {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+}
+.metric {
+	overflow-wrap: anywhere;
+	font-size: 14px;
+	font-weight: 500;
+}
+.plot {
+	position: relative;
+	height: 64px;
+	border-block: 1px solid var(--a00-border);
+	touch-action: pan-x pan-y;
+}
+.plot > svg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+.area {
+	fill: color-mix(in srgb, var(--a00-ink) 14%, transparent);
+}
+.line {
+	fill: none;
+	stroke: var(--a00-ink);
+	stroke-width: 1.5px;
+	vector-effect: non-scaling-stroke;
+}
+/* More specific than the lines of the hours. */
+i.cursor.cursor {
+	z-index: 1;
+	background: var(--a00-ink);
+}

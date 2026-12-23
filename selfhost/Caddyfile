@@ -1,0 +1,7 @@
+{$SITE_URL} {
+	reverse_proxy web:3000
+}
+
+{$FILES_URL} {
+	reverse_proxy files:3900
+}

@@ -1,0 +1,1 @@
+{{agent}} started this issue before you and could not finish it. Look for what it has done before you begin: its comments on the issue, the project's branches and worktrees, uncommitted changes. Go on from that work instead of starting over.

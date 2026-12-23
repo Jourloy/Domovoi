@@ -1,0 +1,91 @@
+.outcome,
+p.facts {
+	margin: 0;
+	padding-top: 10px;
+	border-top: 1px dashed var(--a00-border);
+	font-size: 13px;
+	line-height: 1.5;
+	min-width: 0;
+}
+.outcome summary {
+	width: fit-content;
+	max-width: 100%;
+	cursor: pointer;
+}
+.facts {
+	color: var(--a00-muted);
+	font-variant-numeric: tabular-nums;
+}
+.facts > span + span::before {
+	content: " · ";
+	color: var(--a00-muted);
+}
+.failed {
+	color: var(--a00-danger);
+	font-weight: 600;
+}
+.lines {
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+	color: var(--a00-muted);
+}
+.added {
+	color: var(--a00-success);
+}
+.deleted {
+	color: var(--a00-danger);
+}
+.details {
+	display: grid;
+	gap: 8px;
+	padding-top: 12px;
+}
+.details h3 {
+	margin: 0;
+	font-size: 13px;
+	font-weight: 600;
+}
+.details h3:not(:first-child) {
+	margin-top: 8px;
+}
+.details p {
+	margin: 0;
+	color: var(--a00-muted);
+}
+.details ul {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	max-height: 320px;
+	overflow-y: auto;
+}
+.details li {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+	padding: 4px 0;
+	border-bottom: 1px solid var(--a00-border);
+}
+.details code {
+	font-family: var(--a00-font-system-mono);
+	font-size: 12px;
+}
+.name {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.name a {
+	color: var(--a00-ink);
+	text-underline-offset: 0.2em;
+}
+.name svg {
+	display: inline;
+	width: 12px;
+	height: 12px;
+	margin-left: 4px;
+	vertical-align: -1px;
+}
+.repo {
+	color: var(--a00-muted);
+}

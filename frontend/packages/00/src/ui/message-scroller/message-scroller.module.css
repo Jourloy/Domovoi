@@ -1,0 +1,120 @@
+@layer theme, base, components, utilities;
+@import "../../fonts/fonts.css";
+/* Shared classes (../README.md, 6.1): only `composes` is outside the layer, the declarations stay in it. */
+.label {
+	composes: visuallyHidden from "../_internal/shared.module.css";
+}
+@layer components {
+	/* ---------- Frame: fills the parent; the button floats over the viewport ---------- */
+	.root {
+		position: relative;
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		inline-size: 100%;
+		block-size: 100%;
+		min-block-size: 0;
+		overflow: hidden;
+	}
+
+	/* ---------- Viewport: the only scrolling element ----------
+	   It is a focusable region, so keyboard focus is an inner ring (the scroller clips an outer one). The thin
+	   scrollbar keeps its gutter; while the scroller moves to the latest message by itself the thumb hides. */
+	.viewport {
+		box-sizing: border-box;
+		inline-size: 100%;
+		block-size: 100%;
+		min-block-size: 0;
+		min-inline-size: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		contain: content;
+		scrollbar-width: thin;
+		scrollbar-gutter: stable;
+		scrollbar-color: var(--a00-control-border, #82857e) transparent;
+	}
+	.viewport.viewport:focus-visible {
+		outline: 2px solid var(--a00-accent, #181918);
+		outline-offset: -2px;
+	}
+	.viewport[data-autoscrolling] {
+		scrollbar-color: transparent transparent;
+	}
+	/* Until the opening position is applied the viewport stays invisible, so the reader never sees the jump. */
+	.viewport[data-pending-scroll] {
+		visibility: hidden;
+	}
+
+	/* ---------- Content and rows: 24 px between turns ----------
+	   A row with `content-visibility: auto` is painted inside its own box, which would cut what hangs over its edge: the focus
+	   ring of a button (offset 4 + width 2) and the reactions of a bubble (they stick out by about 20 px). `overflow-clip-margin`
+	   moves that clip outwards, as far as the gap between rows, where it is supported. */
+	.content {
+		display: flex;
+		flex-direction: column;
+		gap: 24px;
+		block-size: max-content;
+		min-block-size: 100%;
+	}
+	.item {
+		min-inline-size: 0;
+		flex-shrink: 0;
+		content-visibility: auto;
+		contain-intrinsic-size: auto 10rem;
+		overflow-clip-margin: 24px;
+	}
+
+	/* ---------- Scroll button: appears only when there is something to scroll to ---------- */
+	.button[data-slot="message-scroller-button"] {
+		position: absolute;
+		inset-inline: 0;
+		margin-inline: auto;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-surface, #fafaf7);
+		border: 1px solid var(--a00-control-border, #82857e);
+		box-shadow: var(--a00-shadow-hard-sm, 2px 2px 0 #181918);
+		transition-property: translate, scale, opacity, background-color, border-color;
+		transition-duration: calc(var(--a00-duration-ui, 320ms) * 0.75);
+		transition-timing-function: var(--a00-ease, cubic-bezier(0.22, 0.61, 0.36, 1));
+	}
+	/* Both insets are 0 for the auto margins to center the button, so a button without a fixed width (a text label, size
+	   default or larger) would stretch over the whole frame: it takes the width of its content instead. */
+	.button[data-slot="message-scroller-button"]:not([data-size^="icon"]) {
+		inline-size: fit-content;
+	}
+	.button[data-direction="end"] {
+		inset-block-end: 16px;
+	}
+	.button[data-direction="start"] {
+		inset-block-start: 16px;
+	}
+	.button[data-direction="start"] svg {
+		rotate: 180deg;
+	}
+	.button[data-active="true"] {
+		translate: 0 0;
+		scale: 1;
+		opacity: 1;
+	}
+	.button[data-active="false"] {
+		pointer-events: none;
+		scale: 0.95;
+		opacity: 0;
+	}
+	.button[data-direction="end"][data-active="false"] {
+		translate: 0 100%;
+	}
+	.button[data-direction="start"][data-active="false"] {
+		translate: 0 -100%;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.button[data-slot="message-scroller-button"] {
+			transition-property: opacity;
+		}
+		.button[data-active="false"][data-direction] {
+			translate: 0 0;
+			scale: 1;
+		}
+	}
+}

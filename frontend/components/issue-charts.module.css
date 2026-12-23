@@ -1,0 +1,179 @@
+.skeleton {
+	height: 260px;
+}
+.scroller {
+	min-width: 0;
+	overflow-x: auto;
+}
+
+/* The way of issues: agents on the left, what became of their issues on the right. */
+.flow {
+	display: grid;
+	grid-template-columns: 160px minmax(0, 1fr) 160px;
+	gap: 12px;
+	min-width: 560px;
+}
+.names {
+	position: relative;
+	font-size: 14px;
+}
+.names > span {
+	position: absolute;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	max-width: 100%;
+	white-space: nowrap;
+	translate: 0 -50%;
+}
+.names:first-child > span {
+	right: 0;
+}
+.names b {
+	font-variant-numeric: tabular-nums;
+}
+.agent {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.bands {
+	position: relative;
+}
+.bands > svg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+.band,
+.node {
+	--tone: var(--a00-ink);
+}
+:is(.band, .node)[data-outcome="accepted"] {
+	--tone: var(--a00-success);
+}
+:is(.band, .node)[data-outcome="returned"] {
+	--tone: var(--a00-warning);
+}
+/* The tint of waiting is the product's signature everywhere. */
+:is(.band, .node)[data-outcome="waiting"] {
+	--tone: var(--a00-signature);
+}
+:is(.band, .node)[data-outcome="open"] {
+	--tone: var(--a00-muted);
+}
+:is(.band, .node)[data-outcome="canceled"] {
+	--tone: var(--a00-control-border);
+}
+.band {
+	fill: color-mix(in srgb, var(--tone) 40%, var(--a00-sheet));
+	stroke: var(--a00-sheet);
+	stroke-width: 1px;
+	vector-effect: non-scaling-stroke;
+}
+.band:hover {
+	fill: color-mix(in srgb, var(--tone) 65%, var(--a00-sheet));
+}
+.band:focus-visible {
+	outline: none;
+	stroke: var(--a00-pencil);
+	stroke-width: 2px;
+}
+.node {
+	position: absolute;
+	left: 0;
+	width: 8px;
+	background: var(--tone);
+}
+.node[data-outcome] {
+	right: 0;
+	left: auto;
+}
+
+/* The price of quality: a point an issue. */
+.legend {
+	display: grid;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 14px;
+}
+.legend > li {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+}
+.shape {
+	--tone: var(--a00-ink);
+	overflow: visible;
+	fill: var(--tone);
+	/* Overlapping points stay apart. */
+	stroke: var(--a00-sheet);
+	stroke-width: 1px;
+}
+.shape[data-tone="1"] {
+	--tone: var(--a00-muted);
+}
+.shape[data-tone="2"] {
+	--tone: var(--a00-signature);
+}
+.shape[data-tone="3"] {
+	--tone: var(--a00-control-border);
+}
+.shape[data-hollow] {
+	fill: var(--a00-sheet);
+	stroke: var(--tone);
+	stroke-width: 2px;
+}
+.price {
+	min-width: 560px;
+	padding: 14px 32px 40px;
+}
+.plot {
+	position: relative;
+	height: 280px;
+}
+.score,
+.tokens {
+	position: absolute;
+	color: var(--a00-muted);
+	font: 12px/16px var(--a00-font-system-mono);
+	white-space: nowrap;
+}
+.score {
+	right: calc(100% + 14px);
+	translate: 0 50%;
+}
+.tokens {
+	top: calc(100% + 14px);
+	translate: -50% 0;
+}
+.row,
+.column {
+	position: absolute;
+	background: var(--a00-border);
+}
+.row {
+	inset-inline: -8px;
+	height: 1px;
+}
+.column {
+	inset-block: -8px;
+	width: 1px;
+}
+.point {
+	position: absolute;
+	display: grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	translate: -50% 50%;
+}
+.point:is(:hover, :focus-visible) {
+	z-index: 1;
+}
+.point:focus-visible {
+	outline: 2px solid var(--a00-pencil);
+}

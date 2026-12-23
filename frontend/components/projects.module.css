@@ -1,0 +1,255 @@
+.projectRow {
+	display: grid;
+	grid-template-columns: minmax(0, 2fr) 120px minmax(0, 1fr) 120px;
+	gap: 16px;
+}
+.projectRow:has(.projectName:is(:hover, :focus-visible)) {
+	background: var(--a00-soft);
+}
+.projectName {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	justify-self: start;
+	min-width: 0;
+	color: var(--a00-ink);
+	font-weight: 600;
+	text-underline-offset: 0.2em;
+	overflow-wrap: anywhere;
+}
+.projectName:focus-visible {
+	outline: 2px solid var(--a00-accent);
+	outline-offset: 2px;
+}
+.nameRow {
+	display: flex;
+	align-items: flex-end;
+	gap: 10px;
+}
+.reportBrief {
+	field-sizing: fixed;
+}
+.title {
+	display: flex;
+	gap: 16px;
+}
+/* As high as a line: the mark stands by the first one when the name takes several. */
+.titleMark {
+	display: flex;
+	align-items: center;
+	height: 1lh;
+}
+/* Fields of one size in rows without gaps: the last one of a row takes what is left of it. */
+.properties {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 16px;
+}
+.wide {
+	grid-column: span 2;
+}
+.full {
+	grid-column: 1 / -1;
+}
+/* A long list scrolls instead of covering the dialog. */
+.options {
+	display: flex;
+	flex-direction: column;
+	max-height: 320px;
+}
+.leadOption {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+/* The select spaces pictures itself. */
+.leadOption svg {
+	margin: 0;
+}
+/* Its own height is a little less than that of the selects beside it. */
+.date {
+	flex: 1 0 auto;
+}
+@media (max-width: 599px) {
+	.properties {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.wide {
+		grid-column: auto;
+	}
+}
+.state {
+	justify-self: start;
+	max-width: 100%;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+.target {
+	color: var(--a00-muted);
+	font-size: 13px;
+}
+.lead {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	font-size: 13px;
+}
+.summary {
+	display: grid;
+	gap: 16px;
+	max-width: 760px;
+}
+.description {
+	display: grid;
+	justify-items: start;
+	gap: 10px;
+}
+.preview {
+	display: -webkit-box;
+	margin: 0;
+	overflow: hidden;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	font-size: 15px;
+	line-height: 1.65;
+	overflow-wrap: anywhere;
+}
+/* Only the text scrolls: the title and the close button stay in sight. */
+.descriptionDialog {
+	overflow: hidden;
+}
+.descriptionText {
+	min-height: 0;
+	/* The scrollbar stands in the padding of the window, not on the text. */
+	margin-inline-end: -16px;
+	padding-inline-end: 16px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	min-width: 0;
+}
+/* The avatar is 20 px: without the padding the badge keeps the height of the others. */
+.person {
+	padding-block: 0;
+	padding-left: 4px;
+}
+.badgeText {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+@media (max-width: 899px) {
+	.projectRow {
+		grid-template-columns: minmax(0, 1fr) fit-content(45%);
+		gap: 8px 16px;
+	}
+	.lead,
+	.target {
+		display: none;
+	}
+}
+
+.choices,
+.buildHeading,
+.asset {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px 24px;
+}
+.choices label {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 44px;
+	cursor: pointer;
+	font-size: 14px;
+}
+.build {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+	padding-block: 20px;
+	border-block: 1px solid var(--a00-border);
+}
+/* Project sections stay hidden until the build is done, so nothing below needs a divider. */
+.building {
+	border-bottom: 0;
+}
+.replace {
+	margin-left: auto;
+}
+.roles {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	align-items: start;
+	gap: 16px;
+}
+.own {
+	display: grid;
+	justify-items: start;
+	gap: 8px;
+}
+.gallery {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	align-items: start;
+	gap: 12px;
+}
+.gallery video,
+.gallery > :only-child {
+	grid-column: 1 / -1;
+}
+.gallery img,
+.gallery video {
+	display: block;
+	width: 100%;
+	max-height: 65vh;
+	object-fit: contain;
+	background: var(--a00-soft);
+}
+.gallery video {
+	background: var(--a00-ink);
+}
+.details {
+	min-width: 0;
+	font-size: 14px;
+}
+.details summary {
+	cursor: pointer;
+	width: fit-content;
+	padding-block: 6px;
+}
+.details[open] summary {
+	margin-bottom: 10px;
+}
+.scope {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.asset {
+	padding-block: 8px;
+	justify-content: space-between;
+	overflow-wrap: anywhere;
+}
+.asset span {
+	color: var(--a00-muted);
+}
+@media (max-width: 599px) {
+	.gallery,
+	.roles {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+/* Away from the two buttons that close the window. */
+.remove {
+	margin-right: auto;
+	color: var(--a00-danger);
+}

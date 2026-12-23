@@ -1,0 +1,7 @@
+Show {{project}} in use. Run `domovoi build {{id}}` and proceed only at demo. Launch the finished project locally with harmless sample data. Capture 2–4 clear screenshots of different states and record a short (10–25 s) continuous video of real use. For a game show controls, motion, a meaningful decision and its outcome. For a multiplayer game show connected players acting in the same match or world. Use the screenshots to show different stages of progression, including a late challenge when applicable. For a site follow the main visitor journey across the requested page or pages. For an app show a complete interaction. For other projects show the result in motion. Keep credentials, private data, editor windows and logs out of frame. Never substitute concepts, a slide show or simulated footage.
+
+{{scope}}
+Prefer browser-compatible H.264 MP4, yuv420p, or WebM. Play the clip, inspect frames throughout for movement, readable detail and no blank screens. Open each screenshot. Stop temporary processes. If capture is impossible, say what is missing in one short question and stop without claiming completion.
+
+Use the owner's language. Write 2–3 short sentences, at most 320 characters total, saying what you made, how to start and what to try. If anything the owner asked for is missing or was replaced, say that first. No implementation report, headings or lists. With N from revision, send the text on stdin, video first:
+`domovoi build-step {{id}} --revision N --action demo --file - --attach demo.mp4 --attach start.png --attach result.png`

@@ -1,0 +1,40 @@
+@layer theme, base, components, utilities;
+.root {
+	--a00-sidebar-surface: #181918;
+	--a00-sidebar-raised: #30332e;
+	--a00-sidebar-text: #fafaf7;
+	--a00-sidebar-muted: #d0d1cb;
+	--a00-sidebar-border: rgb(250 250 247 / 16%);
+	--a00-sidebar-control-border: #82857e;
+	--a00-sidebar-accent: color-mix(in srgb, var(--a00-accent, #181918) 84%, #fafaf7);
+	--a00-sidebar-on-accent: var(--a00-on-accent, #fafaf7);
+	--a00-sidebar-focus: #d0d1cb;
+	background: var(--a00-ground, #f7f4e9);
+	color: var(--a00-ink, #181918);
+}
+.main {
+	min-width: 0;
+	padding-inline: 24px;
+	padding-bottom: calc(144px + env(safe-area-inset-bottom, 0px));
+}
+.main:focus {
+	outline-offset: -4px;
+}
+.root :focus-visible {
+	scroll-margin-block: 24px 150px;
+}
+@media (min-width: 1024px) {
+	.main {
+		padding-bottom: 32px;
+	}
+}
+@media (max-width: 640px) {
+	.main {
+		padding-inline: 20px;
+	}
+}
+@media (max-width: 359px) {
+	.main {
+		padding-inline: 16px;
+	}
+}

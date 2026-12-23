@@ -1,0 +1,35 @@
+@layer theme, base, components, utilities;
+@layer components {
+	/* A circle arc in currentColor, 16 px by default (20 and 24 on request), stroke 1.5. It turns at a constant speed;
+	   under reduced motion it stands still and stays visible. */
+	.root {
+		display: inline-block;
+		flex: none;
+		width: 16px;
+		height: 16px;
+		vertical-align: middle;
+		animation: spin 900ms linear infinite;
+	}
+	/* Stroke 1.5 px whatever the size (00.md section 9.3): the lucide path is drawn on a 24 grid and would shrink to 1 px at 16. */
+	.root :is(path, circle, line, rect, polyline, polygon, ellipse) {
+		vector-effect: non-scaling-stroke;
+	}
+	.size20 {
+		width: 20px;
+		height: 20px;
+	}
+	.size24 {
+		width: 24px;
+		height: 24px;
+	}
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.root {
+			animation: none;
+		}
+	}
+}

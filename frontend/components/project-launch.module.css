@@ -1,0 +1,365 @@
+/*
+ * The scene of a new project. Without motion (reduced motion, the pause of 00) it is the final picture: the mark, the name and
+ * the whole plan lit. With motion the parts come in order from --start, a stage every --step.
+ */
+.launch {
+	--row: 60px;
+	display: grid;
+	align-content: center;
+	gap: 40px;
+	min-height: calc(100dvh - 140px);
+}
+@media (min-width: 1100px) {
+	.launch {
+		grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+		align-items: center;
+		column-gap: 64px;
+	}
+	.result {
+		grid-column: 1 / -1;
+	}
+}
+
+.hero {
+	display: grid;
+	justify-items: start;
+	gap: 18px;
+	min-width: 0;
+}
+/* The mark of the project four times over, on its tint, in a square on a hard shadow. */
+.emblem {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: 128px;
+	height: 128px;
+	margin-bottom: 8px;
+	box-sizing: border-box;
+	border: 1px solid var(--a00-ink);
+	background: var(--label-soft);
+	box-shadow: var(--a00-shadow-hard);
+}
+.mark {
+	display: grid;
+	place-items: center;
+	width: 64px;
+	height: 64px;
+}
+.mark > :is(svg, span) {
+	--mark-size: 64px;
+}
+/* One cover per pixel of the 16 × 16 grid; without motion there are none. */
+.covers {
+	position: absolute;
+	top: 31px;
+	left: 31px;
+	display: none;
+	grid-template-columns: repeat(16, 4px);
+	grid-auto-rows: 4px;
+	width: 64px;
+	height: 64px;
+}
+.covers span {
+	background: var(--label-soft);
+	opacity: 0;
+}
+.sparks {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	display: none;
+}
+.sparks span {
+	opacity: 0;
+	position: absolute;
+	top: -3px;
+	left: -3px;
+	width: 6px;
+	height: 6px;
+	background: var(--label-color);
+}
+.kicker {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0;
+	color: var(--a00-muted);
+	font-size: 14px;
+}
+.kicker::before {
+	content: "";
+	width: 8px;
+	height: 8px;
+	background: var(--a00-ink);
+}
+.launch[data-state="done"] .kicker::before {
+	background: var(--a00-success);
+}
+.launch[data-state="failed"] .kicker::before {
+	background: var(--a00-danger);
+}
+.title {
+	font-size: clamp(36px, 3.4vw + 16px, 64px);
+	line-height: 1.05;
+}
+.stack {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* The plan: a dotted line through the numbers of the stages, filled with ink as they come. Rows are one height, so the line is even. */
+.plan {
+	min-width: 0;
+	margin: 0 4px 4px 0;
+}
+.track {
+	position: relative;
+	display: grid;
+	grid-auto-rows: var(--row);
+	margin: 0;
+	padding: 12px 16px;
+	list-style: none;
+}
+.line {
+	position: absolute;
+	top: calc(12px + var(--row) / 2);
+	left: calc(16px + 15px);
+	width: 2px;
+	height: calc((var(--count) - 1) * var(--row));
+	background: repeating-linear-gradient(180deg, var(--a00-border) 0 4px, transparent 4px 8px);
+}
+.fill {
+	position: absolute;
+	inset: 0;
+	background: var(--a00-ink);
+	transform-origin: top;
+}
+.row {
+	position: relative;
+	display: grid;
+	grid-template-columns: 32px 16px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 14px;
+	min-width: 0;
+}
+.marker {
+	position: relative;
+	z-index: 1;
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	box-sizing: border-box;
+	border: 1px solid var(--a00-ink);
+	background: var(--a00-ink);
+	color: var(--a00-ground);
+	font-family: var(--a00-font-system-mono);
+	font-size: 12px;
+	font-weight: 600;
+}
+.icon {
+	flex: none;
+}
+.stageName {
+	min-width: 0;
+	overflow: hidden;
+	font-size: 15px;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.who {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 6px;
+	min-width: 0;
+}
+.agent {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+/* A name only beside a single agent: a team is its portraits. */
+.agentName {
+	display: none;
+	color: var(--a00-muted);
+	font-size: 13px;
+	white-space: nowrap;
+}
+.agent:only-child .agentName {
+	display: inline;
+}
+.you {
+	padding: 3px 8px;
+	border: 1px dashed var(--a00-ink);
+	color: var(--a00-muted);
+	font-size: 12px;
+	white-space: nowrap;
+}
+.planFooter {
+	color: var(--a00-muted);
+}
+
+.result {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px 32px;
+	min-height: 52px;
+	padding-top: 20px;
+	border-top: 1px solid var(--a00-ink);
+}
+.result:not([data-shown]) {
+	visibility: hidden;
+}
+.result p {
+	max-width: 60ch;
+}
+.waiting {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	color: var(--a00-muted);
+	font-size: 14px;
+}
+
+@media (max-width: 599px) {
+	.emblem {
+		width: 96px;
+		height: 96px;
+	}
+	.mark {
+		width: 64px;
+		height: 64px;
+	}
+	.covers {
+		top: 15px;
+		left: 15px;
+	}
+	.agentName,
+	.agent:only-child .agentName {
+		display: none;
+	}
+	.row {
+		gap: 10px;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	/* The tile comes, then its pixels show in a scattered order, about a second in all. */
+	.emblem {
+		animation: rise 700ms var(--a00-ease) backwards;
+	}
+	.covers {
+		display: grid;
+	}
+	/* A cover stays for its own time and goes with its animation: when the animation ends, the final picture remains. */
+	.covers span {
+		animation: covered calc(250ms + var(--order) * 4ms) step-end;
+	}
+	.kicker {
+		animation: rise 600ms var(--a00-ease) 150ms backwards;
+	}
+	.launch[data-state="playing"] .kicker::before,
+	.launch[data-state="pending"] .kicker::before {
+		animation: blink 1000ms steps(1, end) infinite;
+	}
+	.stack li {
+		animation: rise 600ms var(--a00-ease) backwards;
+		animation-delay: calc(700ms + var(--place) * 90ms);
+	}
+	.plan {
+		animation: rise 900ms var(--a00-ease) 400ms backwards;
+	}
+	.fill {
+		animation: grow calc((var(--count) - 1) * var(--step)) linear backwards;
+		animation-delay: calc(var(--start) + 300ms);
+	}
+	.row {
+		animation: slide 700ms var(--a00-ease) backwards;
+		animation-delay: calc(var(--start) + var(--place) * var(--step));
+	}
+	/* The number lights when the line reaches it: a light cover over the dark marker leaves at once. */
+	.marker::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		background: var(--a00-surface);
+		opacity: 0;
+		animation: covered calc(var(--start) + var(--place) * var(--step) + 300ms) step-end;
+	}
+	/* The agents jump to their stage in four frames. */
+	.who > * {
+		animation: hop 480ms steps(4, end) backwards;
+		animation-delay: calc(var(--start) + var(--place) * var(--step) + 360ms);
+	}
+	.sparks {
+		display: block;
+	}
+	.sparks span {
+		animation: spark 900ms steps(9, end) backwards;
+	}
+	.result[data-shown] > * {
+		animation: rise 600ms var(--a00-ease) backwards;
+	}
+	.result[data-shown] > :nth-child(2) {
+		animation-delay: 120ms;
+	}
+	:global([data-a00-motion="paused"]) :is(.launch, .launch *, .launch *::before, .launch *::after) {
+		animation: none;
+	}
+	:global([data-a00-motion="paused"]) :is(.covers, .sparks) {
+		display: none;
+	}
+}
+@keyframes rise {
+	from {
+		opacity: 0;
+		transform: translateY(12px);
+	}
+}
+@keyframes slide {
+	from {
+		opacity: 0;
+		transform: translateX(-16px);
+	}
+}
+@keyframes covered {
+	from,
+	to {
+		opacity: 1;
+	}
+}
+@keyframes blink {
+	50% {
+		opacity: 0;
+	}
+}
+@keyframes grow {
+	from {
+		transform: scaleY(0);
+	}
+}
+@keyframes hop {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+@keyframes spark {
+	from {
+		opacity: 1;
+		transform: none;
+	}
+	to {
+		opacity: 0;
+		transform: translate(var(--x), var(--y));
+	}
+}

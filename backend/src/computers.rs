@@ -1,0 +1,227 @@
+//! The computers of a workspace: each tray app that signed in is one, with its system, a name people may change and the
+//! projects its agents work in (`projects.computer_id`). The key an app calls with says which computer it is.
+
+use crate::{
+    App, E, J, P, R,
+    auth::{self, Role, Viewer, access, bearer},
+    automation::{AWAY, announce},
+    text,
+};
+use axum::{
+    extract::State,
+    http::{HeaderMap, StatusCode},
+};
+use serde::Deserialize;
+use serde_json::Value;
+use sqlx::PgConnection;
+use uuid::Uuid;
+
+const MISSING: &str = "Device not found. It may have been disconnected.";
+
+#[derive(Deserialize)]
+pub struct Computer {
+    /// Made up by the app once: signing in again finds the same computer.
+    installation: Uuid,
+    os: Os,
+    name: String,
+}
+
+#[derive(Deserialize, sqlx::Type)]
+#[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "text", rename_all = "lowercase")]
+enum Os {
+    Macos,
+    Windows,
+    Linux,
+}
+
+fn clean_name(name: &str) -> R<String> {
+    text(name, 80, "Enter a device name, up to 80 characters.")
+}
+
+/// The computer of this installation, made if there is none. The name it brings is only its first one.
+pub async fn connect(conn: &mut PgConnection, workspace: Uuid, input: &Computer) -> R<Uuid> {
+    Ok(sqlx::query_scalar(
+        "INSERT INTO computers (workspace_id, installation, os, name) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (workspace_id, installation) DO UPDATE SET os = $3 RETURNING id",
+    )
+    .bind(workspace)
+    .bind(input.installation)
+    .bind(&input.os)
+    .bind(clean_name(&input.name)?)
+    .fetch_one(conn)
+    .await?)
+}
+
+/// The app says where it runs, with each of its keys. One updated from a version that did not say takes over the row it
+/// has been reporting to, and the projects given to it.
+pub async fn register(
+    viewer: Viewer,
+    State(app): State<App>,
+    P(slug): P<String>,
+    headers: HeaderMap,
+    J(input): J<Computer>,
+) -> R<StatusCode> {
+    let ws = access(&app, &viewer, &slug).await?;
+    if ws.role != Role::App {
+        return Err(E::Forbidden);
+    }
+    let mut tx = app.pool.begin().await?;
+    if viewer.computer.is_none() {
+        sqlx::query(
+            "UPDATE computers SET installation = $2, os = $3,
+                 name = CASE WHEN name = 'Computer' THEN $4 ELSE name END
+             WHERE workspace_id = $1 AND installation IS NULL
+               AND NOT EXISTS (SELECT 1 FROM computers WHERE workspace_id = $1 AND installation = $2)",
+        )
+        .bind(ws.id)
+        .bind(input.installation)
+        .bind(&input.os)
+        .bind(clean_name(&input.name)?)
+        .execute(&mut *tx)
+        .await?;
+    }
+    let computer = connect(&mut tx, ws.id, &input).await?;
+    if viewer.computer != Some(computer) {
+        sqlx::query("UPDATE agent_keys SET computer_id = $2 WHERE key_hash = $1")
+            .bind(auth::sha256_hex(bearer(&headers)?))
+            .bind(computer)
+            .execute(&mut *tx)
+            .await?;
+        announce(&mut tx, ws.id).await?;
+    }
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// The computer an agent calls from. An app that does not tell is the one without an installation.
+pub async fn of(conn: &mut PgConnection, workspace: Uuid, viewer: &Viewer) -> R<Option<Uuid>> {
+    if viewer.computer.is_some() {
+        return Ok(viewer.computer);
+    }
+    Ok(sqlx::query_scalar(
+        "SELECT id FROM computers WHERE workspace_id = $1 AND installation IS NULL",
+    )
+    .bind(workspace)
+    .fetch_optional(conn)
+    .await?)
+}
+
+/// Every computer with its last report, the main one first.
+pub async fn list(conn: &mut PgConnection, workspace: Uuid) -> R<Vec<Value>> {
+    Ok(sqlx::query_scalar(
+        r#"SELECT COALESCE(report, '{"version": "", "agents": [], "projects": []}')
+             || jsonb_build_object('id', id, 'name', name, 'os', os, 'main', id = main_computer($1),
+                                   'reportedAt', reported_at,
+                                   'online', COALESCE(reported_at > now() - $2::interval, false))
+         FROM computers WHERE workspace_id = $1 ORDER BY id = main_computer($1) DESC, created_at, id"#,
+    )
+    .bind(workspace)
+    .bind(AWAY)
+    .fetch_all(conn)
+    .await?)
+}
+
+#[derive(Deserialize)]
+pub struct NameInput {
+    name: String,
+}
+
+pub async fn patch(
+    viewer: Viewer,
+    State(app): State<App>,
+    P((slug, id)): P<(String, Uuid)>,
+    J(input): J<NameInput>,
+) -> R<StatusCode> {
+    let ws = access(&app, &viewer, &slug).await?;
+    ws.owner()?;
+    let mut tx = app.pool.begin().await?;
+    let done = sqlx::query("UPDATE computers SET name = $3 WHERE id = $1 AND workspace_id = $2")
+        .bind(id)
+        .bind(ws.id)
+        .bind(clean_name(&input.name)?)
+        .execute(&mut *tx)
+        .await?;
+    if done.rows_affected() == 0 {
+        return Err(E::NotFound(MISSING));
+    }
+    announce(&mut tx, ws.id).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Its keys stop working, so its app has to sign in again; its projects go to the main computer.
+pub async fn remove(
+    viewer: Viewer,
+    State(app): State<App>,
+    P((slug, id)): P<(String, Uuid)>,
+) -> R<StatusCode> {
+    let ws = access(&app, &viewer, &slug).await?;
+    ws.owner()?;
+    let mut tx = app.pool.begin().await?;
+    let found: Option<(Uuid,)> =
+        sqlx::query_as("SELECT id FROM computers WHERE id = $1 AND workspace_id = $2")
+            .bind(id)
+            .bind(ws.id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    found.ok_or(E::NotFound(MISSING))?;
+    // The last key takes the computer with it; one whose app has not told of itself has no keys here.
+    for query in [
+        "DELETE FROM agent_keys WHERE computer_id = $1",
+        "DELETE FROM computers WHERE id = $1",
+    ] {
+        sqlx::query(query).bind(id).execute(&mut *tx).await?;
+    }
+    announce(&mut tx, ws.id).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Gives projects to computers: those not named here go to the main one.
+pub async fn share(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+    main: Option<Uuid>,
+    projects: Option<&std::collections::HashMap<Uuid, Uuid>>,
+) -> R<()> {
+    let mut named: Vec<Uuid> = projects
+        .into_iter()
+        .flat_map(|p| p.values().copied())
+        .collect();
+    named.extend(main);
+    named.sort_unstable();
+    named.dedup();
+    let known: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM computers WHERE workspace_id = $1 AND id = ANY($2)",
+    )
+    .bind(workspace)
+    .bind(&named)
+    .fetch_one(&mut *conn)
+    .await?;
+    if known as usize != named.len() {
+        return Err(E::Bad(MISSING));
+    }
+    if let Some(main) = main {
+        sqlx::query("UPDATE automation SET computer_id = $2 WHERE workspace_id = $1")
+            .bind(workspace)
+            .bind(main)
+            .execute(&mut *conn)
+            .await?;
+    }
+    if let Some(projects) = projects {
+        let (ids, computers): (Vec<Uuid>, Vec<Uuid>) =
+            projects.iter().map(|(p, c)| (*p, *c)).unzip();
+        sqlx::query(
+            "UPDATE projects p SET computer_id =
+                 (SELECT g.computer FROM unnest($2::uuid[], $3::uuid[]) g(project, computer) WHERE g.project = p.id)
+             WHERE workspace_id = $1 AND archived_at IS NULL",
+        )
+        .bind(workspace)
+        .bind(ids)
+        .bind(computers)
+        .execute(&mut *conn)
+        .await?;
+    }
+    Ok(())
+}
