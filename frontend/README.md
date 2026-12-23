@@ -328,7 +328,8 @@ The formats of the report and of the API responses are described in "YouTube cha
   `atmosphereDropProps` element as a drop of one liquid, and `atmosphereSkyProps` gives a section its colour of the day.
   On the first screen (`components/landing-hero.tsx`) an agent is given an issue by dragging, a press or the Enter key.
   The pause in the header and the system setting for reduced motion turn the animation off; every choice stays
-  available. Without WebGL 2 the drops are plain rounded surfaces.
+  available. Without WebGL 2 the drops are plain rounded surfaces. The page is always light for now
+  (`components/theme-provider.tsx`); the theme chosen in the tracker applies everywhere else.
 - The heavy slots on the landing page copy the window of the desktop app. When it changes there, update `HeavySlots` in
   `components/landing-sections.tsx` and the icons in `components/program-icon.tsx`.
 - The installers of the tray app on the site come from the update manifests in the GitHub release (`lib/releases.ts`,

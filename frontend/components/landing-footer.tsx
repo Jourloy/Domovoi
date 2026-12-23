@@ -1,7 +1,7 @@
 import {ArrowUpIcon} from "lucide-react";
 import Link from "next/link";
 import {AtmosphereFooter} from "@jourloy/00/components/AtmosphereFooter";
-import {atmosphereDropGroupProps, atmosphereDropProps, atmosphereSkyProps} from "@jourloy/00/components/AtmosphereMerge";
+import {atmosphereDropGroupProps, atmosphereSkyProps} from "@jourloy/00/components/AtmosphereMerge";
 import type {Release} from "@/lib/releases";
 import {PRODUCT_NAME} from "@/lib/format";
 import {AgentMark} from "./agent-mark";
@@ -9,8 +9,6 @@ import {ProductMark} from "./icons";
 import {MotionToggle} from "./landing-controls";
 import {LandingWord} from "./landing-word";
 import styles from "./landing-footer.module.css";
-import landing from "./landing.module.css";
-import {ThemeMenu} from "./theme-menu";
 
 const EMAIL = "hello@jourloy.com";
 
@@ -85,7 +83,6 @@ export function LandingFooter({release}: {release: Release | null}) {
 						<Link href="/#top">
 							Back to top <ArrowUpIcon size={16} aria-hidden="true" />
 						</Link>
-						<ThemeMenu {...atmosphereDropProps()} className={landing.round} />
 						<MotionToggle />
 					</div>
 				}

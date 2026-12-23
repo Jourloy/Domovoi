@@ -19,7 +19,6 @@ import {LandingFooter} from "@/components/landing-footer";
 import {AssignStage} from "@/components/landing-hero";
 import {NightShift} from "@/components/landing-night";
 import {Compare, Connect, Council, HeavySlots, WorkKinds} from "@/components/landing-sections";
-import {ThemeMenu} from "@/components/theme-menu";
 import styles from "@/components/landing.module.css";
 import sections from "@/components/landing-sections.module.css";
 import {PRODUCT_NAME} from "@/lib/format";
@@ -190,7 +189,6 @@ export default async function LandingPage() {
 					))}
 				</nav>
 				<div {...atmosphereDropGroupProps(26)} className={styles.barActions}>
-					<ThemeMenu {...atmosphereDropProps()} className={styles.round} />
 					<MotionToggle />
 					<Link {...atmosphereDropProps("yellow")} href="/login">
 						Sign in

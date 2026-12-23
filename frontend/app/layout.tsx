@@ -1,9 +1,9 @@
 import type {Metadata} from "next";
 import type {ReactNode} from "react";
-import {ThemeProvider} from "next-themes";
 import {AtmosphereTheme} from "@jourloy/00/components/AtmosphereTheme";
 import {Toaster} from "@jourloy/00/ui/toast";
 import {Document} from "@/components/document";
+import {ThemeProvider} from "@/components/theme-provider";
 import {PRODUCT_NAME} from "@/lib/format";
 import "./globals.css";
 
@@ -18,7 +18,7 @@ export default function RootLayout({children}: {children: ReactNode}) {
 	return (
 		<Document>
 			<body>
-				<ThemeProvider attribute="data-a00-theme" storageKey="domovoi-theme" defaultTheme="system">
+				<ThemeProvider>
 					<AtmosphereTheme className="domovoi-theme" cardMaterial="paper">
 						<Toaster labels={{viewport: "Notifications", close: "Close notification", success: "Success", info: "Information", warning: "Warning", error: "Error", loading: "Loading"}}>{children}</Toaster>
 					</AtmosphereTheme>
