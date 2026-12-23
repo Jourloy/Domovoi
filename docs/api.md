@@ -195,11 +195,11 @@ The workspace in a path is always its `slug`. A workspace where the caller is no
 A plan belongs to a person and covers all workspaces that the person pays for. A workspace is paid for by its first
 owner (by the time of joining), and after they leave, by the next one.
 
-| Plan | Price for 30 days | Files | Issues |
-| --- | --- | --- | --- |
-| `free`, "Free" | $0 | 1 GB | 100 |
-| `pro`, "Pro" | $20 | 20 GB | unlimited |
-| `studio`, "Studio" | $100 | 200 GB | unlimited |
+| Plan | 1 month (30 days) | 6 months (180 days) | 1 year (365 days) | Files | Issues |
+| --- | --- | --- | --- | --- | --- |
+| `free`, "Free" | $0 | $0 | $0 | 1 GB | 100 |
+| `pro`, "Pro" | $20 | $100 | $200 | 20 GB | unlimited |
+| `studio`, "Studio" | $100 | $500 | $1,000 | 200 GB | unlimited |
 
 - A new person gets `free`. Those who came before plans appeared have `studio` forever and without payment
   (`users.gift_plan`).
@@ -214,21 +214,28 @@ owner (by the time of joining), and after they leave, by the next one.
 | Method and path | Body | Response | Who |
 | --- | --- | --- | --- |
 | `GET /me/billing` | | `Billing` | a person, only their own plan |
-| `POST /me/billing` | `{ plan, price, currency, email, renewalAccepted, workspace }` | `{ url }` — the page to pay on | a person |
+| `POST /me/billing` | `{ plan, intervalMonths, price, currency, email, renewalAccepted, workspace }` | `{ url }` — the page to pay on | a person |
 | `DELETE /me/billing` | | 204, renewal is turned off | a person |
 
 ```ts
 type Billing = {
-  plans: { id: "free" | "pro" | "studio"; name: string; price: number; storage: number; issues: number | null }[];
+  plans: {
+    id: "free" | "pro" | "studio"; name: string; price: number; sixMonthPrice: number; yearPrice: number;
+    storage: number; issues: number | null;
+  }[];
   plan: "free" | "pro" | "studio"; // the largest of the active ones
   usage: { storage: number; issues: number }; // bytes and issues
-  subscription: { plan: string; email: string; price: number; currency: "USD" | "RUB"; paidUntil: string; renews: boolean } | null; // null without a payment
+  subscription: {
+    plan: string; email: string; price: number; currency: "USD" | "RUB";
+    intervalMonths: 1 | 6 | 12; paidUntil: string; renews: boolean;
+  } | null; // null without a payment
   available: boolean; // the server takes payments, only on the hosted site
 };
 ```
 
-- Plan prices are in US dollars. Send the displayed `price` and `currency: "USD"` with the order.
-  The server checks both. Existing subscriptions renew at their own price and currency.
+- Send `intervalMonths` (1, 6 or 12), `currency: "USD"` and the full price for that period in `price`.
+  The server checks the total against the plan's `price`, `sixMonthPrice` or `yearPrice`, respectively.
+  Omitting the interval selects one month. Existing subscriptions keep their price, currency and renewal interval.
 - `email` is for the receipt, `renewalAccepted` must be `true`, `workspace` is the `slug` whose settings the
   person returns to: `/w/{slug}/settings?tab=plan&payment=pro` (or `studio`), after a refusal `payment=failed`. The
   address says nothing about the payment: the API asks the payment service of the hosted site, once a minute and at every

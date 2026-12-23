@@ -15,11 +15,14 @@ use uuid::Uuid;
 const GB: i64 = 1_000_000_000;
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Plan {
     id: &'static str,
     name: &'static str,
     /// US dollars for 30 days. The payment service must be able to take exactly this much.
     price: i64,
+    six_month_price: i64,
+    year_price: i64,
     /// Bytes of files.
     storage: i64,
     /// Issues outside the archive; `None` — any number.
@@ -32,6 +35,8 @@ const PLANS: [Plan; 3] = [
         id: "free",
         name: "Free",
         price: 0,
+        six_month_price: 0,
+        year_price: 0,
         storage: GB,
         issues: Some(100),
     },
@@ -39,6 +44,8 @@ const PLANS: [Plan; 3] = [
         id: "pro",
         name: "Pro",
         price: 20,
+        six_month_price: 100,
+        year_price: 200,
         storage: 20 * GB,
         issues: None,
     },
@@ -46,6 +53,8 @@ const PLANS: [Plan; 3] = [
         id: "studio",
         name: "Studio",
         price: 100,
+        six_month_price: 500,
+        year_price: 1000,
         storage: 200 * GB,
         issues: None,
     },
@@ -56,6 +65,8 @@ const OWN: Plan = Plan {
     id: "own",
     name: "Your own server",
     price: 0,
+    six_month_price: 0,
+    year_price: 0,
     storage: i64::MAX,
     issues: None,
 };
@@ -319,7 +330,7 @@ async fn take(app: &App, order: Uuid, found: &Value) -> R<()> {
     .execute(&mut *tx)
     .await?;
     if first {
-        // The new subscription takes the place of the ones before: nobody pays twice a month.
+        // The new subscription takes the place of the ones before so only one renews.
         sqlx::query(
             "UPDATE subscriptions SET stopping = true
              WHERE user_id = $1 AND id <> $2 AND paid_at IS NOT NULL AND canceled_at IS NULL",
@@ -387,6 +398,7 @@ struct Subscription {
     email: String,
     price: i64,
     currency: String,
+    interval_months: i32,
     paid_until: DateTime<Utc>,
     /// The next payment will be taken at `paid_until`.
     renews: bool,
@@ -410,7 +422,7 @@ pub async fn get(viewer: Viewer, State(app): State<App>) -> R<Json<Value>> {
     }
     let mut conn = app.pool.acquire().await?;
     let subscription: Option<Subscription> = sqlx::query_as(&format!(
-        "SELECT plan, email, price, currency, paid_until, NOT stopping AND canceled_at IS NULL AS renews FROM subscriptions
+        "SELECT plan, email, price, currency, interval_months, paid_until, NOT stopping AND canceled_at IS NULL AS renews FROM subscriptions
          WHERE user_id = $1 AND {ACTIVE} ORDER BY plan = 'studio' DESC, renews DESC, paid_until DESC LIMIT 1"
     ))
     .bind(viewer.id)
@@ -434,11 +446,18 @@ pub struct Checkout {
     plan: String,
     price: i64,
     currency: String,
+    /// Clients from before the choice of periods only offered 30 days.
+    #[serde(default = "monthly")]
+    interval_months: i32,
     email: String,
-    /// The person agreed to a payment every 30 days.
+    /// The person agreed to renewal at the selected price and interval.
     renewal_accepted: bool,
     /// Where to come back to.
     workspace: String,
+}
+
+fn monthly() -> i32 {
+    1
 }
 
 /// `name@host` without spaces; the payment service checks the rest.
@@ -470,7 +489,13 @@ pub async fn checkout(
         _ => return Err(E::Bad("There is no such plan.")),
     };
     let email = email(&input.email)?;
-    if input.price != plan.price || input.currency != "USD" {
+    let price = match input.interval_months {
+        1 => plan.price,
+        6 => plan.six_month_price,
+        12 => plan.year_price,
+        _ => return Err(E::Bad("Choose a billing period of 1, 6 or 12 months.")),
+    };
+    if input.price != price || input.currency != "USD" {
         return Err(E::Bad(
             "The price has changed. Reload the page and check the new price.",
         ));
@@ -490,23 +515,28 @@ pub async fn checkout(
     let open: Option<Order> = sqlx::query_as(
         "SELECT id, payment_id, price, currency, subscription_id, stopping FROM subscriptions
          WHERE user_id = $1 AND plan = $2 AND email = $3 AND paid_at IS NULL AND failed_at IS NULL
-             AND price = $4 AND currency = 'USD' AND created_at > now() - interval '23 hours' ORDER BY created_at DESC LIMIT 1",
+             AND price = $4 AND currency = 'USD' AND interval_months = $5
+             AND created_at > now() - interval '23 hours' ORDER BY created_at DESC LIMIT 1",
     )
     .bind(viewer.id)
     .bind(plan.id)
     .bind(email)
-    .bind(plan.price)
+    .bind(price)
+    .bind(input.interval_months)
     .fetch_optional(&mut *tx)
     .await?;
-    if let Some(order) = open
-        && let Stage::Open(url) = check(&app, payments, &order).await?
-    {
-        return Ok(Json(json!({"url": url.ok_or(NOT_READY)?})));
-    }
+    let stage = match open {
+        Some(order) => check(&app, payments, &order).await?,
+        None => Stage::Settled,
+    };
+    // A different period of this plan may already have been paid for.
     if plan.price <= plan_of(&mut tx, viewer.id).await?.price {
         return Err(E::Conflict(
             "This plan is already active or included in yours. You can choose it when the paid period ends.",
         ));
+    }
+    if let Stage::Open(url) = stage {
+        return Ok(Json(json!({"url": url.ok_or(NOT_READY)?})));
     }
 
     let order = Uuid::new_v4();
@@ -519,9 +549,9 @@ pub async fn checkout(
     let body = json!({
         "externalId": order,
         "accountId": viewer.id,
-        "amountMinor": plan.price * 100,
+        "amountMinor": price * 100,
         "currency": "USD",
-        "intervalMonths": 1,
+        "intervalMonths": input.interval_months,
         "email": email,
         "description": format!("Domovoi, the {} plan", plan.name),
         "successUrl": back(plan.id),
@@ -541,14 +571,16 @@ pub async fn checkout(
         ));
     }
     sqlx::query(
-        "INSERT INTO subscriptions (id, user_id, plan, email, payment_id, price, currency) VALUES ($1, $2, $3, $4, $5, $6, 'USD')",
+        "INSERT INTO subscriptions (id, user_id, plan, email, payment_id, price, currency, interval_months)
+         VALUES ($1, $2, $3, $4, $5, $6, 'USD', $7)",
     )
     .bind(order)
     .bind(viewer.id)
     .bind(plan.id)
     .bind(email)
     .bind(id(&payment["id"]).ok_or(E::Internal)?)
-    .bind(plan.price)
+    .bind(price)
+    .bind(input.interval_months)
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;

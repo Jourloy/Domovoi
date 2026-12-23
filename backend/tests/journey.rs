@@ -12963,7 +12963,11 @@ async fn payment_service(
         }
         mock.change(id, json!({"status": "cancelled"}));
     }
-    Json(mock.kept.lock().unwrap()[id].clone()).into_response()
+    // The renewal worker can also ask about pending orders left by a previous test run.
+    match mock.kept.lock().unwrap().get(id) {
+        Some(found) => Json(found.clone()).into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
 #[tokio::test]
@@ -13006,6 +13010,8 @@ async fn a_plan_is_paid_renewed_changed_and_refunded() {
         ("plan", json!("free")),
         ("email", json!("anna")),
         ("price", json!(2000)),
+        ("intervalMonths", json!(3)),
+        ("intervalMonths", json!(6)), // The monthly price cannot buy six months.
         ("currency", json!("RUB")),
         ("renewalAccepted", json!(false)),
     ] {
@@ -13042,6 +13048,7 @@ async fn a_plan_is_paid_renewed_changed_and_refunded() {
     assert_eq!(billing["plan"], "pro");
     assert_eq!(billing["subscription"]["renews"], true);
     assert_eq!(billing["subscription"]["price"], 20);
+    assert_eq!(billing["subscription"]["intervalMonths"], 1);
     assert_eq!(billing["subscription"]["currency"], "USD");
     assert_eq!(
         api.status(M::POST, BILLING, &person, buy("pro")).await,
@@ -13077,6 +13084,7 @@ async fn a_plan_is_paid_renewed_changed_and_refunded() {
     let billing = now().await;
     assert!(billing["subscription"]["paidUntil"].as_str().unwrap() > within(28).as_str());
     assert_eq!(billing["subscription"]["price"], 2000);
+    assert_eq!(billing["subscription"]["intervalMonths"], 1);
     assert_eq!(billing["subscription"]["currency"], "RUB");
 
     // The larger plan takes the place of the smaller one, and its renewal stops.
@@ -13124,4 +13132,45 @@ async fn a_plan_is_paid_renewed_changed_and_refunded() {
     let billing = now().await;
     assert_eq!(billing["plan"], "pro");
     assert_eq!(billing["subscription"]["renews"], false);
+
+    // Each longer period has its own checkout, price and renewal, even when two totals overlap.
+    for (plan, months, days, price, field) in [
+        ("pro", 6, 180, 100, "sixMonthPrice"),
+        ("pro", 12, 365, 200, "yearPrice"),
+        ("studio", 6, 180, 500, "sixMonthPrice"),
+        ("studio", 12, 365, 1000, "yearPrice"),
+    ] {
+        let payer = format!("{person}-{plan}-{months}");
+        let plans = api.ok(M::GET, BILLING, &payer, None).await;
+        let offered = plans["plans"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == plan)
+            .unwrap();
+        assert_eq!(offered[field], price);
+        let monthly = api.ok(M::POST, BILLING, &payer, buy(plan)).await;
+        let mut input = buy(plan).unwrap();
+        input["intervalMonths"] = json!(months);
+        input["price"] = json!(price);
+        let order = api.ok(M::POST, BILLING, &payer, Some(input.clone())).await;
+        assert_ne!(order, monthly);
+        let asked = mock.asked.lock().unwrap().last().unwrap().1.clone();
+        assert_eq!(asked["intervalMonths"], months);
+        assert_eq!(asked["amountMinor"], price * 100);
+        assert_eq!(order, api.ok(M::POST, BILLING, &payer, Some(input)).await);
+        mock.pay(&payment(&order), within(days));
+        let paid = api.ok(M::GET, BILLING, &payer, None).await;
+        assert_eq!(paid["plan"], plan);
+        assert_eq!(paid["subscription"]["intervalMonths"], months);
+        assert_eq!(paid["subscription"]["price"], price);
+        if plan == "pro" {
+            // An old monthly link must not be offered again. A larger plan may cost less per order.
+            assert_eq!(
+                api.status(M::POST, BILLING, &payer, buy("pro")).await,
+                StatusCode::CONFLICT
+            );
+            api.ok(M::POST, BILLING, &payer, buy("studio")).await;
+        }
+    }
 }
