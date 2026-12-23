@@ -20,7 +20,7 @@ import {Confirm} from "./confirm";
 import {useWorkspace} from "./workspace";
 
 const CHECK_MS = 3000;
-/** The API itself asks LavaTop once a minute if the event about the payment is lost. */
+/** The payment is known within a minute or two even if the first word of it is lost. */
 const CHECK_FOR_MS = 150_000;
 
 function Checkout({plan, current, onClose}: {plan: Plan; current: Billing["subscription"]; onClose: () => void}) {
@@ -50,7 +50,7 @@ function Checkout({plan, current, onClose}: {plan: Plan; current: Billing["subsc
 						{plan.name} plan, {rubles(plan.price)}
 					</DialogTitle>
 					<DialogDescription>
-						You pay on the LavaTop page.{" "}
+						You pay on a separate payment page.{" "}
 						{current
 							? "The new plan starts right after the payment, and the previous one is no longer charged. What is left of it is not refunded or counted toward the price."
 							: "The plan starts right after the payment."}
@@ -108,7 +108,7 @@ export function PlanSettings() {
 		void load();
 	}, [load]);
 
-	// Back from LavaTop. The address says nothing about the money: the plan changes when the API hears of it.
+	// Back from the payment page. The address says nothing about the money: the plan changes when the API hears of it.
 	const waiting = billing !== null && (payment === "pro" || payment === "studio") && largerPlans(billing).some(({id}) => id === payment);
 	const [late, setLate] = useState(false);
 	useEffect(() => {
@@ -165,10 +165,10 @@ export function PlanSettings() {
 			{waiting ? (
 				<p className={styles.muted} role="status">
 					{late ? (
-						"The payment is not confirmed yet. If you were charged, the plan will turn on by itself when LavaTop confirms the payment."
+						"The payment is not confirmed yet. If you were charged, the plan will turn on by itself when the payment is confirmed."
 					) : (
 						<>
-							<Spinner aria-hidden="true" /> Waiting for LavaTop to confirm the payment
+							<Spinner aria-hidden="true" /> Waiting for the payment to be confirmed
 						</>
 					)}
 				</p>

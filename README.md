@@ -248,7 +248,7 @@ The first account is the admin, whose settings have the server in them; the othe
 
 To write to people in Telegram when an issue waits for their decision, set `TELEGRAM_BOT_TOKEN` (from BotFather) and `SITE_URL`, the public address of the site. The API reads the bot's updates itself, so the bot must have no webhook and no other program reading them. People connect it in **Settings → Profile**.
 
-What the plans cost and limit is set in `backend/src/billing.rs` and described in "Plans and payment" of [`docs/api.md`](docs/api.md). To take payments, set the `LAVA_*` variables and `SITE_URL`, see `backend/.env.example`. Without them the limits still work, and the site says that payment is not connected yet.
+What the plans cost and limit is set in `backend/src/billing.rs` and described in "Plans and payment" of [`docs/api.md`](docs/api.md). On your own server there are no limits and nothing to pay for.
 
 Posts to Telegram go out through the service in `telegram/`: a separate container next to the API with the same
 `DATABASE_DSN`, `SECRETS_KEY` and `MINIO_*`, built from the repository root (`docker build -f telegram/Dockerfile .`).

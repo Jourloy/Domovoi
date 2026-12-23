@@ -12,7 +12,7 @@ import {ISSUE_KEY_PATTERN, SLUG_PATTERN, count, fileSize, formatDay, issueKeyFro
 import {labelGrids, labelIcons} from "../lib/labels.ts";
 import {mentionAt, remarkMentions} from "../lib/mentions.ts";
 import {clothes, doubled, face, hairstyles, headOf, lookOf, shoulders, skins} from "../lib/portraits.ts";
-import {allowedTarget, hasSafeOrigin, isBugReport, isEventStream, isPaymentEvent, safeRefreshCookie} from "../lib/proxy-policy.ts";
+import {allowedTarget, hasSafeOrigin, isBugReport, isEventStream, safeRefreshCookie} from "../lib/proxy-policy.ts";
 import {releaseFrom, releaseUrl} from "../lib/releases.ts";
 import {connectRequest, homePath, inviteOf, safeNext} from "../lib/routes.ts";
 import {collects, everyDay, formatValue, platformMetrics, shiftDay, summary} from "../lib/stats.ts";
@@ -76,14 +76,6 @@ test("bugs come to a project's link from any origin, and nothing else does", () 
 	assert.equal(allowedTarget(["intake", "token", "x"], "POST"), null);
 	assert.ok(isBugReport(["intake", "token"], "POST"));
 	assert.ok(!isBugReport(["workspaces", "acme", "issues"], "POST"));
-});
-
-test("LavaTop reaches its own address and nothing else without an Origin", () => {
-	assert.equal(allowedTarget(["lava"], "POST"), "backend");
-	assert.equal(allowedTarget(["lava"], "GET"), null);
-	assert.equal(allowedTarget(["lava", "x"], "POST"), null);
-	assert.ok(isPaymentEvent(["lava"], "POST"));
-	assert.ok(!isPaymentEvent(["me", "billing"], "POST"));
 });
 
 test("only a plan larger than the person's can be bought", () => {

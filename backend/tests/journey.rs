@@ -12894,82 +12894,85 @@ async fn files_stop_at_the_storage_of_the_plan() {
     api.ok(M::POST, &finish, &owner, None).await;
 }
 
-const LAVA_KEY: &str = "test-lava-key";
-const LAVA_WEBHOOK_KEY: &str = "test-lava-webhook-key";
-const PRO: Uuid = Uuid::from_u128(1);
-const STUDIO: Uuid = Uuid::from_u128(2);
+const PAYMENTS_KEY: &str = "test-payments-key";
 
-/// LavaTop: `(method and path, body)` of what it was asked, and what it says about contracts.
+/// The payment service: what it was asked, its payments and subscriptions.
 #[derive(Clone, Default)]
-struct LavaMock {
+struct PaymentsMock {
     asked: Arc<std::sync::Mutex<Vec<(String, Value)>>>,
-    contracts: Arc<std::sync::Mutex<std::collections::HashMap<String, Value>>>,
+    kept: Arc<std::sync::Mutex<std::collections::HashMap<String, Value>>>,
 }
 
-impl LavaMock {
+impl PaymentsMock {
     fn count(&self, what: &str) -> usize {
         let asked = self.asked.lock().unwrap();
         asked.iter().filter(|(path, _)| path == what).count()
     }
 
-    fn set(&self, contract: &str, answer: Value) {
-        let mut contracts = self.contracts.lock().unwrap();
-        contracts.insert(contract.into(), answer);
+    fn change(&self, id: &str, with: Value) {
+        let mut kept = self.kept.lock().unwrap();
+        let found = kept.get_mut(id).unwrap().as_object_mut().unwrap();
+        found.extend(with.as_object().unwrap().clone());
+    }
+
+    /// The payment went through, and the subscription has begun. Its id.
+    fn pay(&self, payment: &str, until: String) -> String {
+        let id = Uuid::new_v4().to_string();
+        self.change(
+            payment,
+            json!({"status": "succeeded", "subscriptionId": id}),
+        );
+        self.kept.lock().unwrap().insert(
+            id.clone(),
+            json!({"id": id, "status": "active", "paidUntil": until, "nextChargeAt": until}),
+        );
+        id
     }
 }
 
-async fn lava(
-    axum::extract::State(mock): axum::extract::State<LavaMock>,
+async fn payment_service(
+    axum::extract::State(mock): axum::extract::State<PaymentsMock>,
     method: Method,
     uri: Uri,
     headers: HeaderMap,
     body: String,
 ) -> Response {
-    if headers["x-api-key"] != LAVA_KEY {
+    if headers["authorization"] != format!("Bearer {PAYMENTS_KEY}") {
         return StatusCode::UNAUTHORIZED.into_response();
     }
     let body: Value = serde_json::from_str(&body).unwrap_or_default();
     let asked = format!("{method} {uri}");
     mock.asked.lock().unwrap().push((asked, body.clone()));
-    match (method, uri.path()) {
-        (Method::POST, "/api/v3/invoice") => {
-            let price = if body["offerId"] == json!(PRO) {
-                2_000
-            } else {
-                10_000
-            };
-            let id = Uuid::new_v4();
-            (
-                StatusCode::CREATED,
-                Json(json!({"id": id, "status": "new", "paymentUrl": format!("https://pay.test/{id}"),
-                    "amountTotal": {"currency": "RUB", "amount": price}})),
-            )
-                .into_response()
-        }
-        (Method::DELETE, "/api/v1/subscriptions") => StatusCode::NO_CONTENT.into_response(),
-        (Method::GET, path) => {
-            let id = path.rsplit('/').next().unwrap();
-            match mock.contracts.lock().unwrap().get(id) {
-                Some(answer) => Json(answer.clone()).into_response(),
-                None => Json(json!({"id": id, "status": "NEW"})).into_response(),
-            }
-        }
-        _ => StatusCode::NOT_FOUND.into_response(),
+    let path = uri.path().strip_prefix("/api/v1").unwrap();
+    if path == "/payments" {
+        assert!(!headers["idempotency-key"].is_empty());
+        let id = Uuid::new_v4().to_string();
+        let payment =
+            json!({"id": id, "status": "pending", "checkoutUrl": format!("https://pay.test/{id}")});
+        let mut kept = mock.kept.lock().unwrap();
+        kept.insert(id, payment.clone());
+        return (StatusCode::CREATED, Json(payment)).into_response();
     }
+    let id = path.split('/').nth(2).unwrap();
+    if method == Method::POST {
+        if mock.kept.lock().unwrap()[id]["status"] == "cancelled" {
+            return StatusCode::BAD_REQUEST.into_response();
+        }
+        mock.change(id, json!({"status": "cancelled"}));
+    }
+    Json(mock.kept.lock().unwrap()[id].clone()).into_response()
 }
 
 #[tokio::test]
-async fn a_plan_is_paid_renewed_changed_and_refunded_through_lavatop() {
-    let mock = LavaMock::default();
-    let address = serve(Router::new().fallback(lava).with_state(mock.clone())).await;
+async fn a_plan_is_paid_renewed_changed_and_refunded() {
+    let mock = PaymentsMock::default();
+    let service = Router::new().fallback(payment_service);
+    let address = serve(service.with_state(mock.clone())).await;
     let mut kept = None;
     let api = start_with(|app| {
-        app.lava = Some(Arc::new(domovoi::billing::Lava {
+        app.payments = Some(Arc::new(domovoi::billing::Payments {
             api: address,
-            key: LAVA_KEY.into(),
-            webhook_key: LAVA_WEBHOOK_KEY.into(),
-            pro_offer: PRO,
-            studio_offer: STUDIO,
+            key: PAYMENTS_KEY.into(),
             site: "https://domovoi.test".into(),
         }));
         kept = Some(app.clone());
@@ -12989,19 +12992,8 @@ async fn a_plan_is_paid_renewed_changed_and_refunded_through_lavatop() {
         )
     };
     let now = async || api.ok(M::GET, BILLING, &person, None).await;
-    let event = async |key: &str, body: Value| {
-        let sent = api
-            .http
-            .post(format!("{}/api/v1/lava", api.base))
-            .header("x-api-key", key)
-            .json(&body);
-        sent.send().await.unwrap().status()
-    };
-    let told = async |body: Value| {
-        assert_eq!(event(LAVA_WEBHOOK_KEY, body).await, StatusCode::NO_CONTENT);
-    };
-    let ago = |days: i64| (chrono::Utc::now() - chrono::Duration::days(days)).to_rfc3339();
-    let contract = |url: &Value| {
+    let within = |days: i64| (chrono::Utc::now() + chrono::Duration::days(days)).to_rfc3339();
+    let payment = |url: &Value| {
         let url = url["url"].as_str().unwrap();
         url.rsplit('/').next().unwrap().to_owned()
     };
@@ -13022,46 +13014,37 @@ async fn a_plan_is_paid_renewed_changed_and_refunded_through_lavatop() {
     // Clicked again: the same payment.
     let again = api.ok(M::POST, BILLING, &person, buy("pro")).await;
     assert_eq!(first, again);
-    assert_eq!(mock.count("POST /api/v3/invoice"), 1);
+    assert_eq!(mock.count("POST /api/v1/payments"), 1);
     let asked = mock.asked.lock().unwrap()[0].1.clone();
-    assert_eq!(asked["periodicity"], "MONTHLY");
+    assert_eq!(asked["amountMinor"], 200_000);
     assert_eq!(asked["currency"], "RUB");
+    assert_eq!(asked["intervalMonths"], 1);
     assert_eq!(
-        asked["successful_return_url"],
+        asked["successUrl"],
         "https://domovoi.test/w/studio/settings?tab=plan&payment=pro"
     );
     // Not paid yet, whatever the browser says.
     assert_eq!(now().await["plan"], "free");
-
-    let pro = contract(&first);
-    let paid = |id: &str, at: String| json!({"eventType": "payment.success", "contractId": id, "timestamp": at});
-    assert_eq!(
-        event("wrong", paid(&pro, ago(0))).await,
-        StatusCode::UNAUTHORIZED
-    );
+    // Refused, but the same link may still be paid.
+    let pro = payment(&first);
+    mock.change(&pro, json!({"status": "failed"}));
     assert_eq!(now().await["plan"], "free");
-    told(paid(&pro, ago(29))).await;
-    told(json!({"eventType": "payment.failed", "contractId": pro})).await;
+
+    // The person comes back and sees the plan at once.
+    let pro = mock.pay(&pro, within(1));
     let billing = now().await;
     assert_eq!(billing["plan"], "pro");
     assert_eq!(billing["subscription"]["renews"], true);
-    let until = billing["subscription"]["paidUntil"].clone();
-    // An event may come twice.
-    told(paid(&pro, ago(29))).await;
-    assert_eq!(now().await["subscription"]["paidUntil"], until);
     assert_eq!(
         api.status(M::POST, BILLING, &person, buy("pro")).await,
         StatusCode::CONFLICT
     );
-    told(json!({"eventType": "something.new"})).await;
-    told(paid(&Uuid::new_v4().to_string(), ago(0))).await;
 
-    // The renewal whose event was lost.
+    // The term is over, and the renewal is still being tried.
     let pool = database().await;
     let expire = async |id: &str, hours: i32| {
         sqlx::query(
-            "UPDATE subscriptions SET paid_at = now() - interval '30 days' - make_interval(hours => $2),
-                 paid_until = now() - make_interval(hours => $2) WHERE contract_id = $1::uuid",
+            "UPDATE subscriptions SET paid_until = now() - make_interval(hours => $2) WHERE subscription_id = $1::uuid",
         )
         .bind(id)
         .bind(hours)
@@ -13070,24 +13053,19 @@ async fn a_plan_is_paid_renewed_changed_and_refunded_through_lavatop() {
         .unwrap();
     };
     expire(&pro, 30).await;
-    // LavaTop is still trying.
     assert_eq!(now().await["plan"], "pro");
-    mock.set(
-        &pro,
-        json!({"subscriptionStatus": "ACTIVE",
-        "recurrentPayments": [{"status": "COMPLETED", "datetime": ago(1)}, {"status": "FAILED", "datetime": ago(0)}]}),
-    );
+    let renewed = within(29);
+    mock.change(&pro, json!({"paidUntil": renewed, "nextChargeAt": renewed}));
     domovoi::billing::tend(&app).await;
     let billing = now().await;
-    assert!(billing["subscription"]["paidUntil"].as_str().unwrap() > ago(-28).as_str());
+    assert!(billing["subscription"]["paidUntil"].as_str().unwrap() > within(28).as_str());
 
     // The larger plan takes the place of the smaller one, and its renewal stops.
-    let studio = contract(&api.ok(M::POST, BILLING, &person, buy("studio")).await);
-    mock.set(&studio, json!({"status": "COMPLETED", "datetime": ago(0)}));
+    let studio = payment(&api.ok(M::POST, BILLING, &person, buy("studio")).await);
+    let studio = mock.pay(&studio, within(30));
     domovoi::billing::tend(&app).await;
     domovoi::billing::tend(&app).await;
-    let stop =
-        |id: &str| format!("DELETE /api/v1/subscriptions?contractId={id}&email=anna%40example.com");
+    let stop = |id: &str| format!("POST /api/v1/subscriptions/{id}/cancel");
     assert_eq!(now().await["plan"], "studio");
     assert_eq!(mock.count(&stop(&pro)), 1);
     assert_eq!(mock.count(&stop(&studio)), 0);
@@ -13096,27 +13074,32 @@ async fn a_plan_is_paid_renewed_changed_and_refunded_through_lavatop() {
         StatusCode::CONFLICT
     );
 
-    // The renewal is stopped, the paid term stays.
-    api.ok(M::DELETE, BILLING, &person, None).await;
-    assert_eq!(mock.count(&stop(&studio)), 1);
-    let billing = now().await;
-    assert_eq!(billing["plan"], "studio");
-    assert_eq!(billing["subscription"]["renews"], false);
-
-    // The money went back: only what was left of the smaller plan stays.
-    let refund = |kind: &str| {
-        json!({"event_type": "refund.success", "created_at": ago(0),
-        "data": {"refund_type": kind, "parent_invoice_id": studio}})
-    };
-    told(refund("partial")).await;
+    // The money went back: noticed within an hour, and only what was left of the smaller plan stays.
+    mock.change(&studio, json!({"paidUntil": within(0)}));
+    domovoi::billing::tend(&app).await;
     assert_eq!(now().await["plan"], "studio");
-    told(refund("full")).await;
+    sqlx::query("UPDATE subscriptions SET checked_at = now() - interval '2 hours' WHERE subscription_id = $1::uuid")
+        .bind(&studio)
+        .execute(&pool)
+        .await
+        .unwrap();
+    domovoi::billing::tend(&app).await;
     assert_eq!(now().await["plan"], "pro");
-    // Its payment told again does not bring it back.
-    told(paid(&studio, ago(0))).await;
-    assert_eq!(now().await["plan"], "pro");
+    domovoi::billing::tend(&app).await;
+    assert_eq!(mock.count(&stop(&studio)), 1);
 
     // A stopped subscription ends on time, with no days to spare.
     expire(&pro, 1).await;
     assert_eq!(now().await["plan"], "free");
+
+    // The renewal is stopped, the paid term stays. It has already ended there by itself.
+    let last = payment(&api.ok(M::POST, BILLING, &person, buy("pro")).await);
+    let last = mock.pay(&last, within(30));
+    assert_eq!(now().await["subscription"]["renews"], true);
+    mock.change(&last, json!({"status": "cancelled"}));
+    api.ok(M::DELETE, BILLING, &person, None).await;
+    assert_eq!(mock.count(&stop(&last)), 1);
+    let billing = now().await;
+    assert_eq!(billing["plan"], "pro");
+    assert_eq!(billing["subscription"]["renews"], false);
 }

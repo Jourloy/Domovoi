@@ -1435,7 +1435,7 @@ export const api = {
 	setTelegram: (enabled: boolean) => request<TelegramSettings>("/me/telegram", send("PATCH", {enabled})),
 	disconnectTelegram: () => request<void>("/me/telegram", send("DELETE")),
 	billing: () => request<Billing>("/me/billing"),
-	/** The page of LavaTop where the person pays. */
+	/** The page where the person pays. */
 	checkout: (input: Checkout) => request<{url: string}>("/me/billing", send("POST", input)),
 	stopRenewal: () => request<void>("/me/billing", send("DELETE")),
 	/** Only on a server of one's own, for its admin. */

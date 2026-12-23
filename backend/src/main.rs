@@ -120,16 +120,12 @@ async fn main() -> anyhow::Result<()> {
         tokio::spawn(domovoi::telegram::listen(app.clone()));
         tokio::spawn(domovoi::telegram::watch(app.clone()));
     }
-    if let Some(key) = optional("LAVA_API_KEY") {
-        app.lava = Some(Arc::new(domovoi::billing::Lava {
-            api: domovoi::billing::LAVA_API.into(),
-            key,
-            webhook_key: optional("LAVA_WEBHOOK_KEY")
-                .filter(|key| key.len() >= 16)
-                .ok_or_else(|| anyhow::anyhow!("LAVA_WEBHOOK_KEY needs 16 characters or more"))?,
-            pro_offer: env::var("LAVA_OFFER_PRO")?.trim().parse()?,
-            studio_offer: env::var("LAVA_OFFER_STUDIO")?.trim().parse()?,
-            site: env::var("SITE_URL")?,
+    // Like the sign-in service, the payment service belongs to the hosted site only.
+    if let Some(api) = optional("PAYMENTS_API_URL").filter(|_| !self_hosted) {
+        app.payments = Some(Arc::new(domovoi::billing::Payments {
+            api: api.trim_end_matches('/').into(),
+            key: env::var("PAYMENTS_API_KEY")?,
+            site: env::var("SITE_URL")?.trim_end_matches('/').into(),
         }));
         let billing = app.clone();
         tokio::spawn(async move {

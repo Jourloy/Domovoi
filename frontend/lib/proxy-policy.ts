@@ -32,7 +32,6 @@ export function allowedTarget(parts: string[], method: string, own = false): "au
 	// An order of a connected service, with the key of its project.
 	if (parts[0] === "orders") return method === "POST" && parts.length === 1 ? "backend" : null;
 	if (parts[0] === "intake") return isBugReport(parts, method) ? "backend" : null;
-	if (parts[0] === "lava") return isPaymentEvent(parts, method) ? "backend" : null;
 	if (parts[0] === "telemetry") return !own && isServerReport(parts, method) ? "backend" : null;
 	return backendRoots.has(parts[0]) ? "backend" : null;
 }
@@ -43,11 +42,6 @@ export function allowedTarget(parts: string[], method: string, own = false): "au
  */
 export function isBugReport(parts: string[], method: string): boolean {
 	return method === "POST" && parts.length === 2 && parts[0] === "intake";
-}
-
-/** An event of LavaTop. The API checks its `X-Api-Key`, and no cookie goes on. */
-export function isPaymentEvent(parts: string[], method: string): boolean {
-	return method === "POST" && parts.length === 1 && parts[0] === "lava";
 }
 
 /** The daily statistics of a server somebody runs themselves: from a program, without a session or a cookie. */

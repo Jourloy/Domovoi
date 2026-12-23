@@ -24,10 +24,11 @@ People sign in with an email and a password (`backend/src/accounts.rs`), agents 
 SHA-256 of keys, invites, sign-in codes and sessions. The tray app gets its keys through the browser
 (`desktop/src/connect.js`, `backend/src/connections.rs`); nobody types keys into it.
 
-The hosted site is the one exception: it has a sign-in service of its own, plans and the landing page. All of that is on only
-with `AUTH_BACKEND_URL` and `AUTH_SERVICE_TOKEN` in the API, `AUTH_BACKEND_HOST` and `AUTH_PUBLIC_URL` on the site
-(`AUTH_PROJECT_CODE` is `domovoi`). In the code it is `self_hosted` / `selfHosted() === false`. Development, tests and other
-people's servers never need these variables: do not add them to examples and guides. An agent's key never goes to that service.
+The hosted site is the one exception: it has a sign-in service and a payment service of its own, plans and the landing page.
+All of that is on only with `AUTH_BACKEND_URL` and `AUTH_SERVICE_TOKEN` in the API, `AUTH_BACKEND_HOST` and `AUTH_PUBLIC_URL`
+on the site (`AUTH_PROJECT_CODE` is `domovoi`); payments also need `PAYMENTS_API_URL`, `PAYMENTS_API_KEY` and `SITE_URL` in
+the API. In the code it is `self_hosted` / `selfHosted() === false`. Development, tests and other people's servers never need
+these variables: do not add them to examples and guides. An agent's key never goes to those services.
 
 The admin is the first account of the server, on the hosted site the role `admin` in its sign-in service. Do not add other lists
 of admins, emails or environment variables for that. `backend/src/admin.rs` only reads and does not give out the content of
@@ -134,11 +135,11 @@ trigger as in `0008_attachments.sql`. A file uploaded before its issue exists be
 `attachments::take_drafts` gives it to the issue by the text of the description. The command `domovoi` takes files for `--attach` only
 from the folder of the run, where `cli.js` copies them with the agent's rights.
 
-Plans and payment through LavaTop, only on the hosted site, are `backend/src/billing.rs` ("Plans and payment" in `docs/api.md`). A new
+Plans and payment, only on the hosted site, are `backend/src/billing.rs` ("Plans and payment" in `docs/api.md`). A new
 table with files is counted in `storage_of`, and `allow_file` is called in the same transaction before each file is written. Create
 issues only through `issues::insert_issue`: the limit is checked there. Videos from a YouTube channel do not count towards the
-limit, they have `issues::insert_imported`. Change prices in `PLANS` and in the LavaTop account together. LavaTop has no test
-environment, tests call a server of their own. Answers and events of LavaTop contain emails: do not write them to the log.
+limit, they have `issues::insert_imported`. Money is taken by the payment service: the API makes an order there and asks how it is,
+no events come from it. Its prices follow `PLANS`: change both together. Do not name the service in the interface and in guides.
 
 Contacts and conversations (`backend/src/contacts.rs`, `backend/src/conversations.rs`, "Contacts and conversations" in
 `docs/api.md`) are a journal: the API sends and receives nothing. Only the API works out the state of a conversation. Add a new channel

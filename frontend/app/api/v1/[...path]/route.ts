@@ -1,5 +1,5 @@
 import {NextRequest, NextResponse} from "next/server";
-import {allowedTarget, hasSafeOrigin, isBugReport, isEventStream, isPaymentEvent, isServerReport, originOf, safeRefreshCookie, selfHosted} from "@/lib/proxy-policy";
+import {allowedTarget, hasSafeOrigin, isBugReport, isEventStream, isServerReport, originOf, safeRefreshCookie, selfHosted} from "@/lib/proxy-policy";
 
 /*
  * The only way from the browser, the Domovoi tray app and MCP clients to the services: the Domovoi API and, on
@@ -40,7 +40,7 @@ async function handler(request: NextRequest, context: {params: Promise<{path: st
 async function forward(request: NextRequest, path: string[]) {
 	const target = allowedTarget(path, request.method, selfHosted());
 	if (!target) return reply(404, "not_found", "Not found.");
-	const safe = isBugReport(path, request.method) || isPaymentEvent(path, request.method) || isServerReport(path, request.method) || hasSafeOrigin({
+	const safe = isBugReport(path, request.method) || isServerReport(path, request.method) || hasSafeOrigin({
 		method: request.method,
 		target,
 		origin: request.headers.get("origin"),
@@ -60,8 +60,6 @@ async function forward(request: NextRequest, path: string[]) {
 		const value = request.headers.get(key);
 		if (value) headers.set(key, value);
 	}
-	const eventKey = request.headers.get("x-api-key");
-	if (eventKey && isPaymentEvent(path, request.method)) headers.set("x-api-key", eventKey);
 	if (target === "auth") {
 		const refresh = request.cookies.get("auth_refresh")?.value;
 		if (refresh) headers.set("Cookie", `auth_refresh=${refresh}`);

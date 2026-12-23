@@ -214,9 +214,8 @@ owner (by the time of joining), and after they leave, by the next one.
 | Method and path | Body | Response | Who |
 | --- | --- | --- | --- |
 | `GET /me/billing` | | `Billing` | a person, only their own plan |
-| `POST /me/billing` | `{ plan, email, renewalAccepted, workspace }` | `{ url }` — the LavaTop payment page | a person |
+| `POST /me/billing` | `{ plan, email, renewalAccepted, workspace }` | `{ url }` — the page to pay on | a person |
 | `DELETE /me/billing` | | 204, renewal is turned off | a person |
-| `POST /lava` | a LavaTop event | 204 | LavaTop with the key `LAVA_WEBHOOK_KEY` in `X-Api-Key`, otherwise 401 |
 
 ```ts
 type Billing = {
@@ -224,21 +223,21 @@ type Billing = {
   plan: "free" | "pro" | "studio"; // the largest of the active ones
   usage: { storage: number; issues: number }; // bytes and issues
   subscription: { plan: string; email: string; paidUntil: string; renews: boolean } | null; // null without a payment
-  available: boolean; // LavaTop is set up on the server
+  available: boolean; // the server takes payments, only on the hosted site
 };
 ```
 
-- LavaTop needs `email` for the receipt, `renewalAccepted` must be `true`, `workspace` is the `slug` whose settings the
+- `email` is for the receipt, `renewalAccepted` must be `true`, `workspace` is the `slug` whose settings the
   person returns to: `/w/{slug}/settings?tab=plan&payment=pro` (or `studio`), after a refusal `payment=failed`. The
-  address says nothing about the payment: a plan is switched on by a LavaTop event or by the invoice check that the API
-  makes once a minute.
+  address says nothing about the payment: the API asks the payment service of the hosted site, once a minute and at every
+  `GET /me/billing` while a recent order is not paid.
 - Only a plan larger than the active one can be bought, otherwise 409. It takes effect right after the payment, and
   renewal of the previous subscription is turned off. The rest of the previous term is neither refunded nor credited.
-- If the price of the product in LavaTop does not match the price of the plan, payment answers 409. Without LavaTop set
-  up, 409 as well.
-- After renewal is turned off the plan stays active until `paidUntil`. LavaTop retries a failed charge after 8 and 24
-  hours, so a renewing plan stays active for two more days after `paidUntil`. A full refund ends the plan at once.
-- LavaTop sends the events of all the author's products to one address: the API skips those that are not its own.
+- If the payment service did not start the payment or its page is not ready yet, the answer is 409. Where payments are
+  not taken, 409 as well.
+- After renewal is turned off the plan stays active until `paidUntil`. A failed charge is repeated within a day, so a
+  renewing plan stays active for two more days after `paidUntil`. A full refund ends the plan, within an hour of it.
+- On your own server the plan is `own`, without limits, and there is nothing to pay for.
 
 ### Telegram notifications
 

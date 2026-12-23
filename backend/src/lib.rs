@@ -90,8 +90,8 @@ pub struct App {
     pub youtube: Option<Arc<youtube::Config>>,
     /// Writes to people in Telegram.
     pub telegram: Option<Arc<telegram::Bot>>,
-    /// Takes payments for plans.
-    pub lava: Option<Arc<billing::Lava>>,
+    /// Takes payments for plans, only on the hosted site.
+    pub payments: Option<Arc<billing::Payments>>,
     /// Only on a server of one's own.
     pub telemetry: Option<Arc<telemetry::Telemetry>>,
     /// Only on a server of one's own.
@@ -125,7 +125,7 @@ impl App {
             hosts: Arc::default(),
             youtube: None,
             telegram: None,
-            lava: None,
+            payments: None,
             telemetry: None,
             updates: None,
         })
@@ -347,7 +347,6 @@ pub fn build_router(app: App) -> Router {
                 .post(billing::checkout)
                 .delete(billing::cancel),
         )
-        .route("/api/v1/lava", post(billing::event))
         .route("/api/v1/connections/exchange", post(connections::exchange))
         .route("/api/v1/workspaces", post(w::create))
         .route(ws, get(w::bootstrap).patch(w::patch))

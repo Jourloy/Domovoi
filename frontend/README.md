@@ -204,10 +204,9 @@ The plan is in "Settings → Plan" (`/w/{slug}/settings?tab=plan`). It shows how
 larger plan or turn off renewal. A plan belongs to a person and covers all workspaces they created. The site gets prices
 and limits from the API and has no numbers of its own.
 
-Payment happens on LavaTop's page. After it the site waits until the API learns about the payment: LavaTop's events come
-to `/api/v1/lava` of this site, and the proxy passes them on to the API together with the key. This needs an API with
-the migration `0091_billing.sql`: deploy it before the site. How to turn payment on is described in
-`backend/.env.example`.
+Payment is only on the hosted site and happens on a page outside it. After it the site asks the API for the plan every
+few seconds until the payment is confirmed. This needs an API with the migration `0101_payments.sql`: deploy it before
+the site.
 
 ## Agent services
 
