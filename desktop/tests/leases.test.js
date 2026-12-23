@@ -86,6 +86,7 @@ function computer(db, name, steps = [step('work', 'Todo')]) {
     save() {}, report() {}, sendRuns() {}, follow() {}, soon() {}, ready: () => true,
   });
   r.shipping.sync = async () => {};
+  r.refresh = () => r.tick(); // one check, without the next ones the app plans after it
   return r;
 }
 const sleeps = () => mock.method(claude, 'command', () => ({ bin: process.execPath, args: ['-e', 'setInterval(() => {}, 1000)'] }));

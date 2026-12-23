@@ -1336,7 +1336,7 @@ class Runner extends EventEmitter {
       setTimeout(() => {
         this.stopped.delete(job.id);
         this.start();
-      }, STOPPED_MS);
+      }, STOPPED_MS).unref();
     }
     if (job.kind === 'check' && job.byHand && !live.stopped) this.startNow(job.id); // the owner wanted the work, not the check alone
     else this.soon(); // its place is free for the next issue
