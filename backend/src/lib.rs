@@ -404,6 +404,8 @@ pub fn build_router(app: App) -> Router {
             put(builds::seen),
         )
         .route(&format!("{ws}/waiting"), get(waiting::projects))
+        .route(&format!("{ws}/stopped"), get(waiting::stopped))
+        .route(&format!("{ws}/stopped/retry"), post(waiting::retry))
         .route(&format!("{ws}/projects"), get(p::list).post(p::create))
         .route(
             &format!("{ws}/projects/{{project_id}}"),

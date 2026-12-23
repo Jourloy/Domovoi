@@ -9,7 +9,7 @@ use crate::{
     archive::ISSUE_DELETES,
     auth::{Role, Viewer, Ws, access, bearer, sha256_hex},
     automation::plain,
-    comments,
+    comments::{self, Ask},
     issues::{self, Changes, ProjectRef, choice, record},
     stage_files::{self, StageFile},
     storage, text,
@@ -1986,7 +1986,7 @@ pub async fn send_back(
             .await?;
     }
     // Of the same moment as the new stage: the tray app knows by that the run of the stage answers this comment.
-    comments::insert(&mut tx, id, viewer.id, &input.comment, None, false).await?;
+    comments::insert(&mut tx, id, viewer.id, &input.comment, None, Ask::Nothing).await?;
     move_to(&mut tx, id, viewer.id, &model, next).await?;
     tx.commit().await?;
     answer(&app, &ws, id).await

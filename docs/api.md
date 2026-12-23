@@ -121,6 +121,7 @@ type Comment = {
   evaluation: boolean; // the evaluator's summary report
   report: (Pick<Evaluation, "kind" | "scores"> & { note?: string }) | null;
   mentions: User[]; // enabled agents that the text calls, in order; see "Mentions"
+  retry: boolean; // the agent has stopped by itself, see "Stopped agents"
 };
 
 // A file of an issue, see "Attachments"
@@ -1097,7 +1098,7 @@ type QueuedTarget = {
 | Method and path | Body | Response |
 | --- | --- | --- |
 | `GET /workspaces/{slug}/issues/{identifier}/comments` | | `{ comments: Comment[] }` by time |
-| `POST /workspaces/{slug}/issues/{identifier}/comments` | `{ body, parentId?, question? }` | `{ comment }`; for `question: true` see "Questions" |
+| `POST /workspaces/{slug}/issues/{identifier}/comments` | `{ body, parentId?, question?, retry? }` | `{ comment }`; for `question: true` see "Questions", for `retry: true` "Stopped agents" |
 | `PATCH /workspaces/{slug}/comments/{commentId}` | `{ body }` | `{ comment }`; author only |
 | `DELETE /workspaces/{slug}/comments/{commentId}` | | 204; author or owner; replies are deleted together with the root |
 | `GET /workspaces/{slug}/comments?since=<RFC3339>&project=…` | | `{ comments: CommentFeedItem[] }` |
@@ -1146,6 +1147,30 @@ person's comment.
 - the comment with the question was deleted;
 - `DELETE …/question` came: a person decided that no answer is needed, or the desktop app started a new run on the
   issue. `updatedAt` does not change, so an agent that gave up after two failures does not start again by itself.
+
+### Stopped agents
+
+When a run has failed twice in a row, or has ended without handing its work on, the desktop app does not start it again by
+itself. It leaves a question with `retry: true`: nothing has to be explained to the agent, it only has to be started once a
+person has fixed the cause. `retry` without `question` has no effect.
+
+| Method and path | Body | Response |
+| --- | --- | --- |
+| `GET /workspaces/{slug}/stopped` | | `{ issues: StoppedIssue[] }`, the last to stop first |
+| `POST /workspaces/{slug}/stopped/retry` | `{ ids: string[] }` | 204; the agents of these issues start again |
+
+```ts
+type StoppedIssue = {
+  id: string; identifier: string; title: string; projectId: string | null;
+  agentId: string; body: string; at: string; // the comment of the app: who left it, its text and time
+};
+```
+
+Both are for members, not for agents (403). The list has issues of every kind, without archived ones and those of agents
+that are turned off. A retry leaves a reply of the person under the comment, so the desktop app needs nothing new to go on:
+the rules are those of any reply in the agent's thread ("Mentions"). Issues that have not stopped or have already been
+started again are skipped. The site shows the list on the "Now" page, with a button for each issue and one for all of them,
+and a button in the issue itself.
 
 ### Seeing completed issues
 

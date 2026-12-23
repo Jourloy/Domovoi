@@ -748,6 +748,33 @@ test('a long Codex startup error shows the Windows sandbox cause in the run log'
   assert.ok(Object.values(r.state.failed).some((line) => line.includes(cause)));
 });
 
+test('after the second failure the comment can be retried from the site, whose reply starts the agent again', async (t) => {
+  const { codex } = require('../src/agents');
+  t.mock.method(codex, 'command', () => ({ bin: process.execPath, args: ['-e', 'console.error("no space left"); process.exitCode = 1'] }));
+  const bodies = [];
+  const app = new DomovoiApp('http://site', 'key');
+  app.slug = 'ws';
+  app.request = async (method, url, body) => {
+    if (method === 'POST' && url.endsWith('/comments')) bodies.push(body);
+    return { comment: { id: 'stop' }, issue: { updatedAt: '2026-01-01T11:00:00Z' } };
+  };
+  const r = Object.assign(runner(), { tracker: async () => ({ app }), soon() {} });
+  const s = { ...on(step('work', 'codex', 'Todo')), projects: { Farm: { id: 'farm', enabled: true, folder: dir } } };
+  const issue = { ...model, identifier: 'DOM-77', state: { name: 'Todo' } };
+  const jobs = (updatedAt) => r.projectJobs(s, ['codex'], 'Farm', [{ ...issue, updatedAt }], []);
+  await r.run(s, 'Farm', jobs(model.updatedAt)[0]);
+  assert.equal(bodies.length, 0);
+  await r.run(s, 'Farm', jobs(model.updatedAt)[0]);
+  assert.equal(bodies.length, 1);
+  assert.deepEqual([bodies[0].question, bodies[0].retry], [true, true]);
+  assert.match(bodies[0].body, /twice in a row/);
+  assert.deepEqual(jobs('2026-01-01T11:00:00Z'), []);
+
+  const reply = { id: 'again', body: 'Try again.', user: {}, mentions: [], parent: { id: 'stop', user: { id: 'x' } }, issue, createdAt: '2026-01-01T12:00:00Z' };
+  await r.collectComments(s, { comments: async () => [reply] }, ['Farm'], new Map([['x', 'codex']]));
+  assert.deepEqual(jobs('2026-01-01T12:00:00Z').map((j) => [j.kind, j.id]), [['comment', 'DOM-77']]);
+});
+
 test('turning a project off stops even a run still preparing to spawn', async (t) => {
   const store = require('../src/store');
   const local = { site: 'http://site', account: { workspace: { slug: 'ws' } } };

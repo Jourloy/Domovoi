@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import {useRouter} from "next/navigation";
-import {CheckIcon, Maximize2Icon, PencilIcon, PlusIcon, Trash2Icon, XIcon} from "lucide-react";
+import {CheckIcon, Maximize2Icon, PencilIcon, PlusIcon, RotateCcwIcon, Trash2Icon, XIcon} from "lucide-react";
 import {Fragment, useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode} from "react";
 import {Button} from "@jourloy/00/ui/button";
 import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@jourloy/00/ui/dropdown-menu";
@@ -492,6 +492,18 @@ export function Question({
 	children?: ReactNode;
 }) {
 	const ws = useWorkspace();
+	const [retrying, setRetrying] = useState(false);
+	const retry = async () => {
+		setRetrying(true);
+		try {
+			await api.retryStopped(ws.slug, [question.issueId]);
+			announceIssuesChanged();
+		} catch (cause) {
+			toast.add({title: errorText(cause, "Could not start the agent again."), type: "error"});
+		} finally {
+			setRetrying(false);
+		}
+	};
 	const dismiss = async () => {
 		try {
 			await api.dismissQuestion(ws.slug, identifier);
@@ -504,13 +516,33 @@ export function Question({
 		<section className={`${styles.question} ${waiting.waiting}`} aria-labelledby="question-title">
 			<WaitingIcon />
 			<p>
-				<strong id="question-title">{question.author.name || "An agent"} is waiting for your answer.</strong>{" "}
-				{question.parentId
-					? "Mention the agent with @ in your reply."
-					: "Reply under the question, or mention the agent with @ in a new comment."}
+				<strong id="question-title">
+					{question.author.name || "An agent"} {question.retry ? "has stopped." : "is waiting for your answer."}
+				</strong>{" "}
+				{question.retry ? (
+					<>
+						Retry when the cause is fixed, or reply under its comment to tell it more.{" "}
+						<Link href={`/w/${ws.slug}/now`}>All stopped agents</Link>
+					</>
+				) : question.parentId ? (
+					"Mention the agent with @ in your reply."
+				) : (
+					"Reply under the question, or mention the agent with @ in a new comment."
+				)}
 			</p>
-			<Button size="sm" nativeButton={false} render={<a href={`#comment-${question.id}`} />}>
-				Go to question
+			{question.retry && ws.isHuman ? (
+				<Button size="sm" disabled={retrying} aria-busy={retrying || undefined} onClick={() => void retry()}>
+					<RotateCcwIcon aria-hidden="true" strokeWidth={1.5} />
+					{retrying ? "Retrying" : "Retry"}
+				</Button>
+			) : null}
+			<Button
+				variant={question.retry ? "outline" : undefined}
+				size="sm"
+				nativeButton={false}
+				render={<a href={`#comment-${question.id}`} />}
+			>
+				{question.retry ? "Go to comment" : "Go to question"}
 			</Button>
 			{children}
 			<Button variant="outline" size="sm" onClick={() => void dismiss()}>

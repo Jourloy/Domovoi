@@ -1056,7 +1056,7 @@ async fn save_comment(ctx: &Ctx<'_>, input: Value) -> Tool {
                 ctx.viewer.id,
                 &input.body,
                 input.parent_id,
-                input.question,
+                input.question.into(),
             )
             .await?
         }

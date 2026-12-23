@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {formatGigabytes, jobHref, programName, sortAsked, takenSlots} from "../lib/live.ts";
+import {formatGigabytes, jobHref, programName, sortAsked, stopReason, takenSlots} from "../lib/live.ts";
 
 test("a job leads to its issue, a part of a model to the model, an analysis to its report", () => {
 	assert.equal(jobHref("home", {id: "DOM-12", kind: "work"}), "/w/home/issue/DOM-12");
@@ -42,4 +42,10 @@ test("slots are counted by what each program takes, and an older app tells only 
 	assert.equal(taken({exclusive: false, slots: 2}, {exclusive: false, slots: 1}), 3);
 	assert.equal(taken({exclusive: false, slots: null}, {exclusive: false}), 2);
 	assert.equal(taken({exclusive: true}), 3);
+});
+
+test("a stopped agent shows only the reason, without the signature and the advice", () => {
+	const failed = "Domovoi: Codex failed on this issue twice in a row and will not try again by itself. Last reason: no space left.\n\nReply here to start it again.";
+	assert.equal(stopReason(failed), "no space left.");
+	assert.equal(stopReason("Domovoi: Codex finished without handing the video on. Reply here to have it go on."), "Codex finished without handing the video on.");
 });

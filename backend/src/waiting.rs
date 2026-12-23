@@ -4,13 +4,16 @@
 use crate::{
     App, J, P, R,
     auth::{Viewer, access},
+    comments::{self, Ask},
     issues,
     models::MODEL_JSON,
     videos::VIDEO_JSON,
 };
 use axum::{Json, extract::State, http::StatusCode};
-use serde::Deserialize;
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use sqlx::{FromRow, PgPool};
 use uuid::Uuid;
 
 /// The same rules as `waitsFor` and `modelWaitsFor` of the site, as a query to put into a larger one. `person` is the one
@@ -155,4 +158,76 @@ pub async fn projects(
     .fetch_one(&app.pool)
     .await?;
     Ok(Json(json!({ "projects": counts, "done": done })))
+}
+
+/// An issue whose agent has stopped by itself and only waits to be started again.
+#[derive(Serialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct Stopped {
+    id: Uuid,
+    identifier: String,
+    title: String,
+    project_id: Option<Uuid>,
+    agent_id: Uuid,
+    #[serde(skip)]
+    comment_id: Uuid,
+    body: String,
+    at: DateTime<Utc>,
+}
+
+/// Those of agents that are turned off are left out: nobody would answer there.
+async fn stopped_in(pool: &PgPool, workspace: Uuid) -> R<Vec<Stopped>> {
+    Ok(sqlx::query_as(
+        "SELECT i.id, t.key || '-' || i.number AS identifier, i.title, i.project_id, u.id AS agent_id,
+                c.id AS comment_id, c.body, c.created_at AS at
+         FROM issues i JOIN workspaces t ON t.id = i.workspace_id
+         JOIN comments c ON c.id = i.question_id JOIN users u ON u.id = c.author_id
+         LEFT JOIN projects p ON p.id = i.project_id
+         WHERE i.workspace_id = $1 AND c.retry AND u.disabled_at IS NULL
+           AND i.archived_at IS NULL AND p.archived_at IS NULL
+         ORDER BY c.created_at DESC, c.id",
+    )
+    .bind(workspace)
+    .fetch_all(pool)
+    .await?)
+}
+
+pub async fn stopped(viewer: Viewer, State(app): State<App>, P(slug): P<String>) -> R<Json<Value>> {
+    let ws = access(&app, &viewer, &slug).await?;
+    ws.human()?;
+    Ok(Json(json!({"issues": stopped_in(&app.pool, ws.id).await?})))
+}
+
+#[derive(Deserialize)]
+pub struct RetryInput {
+    ids: Vec<Uuid>,
+}
+
+/// Answers the agents of these issues for the person, as a reply under each comment would: the tray app needs no more to
+/// go on. Issues that have not stopped, or have been started again already, are skipped.
+pub async fn retry(
+    viewer: Viewer,
+    State(app): State<App>,
+    P(slug): P<String>,
+    J(input): J<RetryInput>,
+) -> R<StatusCode> {
+    let ws = access(&app, &viewer, &slug).await?;
+    ws.human()?;
+    for issue in stopped_in(&app.pool, ws.id).await? {
+        if !input.ids.contains(&issue.id) {
+            continue;
+        }
+        // One transaction each: the feed goes by the time of a comment, so many must not share it.
+        comments::add(
+            &app,
+            ws.id,
+            issue.id,
+            viewer.id,
+            "Try again: go on from where you stopped.",
+            Some(issue.comment_id),
+            Ask::Nothing,
+        )
+        .await?;
+    }
+    Ok(StatusCode::NO_CONTENT)
 }

@@ -11033,6 +11033,81 @@ async fn the_menu_counts_what_waits_for_each_person() {
 }
 
 #[tokio::test]
+async fn stopped_agents_are_started_again_from_one_list() {
+    use Method as M;
+    use StatusCode as S;
+    let Some(api) = start(None).await else {
+        return;
+    };
+    let run = Uuid::new_v4().simple().to_string();
+    let (owner, stranger) = (format!("human-owner-{run}"), format!("human-other-{run}"));
+    let slug = format!("stop-{}", &run[..12]);
+    let ws = format!("/api/v1/workspaces/{slug}");
+    let make = async |path: &str, body: Value| api.ok(M::POST, path, &owner, Some(body)).await;
+    make(
+        "/api/v1/workspaces",
+        json!({"name": "Studio", "slug": slug, "key": "STO"}),
+    )
+    .await;
+    let agent = make(&format!("{ws}/agents"), json!({"name": "Codex"})).await;
+    let codex = agent["key"].as_str().unwrap();
+    // Three have stopped, one asks something else.
+    let mut ids = Vec::new();
+    for (number, retry) in [(1, true), (2, true), (3, true), (4, false)] {
+        let title = format!("Issue {number}");
+        let issue = make(&format!("{ws}/issues"), json!({"title": title})).await["issue"].clone();
+        ids.push(issue["id"].clone());
+        let comments = format!("{ws}/issues/STO-{number}/comments");
+        let body = json!({"body": "Domovoi: no space left.", "question": true, "retry": retry});
+        let comment = api.ok(M::POST, &comments, codex, Some(body)).await["comment"].clone();
+        assert_eq!(comment["retry"], retry);
+    }
+    let path = format!("{ws}/stopped");
+    let again = format!("{path}/retry");
+    let stopped = async || {
+        let found = api.ok(M::GET, &path, &owner, None).await["issues"].clone();
+        found
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|issue| issue["identifier"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    let first = api.ok(M::GET, &path, &owner, None).await["issues"][0].clone();
+    assert_eq!(first["agentId"], agent["agent"]["id"]);
+    assert_eq!(first["body"], "Domovoi: no space left.");
+    assert_eq!(stopped().await, ["STO-3", "STO-2", "STO-1"]);
+    let all = Some(json!({"ids": ids}));
+    for (who, answer) in [(codex, S::FORBIDDEN), (&*stranger, S::NOT_FOUND)] {
+        assert_eq!(api.status(M::GET, &path, who, None).await, answer);
+        assert_eq!(api.status(M::POST, &again, who, all.clone()).await, answer);
+    }
+
+    // One, then the rest: a second press and an ordinary question change nothing.
+    let one = Some(json!({"ids": [ids[1]]}));
+    api.ok(M::POST, &again, &owner, one.clone()).await;
+    assert_eq!(stopped().await, ["STO-3", "STO-1"]);
+    api.ok(M::POST, &again, &owner, one).await;
+    api.ok(M::POST, &again, &owner, all).await;
+    assert!(stopped().await.is_empty());
+    let feed = api.ok(M::GET, &format!("{ws}/comments"), codex, None).await["comments"].clone();
+    let replies: Vec<_> = feed
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|comment| comment["author"]["kind"] == "human")
+        .collect();
+    assert_eq!(replies.len(), 3);
+    for reply in &replies {
+        assert_eq!(reply["parent"]["author"]["id"], agent["agent"]["id"]);
+    }
+    let asked = api
+        .ok(M::GET, &format!("{ws}/issues/STO-4"), &owner, None)
+        .await;
+    assert!(asked["issue"]["questionId"].is_string());
+}
+
+#[tokio::test]
 async fn a_finished_issue_is_marked_until_each_person_opens_it() {
     use Method as M;
     use StatusCode as S;

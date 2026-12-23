@@ -1310,7 +1310,7 @@ class Runner extends EventEmitter {
       const body = `Domovoi: ${def.name} failed on ${job.part ? `part ${job.part} of this model` : 'this issue'} twice in a row and will not try again by itself. Last reason: ${this.state.failed[sessionKey]}.\n\n${again} to start it again.`;
       try {
         const { app } = await this.tracker(s, job.agent);
-        const note = await app.comment(issue, body, true); // the owner sees the issue among those waiting for an answer
+        const note = await app.comment(issue, body, true, true); // the owner sees the issue among those waiting for an answer
         commentId ??= note;
         say('💬 left a comment that the run failed');
         if (pending) (this.state.pending[job.id].givenUp ??= []).push(job.agent);
@@ -1363,7 +1363,7 @@ class Runner extends EventEmitter {
       const { app } = await this.tracker(s, job.agent);
       const now = await app.issue(job.id);
       if (now.status.name !== job.from || now.questionId) return;
-      const note = await app.comment(job.id, `Domovoi: ${AGENTS[job.agent].name} finished without handing the measurement in. Reply here to have it go on.`, true);
+      const note = await app.comment(job.id, `Domovoi: ${AGENTS[job.agent].name} finished without handing the measurement in. Reply here to have it go on.`, true, true);
       say('💬 the measurement has not been handed in: left a comment');
       return note;
     } catch (e) {
@@ -1380,7 +1380,7 @@ class Runner extends EventEmitter {
       const now = await app.stageOf(job.staged, issueOf(job.id));
       if (now.stageAt !== job.stageAt || evaluations.checksStage(job.staged, now.stage)) return;
       if (job.part ? now.parts.includes(job.part) : !STAGES[job.staged].includes(now.stage) || now.asks || now.assignee !== viewerId) return;
-      const note = await app.comment(issueOf(job.id), `Domovoi: ${AGENTS[job.agent].name} finished without handing ${job.part ? `part ${job.part} of the ${what}` : `the ${what}`} on. Reply here to have it go on.`, true);
+      const note = await app.comment(issueOf(job.id), `Domovoi: ${AGENTS[job.agent].name} finished without handing ${job.part ? `part ${job.part} of the ${what}` : `the ${what}`} on. Reply here to have it go on.`, true, true);
       say(`💬 the ${what} has not been handed on: left a comment`);
       return note;
     } catch (e) {

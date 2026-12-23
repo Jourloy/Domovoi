@@ -5,7 +5,8 @@
 use crate::{
     App, E, J, P, Q, R, User,
     auth::{Role, Viewer, Ws, access},
-    billing, comments,
+    billing,
+    comments::{self, Ask},
     issues::{self, Changes, ProjectRef, choice, record, stamps},
     present,
     stage_files::{self, StageFile},
@@ -1482,7 +1483,7 @@ pub async fn send_back(
         _ => return Err(E::Conflict("There is nothing to send back at this stage.")),
     };
     // Of the same moment as the new stage: the tray app knows by that the run of the stage answers this comment.
-    comments::insert(&mut tx, id, viewer.id, &input.comment, None, false).await?;
+    comments::insert(&mut tx, id, viewer.id, &input.comment, None, Ask::Nothing).await?;
     move_to(&mut tx, id, viewer.id, &video, next, None).await?;
     tx.commit().await?;
     answer(&app, &ws, id).await
@@ -1594,7 +1595,7 @@ pub async fn localize(
     .await?;
     // Of the same moment as the new stage, like the remarks a video is sent back with.
     if !comment.trim().is_empty() {
-        comments::insert(&mut tx, id, viewer.id, &comment, None, false).await?;
+        comments::insert(&mut tx, id, viewer.id, &comment, None, Ask::Nothing).await?;
     }
     move_to(&mut tx, id, viewer.id, &video, "localization", None).await?;
     tx.commit().await?;

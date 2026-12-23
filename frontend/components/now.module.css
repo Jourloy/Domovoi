@@ -164,6 +164,16 @@
 .programs .meta {
 	margin-left: auto;
 }
+/* Dozens may stop at once: the page below stays in reach. */
+.stopped {
+	max-height: 480px;
+	overflow-y: auto;
+}
+.reason {
+	font-size: 13px;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
 /* A finger on a phone gets the whole row. */
 @media (max-width: 640px) {
 	.action {

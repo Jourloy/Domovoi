@@ -5,7 +5,8 @@
 use crate::{
     App, E, J, P, R,
     auth::{Role, Viewer, access},
-    comments, computers, evaluations, issues, recurrences, text,
+    comments::{self, Ask},
+    computers, evaluations, issues, recurrences, text,
 };
 use axum::{Json, extract::State, http::StatusCode};
 use chrono::{DateTime, Utc};
@@ -738,7 +739,7 @@ async fn finish(
         viewer.id,
         &report(rows, at, baseline),
         None,
-        false,
+        Ask::Nothing,
     )
     .await?;
     // Kept in sight where the ordinary talk of agents is folded away.

@@ -540,8 +540,21 @@ export type Comment = {
 	body: string;
 	/** The agents the body calls, as the API read it; the first one answers. */
 	mentions: User[];
+	/** The agent has stopped by itself and only waits to be started again. */
+	retry?: boolean;
 	createdAt: string;
 	editedAt: string | null;
+};
+
+/** An issue whose agent has stopped by itself; `body` is the comment it left. */
+export type StoppedIssue = {
+	id: string;
+	identifier: string;
+	title: string;
+	projectId: string | null;
+	agentId: string;
+	body: string;
+	at: string;
 };
 
 /** A file of an issue. Its texts show it where they say `attachment:<id>`; the links are signed and expire. */
@@ -1546,6 +1559,10 @@ export const api = {
 	/** An API older than this page gives no `done`. */
 	waiting: (ws: string) =>
 		request<{projects: Record<string, number>; done?: Record<string, number>}>(`/workspaces/${enc(ws)}/waiting`),
+	stopped: (ws: string) => request<{issues: StoppedIssue[]}>(`/workspaces/${enc(ws)}/stopped`),
+	/** Starts the agents of these issues again; those that have not stopped are skipped. */
+	retryStopped: (ws: string, ids: string[]) =>
+		request<void>(`/workspaces/${enc(ws)}/stopped/retry`, send("POST", {ids})),
 	pinProject: (ws: string, id: string, pinned: boolean) =>
 		request<void>(`/workspaces/${enc(ws)}/projects/${enc(id)}/pin`, send(pinned ? "PUT" : "DELETE")),
 	restore: (ws: string, kind: ArchiveKind, id: string) =>

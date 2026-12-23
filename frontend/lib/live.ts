@@ -71,6 +71,14 @@ export function jobHref(slug: string, job: Pick<LiveJob, "id" | "kind">): string
 	return `/w/${slug}/issue/${job.id.split("#")[0]}`;
 }
 
+/** Why the agent has stopped: its comment without the signature and the advice how to answer. */
+export function stopReason(body: string): string {
+	return body
+		.split("\n\n")[0]
+		.replace(/^Domovoi: (.*? Last reason: )?/, "")
+		.replace(/ Reply here to have it go on\.$/, "");
+}
+
 /** The commands still on their way, and those the computer has left without an answer. */
 export function sortAsked(asked: Asked[], live: Live, now = Date.now()): {waiting: Asked[]; lost: Asked[]} {
 	const open = asked.filter(({action, job}) => {

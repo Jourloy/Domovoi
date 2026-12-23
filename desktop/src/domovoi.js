@@ -251,9 +251,10 @@ class DomovoiApp {
     return this.request('POST', await this.ws(`/issues/${identifier}/evaluation`), { kind, updatedAt, scores });
   }
 
-  // question: the issue waits for an answer from people until somebody replies. Resolves to the comment's id.
-  async comment(identifier, body, question = false) {
-    const { comment } = await this.request('POST', await this.ws(`/issues/${identifier}/comments`), { body, question });
+  // question: the issue waits for an answer from people until somebody replies; retry: only to be started again, for which
+  // the site has a button. Resolves to the comment's id.
+  async comment(identifier, body, question = false, retry = false) {
+    const { comment } = await this.request('POST', await this.ws(`/issues/${identifier}/comments`), { body, question, retry });
     return comment.id;
   }
 

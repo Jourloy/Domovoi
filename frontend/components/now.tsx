@@ -34,6 +34,7 @@ import {Confirm} from "./confirm";
 import {UserAvatar} from "./icons";
 import {PageHeader} from "./page-header";
 import {Pulse} from "./pulse";
+import {StoppedAgents} from "./stopped";
 import {useWorkspace} from "./workspace";
 import app from "./app.module.css";
 import styles from "./now.module.css";
@@ -119,6 +120,7 @@ export function NowPage() {
 					{state.automation && ws.isOwner ? (
 						<PauseList pauses={state.automation.pauses ?? []} onChange={reload} />
 					) : null}
+					<StoppedAgents />
 					{computer?.online ? (
 						<ComputerNow key={computer.id} computer={computer} automation={state.automation} />
 					) : null}

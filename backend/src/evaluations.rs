@@ -210,7 +210,8 @@ impl Report {
             body.push_str(note);
             data["note"] = json!(note);
         }
-        let comment = comments::insert(conn, id, actor, &body, None, question.is_some()).await?;
+        let comment =
+            comments::insert(conn, id, actor, &body, None, question.is_some().into()).await?;
         sqlx::query("UPDATE comments SET evaluation = true, report = $2 WHERE id = $1")
             .bind(comment)
             .bind(data)

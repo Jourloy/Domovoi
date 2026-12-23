@@ -30,6 +30,7 @@ pub struct Comment {
     pub body: String,
     pub evaluation: bool,
     pub report: Option<Value>,
+    pub retry: bool,
     /// The enabled agents called in the body: filled by `with_mentions`.
     #[sqlx(skip)]
     pub mentions: Vec<User>,
@@ -39,8 +40,27 @@ pub struct Comment {
 
 const COMMENT_SELECT: &str = "SELECT m.id, m.issue_id, m.parent_id,
         json_build_object('id', u.id, 'name', u.name, 'kind', u.kind) AS author,
-        m.body, m.evaluation, m.report, m.created_at, m.edited_at
+        m.body, m.evaluation, m.report, m.retry, m.created_at, m.edited_at
     FROM comments m JOIN users u ON u.id = m.author_id";
+
+/// What an agent's comment asks of people.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Ask {
+    Nothing,
+    Answer,
+    /// Only to start the run that has stopped again.
+    Retry,
+}
+
+impl From<bool> for Ask {
+    fn from(question: bool) -> Self {
+        if question {
+            Self::Answer
+        } else {
+            Self::Nothing
+        }
+    }
+}
 
 pub fn clean_body(body: &str) -> R<String> {
     crate::text(body, 50_000, "A comment takes 1 to 50,000 characters.")
@@ -94,10 +114,10 @@ pub async fn add(
     author: Uuid,
     body: &str,
     parent: Option<Uuid>,
-    question: bool,
+    ask: Ask,
 ) -> R<Comment> {
     let mut tx = app.pool.begin().await?;
-    let id = insert(&mut tx, issue, author, body, parent, question).await?;
+    let id = insert(&mut tx, issue, author, body, parent, ask).await?;
     let comment = one(&mut tx, workspace, id).await?;
     if comment.author.kind == "human" {
         sqlx::query(
@@ -124,7 +144,7 @@ pub(crate) async fn insert(
     author: Uuid,
     body: &str,
     parent: Option<Uuid>,
-    question: bool,
+    ask: Ask,
 ) -> R<Uuid> {
     let body = clean_body(body)?;
     let parent = match parent {
@@ -144,12 +164,13 @@ pub(crate) async fn insert(
         }
     };
     let (id,): (Uuid,) = sqlx::query_as(
-        "INSERT INTO comments (issue_id, parent_id, author_id, body) VALUES ($1, $2, $3, $4) RETURNING id",
+        "INSERT INTO comments (issue_id, parent_id, author_id, body, retry) VALUES ($1, $2, $3, $4, $5) RETURNING id",
     )
     .bind(issue)
     .bind(parent)
     .bind(author)
     .bind(&body)
+    .bind(ask == Ask::Retry)
     .fetch_one(&mut *conn)
     .await?;
     sqlx::query(
@@ -158,7 +179,7 @@ pub(crate) async fn insert(
     )
     .bind(issue)
     .bind(author)
-    .bind(question)
+    .bind(ask != Ask::Nothing)
     .bind(id)
     .execute(&mut *conn)
     .await?;
@@ -210,6 +231,8 @@ pub struct CommentInput {
     parent_id: Option<Uuid>,
     #[serde(default)]
     question: bool,
+    #[serde(default)]
+    retry: bool,
 }
 
 pub async fn create(
@@ -227,7 +250,11 @@ pub async fn create(
         viewer.id,
         &input.body,
         input.parent_id,
-        input.question,
+        if input.question && input.retry {
+            Ask::Retry
+        } else {
+            input.question.into()
+        },
     )
     .await?;
     Ok(Json(json!({"comment": comment})))
@@ -328,7 +355,7 @@ pub async fn feed(
     let mut comments: Vec<FeedItem> = sqlx::query_as(&format!(
         "SELECT m.id, m.issue_id, m.parent_id,
                 json_build_object('id', u.id, 'name', u.name, 'kind', u.kind) AS author,
-                m.body, m.evaluation, m.report, m.created_at, m.edited_at,
+                m.body, m.evaluation, m.report, m.retry, m.created_at, m.edited_at,
                 CASE WHEN pm.id IS NULL THEN NULL ELSE json_build_object('id', pm.id, 'author',
                      json_build_object('id', pu.id, 'name', pu.name, 'kind', pu.kind)) END AS parent,
                 json_build_object('identifier', t.key || '-' || i.number, 'title', i.title,
