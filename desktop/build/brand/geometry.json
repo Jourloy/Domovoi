@@ -1,6 +1,6 @@
 {
 	"version": 1,
-	"note": "Source of the Domovoi line mark, in the format of monorepo-frontend packages/00/scripts/line-marks (00.md 9.5). Parts are blocks on an integer module lattice (x, y horizontal, z up).",
+	"note": "Source of the Domovoi line mark, in the format of design-system packages/00/scripts/line-marks (00.md 9.5). Parts are blocks on an integer module lattice (x, y horizontal, z up).",
 	"view": {
 		"yaw": 45,
 		"pitch": 35.264,

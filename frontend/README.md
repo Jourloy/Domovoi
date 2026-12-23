@@ -22,13 +22,18 @@ project's README. Stop the dev server when you are done checking.
 
 ## Design system
 
-`packages/00` is a copy of `@jourloy/00` from `monorepo-frontend/packages/00` without its documentation and scripts.
-Change it in the monorepo. To update the copy, run from the `frontend/` folder:
+The site builds from a committed copy of `@jourloy/00` in `packages/00`.
+Make shared changes in the sibling `design-system` repository. To compare and update
+the copy from the `frontend/` folder, run these commands.
 
 ```sh
-rsync -a --delete --exclude node_modules --exclude scripts --exclude '*.md' ../../monorepo-frontend/packages/00/ packages/00/
-npm install
+node ../../design-system/scripts/sync.mjs . --check
+node ../../design-system/scripts/sync.mjs .
+npm ci
+npm run build
 ```
+
+The check exits with status 1 when the copy differs. Review and commit the update in Domovoi.
 
 ## Configuration
 

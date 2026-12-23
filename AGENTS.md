@@ -6,8 +6,8 @@ A Linear-like issue tracker and a tray agent that hands issues to local agents.
 - `desktop/` — the tray app, Electron.
 - `frontend/` — the site, Next.js.
 - `telegram/` — the service that publishes posts to Telegram.
-- `frontend/packages/00` — a copy of the design system `@jourloy/00` from `~/coding/jourloy/monorepo-frontend/packages/00`
-  without its documentation and scripts. Do not edit it here: change it in the monorepo and refresh the copy
+- `frontend/packages/00` — a copy of the design system `@jourloy/00` from `~/coding/jourloy/design-system/packages/00`
+  for independent builds. Change shared components in the design system and refresh the copy
   (`frontend/README.md`). Its default labels are Russian, so the site passes its own English ones.
 - `selfhost/` — installation on a server of one's own: compose, installer, update, release of the images.
 

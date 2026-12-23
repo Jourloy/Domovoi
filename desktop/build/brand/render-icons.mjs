@@ -2,15 +2,15 @@
 
 // Rasterises the line mark in build/brand into the app's icons: build/icon.png, build/icon.ico, build/icon-mac.png, build/tray.png, build/tray@2x.png and src/ui/mark.svg.
 // Each size takes the drawing meant for it (00.md 9.5): up to 28 px the 32 drawing (16 px and below the 16 one), 29-63 px the 40 one, from 64 px the master.
-// The five SVGs come from geometry.json through the monorepo's generator; never edit them by hand. From monorepo-frontend:
+// The five SVGs come from geometry.json through the monorepo's generator; never edit them by hand. From design-system:
 //   node packages/00/scripts/line-marks/export.mjs <Domovoi>/build/brand/geometry.json <Domovoi>/build/brand
-// Then: node build/brand/render-icons.mjs <path to monorepo-frontend> (sharp is taken from its node_modules).
+// Then: node build/brand/render-icons.mjs <path to design-system> (sharp is taken from its node_modules).
 import {createRequire} from "node:module";
 import {readFileSync, writeFileSync} from "node:fs";
 import {resolve} from "node:path";
 
 const monorepo = process.argv[2];
-if (!monorepo) throw new Error("usage: node build/brand/render-icons.mjs <path to monorepo-frontend>");
+if (!monorepo) throw new Error("usage: node build/brand/render-icons.mjs <path to design-system>");
 const sharp = createRequire(resolve(monorepo, "package.json"))("sharp");
 
 const root = new URL("../../", import.meta.url);
