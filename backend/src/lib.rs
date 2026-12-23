@@ -24,6 +24,7 @@ pub mod intake;
 pub mod integrations;
 pub mod issues;
 pub mod labels;
+pub mod leases;
 pub mod live;
 pub mod mcp;
 pub mod measurements;
@@ -819,6 +820,11 @@ pub fn build_router(app: App) -> Router {
         .route(&format!("{ws}/runs/days"), get(runs::days))
         .route(&format!("{ws}/runs/issues"), get(runs::worked))
         .route(&format!("{ws}/computers"), post(computers::register))
+        .route(
+            &format!("{ws}/leases"),
+            get(leases::list).post(leases::take).put(leases::keep),
+        )
+        .route(&format!("{ws}/leases/release"), post(leases::release))
         .route(
             &format!("{ws}/computers/{{id}}"),
             patch(computers::patch).delete(computers::remove),

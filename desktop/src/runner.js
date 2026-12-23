@@ -18,6 +18,7 @@ const commits = require('./commits');
 const mainline = require('./mainline');
 const mcp = require('./mcp');
 const work = require('./work');
+const { Leases } = require('./leases');
 const integrations = require('./integrations');
 const evaluations = require('./evaluations');
 const analyses = require('./analyses');
@@ -42,6 +43,7 @@ const BY_HAND = 'by hand';
 const PAUSED = 'paused on the site';
 const DELETED = 'analysis deleted';
 const REPLACED = 'given to another agent';
+const LOST = 'the site no longer keeps the issue for this computer';
 const LIMITED = 'its subscription limit is used up';
 const LIVE_LINES = 300;
 const SETTLE_MS = 2000; // a burst of changes on the site is read once, this long after the last one
@@ -71,7 +73,7 @@ const RUN_KINDS = ['check', 'work', 'groom', 'comment', 'council', 'summary', 'v
 const ASIDE = { build: ['analysis', 'references'], model: ['references', 'motion_references', 'asset_plan'] };
 
 // Nothing but a free place keeps the job in the queue.
-const canStart = (job) => !job.paused && !job.limitedUntil && !job.noFolder && !job.blockedBy.length;
+const canStart = (job) => !job.elsewhere && !job.paused && !job.limitedUntil && !job.noFolder && !job.blockedBy.length;
 
 // A project without a folder here runs in the user's home directory, never in the app's own working directory.
 const canRun = (p) => p?.enabled;
@@ -96,6 +98,7 @@ class Runner extends EventEmitter {
     this.short = false; // there was not enough of it for one more run
     this.copies = new Copies(this); // the projects of other computers kept up to date here
     this.shipping = new Shipping(this); // releases of projects, built here
+    this.leases = new Leases(this, (id) => this.stop(id, LOST), () => this.soon()); // no other computer works on the same issues
     this.apps = new Map(); // agent id → { key, app: DomovoiApp, viewerId }
     this.timer = null;
     this.lastError = '';
@@ -462,6 +465,7 @@ class Runner extends EventEmitter {
     }
     const ours = new Map(agents.map((id) => [this.mine[id], id]));
 
+    await this.leases.read(site);
     await this.collectComments(s, site, projects, ours);
     this.save();
     await this.stopUndone(site);
@@ -496,6 +500,7 @@ class Runner extends EventEmitter {
       job.paused = Boolean(pauses.covering(paused, job, this.assets));
       job.limitedUntil = this.state.limits[job.agent]?.until ?? null;
       job.noFolder = needsFolder(s.projects[job.project], job, this.assets);
+      job.elsewhere = this.leases.elsewhere(job.id); // the computer that works on it
       // An issue waits until its blockers are closed; the owner's comments on it are answered all the same.
       job.blockedBy = (job.kind !== 'comment' && blockers.get(issueOf(job.id))) || [];
     }
@@ -525,7 +530,7 @@ class Runner extends EventEmitter {
     if (this.measuring()) return;
     const measurement = (!s.limitRunsPerDay || this.state.runs < s.maxRunsPerDay) && this.queue.find((j) => j.kind === 'measure' && !this.stopped.has(j.id) && canStart(j));
     if (measurement) {
-      if (!this.running.size && this.enough() && !this.copies.busy() && !this.shipping.busy()) this.run(s, measurement.project, measurement);
+      if (!this.running.size && this.enough() && !this.copies.busy() && !this.shipping.busy()) await this.begin(s, measurement);
       return;
     }
     // One extra place for the orders of outside services. The usual daily cap, pauses and subscription limits still apply.
@@ -556,8 +561,15 @@ class Runner extends EventEmitter {
         if (this.busy(job.light) >= s.maxParallel + Number(reserved())) continue; // those aside may still follow
         if (s.limitPerProject && inProject(job.project) >= s.maxPerProject) continue;
       }
-      this.run(s, job.project, job);
+      await this.begin(s, job);
     }
+  }
+
+  // Starts the run if the site gives the issue to this computer. The run goes on by itself.
+  async begin(s, job) {
+    if (job.kind !== 'analysis' && !(await this.leases.take(this.site, job.id))) return void (job.elsewhere = this.leases.elsewhere(job.id));
+    this.run(s, job.project, job);
+    if (!this.running.has(job.id)) this.leases.give(job.id);
   }
 
   // The places of maxParallel the next run finds taken. One that waits for a heavy slot keeps its own: its agent holds memory
@@ -630,6 +642,7 @@ class Runner extends EventEmitter {
       }
       const agent = ours.get(called?.id ?? c.parent?.user?.id);
       if (!agent) continue; // Team discussion must not restart work, including unfinished parts.
+      if (Date.parse(c.createdAt) <= Date.parse(this.state.marks[i.identifier]?.[`answered:${agent}`])) continue; // by another computer
       const kind = Object.keys(STAGES).find((k) => i[k]); // none for an ordinary issue
       // An ongoing assessment reads replies itself. A reply to a finished report starts a comment job.
       const direct = Boolean(called) || i.state.name === 'Done';
@@ -644,7 +657,7 @@ class Runner extends EventEmitter {
       p.light = i.light;
       if (kind) p[kind] = { agent: ours.get(i[kind].assignee?.id), stage: i[kind].stage, stageAt: i[kind].stageAt };
       delete p.givenUp; // a new comment starts the agents that failed on the earlier ones again
-      p.comments.push({ thread: c.parent?.id ?? c.id, body: c.body, agent });
+      p.comments.push({ thread: c.parent?.id ?? c.id, body: c.body, agent, at: c.createdAt });
       this.emit('line', { project: i.project.name, issue: i.identifier, line: '💬 new comment from the owner' });
     }
   }
@@ -805,7 +818,7 @@ class Runner extends EventEmitter {
     if (!job || this.measuring() || (job.kind === 'measure' && this.running.size)) return;
     // The owner may have got more of the limit. If not, the run is refused and the limit is back.
     delete this.state.limits[job.agent];
-    this.run(this.settings(), job.project, Object.assign(job, { byHand: true }));
+    await this.begin(this.settings(), Object.assign(job, { byHand: true }));
   }
 
   // History reads the same Domovoi events that the running job shows live.
@@ -1144,10 +1157,19 @@ class Runner extends EventEmitter {
     say(`${result.ok ? '✅ done' : '❌ failed'} in ${minutes} min${tokens ? `, ${tokens.toLocaleString('en-US')} tokens` : ''}`);
     // A stopped or failed run has not done its job: a council member, a write-up or owner comments run again on the next pick.
     const counted = result.ok && !live.stopped && !live.returned;
+    const marks = {}; // the same for the site: other computers must not do it again
     if (counted && job.kind === 'council') (this.state.council[job.id] ??= { done: [] }).done.push(job.agent);
-    if (counted && job.kind === 'summary') delete this.state.council[job.id];
+    if (counted && job.kind === 'council') marks[`council:${job.agent}`] = 'done';
+    if (counted && job.kind === 'summary') {
+      for (const agent of this.state.council[job.id]?.done ?? []) marks[`council:${agent}`] = '';
+      delete this.state.council[job.id];
+    }
     if (counted && job.kind === 'groom') this.state.groomed.push(job.id);
-    if (counted && job.kind === job.staged) this.state.videos[job.id] = job.stageAt;
+    if (counted && ['groom', 'work'].includes(job.kind)) marks[job.kind] = new Date(ended).toISOString();
+    if (counted && pending) marks[`answered:${job.agent}`] = pending.comments.map((c) => c.at).filter(Boolean).sort().at(-1) ?? '';
+    if (this.state.marks[issue]?.givenUp) marks.givenUp = '';
+    const stage = job.part ? `stage#${job.part}` : 'stage';
+    if (counted && job.kind === job.staged) this.state.videos[job.id] = marks[stage] = job.stageAt;
     // What the run left on the issue, the agent's own words first: its outcome is shown there.
     let commentId = runApp?.commentId;
     if (counted && job.staged && !evaluating) {
@@ -1171,7 +1193,7 @@ class Runner extends EventEmitter {
     const failedRun = !result.ok && !live.stopped && job.kind !== 'check';
     if (failedRun && !retried && job.kind === 'work') this.state.retry[job.id] = job;
     // The issue may have moved on to the status for work: after the pause it is taken again whatever its status is.
-    if (([PAUSED, LIMITED].includes(live.stopped) || (live.returned && result.ok && !live.stopped)) && job.kind === 'work') this.state.retry[job.id] = job;
+    if (([PAUSED, LIMITED, LOST].includes(live.stopped) || (live.returned && result.ok && !live.stopped)) && job.kind === 'work') this.state.retry[job.id] = job;
     if (live.stopped === LIMITED && job.kind !== 'check' && this.state.runs) this.state.runs--; // a refused run is not one of the day's
     this.save();
     if (!analysis && failedRun && retried && (!evaluating || this.state.evaluations[issue]?.key === job.apart)) {
@@ -1185,8 +1207,8 @@ class Runner extends EventEmitter {
         say('💬 left a comment that the run failed');
         if (pending) (this.state.pending[job.id].givenUp ??= []).push(job.agent);
         // A part waits for a comment only: the other ones change the issue too.
-        if (job.part) this.state.videos[job.id] = job.stageAt;
-        else this.state.givenUp[issue] = await app.updatedAt(issue); // after the comment, which changes the issue too
+        if (job.part) this.state.videos[job.id] = marks[stage] = job.stageAt;
+        else this.state.givenUp[issue] = marks.givenUp = await app.updatedAt(issue); // after the comment, which changes the issue too
         this.save();
       } catch (e) {
         say(`⚠ could not leave a comment: ${e.message}`);
@@ -1194,6 +1216,7 @@ class Runner extends EventEmitter {
     }
     const record = { issue: job.id, title: job.title, url: job.url, site: this.state.site, project, projectId: p.id, agent: job.agent, kind: job.kind, started: live.started, ended, ok: result.ok, tokens, ...spent, waitedMs: waits?.() ?? 0, model, effort, commentId, commits: made };
     this.running.delete(job.id);
+    this.leases.give(job.id, marks);
     if (live.stopped === DELETED) fs.rmSync(logFile, { force: true });
     else {
       store.appendRun(record);
@@ -1322,7 +1345,7 @@ class Runner extends EventEmitter {
           inProject[job.project] = (inProject[job.project] ?? 0) + 1;
         }
       }
-      const state = next ? 'next' : ready ? 'memory' : job.noFolder ? 'no_folder' : job.paused ? 'paused' : job.blockedBy.length ? 'blocked' : job.limitedUntil ? 'agent_limit' : left <= 0 ? 'daily_limit' : projectFull ? 'project_limit' : 'waits';
+      const state = next ? 'next' : ready ? 'memory' : job.elsewhere ? 'elsewhere' : job.noFolder ? 'no_folder' : job.paused ? 'paused' : job.blockedBy.length ? 'blocked' : job.limitedUntil ? 'agent_limit' : left <= 0 ? 'daily_limit' : projectFull ? 'project_limit' : 'waits';
       return { ...job, state };
     });
   }

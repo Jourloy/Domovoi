@@ -9590,6 +9590,170 @@ async fn a_recurring_issue_waits_for_the_one_before() {
 }
 
 #[tokio::test]
+async fn one_computer_at_a_time_works_on_an_issue() {
+    let Some(api) = start(None).await else { return };
+    use Method as M;
+    let run = Uuid::new_v4().simple().to_string();
+    let owner = format!("human-l{run}");
+    let slug = format!("l{}", &run[..12]);
+    let made = json!({"name": "Leases", "slug": slug, "key": "DOM"});
+    api.ok(M::POST, "/api/v1/workspaces", &owner, Some(made))
+        .await;
+    let ws = format!("/api/v1/workspaces/{slug}");
+    let (settings, leases) = (format!("{ws}/automation"), format!("{ws}/leases"));
+    let release = format!("{leases}/release");
+    let game = api
+        .ok(
+            M::POST,
+            &format!("{ws}/projects"),
+            &owner,
+            Some(json!({"name": "Game"})),
+        )
+        .await["project"]["id"]
+        .clone();
+    for project in [&game, &game, &Value::Null] {
+        let issue = json!({"title": "Pig", "projectId": project});
+        api.ok(M::POST, &format!("{ws}/issues"), &owner, Some(issue))
+            .await;
+    }
+    let sign_in = async |name: &str| -> Vec<String> {
+        let ask = json!({"agents": ["Claude", "Codex"], "challenge": domovoi::auth::sha256_hex("verifier")});
+        let code = api
+            .ok(M::POST, &format!("{ws}/connections"), &owner, Some(ask))
+            .await;
+        let computer = json!({"installation": Uuid::new_v4(), "os": "macos", "name": name});
+        let signed = api
+            .ok(
+                M::POST,
+                "/api/v1/connections/exchange",
+                code["code"].as_str().unwrap(),
+                Some(json!({"verifier": "verifier", "computer": computer})),
+            )
+            .await;
+        let agents = signed["agents"].as_array().unwrap().iter();
+        agents
+            .map(|a| a["key"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let mac = sign_in("Mac").await;
+    let pc = sign_in("PC").await;
+    let give = async |computer: &str| {
+        let list = api.ok(M::GET, &settings, &owner, None).await["computers"].clone();
+        let found = list
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == computer);
+        let input = json!({
+            "maxParallel": 1, "maxPerProject": null, "maxRunsPerDay": null, "agents": [], "path": [],
+            "projects": [game], "projectComputers": { game.as_str().unwrap(): found.unwrap()["id"] },
+        });
+        api.ok(M::PUT, &settings, &owner, Some(input)).await;
+    };
+    give("Mac").await;
+    let key = |issue: &str, part: &str| json!({"issue": issue, "part": part});
+    let take = async |who: &str, issue: &str, part: &str| {
+        api.status(M::POST, &leases, who, Some(key(issue, part)))
+            .await
+    };
+    let read = async |who: &str| api.ok(M::GET, &leases, who, None).await;
+
+    // Only an app, only an issue of a project given to its computer.
+    assert_eq!(take(&owner, "DOM-1", "").await, StatusCode::FORBIDDEN);
+    assert_eq!(take(&pc[0], "DOM-1", "").await, StatusCode::NOT_FOUND);
+    assert_eq!(take(&mac[0], "DOM-3", "").await, StatusCode::NOT_FOUND);
+    assert_eq!(take(&mac[0], "DOM-9", "").await, StatusCode::NOT_FOUND);
+    assert_eq!(take(&mac[0], "DOM-1", "a-b").await, StatusCode::BAD_REQUEST);
+    let taken = api
+        .ok(M::POST, &leases, &mac[0], Some(json!({"issue": "DOM-1"})))
+        .await;
+    assert_eq!(taken["seconds"], 900);
+    assert_eq!(
+        take(&mac[1], "DOM-1", "").await,
+        StatusCode::OK,
+        "all agents of a computer hold it together"
+    );
+    assert_eq!(take(&mac[1], "DOM-1", "2").await, StatusCode::OK);
+    assert_eq!(read(&mac[0]).await["leases"], json!([]));
+
+    // The project moves on while the first computer is still at work: the other one waits.
+    give("PC").await;
+    assert_eq!(take(&pc[0], "DOM-1", "").await, StatusCode::CONFLICT);
+    let seen = read(&pc[0]).await["leases"].clone();
+    assert_eq!(names(&seen, "issue"), ["DOM-1", "DOM-1"]);
+    assert_eq!(
+        (&seen[0]["computer"], &seen[1]["part"]),
+        (&json!("Mac"), &json!("2"))
+    );
+    let keep = async |who: &str| {
+        let list = json!({"leases": [key("DOM-1", ""), key("DOM-1", "2"), key("DOM-2", "")]});
+        api.ok(M::PUT, &leases, who, Some(list)).await["kept"].clone()
+    };
+    assert_eq!(keep(&mac[0]).await.as_array().unwrap().len(), 2);
+    assert_eq!(keep(&pc[0]).await, json!([]));
+
+    // It gives one back with what it has done, and is silent about the other for too long.
+    let done = json!({"issue": "DOM-1", "part": "2", "marks": {"stage#2": "2026-01-01T00:00:00Z", "council:claude": "done"}});
+    assert_eq!(
+        api.status(M::POST, &release, &pc[0], Some(done.clone()))
+            .await,
+        StatusCode::CONFLICT,
+        "marks come only from the one who holds it"
+    );
+    assert_eq!(read(&pc[0]).await["marks"], json!({}));
+    api.ok(M::POST, &release, &mac[0], Some(done.clone())).await;
+    assert_eq!(
+        read(&pc[0]).await["marks"],
+        json!({"DOM-1": {"stage#2": "2026-01-01T00:00:00Z", "council:claude": "done"}})
+    );
+    assert_eq!(read(&mac[0]).await["marks"], json!({}), "not its project");
+    // What the other computer read before that is old: the work may be done.
+    let part = |read_at: &Value| json!({"issue": "DOM-1", "part": "2", "readAt": read_at});
+    let old = json!("2026-01-01T00:00:00Z");
+    let now = read(&pc[0]).await["now"].clone();
+    for (read_at, status) in [(&old, StatusCode::CONFLICT), (&now, StatusCode::OK)] {
+        let asked = Some(part(read_at));
+        assert_eq!(api.status(M::POST, &leases, &pc[0], asked).await, status);
+    }
+    let pool = sqlx::PgPool::connect(&std::env::var("DATABASE_DSN_TEST").unwrap())
+        .await
+        .unwrap();
+    let expire = async || {
+        sqlx::query(
+            "UPDATE issue_leases SET until = now() - interval '1 second'
+             WHERE issue_id IN (SELECT i.id FROM issues i JOIN workspaces w ON w.id = i.workspace_id WHERE w.slug = $1)",
+        )
+        .bind(&slug)
+        .execute(&pool)
+        .await
+        .unwrap()
+    };
+    expire().await;
+    assert_eq!(
+        keep(&mac[0]).await,
+        json!([key("DOM-1", "")]),
+        "nobody has asked for it"
+    );
+    expire().await;
+    let race = tokio::join!(take(&pc[0], "DOM-1", ""), take(&pc[1], "DOM-1", ""));
+    assert_eq!(race, (StatusCode::OK, StatusCode::OK));
+    assert_eq!(keep(&mac[0]).await, json!([]));
+    let late = json!({"issue": "DOM-1", "marks": {"council:claude": ""}});
+    assert_eq!(
+        api.status(M::POST, &release, &mac[0], Some(late.clone()))
+            .await,
+        StatusCode::CONFLICT
+    );
+    api.ok(M::POST, &release, &pc[0], Some(late)).await;
+    assert_eq!(
+        read(&pc[0]).await["marks"]["DOM-1"]["council:claude"],
+        "",
+        "taken back, which others have to learn too"
+    );
+    assert_eq!(read(&pc[0]).await["leases"], json!([]));
+}
+
+#[tokio::test]
 async fn each_computer_takes_the_projects_given_to_it() {
     let Some(api) = start(None).await else { return };
     use Method as M;

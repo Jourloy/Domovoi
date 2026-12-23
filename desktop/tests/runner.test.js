@@ -17,7 +17,11 @@ const work = require('../src/work');
 const criteria = require('../../backend/src/criteria.json');
 after(() => fs.rmSync(dir, { recursive: true }));
 
-const runner = () => Object.assign(new Runner(path.join(__dirname, '../prompts')), { site: { criteria }, save() {}, report() {} });
+const runner = () => {
+  const r = Object.assign(new Runner(path.join(__dirname, '../prompts')), { site: { criteria }, save() {}, report() {} });
+  r.leases.read = async () => {}; // leases have tests of their own
+  return r;
+};
 const settings = { agents: { claude: {}, codex: {} }, paths: {} };
 // Settings where the Farm project follows these steps.
 const on = (...steps) => ({ ...settings, paths: { Farm: steps } });

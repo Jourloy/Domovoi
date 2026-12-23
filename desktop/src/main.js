@@ -508,6 +508,7 @@ app.whenReady().then(() => {
   if (hidden) app.dock?.hide();
   else showWindow();
   runner.start();
+  powerMonitor.on('resume', () => runner.leases.keep()); // another computer may have taken the issues meanwhile
   pulse.start(runner, machine.load);
   applyMcp(store.loadSettings()).then(() => send('snapshot', snapshot()));
   setupUpdates();

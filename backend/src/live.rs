@@ -106,7 +106,7 @@ pub struct Running {
 pub struct Queued {
     #[serde(flatten)]
     job: Job,
-    /// next, waits, paused, no_folder, blocked, agent_limit, daily_limit, project_limit or memory.
+    /// next, waits, elsewhere, paused, no_folder, blocked, agent_limit, daily_limit, project_limit or memory.
     state: String,
 }
 

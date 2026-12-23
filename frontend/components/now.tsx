@@ -410,7 +410,7 @@ function Queue({live, maxRunsPerDay, send, isAsked}: {live: Live; maxRunsPerDay:
 							<li key={item.id} className={styles.item}>
 								<JobHead job={item}>
 									<Badge variant={tone}>{label}</Badge>
-									{isOwner && item.state !== "no_folder" ? (
+									{isOwner && item.state !== "no_folder" && item.state !== "elsewhere" ? (
 										<Button
 											variant="outline"
 											size="sm"

@@ -73,6 +73,10 @@ class MockDomovoiApp {
 
   async report() {}
 
+  async leases() {
+    return null;
+  }
+
   // Plays the owner: while nothing waits in the statuses Domovoi watches, and now and then anyway, an issue is put there.
   async issues(projects, states) {
     const db = load();

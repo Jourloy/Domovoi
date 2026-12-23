@@ -55,6 +55,10 @@ Editor is open. Statistics of runs are kept by the API (`backend/src/runs.rs`, "
 finished run there, and the site shows them to owners of the workspace and in the admin pages. The app has no statistics of its
 own. The outcome for the issue goes with the run: the agent's comment and the commits found by `desktop/src/commits.js`.
 
+Before a run the app takes a lease of the issue, so two computers never do the same work (`backend/src/leases.rs`,
+`desktop/src/leases.js`, "Leases of issues" in `docs/api.md`). What a run leaves in the app's state so as not to be repeated goes to
+the site as a mark with the lease: add a new one to `marks` in `run()`, to `learn` in `leases.js` and to the docs.
+
 For the projects in `pushMain` the work on an issue ends in the server's main branch ("The main branch on the server" in `docs/api.md`):
 `desktop/src/mainline.js` fetches it before a run and compares commits, `landed` in `desktop/src/runner.js` holds back the status in
 `domovoi update`, the agent's rules are in `desktop/prompts/main.md`. The app does not push and does not change the owner's folder there.

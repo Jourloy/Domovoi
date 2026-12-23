@@ -1,6 +1,7 @@
 // The Domovoi site's REST API with an agent key: the agent is a member of one workspace and acts
 // under its own name. The key does not expire until the owner revokes it on the site.
 const FEED_PAGE = 200; // the comment feed gives at most this many at a time
+const LEASE_MS = 20_000;
 const SILENCE_MS = 60_000; // the site writes to the stream of changes every 20 seconds: a silent one is a lost connection
 // Where agents work on a video or a 3D model; the rest is done by people.
 const ANIMATION = ['finding', 'motion_references', 'animating', 'saving_animation'];
@@ -22,11 +23,12 @@ class DomovoiApp {
     this.slug = null; // the key's workspace, learnt from viewer()
   }
 
-  async request(method, path, body) {
+  async request(method, path, body, signal) {
     const res = await fetch(`${this.site}/api/v1${path}`, {
       method,
       headers: { Authorization: `Bearer ${this.key}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
+      signal,
     });
     const json = res.status === 204 ? null : await res.json().catch(() => null);
     if (!res.ok) throw Object.assign(new Error(json?.message ?? `Domovoi answered ${res.status}`), { status: res.status });
@@ -95,6 +97,34 @@ class DomovoiApp {
   // What this computer has got, for the site to show.
   async report(report) {
     await this.request('PUT', await this.ws('/computer'), report);
+  }
+
+  // Which issues other computers work on, and what has been done on those of this one (leases.js); null: an older API.
+  async leases() {
+    try {
+      return await this.lease('GET', '');
+    } catch (error) {
+      if (error.status === 404) return null;
+      throw error;
+    }
+  }
+
+  async takeLease(input) {
+    return this.lease('POST', '', input);
+  }
+
+  // Resolves to those this computer still has.
+  async keepLeases(leases) {
+    return (await this.lease('PUT', '', { leases })).kept;
+  }
+
+  async giveLease(input) {
+    await this.lease('POST', '/release', input);
+  }
+
+  // Not for longer than the time left to stop the agents when the site is away.
+  async lease(method, path, body) {
+    return this.request(method, await this.ws(`/leases${path}`), body, AbortSignal.timeout(LEASE_MS));
   }
 
   // The targets of releases this computer has to build now (shipping.js).

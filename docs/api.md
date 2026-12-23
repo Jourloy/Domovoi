@@ -2377,7 +2377,7 @@ Each installation of the tray app is a separate computer with its own system, na
   analyses without a project. It is `computerId` or, until the owner has chosen it, the computer connected first.
 - While a computer is offline, its projects wait: they do not move to another computer by themselves. When the owner
   gives a project to another one, the previous computer stops the runs of this project, and the new one starts with its
-  own folder and a new agent session.
+  own folder and a new agent session. If the previous one is silent, its issues wait until their leases run out.
 - `projectComputers` in `PUT …/automation` replaces the previous distribution entirely. Without it and without
   `computerId` the distribution stays as it was. An unknown computer gives 400.
 - The agents' settings and run limits are shared, but each computer counts its own runs: `maxParallel: 3` on two
@@ -2389,6 +2389,38 @@ Each installation of the tray app is a separate computer with its own system, na
 - Apps from before this version do not report themselves. All of them together are one computer without `os`, named
   "Computer". After an update the first of them takes its place along with the name, if it was changed, and the
   projects.
+
+### Leases of issues
+
+A computer holds an issue while its agents work on it (`backend/src/leases.rs`, `desktop/src/leases.js`), so two computers
+never do the same work: not when a project is given to another one, nor when the connection is lost. Only the key of an app
+that has told its computer may ask, others get 403.
+
+| Request | Body | Response |
+| --- | --- | --- |
+| `GET /workspaces/{slug}/leases` | | `{ now, leases: { issue, part, computer, until }[], marks: { [issue]: { [name]: value } } }` |
+| `POST /workspaces/{slug}/leases` | `{ issue, part?, readAt? }` | `{ seconds }`; 409: another computer works on it, 404: it is not for this computer |
+| `PUT /workspaces/{slug}/leases` | `{ leases: { issue, part }[] }`, up to 200 | `{ kept: { issue, part }[] }` |
+| `POST /workspaces/{slug}/leases/release` | `{ issue, part?, marks? }` | 204; 409: this computer no longer holds it |
+
+- `issue` is DOM-12. `part` is empty for the issue itself, a number for a part of a 3D model, `e` for its evaluation: these
+  are held apart. Analyses and orders of integrations have claims of their own.
+- The app takes the lease before a run, prolongs all of them with one request a minute and gives each back when its run ends. A
+  lease lasts 15 minutes. All agents of a computer hold it together, and the app takes it again after a restart.
+- `leases` in the list are only those of other computers. `readAt` is `now` of the list the queue was made from: an issue
+  another computer has given back since gives 409, as its work may already be done. The app then reads the site again.
+- A lease that has run out is still prolonged while nobody else has taken the issue: a computer that wakes up goes on. If the
+  site does not prolong it, or has not answered until three minutes before its end, the app stops the agent. This is
+  neither a failure nor a finished run: the work goes on in the same session if the computer gets the issue again.
+- A lease does not reach git: a stopped agent has left its commits on its computer, and the next one starts without them.
+- `marks` tell other computers what the status of the issue does not: `council:<agent>` (has voted), `groom` and `work` (when it was
+  finished), `stage` and `stage#<part>` (`stageAt` of the stage that had its run), `answered:<agent>` (the time of the last owner's
+  comment answered), `givenUp` (`updatedAt` of the issue the agents failed on twice). An empty value takes the mark back.
+  Only the computer that holds the issue leaves them, together with the lease. The list has those of issues that are open or
+  were marked in the last 14 days, in the projects of the computer that asks.
+- Sessions of agents, interrupted work and unfinished rounds of an evaluation stay on their computer.
+- An app from before the leases does not ask for them, and an older server answers 404: then everything works as before, one
+  computer for a project.
 
 ### A computer right now
 
@@ -2424,7 +2456,8 @@ type Live = {
   })[];
   queue: (Job & {                 // the start of the queue in the order the app takes it
     state: "next" | "waits" | "paused" | "no_folder" | "blocked" | "agent_limit" | "daily_limit" | "project_limit"
-      | "memory";                 // memoryGuard: there is not enough free memory for one more run
+      | "memory"                  // memoryGuard: there is not enough free memory for one more run
+      | "elsewhere";              // another computer works on it
   })[];
   queueTotal: number;             // the whole queue
   runsToday: number;
