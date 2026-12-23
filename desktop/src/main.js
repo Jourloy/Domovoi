@@ -92,6 +92,13 @@ function showWindow() {
       }
     });
     win.on('closed', () => (win = null));
+    // The page lives in a process of its own. Without it the window stays blank until the page is loaded again; the pause
+    // keeps a page that dies at once from being started over and over.
+    win.webContents.on('render-process-gone', (_, { reason, exitCode }) => {
+      fs.appendFileSync(store.file('logs/window.log'), `${new Date().toISOString()} ${app.getVersion()} ${reason} ${exitCode}\n`);
+      setTimeout(() => win?.webContents.reload(), 1000);
+    });
+    win.on('unresponsive', () => win.webContents.forcefullyCrashRenderer()); // a page that hangs is loaded again the same way
     win.webContents.setWindowOpenHandler(({ url }) => {
       shell.openExternal(url);
       return { action: 'deny' };

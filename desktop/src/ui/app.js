@@ -935,7 +935,8 @@ const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 // The intro holds on its last frame until the first snapshot is loaded; beforeLeave then may open setup.
 async function playIntro(loaded, beforeLeave) {
   const intro = $('#intro');
-  if (document.documentElement.hasAttribute('data-motion-paused') || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const again = performance.getEntriesByType('navigation')[0].type === 'reload'; // the page had died (main.js), it is not a launch
+  if (again || document.documentElement.hasAttribute('data-motion-paused') || matchMedia('(prefers-reduced-motion: reduce)').matches) {
     intro.remove();
     await loaded;
     return beforeLeave();
