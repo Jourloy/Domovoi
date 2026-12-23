@@ -1577,6 +1577,28 @@ test('runs that wait for a heavy slot keep their places, and only light issues s
   assert.deepEqual(started, ['DOM-6', 'DOM-8', 'DOM-6'], 'DOM-2 and DOM-8 fill both places for a usual one');
 });
 
+test('no more than three light issues run at once, and usual ones go on past them', async (t) => {
+  const store = require('../src/store');
+  const r = runner();
+  const issue = (n, light) => ({ identifier: `DOM-${n}`, light, title: 'Work', updatedAt: '2026-01-01T10:00:00Z', state: { name: 'Todo' }, project: { name: 'Farm' } });
+  const issues = [...Array.from({ length: 23 }, (_, i) => issue(i + 1, true)), issue(24, false)];
+  const site = { analysisQueue: async () => [], comments: async () => [], stageOf: async () => ({}), staged: async () => [], issues: async () => issues };
+  const conf = { ...settings, maxParallel: 6, agents: { codex: {} }, projects: { Farm: { id: 'p1', enabled: true, folder: '/farm' } }, paths: { Farm: [step('work', 'codex', 'Todo')] } };
+  t.mock.method(store, 'loadSettings', () => ({ account: { workspace: { slug: 'ws' } }, site: 'http://site' }));
+  r.state.site = store.home(store.loadSettings());
+  Object.assign(r, { site, mine: { codex: 'x' }, readWork: async () => {}, follow() {}, ready: () => true, settings: () => conf, run() {} });
+  await r.tick();
+  assert.deepEqual(r.queued().filter((j) => j.state === 'next').map((j) => j.id), ['DOM-1', 'DOM-2', 'DOM-3', 'DOM-24'], 'the queue shows what will start');
+  r.run = (s, project, job) => r.running.set(job.id, { ...job, projectId: 'p1', folder: '/farm' });
+  await r.tick();
+  await r.tick();
+  assert.deepEqual([...r.running.keys()], ['DOM-1', 'DOM-2', 'DOM-3', 'DOM-24']);
+  r.running.delete('DOM-1');
+  issues.shift();
+  await r.tick();
+  assert.deepEqual([...r.running.keys()], ['DOM-2', 'DOM-3', 'DOM-24', 'DOM-4']);
+});
+
 test('while memory runs short nothing new starts, and the queue goes on once there is enough', async (t) => {
   const store = require('../src/store');
   const machine = require('../src/machine');

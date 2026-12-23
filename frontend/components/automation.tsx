@@ -1102,7 +1102,7 @@ function HeavyHelp() {
 				</p>
 				<p>
 					An agent that waits for a slot still counts towards “Issues at once”. Only light issues, which need no
-					such programs, start past those that wait, so there are at most twice as many runs.
+					such programs, start past those that wait, at most three at once.
 				</p>
 				<p>
 					When grooming the backlog, an agent decides whether an issue needs such programs. If the issue was not

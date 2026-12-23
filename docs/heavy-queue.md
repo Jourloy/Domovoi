@@ -148,7 +148,8 @@ without a parent counts as foreign.
 
 A run that waits for a slot in the queue keeps its place in `maxParallel`: its agent, the agent's servers and shells
 hold memory all the same. Only a light issue may start past those that wait (`Runner.busy()`), as it never joins their
-line. So with `maxParallel` 4 there are at most four usual runs, and at most eight runs with the light ones.
+line. At most three light runs go on at once (`LIGHT_MAX`), checks of how heavy an issue is among them, whether anybody
+waits or not. So with `maxParallel` 4 there are at most four usual runs, and at most seven runs with the light ones.
 
 In version 0.8.0 each waiting run made room for one more issue of any kind, without a limit. On a computer with one slot
 and a long backlog 63 runs gathered in the line, and memory ran out. Do not bring this back.

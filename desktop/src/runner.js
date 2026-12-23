@@ -58,6 +58,7 @@ const STOPPED_MS = 60_000; // an issue stopped by hand is not taken again for th
 const RUN_MEMORY = 1024 ** 3; // what an agent takes with its servers and shells
 const MEMORY_KEPT = 1 / 8; // the share of the memory that stays free when the owner asks for it
 const GROWS_MS = 2 * 60_000; // how long a program that has just started may still be taking its memory
+const LIGHT_MAX = 3; // light runs at a time, as they start past those that wait for a heavy slot
 const ASIDE_MAX = 5; // runs outside maxParallel at a time: each is a CLI of its own and spends the agent's subscription
 const RUNS_BATCH = 500; // the site takes at most this many runs at a time,
 const RUNS_BYTES = 200_000; // and 256 KB
@@ -551,6 +552,7 @@ class Runner extends EventEmitter {
       if (job.aside) {
         if (this.aside() >= ASIDE_MAX) continue;
       } else {
+        if (job.light && this.light() >= LIGHT_MAX) continue;
         if (this.busy(job.light) >= s.maxParallel + Number(reserved())) continue; // those aside may still follow
         if (s.limitPerProject && inProject(job.project) >= s.maxPerProject) continue;
       }
@@ -563,6 +565,10 @@ class Runner extends EventEmitter {
   // wait"). Those aside take none.
   busy(light = false) {
     return [...this.running.values()].filter((j) => !j.aside && !(light && this.heavy.idle(j.id))).length;
+  }
+
+  light() {
+    return [...this.running.values()].filter((j) => !j.aside && j.light).length;
   }
 
   async readMemory() {
@@ -1293,6 +1299,7 @@ class Runner extends EventEmitter {
     const capacity = s.maxParallel + Number([...this.running.values()].some(j => j.job));
     let busy = this.busy();
     let busyForLight = this.busy(true);
+    let light = this.light();
     let spare = this.spare();
     let aside = this.aside();
     let left = s.limitRunsPerDay ? s.maxRunsPerDay - this.state.runs : Infinity;
@@ -1302,7 +1309,7 @@ class Runner extends EventEmitter {
     return this.queue.map(({ template, vars, comments, ...job }) => {
       const projectFull = !job.aside && s.limitPerProject && (inProject[job.project] ?? 0) >= s.maxPerProject;
       const quiet = !alone || (alone.id === job.id && !this.running.size);
-      const ready = quiet && canStart(job) && (job.aside ? aside < ASIDE_MAX : (job.light ? busyForLight : busy) < capacity) && left > 0 && !projectFull;
+      const ready = quiet && canStart(job) && (job.aside ? aside < ASIDE_MAX : job.light ? light < LIGHT_MAX && busyForLight < capacity : busy < capacity) && left > 0 && !projectFull;
       const next = ready && spare >= RUN_MEMORY;
       if (next) {
         spare -= RUN_MEMORY;
@@ -1311,6 +1318,7 @@ class Runner extends EventEmitter {
         else {
           busy++;
           busyForLight++;
+          if (job.light) light++;
           inProject[job.project] = (inProject[job.project] ?? 0) + 1;
         }
       }

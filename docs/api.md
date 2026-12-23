@@ -2302,8 +2302,9 @@ type Computer = {
   records `light`, after which the issue waits in the queue for the work itself. People do not choose the load; the site
   only shows it.
 - A run that waits for a slot in the queue of heavy programs keeps its place in `maxParallel`. Only a light issue may
-  start past those that wait. The other limits and pauses apply to it. If the agent changes `light` to
-  `false` during the work, the issue returns to the queue. The rules are in "Light issues" in `docs/heavy-queue.md`.
+  start past those that wait, and at most three light runs go on at once. The other limits and pauses apply to it. If the
+  agent changes `light` to `false` during the work, the issue returns to the queue. The rules are in "Places of those who
+  wait" and "Light issues" in `docs/heavy-queue.md`.
 - The app runs analyses and references outside `maxParallel` and `maxPerProject`, beside ordinary issues: there the
   agent only reads, searches the internet, writes and draws. These are the stages of idea analysis, `analysis` and
   `references` of building a project, `references`, `motion_references` and `asset_plan` of 3D models. A computer has at
