@@ -1,7 +1,6 @@
-/* The last night of the page: the sky is the ground, the band with the turning mark and the links lie on it. */
+/* The last night of the page: the sky is the ground, the name of the product and the links lie on it. */
 .night {
 	--a00-border: color-mix(in srgb, var(--a00-night-ink) 26%, transparent);
-	--a00-signature: #a6b3f8;
 }
 .footer.footer {
 	--af-gutter: var(--gutter);

@@ -1,0 +1,59 @@
+/* Sizes are shares of the width of the word, so that it looks the same on a phone and on a large screen. */
+.word {
+	container-type: inline-size;
+	display: flex;
+	align-items: end;
+	justify-content: space-between;
+	padding: clamp(60px, 9vw, 150px) 0 clamp(50px, 6vw, 100px);
+	margin-inline: var(--gutter);
+	user-select: none;
+}
+.word i[data-a00-drop] {
+	display: grid;
+	place-items: center;
+	box-sizing: border-box;
+	width: 13.6cqw;
+	height: 13.6cqw;
+	padding: 0;
+	border-radius: 6.8cqw;
+	transform: translateY(calc(var(--apart, 0) * var(--away)));
+	font: 700 15cqw/1 var(--a00-font-display);
+}
+.word span:nth-child(odd) {
+	--away: -5cqw;
+}
+.word span:nth-child(even) {
+	--away: 7cqw;
+}
+.word i[data-letter] {
+	height: 15cqw;
+	padding-bottom: 2.6cqw;
+	border-radius: 5cqw;
+}
+.word i[data-letter="d"] {
+	width: 14.6cqw;
+	height: 20cqw;
+	padding: 1.6cqw 0 0;
+}
+.word i[data-letter="m"] {
+	width: 19.6cqw;
+}
+.word i[data-letter="v"] {
+	width: 14cqw;
+}
+.word i[data-letter="i"] {
+	width: 9.6cqw;
+	height: 20cqw;
+	padding: 1.6cqw 0 0;
+	border-radius: 4.8cqw;
+}
+.word svg {
+	width: 9.6cqw;
+	height: 9.6cqw;
+}
+/* A letter under the pointer steps out of the word. Its place stays where it was, so the letter does not flicker. */
+@media (hover: hover) and (pointer: fine) {
+	.word span:hover i[data-a00-drop] {
+		transform: translateY(-5cqw);
+	}
+}

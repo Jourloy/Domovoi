@@ -267,91 +267,107 @@ html:not([data-a00-theme="dark"]) .screen [data-preview="dark"] {
 	margin: 0;
 }
 
-/* Heavy slots: a program that needs every slot makes one drop of them */
+/* Heavy slots: the window of the desktop app, Domovoi/desktop/src/ui/style.css */
 .slots {
-	position: relative;
 	display: grid;
 	grid-template-columns: repeat(var(--count), minmax(0, 1fr));
-	gap: 24px;
+	gap: 1px;
 	margin: 0;
 	padding: 0;
+	background: var(--a00-border);
 	list-style: none;
 }
-.slots[data-all] {
-	gap: 0;
-}
 .slots li {
-	position: relative;
+	display: flex;
+	gap: 16px;
+	box-sizing: border-box;
 	min-width: 0;
-	height: 330px;
-	padding: 28px 16px;
-	text-align: center;
+	min-height: 164px;
+	padding: 20px 16px;
+	background: var(--a00-surface);
 }
-.slots li[data-mark="claude"] {
-	--fill: var(--a00-drop-pink);
+.slots li[data-free] {
+	align-items: center;
+	background: var(--a00-ground);
+	color: var(--a00-muted);
 }
-.slots li[data-mark="codex"] {
-	--fill: var(--a00-band-lilac);
+.slots li[data-all] {
+	grid-column: 1 / -1;
 }
-.slots li[data-mark="antigravity"] {
-	--fill: var(--a00-drop-blue);
+.slots li > svg {
+	flex: none;
+	color: var(--a00-pencil);
 }
-.fill {
-	position: absolute;
-	inset: 12px;
-	overflow: hidden;
-	border-radius: 36px;
-}
-.fill i {
-	position: absolute;
-	inset: auto 0 0;
-	background: var(--fill);
-	transition: height 0.35s linear;
+.slots li[data-free] > svg {
+	color: inherit;
 }
 .slots li > div {
-	position: relative;
-}
-.slots[data-all] li > div {
-	width: calc(var(--count) * 100% + (var(--count) - 1) * 32px);
-}
-.slots li > div > svg {
-	display: block;
-	width: 64px;
-	height: 64px;
-	margin: 20px auto;
+	flex: 1;
+	min-width: 0;
+	font-size: 14px;
 }
 .slots strong {
 	display: block;
-	font: 700 24px/1.2 var(--a00-font-display);
+	font-size: 17px;
+	font-weight: 500;
 }
-.slots li:not([data-mark]) strong {
-	margin-top: 60px;
+.slots p {
+	margin: 2px 0 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.slots .who {
+	display: flex;
+	align-items: center;
+	gap: 7px;
 	color: var(--a00-muted);
+	font-variant-numeric: tabular-nums;
 }
-.slots li p {
-	margin: 4px 0 0;
-	font-size: 15px;
-	line-height: 1.35;
+.who svg {
+	flex: none;
 }
+.number {
+	color: var(--a00-muted);
+	font: 600 12px/1.5 var(--a00-font-system-mono);
+}
+.slots code,
+.waiting code {
+	font: 500 13px/1.4 var(--a00-font-code);
+}
+.limit {
+	display: grid;
+	grid-template-columns: repeat(24, minmax(0, 1fr));
+	gap: 2px;
+	margin-top: 10px;
+}
+.limit i {
+	height: 6px;
+	background: var(--a00-soft);
+}
+.limit i[data-on] {
+	background: var(--a00-pencil);
+}
+/* Two lines are always kept, so that the page does not jump when the line grows. */
 .waiting {
-	min-height: 104px;
-	margin-top: 24px;
+	display: flex;
+	align-items: baseline;
+	gap: 16px;
+	box-sizing: border-box;
+	min-height: 66px;
+	padding: 10px 16px;
+	border-top: 1px solid var(--a00-border);
+	font-size: 14px;
+}
+.waiting > span {
+	flex: none;
 }
 .waiting ol {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 6px;
-	margin: 10px 0 0;
-	padding: 0;
-	list-style: none;
-}
-.waiting li {
-	display: inline-flex;
-	align-items: center;
-	gap: 8px;
-	padding: 10px 18px;
-	border-radius: var(--a00-radius-drop);
-	font-size: 15px;
+	gap: 0 34px;
+	margin: 0;
+	padding-left: 18px;
 }
 
 /* Small features */
@@ -380,6 +396,7 @@ html:not([data-a00-theme="dark"]) .screen [data-preview="dark"] {
 
 /* Where the data lives: only results cross from the computer to the site */
 .places {
+	isolation: isolate;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) 190px minmax(0, 1fr);
 	align-items: center;
@@ -401,6 +418,7 @@ html:not([data-a00-theme="dark"]) .screen [data-preview="dark"] {
 }
 .crossing {
 	position: relative;
+	z-index: -1;
 	height: 42px;
 }
 .crossing i {
@@ -411,12 +429,7 @@ html:not([data-a00-theme="dark"]) .screen [data-preview="dark"] {
 	height: 42px;
 	padding: 0;
 	border-radius: 21px;
-}
-.crossing i:nth-child(1) {
-	transform: translateX(-60px);
-}
-.crossing i:nth-child(3) {
-	transform: translateX(60px);
+	transform: translateX(calc((var(--index) - 1.5) * 48px));
 }
 
 .files {
@@ -446,35 +459,37 @@ html:not([data-a00-theme="dark"]) .screen [data-preview="dark"] {
 	font-variant-numeric: tabular-nums;
 }
 
+/* Questions stand in one column and apart: each one is a target of its own, the open one is yellow. */
+.faq.faq {
+	align-items: start;
+}
 .questions {
 	display: grid;
-	gap: 7px;
-	margin-top: 50px;
+	gap: 12px;
 }
 .questions details {
-	width: 80%;
 	padding: 0;
-	border-radius: 36px;
-}
-.questions details:nth-child(even) {
-	justify-self: end;
+	border-radius: 32px;
 }
 .questions details[open] {
-	width: 100%;
+	--merge-drop: var(--a00-sticker);
 }
 .questions summary {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 24px;
-	min-height: 72px;
-	padding: 14px 32px;
-	border-radius: 36px;
-	font-size: clamp(17px, 1.4vw, 20px);
+	min-height: 64px;
+	padding: 12px 28px;
+	border-radius: 32px;
+	font-size: 18px;
 	font-weight: 600;
 	line-height: 1.3;
 	list-style: none;
 	cursor: pointer;
+}
+.questions summary svg {
+	flex: none;
 }
 .questions summary::-webkit-details-marker {
 	display: none;
@@ -487,9 +502,9 @@ html:not([data-a00-theme="dark"]) .screen [data-preview="dark"] {
 	rotate: 45deg;
 }
 .questions p {
-	max-width: 46em;
+	max-width: 40em;
 	margin: 0;
-	padding: 0 32px 28px;
+	padding: 0 68px 24px 28px;
 }
 
 .call {
@@ -530,37 +545,55 @@ html:not([data-a00-theme="dark"]) .screen [data-preview="dark"] {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+	.slots [data-tick] {
+		animation: tick 2s steps(1) infinite;
+	}
+	:global([data-a00-motion="paused"]) .slots [data-tick] {
+		animation: none;
+	}
 	.council [data-a00-drop]:not([data-silent]) > * {
 		transition: opacity 0.25s 0.2s;
 	}
+	/* A drop appears and disappears deeper in a card than the liquid reaches (90 px), so the loop has no seam. */
 	.crossing i {
-		--away: 125px;
-		animation: cross 4.2s linear infinite;
-	}
-	.crossing i:nth-child(2) {
-		animation-delay: -1.4s;
-	}
-	.crossing i:nth-child(3) {
-		animation-delay: -2.8s;
+		--away: 187px;
+		animation: cross 6.2s linear calc(var(--index) * -1.55s) infinite;
 	}
 	.crossing[data-a00-loop="paused"] i {
 		animation-play-state: paused;
 	}
 }
+@keyframes tick {
+	50% {
+		opacity: 0.25;
+	}
+}
 @keyframes cross {
 	from {
-		transform: translateX(calc(-1 * var(--away)));
+		transform: translateX(calc(-1 * var(--away))) scale(0);
+	}
+	25% {
+		transform: translateX(calc(-0.5 * var(--away))) scale(1);
+	}
+	75% {
+		transform: translateX(calc(0.5 * var(--away))) scale(1);
 	}
 	to {
-		transform: translateX(var(--away));
+		transform: translateX(var(--away)) scale(0);
 	}
 }
 @keyframes descend {
 	from {
-		transform: translateY(calc(-1 * var(--away)));
+		transform: translateY(calc(-1 * var(--away))) scale(0);
+	}
+	25% {
+		transform: translateY(calc(-0.5 * var(--away))) scale(1);
+	}
+	75% {
+		transform: translateY(calc(0.5 * var(--away))) scale(1);
 	}
 	to {
-		transform: translateY(var(--away));
+		transform: translateY(var(--away)) scale(0);
 	}
 }
 
@@ -652,17 +685,6 @@ html:not([data-a00-theme="dark"]) .screen [data-preview="dark"] {
 		padding: 24px 24px 28px;
 		font-size: 14px;
 	}
-	.slots li {
-		height: 290px;
-		padding: 24px 8px;
-	}
-	.slots strong {
-		font-size: 18px;
-	}
-	.slots li p,
-	.slots li span {
-		font-size: 13px;
-	}
 	.places {
 		grid-template-columns: minmax(0, 1fr);
 	}
@@ -674,12 +696,7 @@ html:not([data-a00-theme="dark"]) .screen [data-preview="dark"] {
 	}
 	.crossing i {
 		top: calc(50% - 21px);
-	}
-	.crossing i:nth-child(1) {
-		transform: translateY(-40px);
-	}
-	.crossing i:nth-child(3) {
-		transform: translateY(40px);
+		transform: translateY(calc((var(--index) - 1.5) * 30px));
 	}
 	.files a[data-a00-drop] {
 		grid-template-columns: 1fr 1.1fr auto;
@@ -687,14 +704,12 @@ html:not([data-a00-theme="dark"]) .screen [data-preview="dark"] {
 		padding: 0 20px;
 		font-size: 15px;
 	}
-	.questions details {
-		width: 94%;
-	}
 	.questions summary {
-		padding-inline: 24px;
+		padding-inline: 22px;
+		font-size: 17px;
 	}
 	.questions p {
-		padding: 0 24px 24px;
+		padding: 0 22px 22px;
 	}
 	.together {
 		flex-wrap: wrap;
@@ -711,11 +726,40 @@ html:not([data-a00-theme="dark"]) .screen [data-preview="dark"] {
 }
 @media (max-width: 860px) and (prefers-reduced-motion: no-preference) {
 	.crossing i {
-		--away: 80px;
+		--away: 147px;
 		animation-name: descend;
 	}
 }
+@media (min-width: 861px) {
+	.faq h2 {
+		position: sticky;
+		top: 40px;
+	}
+}
+/* As in a narrow window of the app: three slots put the icon on top, and where even that is tight the slots stack. */
+.slots[data-count="3"] li:not([data-all]) {
+	flex-direction: column;
+}
+.slots[data-count="3"] li[data-free] {
+	align-items: start;
+}
+@media (max-width: 560px), (min-width: 861px) and (max-width: 1240px) {
+	.slots {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.slots[data-count="3"] li:not([data-all]) {
+		flex-direction: row;
+	}
+	.slots li[data-all] {
+		min-height: calc(var(--count) * 165px - 1px);
+	}
+}
 @media (max-width: 560px) {
+	.waiting {
+		flex-direction: column;
+		gap: 2px;
+		min-height: 92px;
+	}
 	.cells {
 		grid-template-columns: minmax(0, 1fr);
 	}

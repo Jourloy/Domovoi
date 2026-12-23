@@ -4,8 +4,10 @@ import {useEffect, useRef, useState, type CSSProperties} from "react";
 import {CheckIcon, CopyIcon, UserIcon} from "lucide-react";
 import {useAtmosphereMotion} from "@jourloy/00/components";
 import {atmosphereDropGroupProps, atmosphereDropProps, atmosphereSkyProps} from "@jourloy/00/components/AtmosphereMerge";
+import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
 import {AgentMark, type marks} from "./agent-mark";
 import {tones} from "./landing-night";
+import {ProgramIcon} from "./program-icon";
 import landing from "./landing.module.css";
 import styles from "./landing-sections.module.css";
 
@@ -396,15 +398,16 @@ export function Connect() {
 
 /* ---------- The slots for heavy programs ---------- */
 
-type Program = {name: string; issue: string; title: string; mark: Agent; all?: boolean};
+/** `limit` is in minutes, as in the app. */
+type Program = {name: string; icon: "model" | "game"; issue: string; title: string; mark: Agent; limit: number; all?: boolean};
 const programs: Program[] = [
-	{name: "Blender", issue: "GAME-42", title: "Render the harbour", mark: "claude"},
-	{name: "Unity", issue: "GAME-51", title: "Run the play-mode tests", mark: "codex"},
-	{name: "Godot export", issue: "JAM-7", title: "Export the final build", mark: "antigravity", all: true},
+	{name: "Blender", icon: "model", issue: "GAME-42", title: "Render the harbour", mark: "claude", limit: 45},
+	{name: "Unity", icon: "game", issue: "GAME-51", title: "Run the play-mode tests", mark: "codex", limit: 20},
+	{name: "Godot export", icon: "game", issue: "JAM-7", title: "Export the final build", mark: "antigravity", limit: 30, all: true},
 ];
 type Entry = Program & {key: number; place: number | null; done: number};
 type Line = {slots: number; next: number; finished: number; entries: Entry[]};
-const CELLS = 20;
+const CELLS = 24;
 
 /** First come, first served, as in the app: a program that needs all the slots holds the line until they are free. */
 function seat(entries: Entry[], slots: number): Entry[] {
@@ -455,6 +458,8 @@ export function HeavySlots() {
 	const waiting = line.entries.filter(entry => entry.place === null);
 	const all = taken.find(entry => entry.all);
 	const count = Math.max(line.slots, ...taken.map(entry => entry.place! + 1));
+	const free = count - (all ? count : taken.length);
+	const status = !free ? (count > 1 ? "all busy" : "busy") : taken.length ? `${free} of ${count} free` : count > 1 ? "all free" : "free";
 	const add = (program: Program) =>
 		setLine(old => ({
 			...old,
@@ -483,40 +488,48 @@ export function HeavySlots() {
 				<p>The export needs every slot at once, so it waits until all of them are free.</p>
 			</div>
 			<div ref={root}>
-				<ol {...atmosphereDropGroupProps(50)} className={styles.slots} data-all={all ? "" : undefined} style={{"--count": count} as CSSProperties}>
-					{Array.from({length: count}, (_, place) => {
-						const entry = all ?? taken.find(item => item.place === place);
-						return (
-							<li key={place} {...atmosphereDropProps()} data-mark={entry?.mark} aria-hidden={(all && place > 0) || undefined}>
-								<span className={styles.fill} aria-hidden="true">
-									<i style={{height: `${((entry?.done ?? 0) / CELLS) * 100}%`}} />
-								</span>
-								{all && place > 0 ? null : (
+				<AtmosphereWindow title="heavy slots" titleAside={status}>
+					<ol className={styles.slots} data-count={count} style={{"--count": count} as CSSProperties}>
+						{(all ? [all] : Array.from({length: count}, (_, place) => taken.find(entry => entry.place === place))).map((entry, place) => {
+							const minutes = entry ? Math.floor((entry.done / CELLS) * entry.limit) : 0;
+							return (
+								<li key={place} data-free={!entry || undefined} data-all={entry?.all}>
+									<ProgramIcon kind={entry?.icon ?? "free"} />
 									<div>
-										<span>{all && count > 1 ? "all slots" : `slot ${place + 1}`}</span>
-										{entry ? <AgentMark mark={entry.mark} /> : null}
+										<span className={styles.number}>{entry?.all && count > 1 ? "all slots" : `slot ${place + 1}`}</span>
 										<strong>{entry?.name ?? "Free"}</strong>
 										{entry ? (
-											<p>
-												{entry.issue} {entry.title}
-											</p>
+											<>
+												<p>
+													<code>{entry.issue}</code> {entry.title}
+												</p>
+												<p className={styles.who}>
+													<AgentMark mark={entry.mark} /> {nameOf(entry.mark)} · {minutes ? `${minutes} of ${entry.limit} min` : "just started"}
+												</p>
+												<span className={styles.limit} aria-hidden="true">
+													{Array.from({length: CELLS}, (_, cell) => (
+														<i key={cell} data-on={cell < entry.done || undefined} />
+													))}
+												</span>
+											</>
 										) : null}
 									</div>
-								)}
-							</li>
-						);
-					})}
-				</ol>
-				<div className={styles.waiting}>
-					<span>{waiting.length ? "Waiting in line" : `Nobody is waiting. ${line.finished} finished.`}</span>
-					<ol {...atmosphereDropGroupProps(26)}>
-						{waiting.map(entry => (
-							<li key={entry.key} {...atmosphereDropProps("yellow")}>
-								<AgentMark mark={entry.mark} /> {entry.issue} {entry.name}
-							</li>
-						))}
+								</li>
+							);
+						})}
 					</ol>
-				</div>
+					<div className={styles.waiting}>
+						<span className={styles.number}>{waiting.length ? "Waiting in line" : `Nobody is waiting, ${line.finished} finished`}</span>
+						<ol>
+							{waiting.map(entry => (
+								<li key={entry.key}>
+									<code>{entry.issue}</code> {entry.name}
+									{entry.all && line.slots > 1 ? ", needs all slots" : ""}
+								</li>
+							))}
+						</ol>
+					</div>
+				</AtmosphereWindow>
 				<div {...atmosphereDropGroupProps(26)} role="group" aria-label="Number of slots" className={landing.pick}>
 					{[1, 2, 3].map(slots => (
 						<button key={slots} type="button" {...atmosphereDropProps()} aria-pressed={slots === line.slots} onClick={() => resize(slots)}>

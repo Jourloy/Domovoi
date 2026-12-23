@@ -2,27 +2,24 @@ import {ArrowUpIcon} from "lucide-react";
 import Link from "next/link";
 import {AtmosphereFooter} from "@jourloy/00/components/AtmosphereFooter";
 import {atmosphereDropGroupProps, atmosphereDropProps, atmosphereSkyProps} from "@jourloy/00/components/AtmosphereMerge";
-import {AtmosphereWireHero} from "@jourloy/00/components/AtmosphereWireHero";
 import type {Release} from "@/lib/releases";
 import {PRODUCT_NAME} from "@/lib/format";
 import {AgentMark} from "./agent-mark";
 import {ProductMark} from "./icons";
 import {MotionToggle} from "./landing-controls";
+import {LandingWord} from "./landing-word";
 import styles from "./landing-footer.module.css";
 import landing from "./landing.module.css";
 import {ThemeMenu} from "./theme-menu";
 
 const EMAIL = "hello@jourloy.com";
 
-/** The form of the mark, from desktop/build/brand/geometry.json of the Domovoi repository: two walls and a block in their corner. */
-const form = [{boxes: [[0, 0, 0, 1, 2, 2], [1, 1, 0, 2, 2, 2]]}, {box: [1, 0, 0, 2, 1, 1]}];
-
 const outside = (href: string, label: string) => ({href, label: `${label} ↗`, target: "_blank", rel: "noopener"});
 
 export function LandingFooter({release}: {release: Release | null}) {
 	return (
 		<div {...atmosphereSkyProps("night", 0.03)} className={styles.night}>
-			<AtmosphereWireHero parts={form} seed="domovoi" maxHeight={0.82} />
+			<LandingWord />
 			<AtmosphereFooter
 				className={styles.footer}
 				classNames={{grid: styles.grid, brandMark: styles.mark, bottom: styles.bottom, content: styles.extra}}

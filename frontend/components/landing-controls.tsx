@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import {useEffect, useRef, useState, type ReactNode} from "react";
+import {useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject} from "react";
 import {ExpandIcon, PauseIcon, PlayIcon} from "lucide-react";
 import {setAtmosphereMotionPaused, useAtmosphereMotion} from "@jourloy/00/components";
 import {atmosphereDropGroupProps, atmosphereDropProps} from "@jourloy/00/components/AtmosphereMerge";
@@ -109,12 +109,11 @@ export function DesktopPreview() {
 	);
 }
 
-/** The steps of a process: far apart when they come into view, one body by the time they are read. */
-export function ClosingSteps({children}: {children: ReactNode}) {
-	const list = useRef<HTMLOListElement>(null);
+/** Sets `--apart` on a group of drops: 1 when it comes into view, 0 by the time it is read. */
+export function useClosing(group: RefObject<HTMLElement | null>) {
 	const motion = useAtmosphereMotion();
 	useEffect(() => {
-		const node = list.current!;
+		const node = group.current!;
 		if (motion !== "run") return;
 		const close = () => {
 			const passed = (innerHeight * 0.86 - node.getBoundingClientRect().top) / (innerHeight * 0.5);
@@ -126,7 +125,13 @@ export function ClosingSteps({children}: {children: ReactNode}) {
 			window.removeEventListener("scroll", close);
 			node.style.removeProperty("--apart");
 		};
-	}, [motion]);
+	}, [group, motion]);
+}
+
+/** The steps of a process: far apart when they come into view, one body by the time they are read. */
+export function ClosingSteps({children}: {children: ReactNode}) {
+	const list = useRef<HTMLOListElement>(null);
+	useClosing(list);
 	return (
 		<ol {...atmosphereDropGroupProps(60)} className={sections.steps} ref={list}>
 			{children}
@@ -146,8 +151,8 @@ export function Crossing() {
 	}, []);
 	return (
 		<span ref={root} className={sections.crossing} data-a00-loop={visible && motion === "run" ? "running" : "paused"} aria-hidden="true">
-			{[0, 1, 2].map(index => (
-				<i key={index} {...atmosphereDropProps("yellow", "rigid")} />
+			{[0, 1, 2, 3].map(index => (
+				<i key={index} {...atmosphereDropProps("yellow", "rigid")} style={{"--index": index} as CSSProperties} />
 			))}
 		</span>
 	);

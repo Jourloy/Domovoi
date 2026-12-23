@@ -305,13 +305,13 @@ export default async function LandingPage() {
 					</div>
 				</section>
 				{release ? <Download release={release} /> : null}
-				<section {...atmosphereSkyProps("ground")} className={styles.section} id="faq" aria-labelledby="faq-title">
+				<section {...atmosphereSkyProps("ground")} className={`${styles.section} ${styles.duo} ${sections.faq}`} id="faq" aria-labelledby="faq-title">
 					<h2 className={styles.title} id="faq-title">
 						Questions
 					</h2>
-					<div {...atmosphereDropGroupProps(34)} className={sections.questions}>
+					<div {...atmosphereDropGroupProps(12)} className={sections.questions}>
 						{questions.map(({title, answer}, index) => (
-							<details key={title} {...atmosphereDropProps((["sheet", "lilac", "pink", "green"] as const)[index % 4])}>
+							<details key={title} {...atmosphereDropProps()} open={!index}>
 								<summary>
 									{title}
 									<PlusIcon size={20} aria-hidden="true" />

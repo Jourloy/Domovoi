@@ -329,6 +329,8 @@ The formats of the report and of the API responses are described in "YouTube cha
   On the first screen (`components/landing-hero.tsx`) an agent is given an issue by dragging, a press or the Enter key.
   The pause in the header and the system setting for reduced motion turn the animation off; every choice stays
   available. Without WebGL 2 the drops are plain rounded surfaces.
+- The heavy slots on the landing page copy the window of the desktop app. When it changes there, update `HeavySlots` in
+  `components/landing-sections.tsx` and the icons in `components/program-icon.tsx`.
 - The installers of the tray app on the site come from the update manifests in the GitHub release (`lib/releases.ts`,
   refreshed every five minutes), which `npm run release` in `desktop/` and `selfhost/release.sh` publish. Until all
   three platforms are published with one version, the landing page has no download block.
