@@ -1,11 +1,20 @@
 /* Plans and their payment, "Plans and payment" in docs/api.md of the Domovoi repository. */
 
 export type PlanId = "free" | "pro" | "studio";
+export const billingPeriods = {
+	1: {label: "1 month", days: 30, price: "price"},
+	6: {label: "6 months", days: 180, price: "sixMonthPrice"},
+	12: {label: "1 year", days: 365, price: "yearPrice"},
+} as const;
+export type BillingInterval = keyof typeof billingPeriods;
+
 export type Plan = {
 	id: PlanId;
 	name: string;
-	/** US dollars for 30 days. */
+	/** Total US dollars for 30, 180 and 365 days. */
 	price: number;
+	sixMonthPrice: number;
+	yearPrice: number;
 	/** Bytes. */
 	storage: number;
 	/** Issues outside the archive, null — any number. */
@@ -17,11 +26,27 @@ export type Billing = {
 	plan: PlanId;
 	usage: {storage: number; issues: number};
 	/** Null on the free plan and on one given without payment. */
-	subscription: {plan: PlanId; email: string; price: number; currency: "USD" | "RUB"; paidUntil: string; renews: boolean} | null;
+	subscription: {
+		plan: PlanId;
+		email: string;
+		price: number;
+		currency: "USD" | "RUB";
+		intervalMonths: BillingInterval;
+		paidUntil: string;
+		renews: boolean;
+	} | null;
 	/** The server takes payments. */
 	available: boolean;
 };
-export type Checkout = {plan: PlanId; price: number; currency: "USD"; email: string; renewalAccepted: boolean; workspace: string};
+export type Checkout = {
+	plan: PlanId;
+	intervalMonths: BillingInterval;
+	price: number;
+	currency: "USD";
+	email: string;
+	renewalAccepted: boolean;
+	workspace: string;
+};
 
 const number = new Intl.NumberFormat("en-US", {maximumFractionDigits: 2});
 

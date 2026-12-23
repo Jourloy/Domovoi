@@ -10,8 +10,9 @@ import {Input} from "@jourloy/00/ui/input";
 import {Progress, ProgressLabel, ProgressValue} from "@jourloy/00/ui/progress";
 import {Spinner} from "@jourloy/00/ui/spinner";
 import {toast} from "@jourloy/00/ui/toast";
+import {ToggleGroup, ToggleGroupItem} from "@jourloy/00/ui/toggle-group";
 import {api, errorText} from "@/lib/api";
-import {gigabytes, largerPlans, planPrice, type Billing, type Plan} from "@/lib/billing";
+import {billingPeriods, gigabytes, largerPlans, planPrice, type Billing, type BillingInterval, type Plan} from "@/lib/billing";
 import {formatDate} from "@/lib/format";
 import {SERVER_GUIDE} from "@/lib/releases";
 import styles from "./app.module.css";
@@ -23,9 +24,16 @@ const CHECK_MS = 3000;
 /** The payment is known within a minute or two even if the first word of it is lost. */
 const CHECK_FOR_MS = 150_000;
 
-function Checkout({plan, current, onClose}: {plan: Plan; current: Billing["subscription"]; onClose: () => void}) {
+type Offer = {plan: Plan; intervalMonths: BillingInterval};
+
+function Checkout({plan, intervalMonths, current, onClose}: Offer & {
+	current: Billing["subscription"];
+	onClose: () => void;
+}) {
 	const ws = useWorkspace();
 	const id = useId();
+	const period = billingPeriods[intervalMonths];
+	const price = plan[period.price];
 	const [email, setEmail] = useState(current?.email ?? "");
 	const [accepted, setAccepted] = useState(false);
 	const [busy, setBusy] = useState(false);
@@ -35,7 +43,7 @@ function Checkout({plan, current, onClose}: {plan: Plan; current: Billing["subsc
 		setBusy(true);
 		try {
 			const {url} = await api.checkout({
-				plan: plan.id, price: plan.price, currency: "USD", email, renewalAccepted: accepted, workspace: ws.slug,
+				plan: plan.id, intervalMonths, price, currency: "USD", email, renewalAccepted: accepted, workspace: ws.slug,
 			});
 			window.location.assign(url);
 		} catch (cause) {
@@ -49,7 +57,7 @@ function Checkout({plan, current, onClose}: {plan: Plan; current: Billing["subsc
 			<DialogContent closeLabel="Close">
 				<DialogHeader>
 					<DialogTitle>
-						{plan.name} plan, {planPrice(plan.price)}
+						{plan.name} plan, {planPrice(price)} for {period.label}
 					</DialogTitle>
 					<DialogDescription>
 						You pay on a separate payment page.{" "}
@@ -72,7 +80,7 @@ function Checkout({plan, current, onClose}: {plan: Plan; current: Billing["subsc
 					</Field>
 					<label className={own.consent}>
 						<Checkbox required checked={accepted} onCheckedChange={setAccepted} />
-						I agree to be charged {planPrice(plan.price)} every 30 days until I turn off renewal
+						I agree to be charged {planPrice(price)} every {period.days} days until I turn off renewal
 					</label>
 				</form>
 				<DialogFooter>
@@ -95,7 +103,8 @@ export function PlanSettings() {
 	const payment = useSearchParams().get("payment");
 	const [billing, setBilling] = useState<Billing | null>(null);
 	const [failed, setFailed] = useState(false);
-	const [buying, setBuying] = useState<Plan | null>(null);
+	const [buying, setBuying] = useState<Offer | null>(null);
+	const [selected, setSelected] = useState<BillingInterval | null>(null);
 	const [busy, setBusy] = useState(false);
 
 	const load = useCallback(async () => {
@@ -157,6 +166,9 @@ export function PlanSettings() {
 	}
 
 	const {plans, usage, subscription} = billing;
+	const activeMonths = subscription?.intervalMonths ?? 1;
+	const intervalMonths = selected ?? activeMonths;
+	const period = billingPeriods[intervalMonths];
 	const plan = plans.find(({id}) => id === billing.plan)!;
 	const larger = largerPlans(billing);
 	return (
@@ -179,7 +191,7 @@ export function PlanSettings() {
 			{subscription ? (
 				<p className={styles.muted}>
 					{subscription.renews
-						? `On ${formatDate(subscription.paidUntil)} you will be charged ${planPrice(subscription.price, subscription.currency)} for the next 30 days. Receipts go to ${subscription.email}.`
+						? `On ${formatDate(subscription.paidUntil)} you will be charged ${planPrice(subscription.price, subscription.currency)} for the next ${billingPeriods[activeMonths].days} days. Receipts go to ${subscription.email}.`
 						: `Active until ${formatDate(subscription.paidUntil)}, with no further charges. After that the free plan starts: your issues and files will stay, but you will not be able to add new ones over its limits.`}
 				</p>
 			) : null}
@@ -199,6 +211,20 @@ export function PlanSettings() {
 					{ws.isOwner ? "" : " The workspace open now is paid for by its owner."}
 				</p>
 			</div>
+			{plans.some(item => item.yearPrice) ? (
+				<ToggleGroup
+					aria-label="Billing period"
+					variant="outline"
+					value={[String(intervalMonths)]}
+					onValueChange={([value]) => value && setSelected(Number(value) as BillingInterval)}
+				>
+					{Object.entries(billingPeriods).map(([months, item]) => (
+						<ToggleGroupItem key={months} value={months}>
+							{item.label}
+						</ToggleGroupItem>
+					))}
+				</ToggleGroup>
+			) : null}
 			<ul className={own.plans}>
 				{plans.map(item => (
 					<li key={item.id} className={own.plan}>
@@ -206,7 +232,7 @@ export function PlanSettings() {
 						<p className={own.price}>
 							{item.price ? (
 								<>
-									{planPrice(item.price)} <span>for 30 days</span>
+									{planPrice(item[period.price])} <span>for {period.label}</span>
 								</>
 							) : (
 								planPrice(0)
@@ -220,7 +246,7 @@ export function PlanSettings() {
 							{item.id === plan.id ? (
 								<span className={styles.muted}>Your plan</span>
 							) : billing.available && larger.includes(item) ? (
-								<Button onClick={() => setBuying(item)}>Upgrade</Button>
+								<Button onClick={() => setBuying({plan: item, intervalMonths})}>Upgrade</Button>
 							) : null}
 						</div>
 					</li>
@@ -257,7 +283,7 @@ export function PlanSettings() {
 			) : null}
 			{buying ? (
 				<Checkout
-					plan={buying}
+					{...buying}
 					current={subscription}
 					onClose={() => {
 						setBuying(null);

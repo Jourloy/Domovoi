@@ -4,7 +4,7 @@ import {issueQuery} from "../lib/api.ts";
 import {buildActivity, buildAgents, buildDefaults, buildRoles, buildScopes, buildSteps, plannedStages, scopeText} from "../lib/builds.ts";
 import {agentTrouble, backText, commonReport, computerOf, inputOf, limitOf, pathOf, sameInput, workStatusOf} from "../lib/automation.ts";
 import {readyAgents} from "../lib/analyses.ts";
-import {largerPlans, planPrice} from "../lib/billing.ts";
+import {billingPeriods, largerPlans, planPrice} from "../lib/billing.ts";
 import {channelGrids, channelHref, channelNames, channelText, linkChannels} from "../lib/channels.ts";
 import {preview, resultOf, stateNames} from "../lib/conversations.ts";
 import {fileMarkdown, insertBlocks, namesFile, withIds, withoutFile} from "../lib/files.ts";
@@ -76,6 +76,14 @@ test("bugs come to a project's link from any origin, and nothing else does", () 
 	assert.equal(allowedTarget(["intake", "token", "x"], "POST"), null);
 	assert.ok(isBugReport(["intake", "token"], "POST"));
 	assert.ok(!isBugReport(["workspaces", "acme", "issues"], "POST"));
+});
+
+test("the billing period selects the full price and the renewal interval", () => {
+	const studio = {price: 100, sixMonthPrice: 500, yearPrice: 1000};
+	assert.deepEqual(
+		Object.values(billingPeriods).map(period => [period.label, planPrice(studio[period.price]), period.days]),
+		[["1 month", "$100", 30], ["6 months", "$500", 180], ["1 year", "$1,000", 365]]
+	);
 });
 
 test("only a plan larger than the person's can be bought", () => {
