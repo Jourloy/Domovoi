@@ -11,24 +11,56 @@ already happens: parts of a model and asset sets run in parallel by design (`pro
 
 The goal: heavy commands of all runs on this computer go through one queue with a limited number of slots.
 
-The example is unity-q, a queue of Unity jobs in Python for a single Mac with a Claude Code hook. We take its model:
-slots with weights, a time limit, freeing a slot when its owner has died. We do not take the code: it is only for macOS,
-needs Python next to Electron, knows only Unity, and its hook does not work on Codex and Antigravity.
+## Personal sessions
 
-## What the first version leaves out
+In the tray app, **Settings → Local agents → Connect** adds a user-level `PreToolUse` command hook for each
+selected client. This works on macOS, Windows and Linux. **Disconnect** removes the matching entry.
+Start a new local session after either change. Keep Domovoi running. You can check a connection by asking the
+client to run a build and watching **Overview → Heavy slots**. The settings card reports what is installed.
+The client decides which hooks it trusts and loads.
 
-- A person's own sessions. They have no `DOMOVOI_RUN`, the `domovoi` command does not work there, and MCP cannot wrap a
-  shell command.
-- Forbidding runs that bypass the queue. The three CLIs have no common hook mechanism, so the rule is set by the prompt.
-- Priority for short jobs, overtaking a build by a log of durations. First a simple queue in order; make it more complex
-  if that stops being enough.
-- Showing the queue on the site. In the first version it was visible only in the tray app; now it is also on the "Now"
-  page ("A computer right now" in `docs/api.md`).
+| Client | User file | Shell tools |
+| --- | --- | --- |
+| [Codex](https://learn.chatgpt.com/docs/hooks) | `~/.codex/hooks.json` or `$CODEX_HOME/hooks.json` | Bash, including unified exec. Review the hook in Settings → Hooks or `/hooks` first. |
+| [Claude Code](https://code.claude.com/docs/en/hooks) | `~/.claude/settings.json` or `$CLAUDE_CONFIG_DIR/settings.json` | Bash and PowerShell |
+| [Antigravity](https://antigravity.google/docs/hooks/) | `~/.gemini/config/hooks.json`, group `domovoi-heavy` | run_command |
+
+The hook in `desktop/src/hooks.js` adds the absolute path of the installed command and `heavy --agent <client> --`
+before recognized programs. The agent's own shell runs the result. The hook never starts the program or waits for
+a slot. No application tokens, command arguments or transcripts go to the queue. The tray window shows the
+client, a short request identifier, the folder name and the program. The site's Now page and history show a
+generic local program. Personal commands occupy heavy slots and participate in load measurements. They create
+no issues or runs, and use none of the agent or daily limits.
+
+The app creates a private temporary directory and records its path in `bin/queue` beside the launcher.
+`commands.serveLocal` accepts only queue messages in that directory, even when MCP is off. The shell only needs
+read access to the launcher and write access to the temporary directory. With the app closed the wrapper fails
+before starting a program. Automatic updates wait for personal work. Quitting manually drops the in-memory
+queue and leaves running personal commands under their clients' control.
+
+Detection covers common build tools, package scripts, engine batch commands and Blender (see `desktop/src/builds.js`).
+Tools launched outside a local shell, hosted sessions, clients with disabled hooks, arbitrary scripts, shell
+substitutions and here documents can bypass detection. Use the command shown in Settings for these local scripts.
+Never wrap the same operation twice. If a shell limits command duration, allow time for the queue or run in the background.
+
+## Build locks
+
+A build takes its slots and the lock for its checkout together. Known builds take the lock automatically.
+Use `domovoi heavy --build -- PROGRAM ARGS` for an unrecognized build. The CLI resolves the target directory,
+including common options such as `--manifest-path`, `--prefix`, `-C` and `--path`, and follows directory aliases.
+The lock key is a digest of the Git checkout root, including for linked worktrees. Outside Git it uses the nearest
+recognized project directory or the working directory. This serializes builds across subfolders of one repository.
+Separate worktrees can build at the same time. Shared outputs outside these folders need `--exclusive`.
+
+A build blocked by another build in its checkout uses no slots. Work in other checkouts can pass it while it
+waits, in request order within each checkout. A request for all slots still holds the line. Renders in Blender
+use slots without locking the folder. A copy with an automatic build takes the lock before the fast-forward
+and holds it until the build ends. Release builds already take every slot.
 
 ## The command for an agent
 
 ```
-domovoi heavy [--slots N | --exclusive] [--limit MIN] -- <program> <arguments…>
+domovoi heavy [--build] [--slots N | --exclusive] [--limit MIN] -- <program> <arguments…>
 ```
 
 - Waits for a slot, starts the program itself, passes on its output and returns its exit code.
@@ -45,7 +77,7 @@ domovoi heavy [--slots N | --exclusive] [--limit MIN] -- <program> <arguments…
 - While it waits, it writes its place and who holds the slots to stdout once a minute (the wrapper drops the stderr of
   an ordinary `domovoi` command, and for `heavy` leaves it to the program):
   `domovoi: waiting for a heavy slot, 2nd in line; DOM-7 runs blender for 12 min`.
-- The agent does not pass the issue number: the app knows whose run it is.
+- The app knows the issue number of a managed run. Personal commands need no issue number.
 
 Examples for prompts:
 
@@ -58,8 +90,7 @@ domovoi heavy --exclusive -- godot --headless --export-release "macOS" build/gam
 ```
 
 These count as heavy: game engine editors in batch mode (`Unity -batchmode`, `unity test|run|build`, `godot --headless`,
-`UnrealEditor-Cmd`, `RunUAT`), Blender and player builds. Not heavy: `domovoi`, `git`, `npm`, and the project's tests
-that run without an engine.
+`UnrealEditor-Cmd`, `RunUAT`), Blender and player builds. Quick commands like `domovoi`, `git status` and `npm --version` can run directly.
 
 ## The protocol between `cli.js` and the app
 
@@ -81,8 +112,8 @@ A slot or a place in the queue is freed if:
 - the run ended (`desk.stop()` in `runner.js` removes everything held by the run's folder);
 - the app was closed: the queue lives only in memory.
 
-A heartbeat instead of checking a PID works the same on three systems and in the sandbox, and the app does not have to
-trust a process number reported by the agent.
+For personal commands the app checks whether the wrapper is still alive after a missed heartbeat, so sleep does
+not release an active build lock. It uses that PID to measure the process tree and never to kill it.
 
 `heavy-*` are service requests of `cli.js`, not commands for an agent. Do not add them to `COMMANDS`: the `mcp.test.js`
 test requires an MCP tool for every command. `serve()` answers them with a separate handler.
@@ -114,7 +145,7 @@ system, whichever is less, from 1 to 8. A MacBook with 14 cores and 36 GB has 3 
 has 8, a laptop with 8 cores and 16 GB has 2.
 
 **What other programs take away.** Every 15 seconds the app reads the list of processes, memory and the graphics card.
-Its own are the processes in the tree of an agent that is now running a program from the queue. Everything else is
+It counts the process trees of active agents, personal wrappers, copy builds and releases as its own. Everything else is
 foreign load: the person's programs, the system, and what agents started bypassing the queue.
 
 | What | How many slots fit | Why |
@@ -254,10 +285,10 @@ By the project's rule the site holds the setting, not the app:
    where `domovoi heavy` returns a number at once and the agent asks for the result later.
 2. **Escalation in Codex.** Blender runs outside the sandbox, and now the whole command `domovoi heavy -- blender …` has
    to run outside it. Check that the `approve` mode lets it through just like a direct `blender`.
-3. **Windows.** `spawn` without a shell does not start `.cmd` and `.bat`. Unity, Blender and Godot are `.exe`, so that
-   is enough; on a `.cmd` the command must refuse with a clear error.
-4. **Bypassing the queue.** An agent may forget the wrapper. The first version has no protection. If the log shows that
-   this mistake is common, the app can count Unity and Blender processes in the run's process tree.
+3. **Windows.** Batch scripts and package manager shims run through `cmd.exe` with quoted arguments. Use an
+   executable directly for arguments containing shell metacharacters.
+4. **Bypassing the queue.** Personal hooks can only recognize the outer shell command. Managed runs still
+   follow the prompt. Check custom build scripts for explicit `--build` use.
 
 ## Order of work
 

@@ -11,6 +11,8 @@ const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'domovoi-copie
 const load = Module._load;
 Module._load = (name, ...rest) => (name === 'electron' ? { app: { getPath: () => dir }, safeStorage: {} } : load(name, ...rest));
 const { Copies, isEditor } = require('../src/copies');
+const { Heavy } = require('../src/heavy');
+const { buildKey } = require('../src/builds');
 const { Runner } = require('../src/runner');
 after(() => fs.rmSync(dir, { recursive: true }));
 
@@ -35,7 +37,7 @@ function setup(build = BUILD, project = {}) {
   git(pc, 'push', '-q', '-u', 'origin', 'HEAD:main');
   git(root, 'clone', '-q', server, folder);
   const settings = { projects: { Farm: { id: 'f', folder, elsewhere: 'PC', ...project } }, copies: { f: { on: true, build } } };
-  const runner = Object.assign(new EventEmitter(), { state: { copies: {} }, settings: () => settings, save() {}, measuring: () => false, holds: () => false, kill: Runner.prototype.kill });
+  const runner = Object.assign(new EventEmitter(), { heavy: new Heavy(() => 2), state: { copies: {} }, settings: () => settings, save() {}, measuring: () => false, holds: () => false, kill: Runner.prototype.kill });
   const failures = [];
   runner.on('copy-failed', (f) => failures.push(f.state));
   const copies = new Copies(runner);
@@ -98,6 +100,22 @@ test('an open editor and a measurement hold the folder as it is', async () => {
   assert.equal(c.game(), '2');
 });
 
+test('a local build protects the copy through the fast-forward and build', { timeout: 12000 }, async () => {
+  const c = setup();
+  c.push('2');
+  const { heavy } = c.runner;
+  heavy.take('Codex', { token: 'agent', program: 'cargo', build: buildKey(c.folder) });
+  const looking = c.look();
+  while (c.copies.status.f?.state !== 'waiting') await new Promise((r) => setTimeout(r, 20));
+  assert.ok(heavy.snapshot().waiting[0].conflict);
+  assert.equal(c.game(), '1');
+  assert.equal(c.built(), '');
+  heavy.release('Codex');
+  assert.equal(await looking, 'current');
+  assert.equal(c.built(), '2');
+  assert.deepEqual(heavy.list, []);
+});
+
 test("the owner's edits and commits are never overwritten, and the owner is told once", async () => {
   const edited = setup();
   await edited.look();
@@ -148,7 +166,7 @@ test('a failed build waits for a new commit or the button, and keeps its log', a
 test('turning a copy off ends its build, which is made anew later', async () => {
   const c = setup('node -e "setTimeout(() => {}, 60000)"');
   const looking = c.look();
-  while (!c.copies.building) await new Promise((r) => setTimeout(r, 20));
+  while (!c.copies.building?.child) await new Promise((r) => setTimeout(r, 20));
   assert.ok(c.copies.busy());
   c.settings.copies.f.on = false;
   c.copies.check();

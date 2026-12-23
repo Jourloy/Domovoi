@@ -107,6 +107,13 @@ The site tells Domovoi of every change, so an agent starts within seconds of an 
 
 ### In your own sessions
 
+To share the computer's [heavy slots and build locks](docs/heavy-queue.md#personal-sessions) on macOS, Windows or Linux,
+open **Settings → Local agents** in the tray app. Click **Connect** for each local client you use. Review the hook in
+**Codex → Settings → Hooks** or `/hooks` in Codex CLI, then start fresh sessions. Keep Domovoi running.
+Recognized builds, tests and renders join the same queue as Domovoi issues, even outside tracked projects.
+Only one build runs in a Git checkout at a time. Separate worktrees can build together. For custom build scripts,
+use the command shown in Settings. **Disconnect** removes the hook. The queue works without MCP or a site account.
+
 Your own Claude Code, Codex and Antigravity sessions can do everything the agents do: take an issue, move it, comment, keep videos, 3D models, contacts and conversations. The app runs an MCP server for them on this computer. There is no token to set up: the address names the agent, and the app acts under that agent's name. Run the command of your CLI once:
 
 ```bash

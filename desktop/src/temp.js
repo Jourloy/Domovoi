@@ -34,4 +34,4 @@ async function sweep() {
   await Promise.all(left.map((name) => remove(path.join(os.tmpdir(), name))));
 }
 
-module.exports = { create, remove, sweep };
+module.exports = { create, remove, sweep, alive };

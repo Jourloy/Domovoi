@@ -667,7 +667,10 @@ class Runner extends EventEmitter {
       this.soon();
     }
     if (!this.settings().heavyAuto) return this.capacity.readings.length && this.capacity.reset();
-    const agents = this.heavy.running().map((e) => [e.run, (this.running.get(e.run) ?? (this.shipping.current?.run === e.run ? this.shipping.current : null))?.child?.pid]);
+    const agents = this.heavy.list.filter((e) => e.started !== null).map((e) => {
+      const job = this.running.get(e.run) ?? [this.shipping.current, this.copies.building].find((j) => j?.run === e.run);
+      return [e.run, e.local?.pid ?? job?.child?.pid];
+    });
     await this.capacity.look(new Map(agents.filter(([, pid]) => pid)));
     this.heavy.turn();
   }

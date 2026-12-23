@@ -4,6 +4,8 @@
 const { execFile, spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { setTimeout: sleep } = require('timers/promises');
+const { buildKey } = require('./builds');
 const store = require('./store');
 
 const EVERY_MS = 60_000; // the site tells of every change there, the server is not asked more often than this
@@ -115,20 +117,46 @@ class Copies {
 
     const wait = (await this.editorOpen()) ? 'Unreal Editor is open' : this.runner.measuring() ? 'A measurement is going on' : this.runner.holds() ? 'Domovoi is about to restart' : '';
     if (wait) return this.set(p, 'waiting', wait, await head('@{upstream}'));
-    if (behind) {
-      this.set(p, 'updating', '', await head('@{upstream}'));
-      await git('merge', '--ff-only', '--quiet', '@{upstream}');
-      commit = await git('rev-parse', 'HEAD');
+    // Take the lock before a fast-forward so another build won't see its inputs change.
+    const { heavy } = this.runner;
+    const job = `copy ${p.name.slice(0, 50)}`;
+    const build = buildKey(p.folder);
+    const token = p.id;
+    let beat;
+    try {
+      if (p.build && !ahead) {
+        this.building = { id: p.id, run: job };
+        while (!heavy.take(job, { token, program: 'Build', build }).granted) {
+          this.set(p, 'waiting', 'Waiting for a build slot');
+          await sleep(2000);
+          if (this.building.stopped) return this.set(p, 'stopped');
+          if (this.runner.holds() || this.runner.measuring() || (await this.editorOpen())) return this.set(p, 'waiting', 'The project is busy');
+        }
+        heavy.find(job, token).limit = null;
+        beat = setInterval(() => heavy.beat(job, token), 5000);
+        if (this.status[p.id]?.state === 'waiting' && (await git('rev-parse', 'HEAD')) !== commit) return this.set(p, 'waiting', 'The checkout changed');
+        if (this.building.stopped) return this.set(p, 'stopped');
+      } else if (heavy.conflict({ build })) return this.set(p, 'waiting', 'Another build is using this checkout');
+      if (behind) {
+        this.set(p, 'updating', '', await head('@{upstream}'));
+        await git('merge', '--ff-only', '--quiet', '@{upstream}');
+        commit = await git('rev-parse', 'HEAD');
+      }
+      const name = await head('HEAD');
+      if (built()) return this.set(p, 'current', '', name);
+      if (this.building.stopped) return this.set(p, 'stopped');
+      this.set(p, 'building', '', name);
+      const code = await this.build(p);
+      if (code === null) return this.set(p, 'stopped', '', name); // by quitting or turning it off: the next check builds it
+      saved[code ? 'failed' : 'built'] = commit;
+      this.runner.save();
+      if (code) this.set(p, 'broken', 'The build failed', name);
+      else this.set(p, 'current', '', name);
+    } finally {
+      clearInterval(beat);
+      if (this.building) heavy.done(job, token);
+      this.building = null;
     }
-    const name = await head('HEAD');
-    if (built()) return this.set(p, 'current', '', name);
-    this.set(p, 'building', '', name);
-    const code = await this.build(p);
-    if (code === null) return this.set(p, 'stopped', '', name); // by quitting or turning it off: the next check builds it
-    saved[code ? 'failed' : 'built'] = commit;
-    this.runner.save();
-    if (code) this.set(p, 'broken', 'The build failed', name);
-    else this.set(p, 'current', '', name);
   }
 
   // The exit code of the owner's command, null when it was stopped.
@@ -136,11 +164,10 @@ class Copies {
     const out = fs.openSync(logFile(p.id), 'w');
     const child = spawn(p.build, { shell: true, cwd: p.folder, stdio: ['ignore', out, out], detached: process.platform !== 'win32', windowsHide: true });
     fs.closeSync(out);
-    this.building = { id: p.id, child };
+    this.building.child = child;
     return new Promise((resolve, reject) => {
       const end = (done, value) => {
         const { stopped } = this.building;
-        this.building = null;
         done(stopped ? null : value);
       };
       child.on('error', (e) => end(reject, e));
@@ -151,7 +178,7 @@ class Copies {
   stop() {
     if (!this.building) return;
     this.building.stopped = true;
-    this.runner.kill(this.building.child);
+    if (this.building.child) this.runner.kill(this.building.child);
   }
 
   // The folder is changing: a measurement and an update of the app wait.

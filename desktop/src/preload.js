@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('domovoi', {
   runs: call('runs'),
   log: call('log'),
   machine: call('machine'),
+  localAgents: call('local-agents'),
   saveSettings: call('save-settings'),
   signIn: call('sign-in'),
   cancelSignIn: call('cancel-sign-in'),

@@ -83,6 +83,11 @@
           <div class="setting-row" id="own-update-row" hidden><div><b>Updates</b><p>The app does not update by itself: when your server moves to a new version, the app offers you the same one.</p></div></div>
           <div class="form-footer"><span id="settings-saved" role="status"></span><div class="actions"><button type="button" class="button secondary" id="show-tour">Show the tour</button><button type="button" class="button secondary" id="check-updates">Check for updates</button><button class="button primary" type="submit">Save</button></div></div>
         </form>
+        <article class="card" id="local-card" hidden><h2>Local agents</h2>
+          <p>Share heavy slots with your own sessions. Builds in the same checkout wait for each other. Connect adds a shell hook to your user settings. Keep Domovoi open and start a new session after changing hooks.</p>
+          <div id="local-agents"></div>
+          <p id="local-status" role="status"></p>
+        </article>
         <article class="card" id="mcp-card"><div class="card-title"><h2>MCP server</h2><span class="badge" id="mcp-badge"></span></div>
           <p>Gives your own Claude Code, Codex and Antigravity sessions the same tools and name as Domovoi's agents. No key or token: it answers only programs on this computer, at 127.0.0.1, and turns web pages away.</p>
           <div class="setting-row"><div><label for="mcp-on">MCP server</label><p id="mcp-status"></p></div><input type="checkbox" id="mcp-on" class="switch"></div>

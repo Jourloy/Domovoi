@@ -2,6 +2,7 @@
 // (docs/heavy-queue.md). `domovoi heavy` in a run asks for a place here and runs the program itself, with the agent's
 // rights: the app only says when. In order of asking; one that needs more places than are free holds back those behind it.
 const { SLOT } = require('./capacity');
+const { alive } = require('./temp');
 
 const LOST_MS = 30_000; // no word from a `domovoi heavy` for this long: it was killed, its place is free
 const runs = (e) => e.started !== null;
@@ -24,11 +25,11 @@ class Heavy {
     this.lost = []; // those that ran and went quiet
   }
 
-  take(run, { token, slots = 1, exclusive, program, limit }) {
+  take(run, { token, slots = 1, exclusive, program, limit, build, local }) {
     this.prune();
     let entry = this.find(run, token);
     if (!entry) {
-      entry = { token, run, program: String(program), slots, exclusive: Boolean(exclusive), since: this.now(), started: null, places: [] };
+      entry = { token, run, program: String(program), slots, exclusive: Boolean(exclusive), build, local, since: this.now(), started: null, places: [] };
       this.list.push(entry);
     }
     entry.seen = this.now();
@@ -37,7 +38,11 @@ class Heavy {
       entry.limit ??= Math.min(limit ?? Infinity, this.minutes());
       return { granted: true, minutes: this.minutes() };
     }
-    return { granted: false, position: this.list.filter((e) => !runs(e)).indexOf(entry) + 1, running: this.running() };
+    return { granted: false, position: this.list.filter((e) => !runs(e)).indexOf(entry) + 1, running: this.running(), ...(this.conflict(entry) && { conflict: true }) };
+  }
+
+  conflict(entry) {
+    return entry.build && this.list.some((e) => runs(e) && e.build === entry.build && e !== entry);
   }
 
   // false when it holds no place. One taken for lost that speaks again has been running all along, on a computer too busy to
@@ -71,7 +76,7 @@ class Heavy {
   }
 
   running() {
-    return this.list.filter(runs).map((e) => ({ run: e.run, program: e.program, seconds: Math.round((this.now() - e.started) / 1000) }));
+    return this.list.filter(runs).map((e) => ({ run: e.run, program: e.local ? 'a local program' : e.program, seconds: Math.round((this.now() - e.started) / 1000) }));
   }
 
   // Whether the run only waits in line: none of its programs runs now.
@@ -81,13 +86,16 @@ class Heavy {
     return own.length > 0 && !own.some(runs);
   }
 
-  snapshot() {
+  snapshot(onComputer = false) {
     this.prune();
     const slots = this.slots();
     const auto = this.auto();
     const shown = (e) => {
-      const { run, program, exclusive, since, started, places, limit } = e;
-      return { run, program, exclusive, slots: runs(e) ? places.length : this.need(e, slots), since, started, places: places.toSorted((a, b) => a - b), limit };
+      const { run, program, exclusive, since, started, places, limit, local } = e;
+      // Only the tray window sees the names of personal programs and folders. The site gets the occupied slots.
+      const names = local && !onComputer ? { run: 'Local', program: 'Heavy program' } : { run, program };
+      return { ...names, ...(onComputer && local && { folder: local.folder }), ...(this.conflict(e) && { conflict: true }),
+        exclusive, slots: runs(e) ? places.length : this.need(e, slots), since, started, places: places.toSorted((a, b) => a - b), limit };
     };
     return { slots, most: auto?.most ?? null, shortOf: auto?.shortOf ?? null, lowMemory: this.lowMemory && this.list.some((e) => !runs(e)), running: this.list.filter(runs).map(shown), waiting: this.list.filter((e) => !runs(e)).map(shown) };
   }
@@ -98,8 +106,10 @@ class Heavy {
 
   prune() {
     const now = this.now();
-    const quiet = (e) => now - e.seen > LOST_MS;
-    this.lost.push(...this.list.filter((e) => quiet(e) && runs(e)));
+    // A sleeping computer can miss heartbeats. Personal commands have no run end to clear lost entries,
+    // but the wrapper's own PID is available to check before giving its lock away.
+    const quiet = (e) => now - e.seen > LOST_MS && !(e.local && alive(e.local.pid));
+    this.lost.push(...this.list.filter((e) => !e.local && quiet(e) && runs(e)));
     this.list = this.list.filter((e) => !quiet(e));
   }
 
@@ -131,6 +141,8 @@ class Heavy {
     this.lowMemory = false;
     for (const e of this.list) {
       if (runs(e)) continue;
+      // Another checkout can use a free slot. Never pass a request for the whole computer.
+      if (!e.exclusive && this.conflict(e)) continue;
       const need = this.need(e, slots);
       if (free < need) return;
       // The only program starts as long as memory has not run short: asking for all it may take could hold the queue for good.

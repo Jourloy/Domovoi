@@ -26,6 +26,7 @@ function route() {
   window.scrollTo(0, 0); // the hash also names the section, so the browser would scroll to it
   document.querySelectorAll('.sidebar nav a').forEach((a) => (a.getAttribute('href') === `#${id}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   if (id === 'projects' || id === 'agents' || id === 'settings') renderForms();
+  if (id === 'settings' && !snap.mock) localAgents();
 }
 
 const theme = $('#theme');
@@ -167,7 +168,7 @@ function slotCell(places, entry, count) {
   const passed = Math.floor((Date.now() - entry.started) / 60000);
   const time = passed < 1 ? 'just started' : entry.limit ? `${passed} of ${entry.limit} min` : `${passed} min`;
   return `<div class="slot${entry.exclusive ? ' all' : ''}">${programIcon(programKind(entry.program))}<div class="slot-text"><span class="slot-number">${number}</span><strong>${esc(entry.program.replace(/\.exe$/i, ''))}</strong>
-    <span class="slot-issue" title="${esc(job?.title)}"><code>${esc(entry.run)}</code> ${esc(job?.title)}</span>
+    <span class="slot-issue" title="${esc(job?.title ?? entry.folder)}"><code>${esc(entry.run)}</code> ${esc(job?.title ?? entry.folder)}</span>
     <span class="slot-who">${job ? `${agentLabel(job.agent)} · ` : ''}${time}</span>${entry.limit ? cells(24, Math.ceil((passed / entry.limit) * 24)) : ''}</div></div>`;
 }
 
@@ -188,7 +189,7 @@ function renderSlots({ slots, most, shortOf, lowMemory, running, waiting }) {
   $('#slots-auto').hidden = !shortOf && !lowMemory;
   $('#slots-auto').textContent = [shortOf && `${slots} of ${most} slots now: other programs load the ${SHORT_OF[shortOf]}.`, lowMemory && 'The next program waits for free memory.'].filter(Boolean).join(' ');
   $('#slots-waiting').hidden = !waiting.length;
-  setHtml($('#slots-waiting'), `<span>Waiting in line</span><ol>${waiting.map((e) => `<li><code>${esc(e.run)}</code> ${esc(e.program.replace(/\.exe$/i, ''))}${slots > 1 ? (e.exclusive ? ', needs all slots' : e.slots > 1 ? `, needs ${e.slots} slots` : '') : ''}</li>`).join('')}</ol>`);
+  setHtml($('#slots-waiting'), `<span>Waiting in line</span><ol>${waiting.map((e) => `<li><code>${esc(e.run)}</code> ${esc(e.program.replace(/\.exe$/i, ''))}${e.folder ? ` · ${esc(e.folder)}` : ''}${e.conflict ? ', another build in this checkout' : slots > 1 ? (e.exclusive ? ', needs all slots' : e.slots > 1 ? `, needs ${e.slots} slots` : '') : ''}</li>`).join('')}</ol>`);
 }
 
 function loadTile(name, key, detail) {
@@ -516,6 +517,31 @@ $('#settings-form').addEventListener('submit', (e) => {
 
 document.addEventListener('click', (e) => e.target.matches('[data-site-settings]') && api.openExternal(snap.settingsUrl));
 
+async function localAgents(agent, enabled) {
+  $('#local-card').hidden = false;
+  try {
+    const { agents, bin, error } = await api.localAgents(agent, enabled);
+    $('#local-agents').innerHTML = Object.entries(agents).map(([id, state]) => {
+      const hint = id === 'codex' ? 'Review the hook in Codex Settings → Hooks.' : 'Open a new session to load the hook.';
+      const text = state.error || (state.installed ? `Hook installed. ${hint}` : state.file);
+      return `<div class="setting-row"><div><b>${agentLabel(id)}${id === 'claude' ? ' Code' : ''}</b><p title="${esc(state.file)}">${esc(text)}</p></div>
+        <button type="button" class="button secondary small" data-local="${id}" data-install="${!state.installed}" ${state.error || (error && !state.installed) ? 'disabled' : ''}>${state.installed ? 'Disconnect' : 'Connect'}</button></div>`;
+    }).join('');
+    const launcher = bin.endsWith('.cmd') ? `& '${bin.replaceAll("'", "''")}'` : `'${bin.replaceAll("'", "'\\''")}'`;
+    $('#local-status').innerHTML = error ? esc(error) : `For custom builds, run <code>${esc(launcher)} heavy --build -- PROGRAM ARGS</code> in ${bin.endsWith('.cmd') ? 'PowerShell' : 'your shell'}.`;
+  } catch (e) {
+    notice(e.message, true);
+  }
+}
+
+$('#local-agents').addEventListener('click', async (e) => {
+  const button = e.target.closest('[data-local]');
+  if (!button) return;
+  button.disabled = true;
+  await localAgents(button.dataset.local, button.dataset.install === 'true');
+  button.disabled = false;
+});
+
 // ---------- the local MCP server ----------
 
 // What the owner pastes into an agent's session, so that it adds the server to its own config.
@@ -816,7 +842,7 @@ $('#setup').addEventListener('click', (e) => {
 const TOUR = [
   ['.sidebar-bottom', 'Status', 'Whether Domovoi is working, waiting or needs attention, and how many runs it has made today out of the daily limit. The tray menu shows the same.'],
   ['[aria-labelledby=w-load]', 'Load', 'How loaded the processor, graphics and memory of this computer have been over the last minute.'],
-  ['[aria-labelledby=w-heavy]', 'Heavy slots', 'Game engines, Blender and builds wait for a free slot here, so they do not overload the computer. You see which slots are taken, by which program and issue; one program may take several. The number of slots is set on the site or follows the load of this computer. While runs wait here, the next issues start in their place and get their work ready, however many wait.'],
+  ['[aria-labelledby=w-heavy]', 'Heavy slots', 'Game engines, Blender and builds share these slots. One program can take several slots. Builds in the same checkout wait for each other even when a slot is free. Connect your own sessions in Settings → Local agents to share this queue.'],
   ['[aria-labelledby=w-running]', 'Working now', 'Each issue an agent is on right now. Show log unfolds its live log, Stop ends the run, Domovoi ↗ opens the issue.'],
   ['[aria-labelledby=w-queue]', 'Queue', 'Issues waiting for an agent, in the order they will be taken. Drag a row to change the order, or click it and press ↑ or ↓. Start now takes an issue at once, past the pause and the limits. A project that agents create waits until you choose its folder.'],
   ['#pause', 'Pause', 'No new issues are taken while paused; runs already started finish. The tray menu has it too. On the site you can also pause one project, one kind of work or one issue.'],

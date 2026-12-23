@@ -41,6 +41,7 @@ const { Runner } = require('./runner');
 const { DomovoiApp } = require('./domovoi');
 const computer = require('./computer');
 const mcp = require('./mcp');
+const hooks = require('./hooks');
 const machine = require('./machine');
 const live = require('./live');
 const pulse = require('./pulse');
@@ -52,6 +53,11 @@ const integrations = require('./integrations');
 const ROOT = path.join(__dirname, '..');
 const asset = (...p) => (app.isPackaged ? path.join(process.resourcesPath, ...p) : path.join(ROOT, ...p));
 const runner = new Runner(asset('prompts'));
+let queueError = '';
+function personalWork() {
+  runner.heavy.prune();
+  return runner.heavy.list.some((e) => e.local);
+}
 let win = null;
 let tray = null;
 let quitting = false;
@@ -141,13 +147,14 @@ async function setPaused(paused) {
 // beforeExit runs once the user agreed to stop running agents, right before the app quits.
 async function quit(beforeExit) {
   const { running, shipping } = runner.snapshot();
-  if (running.length || shipping) {
+  const local = personalWork();
+  if (running.length || shipping || local) {
     const { response } = await dialog.showMessageBox({
       type: 'warning',
       buttons: ['Stop and quit', 'Cancel'],
       defaultId: 1,
-      message: `Working on: ${[...running.map((j) => j.id), ...(shipping ? [`the release of ${shipping.project}`] : [])].join(', ')}`,
-      detail: [running.length && 'Agents will be stopped mid-task. Issues will stay in their current status.', shipping && 'The release will have to be tried again on the site.'].filter(Boolean).join(' '),
+      message: `Working on: ${[...running.map((j) => j.id), ...(shipping ? [`the release of ${shipping.project}`] : []), ...(local ? ['personal commands'] : [])].join(', ')}`,
+      detail: [running.length && 'Agents will be stopped mid-task. Issues will stay in their current status.', shipping && 'The release will have to be tried again on the site.', local && 'Waiting personal commands will fail. Running personal commands will continue without their slots or build locks.'].filter(Boolean).join(' '),
     });
     if (response !== 0) return;
     runner.stopAll();
@@ -210,7 +217,19 @@ ipcMain.handle('set-theme', (_, theme) => {
   nativeTheme.themeSource = theme;
 });
 ipcMain.handle('runs', () => store.readRuns());
-ipcMain.handle('machine', async () => ({ ...(await machine.load()), heavy: runner.heavy.snapshot() }));
+ipcMain.handle('machine', async () => ({ ...(await machine.load()), heavy: runner.heavy.snapshot(true) }));
+ipcMain.handle('local-agents', (_, agent, enabled) => {
+  if (MOCK) return;
+  if (Object.hasOwn(AGENTS, agent) && typeof enabled === 'boolean') hooks.configure(agent, runner.commandDir, enabled);
+  const status = (id) => {
+    try {
+      return hooks.configure(id, runner.commandDir);
+    } catch (e) {
+      return { error: e.message };
+    }
+  };
+  return { bin: path.join(runner.commandDir, process.platform === 'win32' ? 'domovoi.cmd' : 'domovoi'), error: queueError, agents: Object.fromEntries(Object.keys(AGENTS).map((id) => [id, status(id)])) };
+});
 ipcMain.handle('log', (_, agentId, issue) => {
   const file = store.logFile(agentId, issue);
   if (!fs.existsSync(file)) return [];
@@ -384,8 +403,14 @@ async function offerUpdate() {
 }
 
 // Updates come from the releases on GitHub (updates.js); one is installed only while no agent is working.
+let retryUpdate;
 function installUpdate() {
+  clearTimeout(retryUpdate);
   if (!updateReady || runner.snapshot().running.length || runner.copies.busy() || runner.shipping.busy()) return;
+  if (personalWork()) {
+    retryUpdate = setTimeout(installUpdate, 5000);
+    return;
+  }
   if (process.platform !== 'darwin') {
     quitting = true;
     autoUpdater.quitAndInstall(true, true);
@@ -472,7 +497,7 @@ app.on('window-all-closed', () => {}); // stay in the tray
 // With nothing to ask about this quit goes on: a second app.quit() from inside this handler would be lost.
 app.on('before-quit', (e) => {
   if (quitting) return;
-  if (!runner.snapshot().running.length && !runner.shipping.busy()) {
+  if (!runner.snapshot().running.length && !runner.shipping.busy() && !personalWork()) {
     quitting = true;
     return;
   }
@@ -494,6 +519,13 @@ function dropLinearConfigs() {
 app.whenReady().then(() => {
   if (!MOCK) dropLinearConfigs();
   temp.sweep();
+  if (!MOCK) {
+    try {
+      app.once('will-quit', require('./commands').serveLocal(runner.heavy, runner.commandDir));
+    } catch (e) {
+      queueError = e.message;
+    }
+  }
   logs.clean(store.LOG_DIR);
   setInterval(() => logs.clean(store.LOG_DIR), 24 * 60 * 60 * 1000);
   app.setAppUserModelId('com.jourloy.domovoi');
