@@ -51,6 +51,7 @@ class Leases {
     this.on = false; // the site has leases: an older one does not
     this.readAt = null; // the site's time of what the queue is made from
     this.others = new Map(); // key → the name of the computer that works on it
+    this.unfinished = {}; // issue → the status its work was taken from by a computer that is away now
     this.homes = {}; // issue → the id of the computer its work is on, when it is another one
     this.told = new Map(); // key → when the queue was last found old because of it
     this.held = new Map(); // key → { site, runs: ids of runs, until }
@@ -74,6 +75,7 @@ class Leases {
       this.readAt = found?.now ?? null;
       this.others = new Map((found?.leases ?? []).map((l) => [l.part ? `${l.issue}#${l.part}` : l.issue, l.computer]));
       this.homes = found?.homes ?? {};
+      this.unfinished = found?.unfinished ?? {};
       learn(this.runner.state, found?.marks ?? {});
     });
   }
@@ -88,8 +90,8 @@ class Leases {
   }
 
   // Resolves to whether this computer may start the run. begins: it leaves work to go on from; moves: the owner has chosen this
-  // computer although the work is on another. 404: the issue is gone or not for this computer any more.
-  async take(site, id, { begins = false, moves = false } = {}) {
+  // computer although the work is on another; home: what another needs to go on with it, { saved, unfinished } (Runner.homeOf). 404: the issue is gone or not for this computer any more.
+  async take(site, id, { begins = false, moves = false, home } = {}) {
     if (!this.on) return true;
     const key = keyOf(id);
     const held = this.held.get(key) ?? { site, home: this.runner.state.site, runs: new Set(), until: 0 };
@@ -98,7 +100,8 @@ class Leases {
     try {
       await this.next(async () => {
         const asked = Date.now();
-        const { seconds } = await site.takeLease({ ...lease(key), readAt: this.readAt, begins, moves });
+        const { seconds } = await site.takeLease({ ...lease(key), readAt: this.readAt, begins, moves, home });
+        if (home) delete this.runner.state.left[key]; // older
         Object.assign(held, { seconds, until: asked + seconds * 1000 });
       });
       return true;
@@ -122,6 +125,12 @@ class Leases {
     this.held.get(keyOf(id))?.runs.add(keyOf(id));
   }
 
+  // What another computer needs has changed during the run.
+  tell(id, home) {
+    const held = this.held.get(keyOf(id));
+    if (held) this.next(() => held.site.takeLease({ ...lease(keyOf(id)), readAt: this.readAt, begins: true, moves: false, home })).catch(() => {}); // the end of the run tells it again
+  }
+
   // Prolongs what is held. Another computer has what the site does not prolong.
   keep() {
     return this.next(async () => {
@@ -141,8 +150,8 @@ class Leases {
     });
   }
 
-  // The run has ended. marks: what it has done; they wait in the state while the site is away.
-  give(id, marks = {}) {
+  // The run has ended. marks: what it has done; they and home wait in the state while the site is away.
+  give(id, marks = {}, home) {
     const { state } = this.runner;
     const key = keyOf(id);
     const held = this.held.get(key);
@@ -151,6 +160,7 @@ class Leases {
     if (!held.runs.size) this.held.delete(key);
     if (held.home !== state.site) return; // signed in to another workspace since: the lease runs out by itself
     state.given[key] = { ...state.given[key], ...marks };
+    if (home) state.left[key] = home;
     Object.assign((state.marks[lease(key).issue] ??= {}), marks);
     this.runner.save();
     this.next(() => this.send(held.site)).catch(() => {}); // the next check sends it again
@@ -160,10 +170,13 @@ class Leases {
     const { state } = this.runner;
     for (const [key, marks] of Object.entries(state.given)) {
       if (this.held.has(key)) continue; // taken again since: goes when that run ends
-      await site.giveLease({ ...lease(key), marks }).catch((e) => {
+      await site.giveLease({ ...lease(key), marks, home: state.left[key] }).catch((e) => {
         if (e.status !== 409 && e.status !== 404) throw e; // another computer has the issue now, or it is deleted
       });
-      if (state.given[key] === marks) delete state.given[key];
+      if (state.given[key] === marks) {
+        delete state.given[key];
+        delete state.left[key];
+      }
       this.runner.save();
     }
   }

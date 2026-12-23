@@ -937,7 +937,9 @@ function ProjectChecks({
 			</div>
 			<p className={app.muted}>
 				Computers that share a project need its folder each. A new issue goes to whichever has a free place first, and goes
-				on where it was begun. Councils, measurements and analyses stay on the computer chosen for the project.
+				on where it was begun. Its commits are saved on the git server every few minutes, so if that computer is silent for
+				15 minutes, another one goes on from them. Councils, measurements and analyses stay on the computer chosen for
+				the project.
 			</p>
 		</>
 	);

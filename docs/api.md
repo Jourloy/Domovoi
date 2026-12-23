@@ -2362,7 +2362,7 @@ an unknown project gives 400. The API only keeps the setting, the tray app follo
   this one do not start early. Commits squashed or rebased on the server count by their changes. Commits of earlier runs of
   the issue on this computer count too, those of other repositories and of removed branches do not.
 - The agent pushes itself, with the owner's access to the server and within its mode. Where its sandbox has no network and
-  nobody can approve the push, it asks the owner on the issue.
+  nobody can approve the push, it asks the owner on the issue. The app itself never pushes to a branch.
 - A person may move the issue at any time. Building a project, 3D models, videos and posts do not follow this setting.
 
 ### Workspace computers
@@ -2404,16 +2404,38 @@ main one. Each of them gets the project in its `projects` and makes a queue of i
 - A shared project has to be in `pushMain`, otherwise 400: the computers meet only in the main branch on the server.
 - A new issue goes to the first computer that has an agent for it and a free place. Its run of the kinds `work`, `comment`,
   `video` or `model` makes that computer the home of the issue: its commits and the conversation with the agent are there.
-  Later work, replies and evaluations of the issue wait for the home (`home` in the queue), also while it is offline. A
+  Later work, replies and evaluations of the issue wait for the home (`home` in the queue) until it is away (below). A
   check, a write-up and a council do not make a home.
 - If the home does not have the agent of the next step, another computer goes on, and with work or a reply becomes the home.
   An evaluator is told what the server's main branch is at, as its own folder may be behind.
-- The owner may start an issue on another computer by hand, when no agent works on it: that one becomes its home, and starts
-  without what has not been pushed. The home also ends when its computer no longer works on the project.
+- The owner may start an issue on another computer by hand, when no agent works on it: that one becomes its home, and goes on
+  from the commits that are saved. The home also ends when its computer no longer works on the project.
 - An evaluation is done by one computer from the first criterion until the report is out.
 - Councils, measurements, releases, orders of integrations and analyses stay on the first computer: a council needs all its
   members, and numbers of different computers cannot be compared.
 - Limits are counted by each computer, `maxPerProject` too.
+
+### Taking over from a computer that is away
+
+In a shared project an issue does not wait for a computer that has been switched off or has lost its connection:
+
+- While an agent works on an issue or answers a comment on it, the app pushes the commits it has made for the issue to `origin`
+  every five minutes and once more when the run ends (`desktop/src/saves.js`). They go to `refs/domovoi/DOM-12/1`, one number
+  for each line of work. These are not branches: they start no checks or deployments, but whoever can read the repository can
+  fetch them. When the commits are in the main branch, the refs are deleted; those of an issue canceled before that stay.
+- Only commits of the issue are pushed. If its branch has a commit made by somebody else that is not on the server, or the
+  server refuses, nothing is saved, and the log of the run says why. Hooks of the repository are not run, Git LFS files are
+  sent. Changes that are not committed are not saved: `desktop/prompts/main-shared.md` asks the agent to commit as it goes.
+- The app tells the site in `home` whether everything is saved and what is unfinished. If the home has been silent for 15
+  minutes and everything was saved, the issue has no home for the others any more: the first of them with a free place takes
+  it, also from the status for work, and becomes its home. If something was not saved, the issue waits for its computer or for
+  a start by hand.
+- The app there fetches the commits before the run, and the agent learns of them from `desktop/prompts/moved.md`. The
+  conversation does not move, so a new one begins. If the commits cannot be read, the run does not start over but fails.
+- A computer that comes back stops its agent on the issue, does not replace what the other one has saved, and waits as the
+  others do.
+- Videos and 3D models are not taken over by themselves: their files may be only on their computer.
+- If the app or its computer dies during such a run and comes back sooner, the run starts again there.
 
 ### Leases of issues
 
@@ -2423,10 +2445,10 @@ that has told its computer may ask, others get 403.
 
 | Request | Body | Response |
 | --- | --- | --- |
-| `GET /workspaces/{slug}/leases` | | `{ now, leases: { issue, part, computer, until }[], marks: { [issue]: { [name]: value } }, homes: { [issue]: computerId } }` |
-| `POST /workspaces/{slug}/leases` | `{ issue, part?, readAt?, begins?, moves? }` | `{ seconds }`; 409: another computer works on it or is its home, 404: it is not for this computer |
+| `GET /workspaces/{slug}/leases` | | `{ now, leases: { issue, part, computer, until }[], marks: { [issue]: { [name]: value } }, homes: { [issue]: computerId }, unfinished: { [issue]: status } }` |
+| `POST /workspaces/{slug}/leases` | `{ issue, part?, readAt?, begins?, moves?, home? }` | `{ seconds }`; 409: another computer works on it or is its home, 404: it is not for this computer |
 | `PUT /workspaces/{slug}/leases` | `{ leases: { issue, part }[] }`, up to 200 | `{ kept: { issue, part }[] }` |
-| `POST /workspaces/{slug}/leases/release` | `{ issue, part?, marks? }` | 204; 409: this computer no longer holds it |
+| `POST /workspaces/{slug}/leases/release` | `{ issue, part?, marks?, home? }` | 204; 409: this computer no longer holds it |
 
 - `issue` is DOM-12. `part` is empty for the issue itself, a number for a part of a 3D model, `e` for its evaluation: these
   are held apart. Analyses and orders of integrations have claims of their own.
@@ -2437,16 +2459,20 @@ that has told its computer may ask, others get 403.
 - `homes` are the issues whose home is another computer of the project. `begins` makes the computer that takes the issue its
   home; `moves`, with it, takes the issue from its home: the app sends it for a start by hand and when the home does not have
   the agent.
+- `home` is `{ saved: boolean, unfinished: string | null }`, for the home of the issue: whether its commits are on the git
+  server, and the name of the status its work was taken from until it is done. A new home starts with `false` and `null`;
+  without the field it stays as it was. `unfinished` in the list are the issues left so by a computer that is away.
 - A lease that has run out is still prolonged while nobody else has taken the issue: a computer that wakes up goes on. If the
   site does not prolong it, or has not answered until three minutes before its end, the app stops the agent. This is
   neither a failure nor a finished run: the work goes on in the same session if the computer gets the issue again.
-- A lease does not reach git: a stopped agent has left its commits on its computer, and the next one starts without them.
+- A lease does not reach git: outside shared projects a stopped agent has left its commits on its computer, and the next one
+  starts without them.
 - `marks` tell other computers what the status of the issue does not: `council:<agent>` (has voted), `groom` and `work` (when it was
   finished), `stage` and `stage#<part>` (`stageAt` of the stage that had its run), `answered:<agent>` (the time of the last owner's
   comment answered), `givenUp` (`updatedAt` of the issue the agents failed on twice). An empty value takes the mark back.
   Only the computer that holds the issue leaves them, together with the lease. The list has those of issues that are open or
   were marked in the last 14 days, in the projects of the computer that asks.
-- Sessions of agents and interrupted work stay on their computer.
+- Sessions of agents stay on their computer, and so does interrupted work outside shared projects.
 - An app from before the leases does not ask for them, and an older server answers 404: then everything works as before, one
   computer for a project.
 

@@ -193,10 +193,15 @@ class DomovoiApp {
     const { issues } = await this.request('GET', `${await this.ws('/issues')}?${query}`);
     const rank = (p) => (p === 0 ? 5 : p); // 0 = no priority, 1 = urgent … 4 = low
     return issues
-      .map((i) => ({ identifier: i.identifier, title: i.title, url: this.issueUrl(i.identifier), priority: i.priority, createdAt: i.createdAt, updatedAt: i.updatedAt, state: { name: i.status.name }, project: { name: i.project?.name },
-        kind: i.kind, postStage: i.postStage ?? null, light: i.light, evaluateProject: i.evaluateProject, measure: i.measure, focused: Boolean(i.evaluateProject && i.description.trim()), assignee: i.assignee?.id, asks: Boolean(i.questionId),
-        blockedBy: waitsFor(i) }))
+      .map((i) => this.queued(i))
       .sort((a, b) => rank(a.priority) - rank(b.priority) || a.createdAt.localeCompare(b.createdAt));
+  }
+
+  // What the queue is made from.
+  queued(i) {
+    return { identifier: i.identifier, title: i.title, url: this.issueUrl(i.identifier), priority: i.priority, createdAt: i.createdAt, updatedAt: i.updatedAt, state: { name: i.status.name }, project: { name: i.project?.name },
+      kind: i.kind, postStage: i.postStage ?? null, light: i.light, evaluateProject: i.evaluateProject, measure: i.measure, focused: Boolean(i.evaluateProject && i.description.trim()), assignee: i.assignee?.id, asks: Boolean(i.questionId),
+      blockedBy: waitsFor(i) };
   }
 
   // Videos or 3D models (kind) at a stage where an agent can work, planned videos first. assignee: who answers for the

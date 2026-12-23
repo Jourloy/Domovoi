@@ -9810,7 +9810,56 @@ async fn one_computer_at_a_time_works_on_an_issue() {
     end(&pc[0]).await;
     assert_eq!(read(&mac[0]).await["homes"], json!({ "DOM-2": id("PC") }));
 
+    // One that has gone silent keeps an issue only while its commits are nowhere else.
+    let pool = sqlx::PgPool::connect(&std::env::var("DATABASE_DSN_TEST").unwrap())
+        .await
+        .unwrap();
+    let hold = async |saved: bool| {
+        let home = json!({"saved": saved, "unfinished": "Todo"});
+        let input = json!({"issue": "DOM-2", "begins": true, "home": home});
+        assert_eq!(
+            api.status(M::POST, &leases, &pc[0], Some(input)).await,
+            StatusCode::OK
+        );
+    };
+    let silent = async || {
+        for query in [
+            "UPDATE computers SET reported_at = now() - interval '16 minutes' WHERE id = $1::uuid",
+            "UPDATE issue_leases SET until = now() - interval '1 minute' WHERE computer_id = $1::uuid",
+        ] {
+            sqlx::query(query)
+                .bind(id("PC").as_str().unwrap())
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+    };
+    hold(true).await;
+    assert_eq!(read(&mac[0]).await["unfinished"], json!({}), "it is here");
+    hold(false).await;
+    silent().await;
+    assert_eq!(read(&mac[0]).await["homes"], json!({ "DOM-2": id("PC") }));
+    assert_eq!(begin(&mac[0], false).await, StatusCode::CONFLICT);
+    hold(true).await;
+    silent().await;
+    let left = read(&mac[0]).await;
+    assert_eq!(left["homes"], json!({}));
+    assert_eq!(left["unfinished"], json!({"DOM-2": "Todo"}));
+    assert_eq!(begin(&mac[0], false).await, StatusCode::OK);
+    let late = json!({"issue": "DOM-2", "home": {"saved": true, "unfinished": null}});
+    assert_eq!(
+        api.status(M::POST, &release, &pc[0], Some(late)).await,
+        StatusCode::CONFLICT,
+        "it is back, and the issue is not its own any more"
+    );
+    report(&pc[0], true).await;
+    assert_eq!(read(&pc[0]).await["homes"], json!({ "DOM-2": id("Mac") }));
+    assert_eq!(read(&pc[0]).await["unfinished"], json!({}));
+
     // A computer that no longer works on the project keeps nothing back.
+    end(&mac[0]).await;
+    assert_eq!(begin(&pc[0], true).await, StatusCode::OK);
+    end(&pc[0]).await;
     give("Mac").await;
     assert_eq!(takes(&pc[0]).await, json!([]));
     assert_eq!(begin(&mac[0], false).await, StatusCode::OK);

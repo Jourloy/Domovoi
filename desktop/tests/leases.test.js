@@ -13,6 +13,8 @@ const { Runner } = require('../src/runner');
 const { DomovoiApp } = require('../src/domovoi');
 const store = require('../src/store');
 const { claude } = require('../src/agents');
+const commits = require('../src/commits');
+const { execFileSync } = require('node:child_process');
 after(() => fs.rmSync(dir, { recursive: true }));
 
 const MINUTE = 60_000;
@@ -27,26 +29,29 @@ beforeEach(() => {
 
 // The site as backend/src/leases.rs has it, with a clock of its own. `away`: it is out of reach.
 function server() {
-  const db = { rows: new Map(), marks: {}, homes: {}, now: 1000, away: false, issues: [{ ...issue }], comments: [], log: [] };
+  const db = { rows: new Map(), marks: {}, homes: {}, left: {}, silent: '', now: 1000, away: false, issues: [{ ...issue }], comments: [], log: [] };
   db.client = (computer) => {
     const answer = (work) => async (...args) => {
       if (db.away) throw new TypeError('fetch failed');
       return work(...args);
     };
     const key = ({ issue: id, part }) => `${id}#${part}`;
+    const keeps = (id) => !(db.left[id]?.saved && db.homes[id] === db.silent);
     return {
       leases: answer(() => ({
         now: db.now++,
         leases: [...db.rows].filter(([, r]) => r.computer !== computer && r.until > db.now).map(([k, r]) => ({ issue: k.split('#')[0], part: k.split('#')[1], computer: r.computer })),
         marks: structuredClone(db.marks),
-        homes: Object.fromEntries(Object.entries(db.homes).filter(([, c]) => c !== computer)),
+        homes: Object.fromEntries(Object.entries(db.homes).filter(([id, c]) => c !== computer && keeps(id))),
+        unfinished: Object.fromEntries(Object.keys(db.left).filter((id) => db.homes[id] !== computer && !keeps(id) && db.left[id].unfinished).map((id) => [id, db.left[id].unfinished])),
       })),
       takeLease: answer((input) => {
         const row = db.rows.get(key(input));
         const home = db.homes[input.issue] ?? computer;
-        if (input.begins && home !== computer && !input.moves) throw status(409);
+        if (input.begins && home !== computer && !input.moves && keeps(input.issue)) throw status(409);
         if (row && row.computer !== computer && row.until >= Math.min(input.readAt, db.now)) throw status(409);
         if (input.begins) db.homes[input.issue] = computer;
+        if (input.home) db.left[input.issue] = input.home;
         db.rows.set(key(input), { computer, until: db.now + 900 });
         db.log.push(`${computer} takes ${key(input)}`);
         return { seconds: 900 };
@@ -60,9 +65,12 @@ function server() {
         if (row?.computer !== computer) throw status(409);
         row.until = db.now++;
         Object.assign((db.marks[input.issue] ??= {}), input.marks);
+        if (input.home) db.left[input.issue] = input.home;
         db.log.push(`${computer} gives ${key(input)}`);
       }),
-      issues: answer(() => structuredClone(db.issues)),
+      issues: answer((_, states) => structuredClone(db.issues.filter((i) => states.includes(i.state.name)))),
+      issue: answer((id) => structuredClone(db.issues.find((i) => i.identifier === id))),
+      queued: (i) => i,
       comments: answer(() => db.comments),
       staged: async () => [], analysisQueue: async () => [], stageOf: async () => ({}), assign: async () => {}, dropQuestion: async () => {},
     };
@@ -348,4 +356,107 @@ test('the evaluator of a shared project is told what main on the server is at', 
   await ended(r);
   assert.match(prompts[0], /judge what is in `origin\/main`/);
   assert.match(prompts[0], /it is at abc Add a pig/);
+});
+
+// Two clones of one server, and an agent that commits in the first of them.
+const git = (cwd, ...args) => execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+function clones() {
+  const root = fs.mkdtempSync(path.join(dir, 'git-'));
+  git(root, 'init', '-q', '--bare', '-b', 'main', 'server');
+  return ['mac', 'pc'].map((name) => {
+    const folder = path.join(root, name);
+    git(root, 'clone', '-q', 'server', name);
+    for (const [k, v] of [['user.name', name], ['user.email', `${name}@example.com`]]) git(folder, 'config', k, v);
+    if (name === 'mac') {
+      git(folder, 'commit', '-q', '--allow-empty', '-m', 'Start');
+      git(folder, 'push', '-q', 'origin', 'HEAD:main');
+    }
+    return folder;
+  });
+}
+const shares = (r, folder) => Object.assign(r.settings().projects.Farm, { shared: true, pushMain: true, folder });
+
+test('another computer goes on with the work of one that has died, from its commits', async () => {
+  const db = server();
+  const [macFolder, pcFolder] = clones();
+  const steps = [step('work', 'Todo', { progress: 'In Progress', progressId: 'p' })];
+  const [mac, pc] = [computer(db, 'Mac', steps), computer(db, 'PC', steps)];
+  shares(mac, macFolder);
+  shares(pc, pcFolder);
+  const prompts = [];
+  mock.method(claude, 'command', ({ prompt }) => {
+    prompts.push(prompt);
+    const script = prompts.length === 1 ? "require('child_process').execSync('git switch -q -c pig && echo 1 > pig.txt && git add -A && git commit -q -m \"Add a pig\"'); setInterval(() => {}, 1000)" : 'console.log(JSON.stringify({ type: "result", is_error: false }))';
+    return { bin: process.execPath, args: ['-e', script] };
+  });
+  mock.timers.enable({ apis: ['setInterval'] });
+  await mac.tick();
+  await started(mac);
+  db.issues[0].state.name = 'In Progress';
+  const saved = () => git(macFolder, 'ls-remote', 'origin', 'refs/domovoi/*');
+  while (!saved()) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    mock.timers.tick(5 * MINUTE);
+  }
+  mock.timers.reset();
+  assert.match(prompts[0], /every few minutes Domovoi saves your commits/);
+  assert.doesNotMatch(prompts[0], /has been begun before/);
+  assert.deepEqual(db.left['DOM-1'], { saved: true, unfinished: 'Todo' });
+
+  await pc.tick();
+  assert.deepEqual(pc.queued(), [], 'in a status nobody takes issues from');
+  db.silent = 'Mac';
+  db.now += 1000;
+  await pc.tick();
+  await ended(pc);
+  const sha = git(macFolder, 'rev-parse', 'pig');
+  assert.ok(prompts[1].includes(`\`${sha.slice(0, 12)}\` Add a pig`), prompts[1]);
+  assert.equal(git(pcFolder, 'log', '-1', '--format=%s', sha), 'Add a pig', 'it is there');
+  assert.deepEqual(pc.state.unlanded['DOM-1'], undefined, 'the agent has made no branch of it here');
+
+  // The computer wakes up: its agent is stopped, and what the other has done stays.
+  db.silent = '';
+  await mac.leases.keep();
+  await ended(mac);
+  assert.equal(db.homes['DOM-1'], 'PC');
+  db.issues[0].state.name = 'Todo';
+  await mac.tick();
+  assert.equal(mac.running.size, 0);
+});
+
+test('work the server does not take keeps the issue at its computer', async () => {
+  const db = server();
+  const [macFolder] = clones();
+  const mac = computer(db, 'Mac');
+  shares(mac, macFolder);
+  // The owner has kept a commit back, and the agent has begun from it.
+  fs.writeFileSync(path.join(macFolder, 'plan.txt'), 'secret');
+  git(macFolder, 'add', '-A');
+  git(macFolder, 'commit', '-q', '-m', 'Not for others');
+  mock.method(commits, 'made', async () => [{ sha: git(macFolder, 'rev-parse', 'pig') }]);
+  mock.method(claude, 'command', () => ({ bin: process.execPath, args: ['-e', "require('child_process').execSync('git switch -q -c pig && echo 1 > pig.txt && git add -A && git commit -q -m Pig'); console.log(JSON.stringify({ type: 'result', is_error: false }))"] }));
+  await mac.tick();
+  await ended(mac);
+  assert.deepEqual(db.left['DOM-1'], { saved: false, unfinished: null });
+  assert.match(mac.state.saves['DOM-1'].failed, /not of this issue/);
+  assert.equal(git(macFolder, 'ls-remote', 'origin', 'refs/domovoi/*'), '');
+});
+
+test('what the app was doing when it died starts again in a shared project', async () => {
+  const db = server();
+  const r = computer(db, 'Mac');
+  shares(r, clones()[0]);
+  sleeps();
+  await r.tick();
+  await started(r);
+  const left = structuredClone(r.state.begun);
+  assert.equal(left['DOM-1'].job.id, 'DOM-1');
+  r.stop('DOM-1');
+  await ended(r);
+  assert.deepEqual([r.state.begun, db.left['DOM-1'].unfinished], [{}, null], 'stopped by hand, it stays so');
+  const pending = { project: 'Farm', title: 'Cow', comments: [{ body: 'Hi', agent: 'claude' }] };
+  mock.method(store, 'loadState', () => ({ ...store.freshState(), begun: { ...left, 'DOM-2': { pending } }, pending: { 'DOM-2': { ...pending, comments: [{ body: 'More', agent: 'claude' }] } } }));
+  const { state } = computer(db, 'Mac');
+  assert.equal(state.retry['DOM-1'].id, 'DOM-1');
+  assert.deepEqual(state.pending['DOM-2'].comments.map((c) => c.body), ['Hi', 'More']);
 });

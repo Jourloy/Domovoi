@@ -1,0 +1,1 @@
+Several computers work on this project. Commit to the branch of this issue as you go, after each step that works: every few minutes Domovoi saves your commits on the server under `refs/domovoi/{{id}}`, so that another computer can go on if this one is switched off. Changes you have not committed are not saved. This does not replace the push to {{branch}}.

@@ -16,6 +16,7 @@ const { DomovoiApp, STAGES, PARTS, ANIMATION } = require('./domovoi');
 const commands = require('./commands');
 const commits = require('./commits');
 const mainline = require('./mainline');
+const saves = require('./saves');
 const mcp = require('./mcp');
 const work = require('./work');
 const { Leases } = require('./leases');
@@ -56,6 +57,7 @@ const LIMIT_MS = 60 * 60_000; // an agent out of its limit tries again after thi
 const issueOf = (id) => id.split('#')[0];
 // Where a run works: the stage, and the assignment among those of a project.
 const placeOf = ({ stage, taskIndex }) => `${stage} ${taskIndex ?? ''}`;
+const SAVE_MS = 5 * 60_000; // the commits of a run go to the server this often, for another computer to go on from
 const STOPPED_MS = 60_000; // an issue stopped by hand is not taken again for this long, so the owner can move it
 const RUN_MEMORY = 1024 ** 3; // what an agent takes with its servers and shells
 const MEMORY_KEPT = 1 / 8; // the share of the memory that stays free when the owner asks for it
@@ -108,6 +110,12 @@ class Runner extends EventEmitter {
     this.lastError = '';
     this.orderError = ''; // why an order of an outside service does not start here
     this.stopped = new Set(); // issues stopped by hand a moment ago
+    // The app or the computer has died during these.
+    for (const [id, { job, pending }] of Object.entries(this.state.begun)) {
+      if (pending) this.waiting(id, pending);
+      else this.state.retry[id] ??= job;
+    }
+    this.state.begun = {};
     this.assets = new Set(); // identifiers of the 3D models that pauses take for assets
     this.followed = null; // the site client whose stream of changes is open, and
     this.stream = null; // what closes it
@@ -479,6 +487,11 @@ class Runner extends EventEmitter {
     // The queue is made while paused too: it is shown, and an issue in it can be started by hand.
     const statuses = new Set(projects.flatMap((name) => (s.paths?.[name] ?? []).map((x) => x.from)).filter(Boolean));
     const issues = await site.issues(projects, [...statuses]);
+    for (const [id, from] of Object.entries(this.leases.unfinished)) {
+      let left = issues.find((i) => i.identifier === id);
+      if (!left) issues.push((left = site.queued(await site.issue(id))));
+      left.unfinished = from;
+    }
     const builds = projects.filter((name) => STAGES.build.includes(s.projects[name].build));
     const lists = await Promise.all(Object.keys(STAGES).map((kind) => site.staged(kind, kind === 'build' ? builds : projects)));
     const staged = lists.flat().map((v) => ({ ...v, agent: ours.get(v.assignee) }));
@@ -585,10 +598,24 @@ class Runner extends EventEmitter {
     return !home || home.agents.some((a) => a.id === this.mine[job.agent] && a.installed) ? home?.name || 'another computer' : '';
   }
 
+  // What the site has to know for another computer to go on with the issue if this one goes silent. Nothing: it cannot.
+  // unfinished: the status the work was taken from.
+  homeOf(s, job, unfinished = null) {
+    if (!['work', 'comment'].includes(job.kind) || job.staged || !s.projects[job.project]?.shared) return;
+    return { saved: !this.state.saves[job.id]?.failed, unfinished };
+  }
+
+  // Comments whose run has not answered them wait again, before those that have come since.
+  waiting(id, pending) {
+    const fresh = this.state.pending[id];
+    this.state.pending[id] = fresh ? { ...fresh, comments: [...pending.comments, ...fresh.comments] } : pending;
+  }
+
   // Starts the run if the site gives the issue to this computer. The run goes on by itself.
   async begin(s, job) {
     const begins = BEGINS.includes(job.kind);
-    if (job.kind !== 'analysis' && !(await this.leases.take(this.site, job.id, { begins, moves: begins && Boolean(job.byHand || this.leases.home(job)) }))) return void (job.elsewhere = this.leases.elsewhere(job.id));
+    const home = begins ? this.homeOf(s, job, job.kind === 'work' ? job.from : this.state.retry[job.id]?.from) : undefined;
+    if (job.kind !== 'analysis' && !(await this.leases.take(this.site, job.id, { begins, home, moves: begins && Boolean(job.byHand || this.leases.home(job)) }))) return void (job.elsewhere = this.leases.elsewhere(job.id));
     if (job.kind === 'evaluation') this.leases.hold(job.id);
     this.run(s, job.project, job);
     if (!this.running.has(job.id)) this.leases.give(job.id);
@@ -790,7 +817,8 @@ class Runner extends EventEmitter {
     }
     for (const a of agents) {
       for (const step of steps('work').filter((x) => x.agent === a)) {
-        for (const issue of issues.filter((i) => i.state.name === step.from)) {
+        // One left by another computer is in the status for work already.
+        for (const issue of issues.filter((i) => i.state.name === step.from || (i.unfinished === step.from && i.state.name === step.progress))) {
           // The agent first says whether the issue is light, unless the write-up has; a site before that sends nothing here instead of null.
           if (issue.light === null) {
             add('check', a, issue, 'check', { id: issue.identifier, title: issue.title, project });
@@ -801,6 +829,7 @@ class Runner extends EventEmitter {
           // A Telegram post is written and handed on in Domovoi, with no code, branch or merge.
           add('work', a, issue, issue.kind === 'post' ? 'post' : 'work', { id: issue.identifier, title: issue.title, project, status: step.from, to: step.to, started }, step.from);
           if (step.progressId) jobs.at(-1).progressId = step.progressId;
+          if (issue.unfinished) jobs.at(-1).taken = true;
         }
       }
     }
@@ -928,6 +957,7 @@ class Runner extends EventEmitter {
       if (rest.length) this.state.pending[job.id].comments = rest;
       else delete this.state.pending[job.id];
     }
+    if (this.homeOf(s, job)) this.state.begun[job.id] = pending ? { pending } : { job };
     if (job.kind !== 'check') this.state.runs++; // a part of the run that does the work
     this.save();
 
@@ -954,7 +984,26 @@ class Runner extends EventEmitter {
     let made; // the commits of the run; none when it is not known
     // The work of an issue is finished only on the server's main branch, if the owner has set the project so.
     const toMain = Boolean(p.pushMain && p.folder) && ['work', 'comment'].includes(job.kind) && !job.staged && job.template !== 'post';
-    const unlanded = (list) => mainline.unlanded(p.folder, [...new Set([...(this.state.unlanded[issue] ?? []), ...(list ?? []).map((c) => c.sha)])]);
+    const saving = toMain && p.shared;
+    const unlanded = async (list) => mainline.unlanded(p.folder, [...new Set([...(this.state.unlanded[issue] ?? []), ...(list ?? []).map((c) => c.sha), ...(saving ? await saves.mine(p.folder, this.state.saves[issue]) : [])])]);
+    // Another computer goes on from what is saved here, if this one goes silent.
+    const save = async (list) => {
+      if (live.stopped === LOST) return;
+      const known = this.state.saves[issue];
+      const failed = known.failed;
+      try {
+        await saves.add(p.folder, known, ((await list) ?? []).map((c) => c.sha));
+        known.refs = await saves.save(p.folder, issue, known);
+        known.failed = '';
+      } catch (e) {
+        known.failed = e.message;
+      }
+      if (known.failed !== failed && known.failed) say(`☁ could not save the commits for other computers: ${known.failed}`);
+      this.save();
+      return Boolean(known.failed) !== Boolean(failed);
+    };
+    let saved = Promise.resolve();
+    let saver;
     try {
       const { app, viewerId } = await this.tracker(s, job.agent);
       if (live.stopped) throw new Error(live.stopped);
@@ -972,6 +1021,26 @@ class Runner extends EventEmitter {
         say(now.error ? `could not fetch ${now.main}: ${now.error}` : `${now.main} is at ${now.commit}`);
         const fresh = now.error ? 'Domovoi could not fetch it just now, so what is here may be old: fetch it before you start.' : `Domovoi has just fetched it: it is at ${now.commit}.`;
         prompt = `${prompt}\n\n${this.template('main', { ...now, fresh, to: job.vars.to })}`;
+        if (saving) {
+          const known = (this.state.saves[issue] ??= { own: [], refs: {}, failed: '' });
+          const { own, refs, left, changed } = await saves.bring(p.folder, issue, known, live.download.signal).catch((e) => {
+            if (resume) return { ...known, left: [] };
+            delete this.state.sessions[sessionKey];
+            throw new Error(`Could not see what other computers have saved of this issue: ${e.message}`);
+          });
+          Object.assign(known, { own, refs });
+          if (left.length) this.state.unlanded[issue] = [...new Set([...(this.state.unlanded[issue] ?? []), ...left.map((c) => c.sha)])];
+          prompt = `${prompt}\n\n${this.template('main-shared', { id: issue, branch: now.branch })}`;
+          if (left.length ? changed || !resume : job.taken) {
+            const list = left.map((c) => `\`${c.sha.slice(0, 12)}\` ${c.subject}`).join(', ');
+            say(left.length ? `☁ goes on from ${list}` : '☁ goes on with what another computer has begun, which has no commits');
+            const note = left.length ? `What was committed is in this repository: ${list}. Unless a branch here has it already, make yours from that commit, and go on from that work instead of starting over.` : 'No commits were saved.';
+            prompt = `${this.template('moved', { saved: note })}\n\n${prompt}`;
+          }
+          saver = setInterval(() => {
+            if (live.child) saved = saved.then(async () => (await save(commits.made(desk.dir, folder))) && this.leases.tell(job.id, this.homeOf(s, job, job.kind === 'work' ? job.from : this.state.retry[job.id]?.from)));
+          }, SAVE_MS);
+        }
       }
       // The evaluator may be at another computer than the one the work was done on.
       if (evaluating && p.shared && p.folder) {
@@ -1168,17 +1237,23 @@ class Runner extends EventEmitter {
       say(`⚠ ${e.message}`);
     }
     clearTimeout(deadline);
+    clearInterval(saver);
+    await saved;
     if (analysis) {
       if (lease && live.stopped !== DELETED) await analyst.submitAnalysis(job, lease.claim, null, live.stopped === LIMITED).catch((e) => say(`⚠ ${e.message}`));
       await temp.remove(folder);
     }
     const ended = Date.now();
     if (live.child && desk) made = await commits.made(desk.dir, folder).catch((e) => void say(`could not read the commits of the run: ${e.message}`));
+    if (saving && live.child) await save(made);
     if (toMain) {
       // What is still to be pushed: the next run of the issue answers for it too.
       const { left } = await unlanded(made).catch(() => ({ left: null }));
       if (left?.length) this.state.unlanded[issue] = left;
-      else if (left) delete this.state.unlanded[issue];
+      else if (left) {
+        delete this.state.unlanded[issue];
+        if (saving && !this.state.saves[issue].failed && !Object.keys(this.state.saves[issue].refs).length) delete this.state.saves[issue];
+      }
     }
     tools?.close();
     desk?.stop();
@@ -1210,8 +1285,7 @@ class Runner extends EventEmitter {
     if (counted && job.kind === 'measure') commentId ??= await this.measured(s, job, say);
     if (counted && evaluating) delete this.state.sessions[sessionKey];
     if (!counted && pending && live.stopped !== REPLACED) {
-      const fresh = this.state.pending[job.id]; // comments for another agent, and those the owner wrote while this run went on
-      this.state.pending[job.id] = fresh ? { ...fresh, comments: [...pending.comments, ...fresh.comments] } : pending;
+      this.waiting(job.id, pending); // next to comments for another agent, and those the owner wrote while this run went on
       this.state.pending[job.id].light = job.light;
     }
     if (job.kind === 'check') {
@@ -1247,7 +1321,9 @@ class Runner extends EventEmitter {
     }
     const record = { issue: job.id, title: job.title, url: job.url, site: this.state.site, project, projectId: p.id, agent: job.agent, kind: job.kind, started: live.started, ended, ok: result.ok, tokens, ...spent, waitedMs: waits?.() ?? 0, model, effort, commentId, commits: made };
     this.running.delete(job.id);
-    this.leases.give(job.id, marks);
+    delete this.state.begun[job.id];
+    this.leases.give(job.id, marks, this.homeOf(s, job, this.state.retry[job.id]?.from));
+    this.save();
     if (live.stopped === DELETED) fs.rmSync(logFile, { force: true });
     else {
       store.appendRun(record);

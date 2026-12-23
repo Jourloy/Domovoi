@@ -62,10 +62,13 @@ the site as a mark with the lease: add a new one to `marks` in `run()`, to `lear
 A project may be shared by several computers ("A project on several computers" in `docs/api.md`). Which computers work on a project
 is decided only by `works_on` in the database; what only one may do goes by `first_computer`, in the app by `helps`. A new kind of
 run goes to `BEGINS` in `runner.js` if later runs need its files or conversation, or to `ANYWHERE` in `leases.js` if it needs none.
+When a computer goes silent, another one takes over its issue ("Taking over from a computer that is away" in `docs/api.md`):
+`desktop/src/saves.js` keeps the issue's commits on the git server in `refs/domovoi/`, `keeps_home` in the database decides when the
+issue is free. Never push there commits that are not of the issue: the owner may have kept them back.
 
 For the projects in `pushMain` the work on an issue ends in the server's main branch ("The main branch on the server" in `docs/api.md`):
 `desktop/src/mainline.js` fetches it before a run and compares commits, `landed` in `desktop/src/runner.js` holds back the status in
-`domovoi update`, the agent's rules are in `desktop/prompts/main.md`. The app does not push and does not change the owner's folder there.
+`domovoi update`, the agent's rules are in `desktop/prompts/main.md`. The app does not push to branches and does not change the owner's folder there.
 
 Releasing a project with one button is `backend/src/shipments.rs` and `desktop/src/shipping.js` ("Releases" in `docs/api.md`, setup in
 `docs/releases.md`). The commands are in the project's `.domovoi/release.json`: the app reads them from git at the commit being

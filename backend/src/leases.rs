@@ -41,6 +41,33 @@ impl Key {
     }
 }
 
+/// What the home of an issue has of its work.
+#[derive(Deserialize)]
+pub struct Home {
+    /// Its commits are on the git server, where another computer finds them.
+    saved: bool,
+    /// The status the work was taken from, until it is done.
+    unfinished: Option<String>,
+}
+
+impl Home {
+    async fn save(&self, conn: &mut PgConnection, issue: Uuid, computer: Uuid) -> R<()> {
+        if self.unfinished.as_ref().is_some_and(|s| s.len() > 200) {
+            return Err(E::Bad("Unknown status."));
+        }
+        sqlx::query(
+            "UPDATE issue_homes SET saved = $3, unfinished = $4 WHERE issue_id = $1 AND computer_id = $2",
+        )
+        .bind(issue)
+        .bind(computer)
+        .bind(self.saved)
+        .bind(&self.unfinished)
+        .execute(conn)
+        .await?;
+        Ok(())
+    }
+}
+
 /// The workspace and the computer whose app asks.
 async fn caller(app: &App, viewer: &Viewer, slug: &str) -> R<(Uuid, Uuid)> {
     let ws = access(app, viewer, slug).await?;
@@ -59,7 +86,8 @@ async fn find(conn: &mut PgConnection, workspace: Uuid, key: &Key) -> R<Uuid> {
         .ok_or(E::NotFound("Issue not found."))
 }
 
-/// What other computers work on, the marks of issues in the projects of this one, and those whose work is on another.
+/// What other computers work on, the marks of issues in the projects of this one, those whose work is on another, and those
+/// another has left unfinished.
 pub async fn list(viewer: Viewer, State(app): State<App>, P(slug): P<String>) -> R<Json<Value>> {
     let (ws, computer) = caller(&app, &viewer, &slug).await?;
     let mut conn = app.pool.acquire().await?;
@@ -98,7 +126,7 @@ pub async fn list(viewer: Viewer, State(app): State<App>, P(slug): P<String>) ->
          JOIN workspaces w ON w.id = i.workspace_id JOIN projects p ON p.id = i.project_id
          JOIN statuses s ON s.id = i.status_id
          WHERE i.workspace_id = $1 AND p.agents AND p.archived_at IS NULL AND i.archived_at IS NULL
-           AND h.computer_id <> $2 AND works_on(p.id, $2) AND works_on(p.id, h.computer_id)
+           AND h.computer_id <> $2 AND works_on(p.id, $2) AND keeps_home(p.id, h)
            AND (s.type NOT IN ('completed', 'canceled') OR i.updated_at > now() - $3::interval)",
     )
     .bind(ws)
@@ -106,8 +134,21 @@ pub async fn list(viewer: Viewer, State(app): State<App>, P(slug): P<String>) ->
     .bind(RECENT)
     .fetch_one(&mut *conn)
     .await?;
+    let unfinished: Value = sqlx::query_scalar(
+        "SELECT COALESCE(jsonb_object_agg(w.key || '-' || i.number, h.unfinished), '{}')
+         FROM issue_homes h JOIN issues i ON i.id = h.issue_id
+         JOIN workspaces w ON w.id = i.workspace_id JOIN projects p ON p.id = i.project_id
+         JOIN statuses s ON s.id = i.status_id
+         WHERE i.workspace_id = $1 AND p.agents AND p.archived_at IS NULL AND i.archived_at IS NULL
+           AND h.unfinished IS NOT NULL AND h.computer_id <> $2 AND works_on(p.id, $2) AND NOT keeps_home(p.id, h)
+           AND s.type NOT IN ('completed', 'canceled')",
+    )
+    .bind(ws)
+    .bind(computer)
+    .fetch_one(&mut *conn)
+    .await?;
     Ok(Json(
-        json!({"now": now, "leases": leases, "marks": marks, "homes": homes}),
+        json!({"now": now, "leases": leases, "marks": marks, "homes": homes, "unfinished": unfinished}),
     ))
 }
 
@@ -124,6 +165,8 @@ pub struct Take {
     /// A person starts it here although its work is on another computer.
     #[serde(default)]
     moves: bool,
+    /// With `begins`. Without it the work cannot go on elsewhere: an older app, a video or a 3D model.
+    home: Option<Home>,
 }
 
 /// Takes the issue for this computer; its own lease it takes again. One that another computer has given back since `readAt`
@@ -152,9 +195,9 @@ pub async fn take(
     if input.begins {
         let home = sqlx::query(
             "INSERT INTO issue_homes (issue_id, computer_id) VALUES ($1, $2)
-             ON CONFLICT (issue_id) DO UPDATE SET computer_id = excluded.computer_id
+             ON CONFLICT (issue_id) DO UPDATE SET computer_id = excluded.computer_id, saved = false, unfinished = NULL
              WHERE issue_homes.computer_id = excluded.computer_id
-                OR NOT works_on((SELECT project_id FROM issues WHERE id = $1), issue_homes.computer_id)
+                OR NOT keeps_home((SELECT project_id FROM issues WHERE id = $1), issue_homes)
                 OR ($3 AND NOT EXISTS (SELECT 1 FROM issue_leases l
                                        WHERE l.issue_id = $1 AND l.computer_id <> $2 AND l.until > now()))",
         )
@@ -167,6 +210,9 @@ pub async fn take(
             return Err(E::Conflict(
                 "The work on this issue is on another computer.",
             ));
+        }
+        if let Some(home) = &input.home {
+            home.save(&mut tx, issue, computer).await?;
         }
     }
     let taken = sqlx::query(
@@ -230,6 +276,7 @@ pub struct Release {
     key: Key,
     #[serde(default)]
     marks: HashMap<String, String>,
+    home: Option<Home>,
 }
 
 /// Gives the issue back. Marks are taken only from the computer that held it: the work of any other is not wanted.
@@ -268,6 +315,9 @@ pub async fn release(
     .bind(values)
     .execute(&mut *tx)
     .await?;
+    if let Some(home) = &input.home {
+        home.save(&mut tx, issue, computer).await?;
+    }
     // Another computer may be waiting for it.
     let several: bool =
         sqlx::query_scalar("SELECT count(*) > 1 FROM computers WHERE workspace_id = $1")
