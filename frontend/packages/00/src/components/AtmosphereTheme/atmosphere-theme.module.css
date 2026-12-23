@@ -74,6 +74,20 @@
 		--a00-band-green: #c9e8be;
 		--a00-band-muted: #4a4c48;
 		--a00-spray: #c84bf5;
+		/* Merge (00.md 20.16): the ground of a page through a day, the drops, the text of a dark section */
+		--a00-sky-day: #a9d8ff;
+		--a00-sky-noon: #ffd98f;
+		--a00-sky-sunset: #ff9f6a;
+		--a00-sky-dusk: #f58a9b;
+		--a00-sky-night: #14162e;
+		--a00-sky-deep: #33256e;
+		--a00-sky-dawn: #ffb0a0;
+		--a00-sky-mint: #bdeacb;
+		--a00-drop-pink: #ffb3da;
+		--a00-drop-green: #b8ef9a;
+		--a00-drop-blue: #a9ccff;
+		--a00-night-ink: #f2f1ec;
+		--a00-night-muted: #c0bfd8;
 		--a00-holo-lilac: #d9c9f4;
 		--a00-holo-mint: #bfead9;
 		--a00-holo-blue: #c2dbf7;
@@ -91,6 +105,8 @@
 		--a00-radius-xl: 0;
 		--a00-radius-card: var(--a00-radius-md);
 		--a00-radius-control: var(--a00-radius-md);
+		--a00-radius-drop: 28px;
+		--a00-radius-pool: 48px;
 		--a00-shadow: none;
 		--a00-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
 		--a00-ease-inout: cubic-bezier(0.65, 0, 0.35, 1);
@@ -126,6 +142,16 @@
 		--a00-band-pink: #49283b;
 		--a00-band-green: #243d35;
 		--a00-band-muted: #cfccda;
+		--a00-sky-day: #17303f;
+		--a00-sky-noon: #3a2e17;
+		--a00-sky-sunset: #4d2c18;
+		--a00-sky-dusk: #47212c;
+		--a00-sky-deep: #281e55;
+		--a00-sky-dawn: #4a2a24;
+		--a00-sky-mint: #1c3a2b;
+		--a00-drop-pink: #5a2a47;
+		--a00-drop-green: #2c4a2a;
+		--a00-drop-blue: #243f63;
 	}
 	/* The dark theme and the ink scope (00.md section 20) share the same map:
 	   - the aliases (`--a00-primary-fill`, `--a00-signature*`, `--a00-note`, `--a00-rose`, `--a00-marker`...) are resolved

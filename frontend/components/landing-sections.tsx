@@ -1,11 +1,11 @@
 "use client";
 
-import {useEffect, useRef, useState} from "react";
-import {CheckIcon, CopyIcon, RotateCcwIcon, UserIcon} from "lucide-react";
+import {useEffect, useRef, useState, type CSSProperties} from "react";
+import {CheckIcon, CopyIcon, UserIcon} from "lucide-react";
 import {useAtmosphereMotion} from "@jourloy/00/components";
-import {AtmospherePanel} from "@jourloy/00/components/AtmospherePanel";
-import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
+import {atmosphereDropGroupProps, atmosphereDropProps, atmosphereSkyProps} from "@jourloy/00/components/AtmosphereMerge";
 import {AgentMark, type marks} from "./agent-mark";
+import {tones} from "./landing-night";
 import landing from "./landing.module.css";
 import styles from "./landing-sections.module.css";
 
@@ -62,56 +62,88 @@ const topics: {id: string; title: string; votes: {mark: Agent; text: string}[]; 
 	},
 ];
 
+/** Three opinions run together into one decision. */
 export function Council() {
+	const root = useRef<HTMLDivElement>(null);
+	const motion = useAtmosphereMotion();
 	const [selected, setSelected] = useState(0);
-	const [run, setRun] = useState(0);
+	const [spoken, setSpoken] = useState(3);
+	const touched = useRef(false);
 	const topic = topics[selected];
+
+	// The council is whole in the HTML. Before the reader comes to it, it falls silent and then speaks once.
+	useEffect(() => {
+		if (motion !== "run") return;
+		const observer = new IntersectionObserver(
+			([entry]) => {
+				if (touched.current) return;
+				if (entry.intersectionRatio >= 0.35) {
+					touched.current = true;
+					setSpoken(0);
+				} else if (!entry.isIntersecting) setSpoken(-1);
+			},
+			{threshold: [0, 0.35]}
+		);
+		observer.observe(root.current!);
+		return () => {
+			observer.disconnect();
+			if (!touched.current) setSpoken(3);
+		};
+	}, [motion]);
+	useEffect(() => {
+		if (motion !== "run" || spoken < 0 || spoken >= 3) return;
+		const timer = window.setTimeout(() => setSpoken(spoken + 1), 1400);
+		return () => window.clearTimeout(timer);
+	}, [motion, spoken]);
+	const voices = motion === "run" ? spoken : 3;
+
 	return (
-		<AtmospherePanel band="pink" id="council" padding="none" aria-labelledby="council-title" className={styles.band}>
-			<div className={`${landing.split} ${styles.council}`}>
-				<div>
-					<h2 id="council-title">
-						Ask the <br />
-						council
-					</h2>
-					<p className={landing.lead}>
-						Move a hard question to the council status. The agents you chose comment one by one, then one of
-						them sums up and moves the issue on.
-					</p>
-					<div role="group" aria-label="Choose a question" className={styles.topics}>
-						{topics.map((item, index) => (
-							<button key={item.id} type="button" aria-pressed={index === selected} onClick={() => setSelected(index)}>
-								{item.title}
-							</button>
-						))}
+		<section {...atmosphereSkyProps("deep", 0.5)} className={landing.section} id="council" aria-labelledby="council-title">
+			<div className={landing.head}>
+				<h2 className={landing.title} id="council-title">
+					Ask the council
+				</h2>
+				<p className={landing.lead}>
+					Move a hard question to the council status. The agents you chose comment one by one, then one of them sums
+					up and moves the issue on.
+				</p>
+			</div>
+			<div {...atmosphereDropGroupProps(26)} role="group" aria-label="Choose a question" className={landing.pick}>
+				{topics.map((item, index) => (
+					<button
+						key={item.id}
+						type="button"
+						{...atmosphereDropProps()}
+						aria-pressed={index === selected}
+						onClick={() => {
+							touched.current = true;
+							setSelected(index);
+							setSpoken(0);
+						}}
+					>
+						{item.title}
+					</button>
+				))}
+			</div>
+			<div ref={root} {...atmosphereDropGroupProps(70)} className={styles.council} data-agreed={voices >= 3}>
+				<ol>
+					{topic.votes.map((vote, index) => (
+						<li key={index} {...atmosphereDropProps(tones[vote.mark])} data-silent={index > voices || undefined}>
+							<AgentMark mark={vote.mark} />
+							<strong>{nameOf(vote.mark)}</strong>
+							<p>{vote.text}</p>
+						</li>
+					))}
+				</ol>
+				<div {...atmosphereDropProps("yellow")} className={styles.verdict} data-silent={voices < 3 || undefined}>
+					<AgentMark mark={topic.summary.mark} />
+					<div>
+						<strong>{nameOf(topic.summary.mark)} sums up</strong>
+						<p>{topic.summary.text}</p>
 					</div>
 				</div>
-				<AtmosphereWindow
-					path={[topic.id, "Council"]}
-					titleAside="Sample discussion"
-					actions={
-						<button type="button" className={styles.barButton} onClick={() => setRun(run + 1)}>
-							<RotateCcwIcon size={12} aria-hidden="true" /> Replay
-						</button>
-					}
-				>
-					<ol className={styles.talk} key={`${topic.id}-${run}`}>
-						{[...topic.votes, topic.summary].map((vote, index) => (
-							<li key={index} data-summary={index === topic.votes.length || undefined}>
-								<AgentMark mark={vote.mark} size={32} />
-								<div>
-									<strong>
-										{nameOf(vote.mark)}
-										{index === topic.votes.length ? <span>Summary</span> : null}
-									</strong>
-									<p>{vote.text}</p>
-								</div>
-							</li>
-						))}
-					</ol>
-				</AtmosphereWindow>
 			</div>
-		</AtmospherePanel>
+		</section>
 	);
 }
 
@@ -170,45 +202,53 @@ export function WorkKinds() {
 	const [step, setStep] = useState(0);
 	const kind = kinds[selected];
 	return (
-		<section className={styles.section} id="work" aria-labelledby="work-title">
-			<div className={landing.wrap}>
-				<div className={styles.head}>
-					<h2 id="work-title">More than code</h2>
-					<p>Every kind of work has its own path. Agents do the long stretches, and you decide at the stops.</p>
-				</div>
-				<div role="group" aria-label="Kind of work" className={landing.switcher}>
-					{kinds.map((item, index) => (
-						<button
-							key={item.name}
-							type="button"
-							aria-pressed={index === selected}
-							onClick={() => {
-								setSelected(index);
-								setStep(0);
-							}}
-						>
-							{item.name}
-						</button>
-					))}
-				</div>
-				<p className={styles.kindLead}>{kind.lead}</p>
-				<ol className={styles.path} key={kind.name}>
-					{kind.steps.map((item, index) => (
-						<li key={item.name} data-who={item.who}>
-							<button type="button" aria-pressed={index === step} onClick={() => setStep(index)}>
-								<span className={styles.who}>
-									{item.who === "you" ? <UserIcon size={14} aria-hidden="true" /> : <AgentMark mark={agents[(selected + index) % 3].mark} />}
-									{item.who === "you" ? "You" : "Agent"}
-								</span>
-								<strong>{item.name}</strong>
-							</button>
-						</li>
-					))}
-				</ol>
-				<p className={styles.stepNote} aria-live="polite">
-					<strong>{kind.steps[step].name}.</strong> {kind.steps[step].note}
+		<section {...atmosphereSkyProps("dawn", 0.1)} className={landing.section} id="work" aria-labelledby="work-title">
+			<div className={landing.head}>
+				<h2 className={landing.title} id="work-title">
+					More than code
+				</h2>
+				<p className={landing.lead}>
+					Every kind of work has its own path. Agents do the long stretches, and you decide at the stops.
 				</p>
 			</div>
+			<div {...atmosphereDropGroupProps(26)} role="group" aria-label="Kind of work" className={landing.pick}>
+				{kinds.map((item, index) => (
+					<button
+						key={item.name}
+						type="button"
+						{...atmosphereDropProps()}
+						aria-pressed={index === selected}
+						onClick={() => {
+							setSelected(index);
+							setStep(0);
+						}}
+					>
+						{item.name}
+					</button>
+				))}
+			</div>
+			<p className={landing.lead}>{kind.lead}</p>
+			<ol {...atmosphereDropGroupProps(40)} className={styles.path} key={kind.name}>
+				{kind.steps.map((item, index) => (
+					<li key={item.name} data-who={item.who}>
+						<button
+							type="button"
+							{...atmosphereDropProps(item.who === "you" ? "pink" : "sheet")}
+							aria-pressed={index === step}
+							onClick={() => setStep(index)}
+						>
+							<span>
+								{item.who === "you" ? <UserIcon size={14} aria-hidden="true" /> : <AgentMark mark={agents[(selected + index) % 3].mark} />}
+								{item.who === "you" ? "You" : "Agent"}
+							</span>
+							<strong>{item.name}</strong>
+						</button>
+					</li>
+				))}
+			</ol>
+			<p className={styles.note} aria-live="polite">
+				<strong>{kind.steps[step].name}.</strong> {kind.steps[step].note}
+			</p>
 		</section>
 	);
 }
@@ -232,64 +272,63 @@ const labels: {name: string; values: Record<(typeof metrics)[number]["key"], num
 	{name: "Features", values: {score: [9.3, 8.5, 8.9, 8.1, 8.2], tokens: [880, 610, 790, 540, 560], time: [51, 36, 55, 33, 34]}},
 ];
 
+/** One measure at a time: the columns rise from one pool, and the best one is yellow. */
 export function Compare() {
 	const [metric, setMetric] = useState(0);
 	const [label, setLabel] = useState(0);
 	const {key, name, hint, max, format} = metrics[metric];
+	const values = labels[label].values[key];
+	const best = key === "score" ? Math.max(...values) : Math.min(...values);
 	return (
-		<AtmospherePanel band="green" id="compare" padding="none" aria-labelledby="compare-title" className={styles.band}>
-			<div className={landing.split}>
-				<div>
-					<h2 id="compare-title">Who earns the job?</h2>
-					<p className={landing.lead}>
-						Domovoi keeps the score, tokens and time of every run. Compare agents, models and reasoning levels on
-						your own projects and labels.
-					</p>
-					<div role="group" aria-label="Measure" className={landing.switcher}>
-						{metrics.map((item, index) => (
-							<button key={item.key} type="button" aria-pressed={index === metric} onClick={() => setMetric(index)}>
-								{item.name}
-							</button>
-						))}
-					</div>
-					<p className={landing.caption} aria-live="polite">
-						{hint}
-					</p>
-				</div>
-				<AtmosphereWindow
-					path={["Model comparison", name]}
-					titleAside="Sample data"
-					footer={
-						<div role="group" aria-label="Label" className={styles.labels}>
-							<span>Label</span>
-							{labels.map((item, index) => (
-								<button key={item.name} type="button" aria-pressed={index === label} onClick={() => setLabel(index)}>
-									{item.name}
-								</button>
-							))}
-						</div>
-					}
-				>
-					<ul className={styles.bars}>
-						{contenders.map(({mark, effort}, index) => {
-							const value = labels[label].values[key][index];
-							return (
-								<li key={mark + effort}>
-									<span className={styles.contender}>
-										<AgentMark mark={mark} />
-										{nameOf(mark)} <span>{effort}</span>
-									</span>
-									<span className={styles.bar} aria-hidden="true">
-										<span style={{transform: `scaleX(${value / max})`}} />
-									</span>
-									<strong>{format(value)}</strong>
-								</li>
-							);
-						})}
-					</ul>
-				</AtmosphereWindow>
+		<section {...atmosphereSkyProps("noon")} className={landing.section} id="compare" aria-labelledby="compare-title">
+			<div className={landing.head}>
+				<h2 className={landing.title} id="compare-title">
+					Who earns the job?
+				</h2>
+				<p className={landing.lead}>
+					Domovoi keeps the score, tokens and time of every run. Compare agents, models and reasoning levels on your
+					own projects and labels.
+				</p>
 			</div>
-		</AtmospherePanel>
+			<div className={styles.choices}>
+				<div {...atmosphereDropGroupProps(26)} role="group" aria-label="Measure" className={landing.pick}>
+					{metrics.map((item, index) => (
+						<button key={item.key} type="button" {...atmosphereDropProps()} aria-pressed={index === metric} onClick={() => setMetric(index)}>
+							{item.name}
+						</button>
+					))}
+				</div>
+				<div {...atmosphereDropGroupProps(26)} role="group" aria-label="Label" className={landing.pick}>
+					{labels.map((item, index) => (
+						<button key={item.name} type="button" {...atmosphereDropProps()} aria-pressed={index === label} onClick={() => setLabel(index)}>
+							{item.name}
+						</button>
+					))}
+				</div>
+			</div>
+			<div {...atmosphereDropGroupProps(60)} className={styles.race}>
+				<span {...atmosphereDropProps()} className={styles.pool} aria-hidden="true" />
+				<ul aria-label={`${name}, sample data`}>
+					{contenders.map(({mark, effort}, index) => (
+						<li key={mark + effort}>
+							<div
+								{...atmosphereDropProps(values[index] === best ? "yellow" : tones[mark])}
+								style={{height: `${28 + (values[index] / max) * 72}%`}}
+							>
+								<AgentMark mark={mark} />
+								<strong>{format(values[index])}</strong>
+							</div>
+							<span>
+								{nameOf(mark)} {effort}
+							</span>
+						</li>
+					))}
+				</ul>
+			</div>
+			<p className={styles.note} aria-live="polite">
+				{hint} Sample data.
+			</p>
+		</section>
 	);
 }
 
@@ -307,37 +346,37 @@ export function Connect() {
 	const [copied, setCopied] = useState("");
 	const command = commands[selected];
 	return (
-		<AtmospherePanel band="lilac" id="mcp" padding="none" aria-labelledby="mcp-title" className={styles.band}>
-			<div className={landing.split}>
-				<div>
-					<h2 id="mcp-title">In your own terminal</h2>
-					<p className={landing.lead}>
-						The desktop app runs an MCP server for the sessions you start yourself. Run one command, and they can
-						take issues, comment and change statuses.
-					</p>
-					<div role="group" aria-label="Agent" className={landing.switcher}>
-						{agents.map(({mark, name}) => (
-							<button key={mark} type="button" aria-pressed={mark === selected} onClick={() => setSelected(mark)}>
-								<AgentMark mark={mark} /> {name}
-							</button>
-						))}
-					</div>
-				</div>
-				<AtmosphereWindow title="Terminal" tone="ink" bodyClassName={styles.terminal}>
-					<div className={styles.command}>
-						<code>
-							<span aria-hidden="true">$ </span>
-							{command}
-						</code>
-						<button
-							type="button"
-							aria-label="Copy the command"
-							onClick={() => navigator.clipboard.writeText(command).then(() => setCopied(command))}
-						>
-							{copied === command ? <CheckIcon size={16} aria-hidden="true" /> : <CopyIcon size={16} aria-hidden="true" />}
-							<span aria-live="polite">{copied === command ? "Copied" : "Copy"}</span>
+		<section {...atmosphereSkyProps("dusk")} className={`${landing.section} ${landing.duo}`} id="mcp" aria-labelledby="mcp-title">
+			<div>
+				<h2 className={landing.title} id="mcp-title">
+					In your own terminal
+				</h2>
+				<p className={landing.lead}>
+					The desktop app runs an MCP server for the sessions you start yourself. Run one command, and they can take
+					issues, comment and change statuses.
+				</p>
+			</div>
+			<div {...atmosphereDropGroupProps(34)}>
+				<div role="group" aria-label="Agent" className={`${landing.pick} ${styles.tabs}`}>
+					{agents.map(({mark, name}) => (
+						<button key={mark} type="button" {...atmosphereDropProps()} aria-pressed={mark === selected} onClick={() => setSelected(mark)}>
+							<AgentMark mark={mark} /> {name}
 						</button>
-					</div>
+					))}
+				</div>
+				<div {...atmosphereDropProps("ink")} className={styles.terminal}>
+					<code>
+						<span aria-hidden="true">$ </span>
+						{command}
+					</code>
+					<button
+						type="button"
+						aria-label="Copy the command"
+						onClick={() => navigator.clipboard.writeText(command).then(() => setCopied(command))}
+					>
+						{copied === command ? <CheckIcon size={16} aria-hidden="true" /> : <CopyIcon size={16} aria-hidden="true" />}
+						<span aria-live="polite">{copied === command ? "Copied" : "Copy"}</span>
+					</button>
 					<div className={styles.session} key={selected}>
 						<p>
 							<span aria-hidden="true">&gt; </span>Take DOM-12 from Domovoi
@@ -349,9 +388,9 @@ export function Connect() {
 							<AgentMark mark={selected} /> Moved DOM-12 to In Progress as {nameOf(selected)}
 						</p>
 					</div>
-				</AtmosphereWindow>
+				</div>
 			</div>
-		</AtmospherePanel>
+		</section>
 	);
 }
 
@@ -425,71 +464,66 @@ export function HeavySlots() {
 	const resize = (slots: number) => setLine(old => ({...old, slots, entries: seat(old.entries, slots)}));
 
 	return (
-		<section className={landing.split} id="slots" aria-labelledby="slots-title">
+		<section {...atmosphereSkyProps("day")} className={`${landing.section} ${landing.duo}`} id="slots" aria-labelledby="slots-title">
 			<div>
-				<h2 id="slots-title">Easy on your computer</h2>
+				<h2 className={landing.title} id="slots-title">
+					Easy on your computer
+				</h2>
 				<p className={landing.lead}>
 					Blender, game engines and builds take turns in heavy slots. Light issues don’t wait for them. Start a few
 					programs and see who gets a slot.
 				</p>
-				<div role="group" aria-label="Start a program" className={landing.switcher}>
+				<div {...atmosphereDropGroupProps(26)} role="group" aria-label="Start a program" className={landing.pick}>
 					{programs.map(program => (
-						<button key={program.name} type="button" disabled={line.entries.length > 6} onClick={() => add(program)}>
+						<button key={program.name} type="button" {...atmosphereDropProps()} disabled={line.entries.length > 6} onClick={() => add(program)}>
 							+ {program.name}
 						</button>
 					))}
 				</div>
-				<p className={landing.caption}>The export needs every slot at once, so it waits until all of them are free.</p>
+				<p>The export needs every slot at once, so it waits until all of them are free.</p>
 			</div>
 			<div ref={root}>
-				<AtmosphereWindow
-					title="heavy slots"
-					titleAside={`${line.finished} finished`}
-					footer={
-						<div role="group" aria-label="Number of slots" className={styles.labels}>
-							<span>Slots</span>
-							{[1, 2, 3].map(slots => (
-								<button key={slots} type="button" aria-pressed={slots === line.slots} onClick={() => resize(slots)}>
-									{slots}
-								</button>
-							))}
-						</div>
-					}
-				>
-					<div className={styles.slots} data-count={all ? 1 : count}>
-						{Array.from({length: all ? 1 : count}, (_, place) => {
-							const entry = all ?? taken.find(item => item.place === place);
-							return (
-								<div key={place} className={styles.slot} data-free={!entry || undefined}>
-									<span className={styles.slotName}>{all && count > 1 ? "all slots" : `slot ${place + 1}`}</span>
-									<strong>{entry?.name ?? "Free"}</strong>
-									{entry ? (
-										<>
-											<span className={styles.slotIssue}>
-												<AgentMark mark={entry.mark} /> <code>{entry.issue}</code> {entry.title}
-											</span>
-											<span className={styles.cells} aria-hidden="true">
-												{Array.from({length: CELLS}, (_, cell) => (
-													<i key={cell} data-on={cell < entry.done || undefined} />
-												))}
-											</span>
-										</>
-									) : null}
-								</div>
-							);
-						})}
-					</div>
-					<div className={styles.waiting}>
-						<span>{waiting.length ? "Waiting in line" : "Nobody is waiting"}</span>
-						<ol>
-							{waiting.map(entry => (
-								<li key={entry.key}>
-									<AgentMark mark={entry.mark} /> <code>{entry.issue}</code> {entry.name}
-								</li>
-							))}
-						</ol>
-					</div>
-				</AtmosphereWindow>
+				<ol {...atmosphereDropGroupProps(50)} className={styles.slots} data-all={all ? "" : undefined} style={{"--count": count} as CSSProperties}>
+					{Array.from({length: count}, (_, place) => {
+						const entry = all ?? taken.find(item => item.place === place);
+						return (
+							<li key={place} {...atmosphereDropProps()} data-mark={entry?.mark} aria-hidden={(all && place > 0) || undefined}>
+								<span className={styles.fill} aria-hidden="true">
+									<i style={{height: `${((entry?.done ?? 0) / CELLS) * 100}%`}} />
+								</span>
+								{all && place > 0 ? null : (
+									<div>
+										<span>{all && count > 1 ? "all slots" : `slot ${place + 1}`}</span>
+										{entry ? <AgentMark mark={entry.mark} /> : null}
+										<strong>{entry?.name ?? "Free"}</strong>
+										{entry ? (
+											<p>
+												{entry.issue} {entry.title}
+											</p>
+										) : null}
+									</div>
+								)}
+							</li>
+						);
+					})}
+				</ol>
+				<div className={styles.waiting}>
+					<span>{waiting.length ? "Waiting in line" : `Nobody is waiting. ${line.finished} finished.`}</span>
+					<ol {...atmosphereDropGroupProps(26)}>
+						{waiting.map(entry => (
+							<li key={entry.key} {...atmosphereDropProps("yellow")}>
+								<AgentMark mark={entry.mark} /> {entry.issue} {entry.name}
+							</li>
+						))}
+					</ol>
+				</div>
+				<div {...atmosphereDropGroupProps(26)} role="group" aria-label="Number of slots" className={landing.pick}>
+					{[1, 2, 3].map(slots => (
+						<button key={slots} type="button" {...atmosphereDropProps()} aria-pressed={slots === line.slots} onClick={() => resize(slots)}>
+							{slots} {slots === 1 ? "slot" : "slots"}
+						</button>
+					))}
+				</div>
 			</div>
 		</section>
 	);

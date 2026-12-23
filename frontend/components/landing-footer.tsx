@@ -1,7 +1,7 @@
 import {ArrowUpIcon} from "lucide-react";
 import Link from "next/link";
 import {AtmosphereFooter} from "@jourloy/00/components/AtmosphereFooter";
-import {AtmospherePanel} from "@jourloy/00/components/AtmospherePanel";
+import {atmosphereDropGroupProps, atmosphereDropProps, atmosphereSkyProps} from "@jourloy/00/components/AtmosphereMerge";
 import {AtmosphereWireHero} from "@jourloy/00/components/AtmosphereWireHero";
 import type {Release} from "@/lib/releases";
 import {PRODUCT_NAME} from "@/lib/format";
@@ -21,7 +21,7 @@ const outside = (href: string, label: string) => ({href, label: `${label} ↗`, 
 
 export function LandingFooter({release}: {release: Release | null}) {
 	return (
-		<AtmospherePanel as="div" tone="ink" padding="none">
+		<div {...atmosphereSkyProps("night", 0.03)} className={styles.night}>
 			<AtmosphereWireHero parts={form} seed="domovoi" maxHeight={0.82} />
 			<AtmosphereFooter
 				className={styles.footer}
@@ -38,7 +38,7 @@ export function LandingFooter({release}: {release: Release | null}) {
 						id: "product",
 						title: "Product",
 						links: [
-							{href: "/#demo", label: "Inside an issue"},
+							{href: "/#demo", label: "Give an issue to an agent"},
 							{href: "/#workflow", label: "How it works"},
 							{href: "/#night", label: "The night shift"},
 							{href: "/#council", label: "Council"},
@@ -84,11 +84,11 @@ export function LandingFooter({release}: {release: Release | null}) {
 				]}
 				copyright={`© ${new Date().getFullYear()} Jourloy${release ? ` · ${PRODUCT_NAME} ${release.version}` : ""}`}
 				bottomContent={
-					<div className={styles.controls}>
+					<div {...atmosphereDropGroupProps(26)} className={styles.controls}>
 						<Link href="/#top">
 							Back to top <ArrowUpIcon size={16} aria-hidden="true" />
 						</Link>
-						<ThemeMenu className={landing.pause} />
+						<ThemeMenu {...atmosphereDropProps()} className={landing.round} />
 						<MotionToggle />
 					</div>
 				}
@@ -109,6 +109,6 @@ export function LandingFooter({release}: {release: Release | null}) {
 					<p>These are products of Anthropic, OpenAI and Google. You use them under your own accounts.</p>
 				</div>
 			</AtmosphereFooter>
-		</AtmospherePanel>
+		</div>
 	);
 }

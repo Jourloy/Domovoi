@@ -1,11 +1,10 @@
 "use client";
 
-import {useEffect, useRef, useState, type CSSProperties} from "react";
+import {useEffect, useRef, useState} from "react";
 import {PauseIcon, PlayIcon, RotateCcwIcon} from "lucide-react";
 import {useAtmosphereMotion} from "@jourloy/00/components";
-import {AtmospherePanel} from "@jourloy/00/components/AtmospherePanel";
-import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
-import {AgentMark, Cells, type marks} from "./agent-mark";
+import {atmosphereDropGroupProps, atmosphereDropProps, atmosphereSkyProps} from "@jourloy/00/components/AtmosphereMerge";
+import {AgentMark, type marks} from "./agent-mark";
 import landing from "./landing.module.css";
 import styles from "./landing-night.module.css";
 
@@ -90,23 +89,8 @@ const events: {minute: number; agent: Agent; text: string}[] = [
 const ends = {done: "Done", review: "For review", question: "Asks you"};
 const finish = (blocks: Block[]) => blocks[blocks.length - 1].to;
 
-const moon = ["...www..", ".www....", "www.....", "www.....", "www.....", "wwww...w", ".wwwwww.", "..wwww.."];
-const sun = ["...s..s...", ".s......s.", "...ssss...", "s.ssssss..", "..ssssss.s", "..ssssss..", "s.ssssss..", "...ssss..s", ".s......s.", "...s..s..."];
-const house = [
-	".........rr.........",
-	".......rrrrrr..rr...",
-	".....rrrrrrrrrrrr...",
-	"...rrrrrrrrrrrrrr...",
-	".rrrrrrrrrrrrrrrrrr.",
-	"rrrrrrrrrrrrrrrrrrrr",
-	"..hhhhhhhhhhhhhhhh..",
-	"..hhyyyhhhhhhyyyhh..",
-	"..hhyyyhhddhhyyyhh..",
-	"..hhyyyhhddhhyyyhh..",
-	"..hhhhhhhddhhhhhhh..",
-	"..hhhhhhhddhhhhhhh..",
-];
-const stars = [[6, 30], [14, 62], [23, 22], [31, 48], [40, 16], [47, 66], [56, 34], [64, 14], [71, 54], [79, 28], [88, 60], [95, 20]];
+/** Who works on an issue is the colour of the drop; a drop of the evaluator is white. */
+export const tones = {claude: "pink", codex: "lilac", antigravity: "blue"} as const;
 
 /** The night goes by in twelve seconds. */
 const STEP = 5;
@@ -162,142 +146,117 @@ export function NightShift() {
 	const working = rows.filter(row => row.blocks.some(b => b.kind !== "away" && b.from <= now && now < b.to)).length;
 
 	return (
-		<AtmospherePanel id="night" aria-labelledby="night-title" tone="ink" padding="none" className={styles.panel}>
-			<div className={landing.wrap}>
-				<div className={styles.head}>
-					<h2 id="night-title">
-						The night <br />
-						shift
-					</h2>
-					<p>
-						Line up a chain of issues in the evening. Each one starts when the issue it waits for is done. In
-						the morning you read the results and answer the questions.
-					</p>
-				</div>
-				<div ref={root}>
-					<AtmosphereWindow
-						path={["Domovoi", "Tonight"]}
-						titleAside="Sample night"
-						className={styles.window}
-					>
-						<div
-							className={styles.sky}
-							style={{"--night": (now - START) / (END - START)} as CSSProperties}
-							aria-hidden="true"
-						>
-							{stars.map(([x, y]) => (
-								<i key={x} style={{left: `${x}%`, top: `${y}%`}} />
-							))}
-							<svg className={over ? styles.sun : styles.moon} viewBox={over ? "0 0 10 10" : "0 0 8 8"} shapeRendering="crispEdges">
-								<Cells rows={over ? sun : moon} colors={{w: "#fff6c9", s: "#ffdf54"}} />
-							</svg>
-							<svg className={styles.house} viewBox="0 0 20 12" shapeRendering="crispEdges">
-								<Cells
-									rows={house}
-									colors={{r: "#4b57c9", h: "#8f97dd", y: over ? "#dfe2f7" : "#ffdf54", d: "#23275c"}}
-								/>
-							</svg>
-						</div>
-						<div className={styles.chart}>
-							{rows.map(row => {
-								const finished = finish(row.blocks) <= now;
-								return (
-									<div className={styles.row} key={row.id}>
-										<p className={styles.issue}>
-											<span>{row.id}</span>
-											{row.title}
-										</p>
-										<div className={styles.track}>
-											{row.blocks.map(block => (
-												<span
-													key={block.from}
-													className={styles.block}
-													data-kind={block.kind}
-													data-live={(block.from <= now && now < block.to) || undefined}
-													hidden={now <= block.from}
-													title={`${names[block.agent]}, ${clock(block.from)}–${clock(block.to)}: ${
-														{work: "works on the issue", check: "evaluates the result", away: "waits for its limit"}[block.kind]
-													}`}
-													style={{
-														left: share(block.from),
-														width: `${((Math.min(now, block.to) - block.from) / (END - START)) * 100}%`,
-													}}
-												>
-													{block.kind === "away" ? null : <AgentMark mark={block.agent} />}
-												</span>
-											))}
-											<span
-												className={styles.end}
-												data-end={row.end}
-												hidden={!finished}
-												style={{left: share(finish(row.blocks))}}
-											>
-												{ends[row.end]}
-											</span>
-										</div>
-									</div>
+		<section {...atmosphereSkyProps("night", 0.08)} className={landing.section} id="night" aria-labelledby="night-title">
+			<div className={landing.head}>
+				<h2 className={landing.title} id="night-title">
+					The night shift
+				</h2>
+				<p className={landing.lead}>
+					Line up a chain of issues in the evening. Each one starts when the issue it waits for is done. In the
+					morning you read the results and answer the questions.
+				</p>
+			</div>
+			<div ref={root} {...atmosphereDropGroupProps(46)} className={styles.board}>
+				{rows.map(row => (
+					<div className={styles.row} key={row.id}>
+						<p>
+							<span>{row.id}</span>
+							{row.title}
+						</p>
+						<div className={styles.track}>
+							{row.blocks.map(block => {
+								const place = {
+									left: share(block.from),
+									width: `calc(${((Math.min(now, block.to) - block.from) / (END - START)) * 100}% + 4px)`,
+								};
+								const title = `${names[block.agent]}, ${clock(block.from)}–${clock(block.to)}: ${
+									{work: "works on the issue", check: "evaluates the result", away: "waits for its limit"}[block.kind]
+								}`;
+								return block.kind === "away" ? (
+									<i key={block.from} className={styles.away} hidden={now <= block.from} title={title} style={place} />
+								) : (
+									<span
+										key={block.from}
+										{...atmosphereDropProps(block.kind === "work" ? tones[block.agent] : "sheet")}
+										className={styles.block}
+										hidden={now <= block.from}
+										title={title}
+										style={place}
+									>
+										<AgentMark mark={block.agent} />
+									</span>
 								);
 							})}
-							<div className={styles.axis}>
-								<div className={styles.track}>
-									{[23, 25, 27, 29, 31].map(hour => (
-										<span key={hour} style={{left: share(hour * 60)}}>
-											{clock(hour * 60)}
-										</span>
-									))}
-									<span className={styles.now} style={{left: share(now)}} aria-hidden="true" />
-								</div>
-							</div>
+							<strong className={styles.end} hidden={finish(row.blocks) > now} style={{left: share(finish(row.blocks))}}>
+								{ends[row.end]}
+							</strong>
 						</div>
-						<div className={styles.controls}>
-							<button type="button" className={landing.pause} aria-label={label} title={label} onClick={toggle} disabled={motion === "paused"}>
-								<Icon size={16} aria-hidden="true" />
-							</button>
-							<output className={styles.clock}>{clock(now)}</output>
-							<input
-								type="range"
-								min={START}
-								max={END}
-								step={STEP}
-								value={now}
-								aria-label="Time of the night"
-								aria-valuetext={clock(now)}
-								onChange={event => {
-									touched.current = true;
-									setPlaying(false);
-									setNow(Number(event.target.value));
-								}}
-							/>
-							<dl className={styles.counts}>
-								{[
-									["Working", working],
-									["Done", count("done")],
-									["For you", count("review") + count("question")],
-								].map(([name, value]) => (
-									<div key={name}>
-										<dt>{name}</dt>
-										<dd>{value}</dd>
-									</div>
-								))}
-							</dl>
-						</div>
-						<ol className={styles.log}>
-							{log.map(event => (
-								<li key={event.minute}>
-									<time>{clock(event.minute)}</time>
-									<AgentMark mark={event.agent} />
-									<span>{event.text}</span>
-								</li>
-							))}
-						</ol>
-					</AtmosphereWindow>
+					</div>
+				))}
+				<div className={styles.axis} aria-hidden="true">
+					{[23, 25, 27, 29, 31].map(hour => (
+						<span key={hour} style={{left: share(hour * 60)}}>
+							{clock(hour * 60)}
+						</span>
+					))}
 				</div>
-				<ul className={styles.legend}>
-					<li data-kind="work">Works on the issue</li>
-					<li data-kind="check">Evaluates the result</li>
-					<li data-kind="away">Waits for a subscription limit</li>
-				</ul>
 			</div>
-		</AtmospherePanel>
+			<div className={styles.controls}>
+				<span {...atmosphereDropGroupProps(26)}>
+					<button
+						type="button"
+						{...atmosphereDropProps("yellow")}
+						className={landing.round}
+						aria-label={label}
+						title={label}
+						onClick={toggle}
+						disabled={motion === "paused"}
+					>
+						<Icon size={18} aria-hidden="true" />
+					</button>
+				</span>
+				<output className={styles.clock}>{clock(now)}</output>
+				<input
+					type="range"
+					min={START}
+					max={END}
+					step={STEP}
+					value={now}
+					aria-label="Time of the night"
+					aria-valuetext={clock(now)}
+					onChange={event => {
+						touched.current = true;
+						setPlaying(false);
+						setNow(Number(event.target.value));
+					}}
+				/>
+				<dl className={styles.counts}>
+					{[
+						["Working", working],
+						["Done", count("done")],
+						["For you", count("review") + count("question")],
+					].map(([name, value]) => (
+						<div key={name}>
+							<dt>{name}</dt>
+							<dd>{value}</dd>
+						</div>
+					))}
+				</dl>
+			</div>
+			<ol className={styles.log}>
+				{log.map(event => (
+					<li key={event.minute}>
+						<time>{clock(event.minute)}</time>
+						<AgentMark mark={event.agent} />
+						<span>{event.text}</span>
+					</li>
+				))}
+			</ol>
+			<ul className={styles.legend}>
+				<li data-kind="work">Works on the issue</li>
+				<li data-kind="check">Evaluates the result</li>
+				<li data-kind="away">Waits for a subscription limit</li>
+			</ul>
+		</section>
 	);
 }

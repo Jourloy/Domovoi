@@ -1,0 +1,143 @@
+@layer theme, base, components, utilities;
+@layer components {
+	.merge {
+		/* What a drop takes back when it lies in a dark section. */
+		--merge-ink: var(--a00-ink, #181918);
+		--merge-accent: var(--a00-accent, #181918);
+		--merge-muted: var(--a00-band-muted, #4a4c48);
+		--merge-ring: var(--merge-accent);
+		--a00-muted: var(--merge-muted);
+		position: relative;
+		isolation: isolate;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-ground, #f7f4e9);
+	}
+	.merge > canvas {
+		position: absolute;
+		inset: 0 auto auto 0;
+		z-index: -1;
+		width: 100%;
+		pointer-events: none;
+	}
+
+	.merge [data-a00-sky] {
+		--merge-sky: var(--a00-ground, #f7f4e9);
+	}
+	.merge [data-a00-sky="day"] {
+		--merge-sky: var(--a00-sky-day, #a9d8ff);
+	}
+	.merge [data-a00-sky="noon"] {
+		--merge-sky: var(--a00-sky-noon, #ffd98f);
+	}
+	.merge [data-a00-sky="sunset"] {
+		--merge-sky: var(--a00-sky-sunset, #ff9f6a);
+	}
+	.merge [data-a00-sky="dusk"] {
+		--merge-sky: var(--a00-sky-dusk, #f58a9b);
+	}
+	.merge [data-a00-sky="night"] {
+		--merge-sky: var(--a00-sky-night, #14162e);
+	}
+	.merge [data-a00-sky="deep"] {
+		--merge-sky: var(--a00-sky-deep, #33256e);
+	}
+	.merge [data-a00-sky="dawn"] {
+		--merge-sky: var(--a00-sky-dawn, #ffb0a0);
+	}
+	.merge [data-a00-sky="mint"] {
+		--merge-sky: var(--a00-sky-mint, #bdeacb);
+	}
+	/* The grey of secondary text is below 4.5:1 on these two. */
+	.merge :is([data-a00-sky="sunset"], [data-a00-sky="dusk"]) {
+		--a00-muted: var(--merge-ink);
+	}
+	.merge :is([data-a00-sky="night"], [data-a00-sky="deep"]) {
+		--a00-ink: var(--a00-night-ink, #f2f1ec);
+		--a00-muted: var(--a00-night-muted, #c0bfd8);
+		--a00-accent: var(--a00-night-ink, #f2f1ec);
+		--merge-ring: var(--a00-night-ink, #f2f1ec);
+		color: var(--a00-ink);
+	}
+	.merge:not([data-a00-live]) [data-a00-sky] {
+		background: var(--merge-sky);
+	}
+
+	.merge [data-a00-drop] {
+		--merge-drop: var(--a00-sheet, #fffef6);
+		--a00-ink: var(--merge-ink);
+		--a00-accent: var(--merge-accent);
+		--a00-muted: var(--merge-muted);
+		padding: 28px 32px;
+		color: var(--a00-ink);
+		background: var(--merge-drop);
+		border: 0;
+		border-radius: var(--a00-radius-pool, 48px);
+		box-shadow: var(--a00-shadow-hard, 4px 4px 0 #181918);
+	}
+	.merge [data-a00-drop="yellow"],
+	.merge [data-a00-drop]:is([aria-pressed="true"], [aria-selected="true"]) {
+		--merge-drop: var(--a00-sticker, #ffdf54);
+	}
+	.merge [data-a00-drop="pink"] {
+		--merge-drop: var(--a00-drop-pink, #ffb3da);
+	}
+	.merge [data-a00-drop="green"] {
+		--merge-drop: var(--a00-drop-green, #b8ef9a);
+	}
+	.merge [data-a00-drop="blue"] {
+		--merge-drop: var(--a00-drop-blue, #a9ccff);
+	}
+	.merge [data-a00-drop="lilac"] {
+		--merge-drop: var(--a00-band-lilac, #d9d3ff);
+	}
+	.merge [data-a00-drop="ink"] {
+		--merge-drop: var(--a00-sky-night, #14162e);
+		--a00-ink: var(--a00-night-ink, #f2f1ec);
+		--a00-muted: var(--a00-night-muted, #c0bfd8);
+		--a00-accent: var(--a00-night-ink, #f2f1ec);
+	}
+	/* The engine marks the drops it paints; every other one keeps the plain surface above. */
+	.merge [data-a00-drop][data-a00-liquid] {
+		background: none;
+		box-shadow: none;
+		will-change: translate;
+	}
+	.merge :is(a, button)[data-a00-drop] {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+		min-height: 52px;
+		padding: 0 24px;
+		border-radius: var(--a00-radius-drop, 28px);
+		font: 600 16px/1.2 var(--a00-font-ui, system-ui, sans-serif);
+		text-decoration: none;
+		cursor: pointer;
+	}
+	.merge :is(a, button)[data-a00-drop]:is([aria-pressed="true"], [aria-selected="true"]) {
+		min-height: 64px;
+		margin-block: -6px;
+		padding-inline: 30px;
+	}
+	.merge button[data-a00-drop]:disabled {
+		color: var(--a00-muted);
+		cursor: default;
+	}
+	.merge [data-a00-drop]:focus-visible {
+		outline: 2px solid var(--merge-ring);
+		outline-offset: 5px;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.merge :is(a, button)[data-a00-drop]:hover:not(:disabled) {
+			padding-inline: 30px;
+		}
+	}
+	@media (forced-colors: active) {
+		.merge > canvas {
+			display: none;
+		}
+		.merge [data-a00-drop] {
+			border: 1px solid;
+		}
+	}
+}

@@ -1,11 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import {useEffect, useState} from "react";
+import {useEffect, useRef, useState, type ReactNode} from "react";
 import {ExpandIcon, PauseIcon, PlayIcon} from "lucide-react";
 import {setAtmosphereMotionPaused, useAtmosphereMotion} from "@jourloy/00/components";
-import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
+import {atmosphereDropGroupProps, atmosphereDropProps} from "@jourloy/00/components/AtmosphereMerge";
 import styles from "./landing.module.css";
+import sections from "./landing-sections.module.css";
 
 export function MotionToggle() {
 	const motion = useAtmosphereMotion();
@@ -15,14 +16,15 @@ export function MotionToggle() {
 		},
 		[]
 	);
-	if (motion === "off") return <span className={styles.pauseSlot} aria-hidden="true" />;
+	if (motion === "off") return null;
 	const paused = motion === "paused";
 	const label = paused ? "Resume animations" : "Pause animations";
 	const Icon = paused ? PlayIcon : PauseIcon;
 	return (
 		<button
 			type="button"
-			className={styles.pause}
+			{...atmosphereDropProps()}
+			className={styles.round}
 			aria-label={label}
 			title={label}
 			onClick={() => setAtmosphereMotionPaused(!paused)}
@@ -70,20 +72,13 @@ export function DesktopPreview() {
 	const screen = screens[selected];
 	return (
 		<>
-			<div>
-				<h2 id="desktop-title" className={styles.desktopTitle}>
-					On your <br />
-					machine
-				</h2>
-				<p className={styles.lead}>
-					Domovoi stays in your system tray. Set a daily run limit and choose how many issues
-					agents can work on at once.
-				</p>
-				<div role="group" aria-label="Desktop preview" className={styles.switcher}>
+			<div {...atmosphereDropGroupProps(34)}>
+				<div role="group" aria-label="Desktop preview" className={`${styles.pick} ${sections.tabs}`}>
 					{screens.map((item, index) => (
 						<button
 							key={item.name}
 							type="button"
+							{...atmosphereDropProps()}
 							aria-pressed={selected === index}
 							onClick={() => setSelected(index)}
 						>
@@ -91,31 +86,69 @@ export function DesktopPreview() {
 						</button>
 					))}
 				</div>
-				<p aria-live="polite" className={styles.caption}>
-					{screen.detail}
-				</p>
+				<div {...atmosphereDropProps("ink")} className={sections.screen}>
+					{["light", "dark"].map(theme => [theme, `/desktop/${screen.file}-${theme}.webp`]).map(([theme, src]) => (
+						<a
+							key={src}
+							href={src}
+							target="_blank"
+							rel="noopener"
+							data-preview={theme}
+							aria-label={`Open full-size ${screen.name} screenshot in a new tab`}
+						>
+							<Image src={src} alt={screen.alt} width={2480} height={1760} unoptimized />
+							<ExpandIcon size={18} aria-hidden="true" />
+						</a>
+					))}
+				</div>
 			</div>
-			<AtmosphereWindow
-				className={styles.desktopWindow}
-				as="figure"
-				title={`Desktop / ${screen.name}`}
-				titleAside="Sample data"
-			>
-				{["light", "dark"].map(theme => [theme, `/desktop/${screen.file}-${theme}.webp`]).map(([theme, src]) => (
-					<a
-						key={src}
-						href={src}
-						target="_blank"
-						rel="noopener"
-						className={styles.preview}
-						data-preview={theme}
-						aria-label={`Open full-size ${screen.name} screenshot in a new tab`}
-					>
-						<Image src={src} alt={screen.alt} width={2480} height={1760} unoptimized />
-						<ExpandIcon size={18} aria-hidden="true" />
-					</a>
-				))}
-			</AtmosphereWindow>
+			<p aria-live="polite" className={styles.lead}>
+				{screen.detail}
+			</p>
 		</>
+	);
+}
+
+/** The steps of a process: far apart when they come into view, one body by the time they are read. */
+export function ClosingSteps({children}: {children: ReactNode}) {
+	const list = useRef<HTMLOListElement>(null);
+	const motion = useAtmosphereMotion();
+	useEffect(() => {
+		const node = list.current!;
+		if (motion !== "run") return;
+		const close = () => {
+			const passed = (innerHeight * 0.86 - node.getBoundingClientRect().top) / (innerHeight * 0.5);
+			node.style.setProperty("--apart", String(1 - Math.min(1, Math.max(0, passed))));
+		};
+		close();
+		window.addEventListener("scroll", close, {passive: true});
+		return () => {
+			window.removeEventListener("scroll", close);
+			node.style.removeProperty("--apart");
+		};
+	}, [motion]);
+	return (
+		<ol {...atmosphereDropGroupProps(60)} className={sections.steps} ref={list}>
+			{children}
+		</ol>
+	);
+}
+
+/** What crosses from the computer to the site: small drops that leave one card and join the other. */
+export function Crossing() {
+	const root = useRef<HTMLSpanElement>(null);
+	const motion = useAtmosphereMotion();
+	const [visible, setVisible] = useState(false);
+	useEffect(() => {
+		const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+		observer.observe(root.current!);
+		return () => observer.disconnect();
+	}, []);
+	return (
+		<span ref={root} className={sections.crossing} data-a00-loop={visible && motion === "run" ? "running" : "paused"} aria-hidden="true">
+			{[0, 1, 2].map(index => (
+				<i key={index} {...atmosphereDropProps("yellow", "rigid")} />
+			))}
+		</span>
 	);
 }

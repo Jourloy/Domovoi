@@ -16,6 +16,7 @@ export * from "./AtmosphereTheme";
 export {usePortalContainer, type PortalContainer} from "../portal-context";
 export * from "./AtmosphereSection";
 export * from "./AtmosphereShift";
+export * from "./AtmosphereMerge";
 export * from "./AtmosphereButton";
 export * from "./AtmosphereCard";
 export * from "./AtmosphereHighlight";

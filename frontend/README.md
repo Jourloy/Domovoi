@@ -324,10 +324,11 @@ The formats of the report and of the API responses are described in "YouTube cha
 - Admin pages: `components/admin.tsx` has the overview, people and workspaces, read only. They are open to the admin,
   who is the first account of the server; the API checks the rights ("Admin pages" in `docs/api.md`). The admin opens
   `/admin` by a direct link.
-- The landing page follows the "Shift" edition of 00 (§20.15 of the design system). The folder on the first screen and
-  the activity window use the same examples from `components/issue-demo.tsx`. Issues are switched with buttons, a swipe
-  or the arrow keys. The pause in the header and the system setting for reduced motion turn the animation off; choosing
-  issues stays available.
+- The landing page follows the "Merge" edition of 00 (§20.16 of the design system): `AtmosphereMerge` draws every
+  `atmosphereDropProps` element as a drop of one liquid, and `atmosphereSkyProps` gives a section its colour of the day.
+  On the first screen (`components/landing-hero.tsx`) an agent is given an issue by dragging, a press or the Enter key.
+  The pause in the header and the system setting for reduced motion turn the animation off; every choice stays
+  available. Without WebGL 2 the drops are plain rounded surfaces.
 - The installers of the tray app on the site come from the update manifests in the GitHub release (`lib/releases.ts`,
   refreshed every five minutes), which `npm run release` in `desktop/` and `selfhost/release.sh` publish. Until all
   three platforms are published with one version, the landing page has no download block.
@@ -337,9 +338,8 @@ The formats of the report and of the API responses are described in "YouTube cha
   px the menu opens from the top bar. The pin in a project's row keeps it at the top of the "Active projects" list. The
   API stores the pins: each member has their own, the same on all their devices. The number in a project's row is how
   many of its issues wait for you: agents' questions, your stages of videos and 3D models, checks when a project is
-  launched. Above nine the menu shows `9+`. Statuses and counters are set in Geist. The handwritten notes on the landing
-  page are drawn as SVG in `components/landing-art.tsx`. The pixel field in the top right corner
-  (`components/pixel-backdrop.tsx`) freezes with `prefers-reduced-motion` and the global pause of 00.
+  launched. Above nine the menu shows `9+`. Statuses and counters are set in Geist. The pixel field in the top right corner (`components/pixel-backdrop.tsx`)
+  freezes with `prefers-reduced-motion` and the global pause of 00.
 - Videos, 3D models, contacts and conversations appear in the menu of an open project. Links from the menu and from the
   project page (the "Videos" heading is a link to the section) pass the same `?project=<id>`. If the project is not
   given or not available, `components/project-section.tsx` opens the list of projects. On the page of a single issue,

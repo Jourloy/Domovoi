@@ -1,6 +1,10 @@
-/* The panel is the footer: its own ground and hairline go, the band with the turning mark above has a rule of its own. */
+/* The last night of the page: the sky is the ground, the band with the turning mark and the links lie on it. */
+.night {
+	--a00-border: color-mix(in srgb, var(--a00-night-ink) 26%, transparent);
+	--a00-signature: #a6b3f8;
+}
 .footer.footer {
-	--af-gutter: max(6%, (100% - 1260px) / 2);
+	--af-gutter: var(--gutter);
 	border-top: 0;
 	background: transparent;
 	font-size: 15px;
@@ -62,10 +66,10 @@
 .controls {
 	display: flex;
 	align-items: center;
-	gap: 14px;
+	gap: 6px;
 	margin-left: auto;
 }
-.controls a {
+.controls > a {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
@@ -74,7 +78,7 @@
 	color: var(--a00-ink);
 }
 @media (hover: hover) and (pointer: fine) {
-	.controls a:hover {
+	.controls > a:hover {
 		text-decoration: underline;
 		text-underline-offset: 4px;
 	}
