@@ -4,7 +4,7 @@ import {issueQuery} from "../lib/api.ts";
 import {buildActivity, buildAgents, buildDefaults, buildRoles, buildScopes, buildSteps, plannedStages, scopeText} from "../lib/builds.ts";
 import {agentTrouble, backText, commonReport, computerOf, inputOf, limitOf, pathOf, sameInput, workStatusOf} from "../lib/automation.ts";
 import {readyAgents} from "../lib/analyses.ts";
-import {largerPlans} from "../lib/billing.ts";
+import {largerPlans, planPrice} from "../lib/billing.ts";
 import {channelGrids, channelHref, channelNames, channelText, linkChannels} from "../lib/channels.ts";
 import {preview, resultOf, stateNames} from "../lib/conversations.ts";
 import {fileMarkdown, insertBlocks, namesFile, withIds, withoutFile} from "../lib/files.ts";
@@ -79,6 +79,9 @@ test("bugs come to a project's link from any origin, and nothing else does", () 
 });
 
 test("only a plan larger than the person's can be bought", () => {
+	assert.equal(planPrice(20), "$20");
+	assert.equal(planPrice(100), "$100");
+	assert.equal(planPrice(2000, "RUB"), "2,000\u00a0₽");
 	const plans = ["free", "pro", "studio"].map(id => ({id}));
 	assert.deepEqual(largerPlans({plans, plan: "pro"}).map(({id}) => id), ["studio"]);
 	assert.deepEqual(largerPlans({plans, plan: "studio"}), []);

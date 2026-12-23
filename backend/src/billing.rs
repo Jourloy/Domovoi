@@ -18,7 +18,7 @@ const GB: i64 = 1_000_000_000;
 pub struct Plan {
     id: &'static str,
     name: &'static str,
-    /// Rubles for 30 days. The payment service must be able to take exactly this much.
+    /// US dollars for 30 days. The payment service must be able to take exactly this much.
     price: i64,
     /// Bytes of files.
     storage: i64,
@@ -38,14 +38,14 @@ const PLANS: [Plan; 3] = [
     Plan {
         id: "pro",
         name: "Pro",
-        price: 2_000,
+        price: 20,
         storage: 20 * GB,
         issues: None,
     },
     Plan {
         id: "studio",
         name: "Studio",
-        price: 10_000,
+        price: 100,
         storage: 200 * GB,
         issues: None,
     },
@@ -242,6 +242,8 @@ fn id(value: &Value) -> Option<Uuid> {
 struct Order {
     id: Uuid,
     payment_id: Uuid,
+    price: i64,
+    currency: String,
     subscription_id: Option<Uuid>,
     /// Its renewal has to be stopped.
     stopping: bool,
@@ -259,6 +261,13 @@ async fn check(app: &App, payments: &Payments, order: &Order) -> R<Stage> {
         Some(id) => id,
         None => {
             let payment = ask(app, payments, &format!("/payments/{}", order.payment_id)).await?;
+            if id(&payment["id"]) != Some(order.payment_id)
+                || id(&payment["externalId"]) != Some(order.id)
+                || payment["amountMinor"] != order.price * 100
+                || payment["currency"] != order.currency
+            {
+                return Err(E::Internal);
+            }
             match payment["status"].as_str() {
                 Some("succeeded" | "partially_refunded" | "refunded") => {
                     id(&payment["subscriptionId"]).ok_or(E::Internal)?
@@ -344,7 +353,7 @@ pub async fn tend(app: &App) {
         return;
     };
     let orders: sqlx::Result<Vec<Order>> = sqlx::query_as(
-        "SELECT id, payment_id, subscription_id, stopping AND canceled_at IS NULL AS stopping FROM subscriptions
+        "SELECT id, payment_id, price, currency, subscription_id, stopping AND canceled_at IS NULL AS stopping FROM subscriptions
          WHERE CASE WHEN paid_at IS NULL THEN created_at > now() - interval '25 hours'
                     ELSE canceled_at IS NULL AND (stopping OR paid_until BETWEEN now() - interval '3 days' AND now())
                          OR checked_at < now() - interval '1 hour'
@@ -376,6 +385,8 @@ pub async fn tend(app: &App) {
 struct Subscription {
     plan: String,
     email: String,
+    price: i64,
+    currency: String,
     paid_until: DateTime<Utc>,
     /// The next payment will be taken at `paid_until`.
     renews: bool,
@@ -386,7 +397,7 @@ pub async fn get(viewer: Viewer, State(app): State<App>) -> R<Json<Value>> {
     // A person who has just paid waits for the plan here.
     if let Some(payments) = &app.payments {
         let orders: Vec<Order> = sqlx::query_as(
-            "SELECT id, payment_id, subscription_id, stopping FROM subscriptions
+            "SELECT id, payment_id, price, currency, subscription_id, stopping FROM subscriptions
              WHERE user_id = $1 AND paid_at IS NULL AND created_at > now() - interval '1 hour'",
         )
         .bind(viewer.id)
@@ -399,7 +410,7 @@ pub async fn get(viewer: Viewer, State(app): State<App>) -> R<Json<Value>> {
     }
     let mut conn = app.pool.acquire().await?;
     let subscription: Option<Subscription> = sqlx::query_as(&format!(
-        "SELECT plan, email, paid_until, NOT stopping AND canceled_at IS NULL AS renews FROM subscriptions
+        "SELECT plan, email, price, currency, paid_until, NOT stopping AND canceled_at IS NULL AS renews FROM subscriptions
          WHERE user_id = $1 AND {ACTIVE} ORDER BY plan = 'studio' DESC, renews DESC, paid_until DESC LIMIT 1"
     ))
     .bind(viewer.id)
@@ -421,6 +432,8 @@ pub async fn get(viewer: Viewer, State(app): State<App>) -> R<Json<Value>> {
 #[serde(rename_all = "camelCase")]
 pub struct Checkout {
     plan: String,
+    price: i64,
+    currency: String,
     email: String,
     /// The person agreed to a payment every 30 days.
     renewal_accepted: bool,
@@ -457,6 +470,11 @@ pub async fn checkout(
         _ => return Err(E::Bad("There is no such plan.")),
     };
     let email = email(&input.email)?;
+    if input.price != plan.price || input.currency != "USD" {
+        return Err(E::Bad(
+            "The price has changed. Reload the page and check the new price.",
+        ));
+    }
     if !input.renewal_accepted {
         return Err(E::Bad("Agree to automatic payments to continue."));
     }
@@ -470,13 +488,14 @@ pub async fn checkout(
         .execute(&mut *tx)
         .await?;
     let open: Option<Order> = sqlx::query_as(
-        "SELECT id, payment_id, subscription_id, stopping FROM subscriptions
+        "SELECT id, payment_id, price, currency, subscription_id, stopping FROM subscriptions
          WHERE user_id = $1 AND plan = $2 AND email = $3 AND paid_at IS NULL AND failed_at IS NULL
-             AND created_at > now() - interval '23 hours' ORDER BY created_at DESC LIMIT 1",
+             AND price = $4 AND currency = 'USD' AND created_at > now() - interval '23 hours' ORDER BY created_at DESC LIMIT 1",
     )
     .bind(viewer.id)
     .bind(plan.id)
     .bind(email)
+    .bind(plan.price)
     .fetch_optional(&mut *tx)
     .await?;
     if let Some(order) = open
@@ -501,7 +520,7 @@ pub async fn checkout(
         "externalId": order,
         "accountId": viewer.id,
         "amountMinor": plan.price * 100,
-        "currency": "RUB",
+        "currency": "USD",
         "intervalMonths": 1,
         "email": email,
         "description": format!("Domovoi, the {} plan", plan.name),
@@ -512,19 +531,24 @@ pub async fn checkout(
     let payment = call(&app, payments, Method::POST, "/payments", &key, Some(&body))
         .await
         .map_err(|_| E::Internal)?;
-    if payment["status"] == "failed" {
+    if payment["status"] == "failed"
+        || payment["currency"] != body["currency"]
+        || payment["amountMinor"] != body["amountMinor"]
+        || payment["externalId"] != body["externalId"]
+    {
         return Err(E::Conflict(
             "The payment could not be started. Check the email or try again later.",
         ));
     }
     sqlx::query(
-        "INSERT INTO subscriptions (id, user_id, plan, email, payment_id) VALUES ($1, $2, $3, $4, $5)",
+        "INSERT INTO subscriptions (id, user_id, plan, email, payment_id, price, currency) VALUES ($1, $2, $3, $4, $5, $6, 'USD')",
     )
     .bind(order)
     .bind(viewer.id)
     .bind(plan.id)
     .bind(email)
     .bind(id(&payment["id"]).ok_or(E::Internal)?)
+    .bind(plan.price)
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
@@ -539,7 +563,7 @@ pub async fn cancel(viewer: Viewer, State(app): State<App>) -> R<StatusCode> {
     let orders: Vec<Order> = sqlx::query_as(
         "UPDATE subscriptions SET stopping = true
          WHERE user_id = $1 AND paid_at IS NOT NULL AND canceled_at IS NULL
-         RETURNING id, payment_id, subscription_id, stopping",
+         RETURNING id, payment_id, price, currency, subscription_id, stopping",
     )
     .bind(viewer.id)
     .fetch_all(&app.pool)
