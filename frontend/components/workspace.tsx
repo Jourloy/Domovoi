@@ -104,7 +104,7 @@ export function Workspace({slug, children}: {slug: string; children: ReactNode})
 		};
 	}, [state, slug, reload, pageProjectId]);
 
-	if (state === "loading") return <LoadingScreen name={PRODUCT_NAME} title="Loading" description="Opening the workspace." />;
+	if (state === "loading") return <LoadingScreen name={PRODUCT_NAME} word="Loading" title="Loading" description="Opening the workspace." />;
 	if (state === "missing" || state === "failed") {
 		return (
 			<main className={styles.center}>
