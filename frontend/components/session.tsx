@@ -68,7 +68,7 @@ export function Session({children}: {children: ReactNode}) {
 		if (unfinished && pathname.startsWith("/w/")) router.replace("/onboarding");
 	}, [state, pathname, router]);
 
-	if (state === "loading") return <LoadingScreen name={PRODUCT_NAME} title="Loading" description="Checking your session." />;
+	if (state === "loading") return <LoadingScreen name={PRODUCT_NAME} word="Loading" title="Loading" description="Checking your session." />;
 	if (state === "failed") {
 		return (
 			<main className={styles.center}>
