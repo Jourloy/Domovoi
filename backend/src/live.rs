@@ -66,6 +66,9 @@ pub struct Heavy {
     most: Option<u32>,
     /// What other programs have taken so that there are fewer now: memory, cpu or gpu.
     short_of: Option<String>,
+    /// The next program has its slots and waits for free memory; false from older apps.
+    #[serde(default)]
+    low_memory: bool,
     running: Vec<Program>,
     waiting: Vec<Program>,
 }
@@ -103,7 +106,7 @@ pub struct Running {
 pub struct Queued {
     #[serde(flatten)]
     job: Job,
-    /// next, waits, paused, no_folder, blocked, agent_limit, daily_limit or project_limit.
+    /// next, waits, paused, no_folder, blocked, agent_limit, daily_limit, project_limit or memory.
     state: String,
 }
 

@@ -321,7 +321,7 @@ const PARTS = {
 	agents: ["agents"],
 	path: ["path", "projectPaths"],
 	projects: ["projects", "computerId", "projectComputers", "pushMain"],
-	limits: ["maxParallel", "maxHeavy", "heavyAuto", "heavyMinutes", "maxPerProject", "maxRunsPerDay"],
+	limits: ["maxParallel", "maxHeavy", "heavyAuto", "heavyMinutes", "memoryGuard", "maxPerProject", "maxRunsPerDay"],
 } as const satisfies Record<string, readonly (keyof AutomationInput)[]>;
 type Part = keyof typeof PARTS;
 
@@ -952,6 +952,7 @@ function LimitSettings({
 		`issues at once: ${input.maxParallel}`,
 		`slots for heavy programs: ${input.heavyAuto ? "by load" : input.maxHeavy}`,
 		`heavy program up to ${input.heavyMinutes} min`,
+		input.memoryGuard ? "some memory kept free" : null,
 		input.maxPerProject === null ? null : `per project: ${input.maxPerProject}`,
 		input.maxRunsPerDay === null
 			? "unlimited runs per day"
@@ -1034,6 +1035,22 @@ function LimitSettings({
 								</p>
 							) : null}
 						</div>
+						<div>
+							<label className={styles.check} htmlFor={`${id}-memory`}>
+								<Checkbox
+									id={`${id}-memory`}
+									checked={input.memoryGuard}
+									onCheckedChange={memoryGuard => onChange({memoryGuard})}
+								/>
+								Keep some memory free
+							</label>
+							{input.memoryGuard ? (
+								<p className={app.muted}>
+									The app keeps an eighth of the computer’s memory free: while there is less, new runs and heavy
+									programs wait. Those that are already running do not stop.
+								</p>
+							) : null}
+						</div>
 						<div className={styles.optional}>
 							<Limit
 								label="Issues per project, at most"
@@ -1084,9 +1101,8 @@ function HeavyHelp() {
 					in Unreal Engine. If there are not enough slots, the program and its agent wait.
 				</p>
 				<p>
-					While an agent waits for a slot, the app starts the next issue instead: its agent has time
-					to prepare the work, for example to write a script for Blender. So there can be more runs than
-					“Issues at once” says: each waiting run makes room for one more issue.
+					An agent that waits for a slot still counts towards “Issues at once”. Only light issues, which need no
+					such programs, start past those that wait, so there are at most twice as many runs.
 				</p>
 				<p>
 					When grooming the backlog, an agent decides whether an issue needs such programs. If the issue was not

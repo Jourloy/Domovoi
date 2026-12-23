@@ -361,6 +361,8 @@ The formats of the report and of the API responses are described in "YouTube cha
 - In "Settings → Agents → Run limits" the number of slots for heavy programs is set by hand, or "Adjust the slots to the computer load" is turned on: then the app counts it on each computer (`heavyAuto`, the rules are in
   `docs/heavy-queue.md`). If other programs leave fewer slots, "Now" shows the reason. This needs an API with the
   migration `0079_heavy_auto.sql` and an app with this setting; with an earlier one the number set by hand applies.
+- "Keep some memory free" next to it (`memoryGuard`) has the app start nothing new while the computer is short of memory;
+  "Now" marks what waits for it. This needs an API with the migration `0097_memory_guard.sql` and an app with this setting.
 - When an agent has used up its subscription limit, "Settings → Agents" shows when it will be back, for example "Claude
   will be back at 18:40". Its issues wait until then. In the agent's card you can choose who takes them while the limit
   is used up. This needs an API with the migration `0066_agent_fallback.sql` and an app that reports the limits.

@@ -17,6 +17,7 @@ const NOTHING = {
   maxHeavy: 1,
   heavyAuto: false,
   heavyMinutes: 60,
+  memoryGuard: false,
   afterTesting: '',
   agents: {},
   computer: '', // what this computer is called on the site
@@ -53,6 +54,7 @@ function resolve(automation, workspace, mine) {
     maxHeavy: a.maxHeavy ?? 1, // a site before it has none
     heavyAuto: a.heavyAuto ?? false,
     heavyMinutes: a.heavyMinutes ?? 60,
+    memoryGuard: a.memoryGuard ?? false,
     afterTesting: path.find((x) => x.kind === 'work')?.to ?? '',
     agents: Object.fromEntries(
       a.agents.filter((x) => agent(x.id)).map((x) => {

@@ -12,7 +12,7 @@ export type LiveRun = LiveJob & {
 	/** The last lines of its log; empty for those who are not owners. */
 	lines: string[];
 };
-export type QueueState = "next" | "waits" | "paused" | "no_folder" | "blocked" | "agent_limit" | "daily_limit" | "project_limit";
+export type QueueState = "next" | "waits" | "paused" | "no_folder" | "blocked" | "agent_limit" | "daily_limit" | "project_limit" | "memory";
 export type QueuedJob = LiveJob & {state: QueueState};
 export type HeavyProgram = {
 	job: string;
@@ -34,6 +34,8 @@ export type Live = {
 		most: number | null;
 		/** What other programs have taken so that there are fewer slots now. */
 		shortOf: "memory" | "cpu" | "gpu" | null;
+		/** The next program has its slots and waits for free memory. */
+		lowMemory: boolean;
 		running: HeavyProgram[];
 		waiting: HeavyProgram[];
 	};
@@ -59,6 +61,7 @@ export const queueStates: Record<QueueState, {label: string; tone: "success" | "
 	agent_limit: {label: "Agent limit", tone: "warning"},
 	daily_limit: {label: "Daily limit", tone: "warning"},
 	project_limit: {label: "Project limit", tone: "warning"},
+	memory: {label: "Low memory", tone: "warning"},
 };
 
 export function jobHref(slug: string, job: Pick<LiveJob, "id" | "kind">): string {

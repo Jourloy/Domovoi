@@ -1061,6 +1061,8 @@ export type Automation = {
 	heavyAuto: boolean;
 	/** Minutes one heavy program may run before the app stops it. */
 	heavyMinutes: number;
+	/** The app starts no new runs and heavy programs while the memory of the computer runs short. */
+	memoryGuard: boolean;
 	/** Every agent of the workspace. An empty model, effort or mode is the default of the agent's program. */
 	agents: {
 		id: string;

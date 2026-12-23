@@ -122,7 +122,7 @@ async fn load(conn: &mut PgConnection, workspace: Uuid) -> sqlx::Result<Option<V
                                AND p.issue_id IS NULL AND (p.until IS NULL OR p.until > now())),
             'maxParallel', a.max_parallel,
             'maxPerProject', a.max_per_project, 'maxRunsPerDay', a.max_runs_per_day, 'maxHeavy', a.max_heavy,
-            'heavyAuto', a.heavy_auto, 'heavyMinutes', a.heavy_minutes,
+            'heavyAuto', a.heavy_auto, 'heavyMinutes', a.heavy_minutes, 'memoryGuard', a.memory_guard,
             'agents', (SELECT COALESCE(json_agg(json_build_object('id', u.id, 'enabled', COALESCE(s.enabled, false),
                            'model', COALESCE(s.model, ''), 'effort', COALESCE(s.effort, ''),
                            'mode', COALESCE(s.mode, ''), 'fallbackId', s.fallback_id) ORDER BY u.created_at, u.id), '[]')
@@ -306,6 +306,8 @@ pub struct Input {
     heavy_auto: Option<bool>,
     /// Minutes one heavy program may run; kept the same way when absent.
     heavy_minutes: Option<i32>,
+    /// The app starts nothing new while the memory of the computer runs short; kept the same way when absent.
+    memory_guard: Option<bool>,
     agents: Vec<AgentInput>,
     projects: Vec<Uuid>,
     /// The projects whose issues are finished only in the main branch on the server. Without it they stay as they are.
@@ -610,13 +612,15 @@ pub async fn put(
     }
     sqlx::query(
         "INSERT INTO automation (workspace_id, max_parallel, max_per_project, max_runs_per_day, max_heavy,
-                                 heavy_minutes, heavy_auto)
-         VALUES ($1, $2, $3, $4, COALESCE($5, 1), COALESCE($6, 60), COALESCE($7, false))
+                                 heavy_minutes, heavy_auto, memory_guard)
+         VALUES ($1, $2, $3, $4, COALESCE($5, 1), COALESCE($6, 60), COALESCE($7, false),
+                 COALESCE($8, false))
          ON CONFLICT (workspace_id) DO UPDATE
          SET max_parallel = $2, max_per_project = $3,
              max_runs_per_day = $4, max_heavy = COALESCE($5, automation.max_heavy),
              heavy_minutes = COALESCE($6, automation.heavy_minutes),
-             heavy_auto = COALESCE($7, automation.heavy_auto)",
+             heavy_auto = COALESCE($7, automation.heavy_auto),
+             memory_guard = COALESCE($8, automation.memory_guard)",
     )
     .bind(ws.id)
     .bind(input.max_parallel)
@@ -625,6 +629,7 @@ pub async fn put(
     .bind(input.max_heavy)
     .bind(input.heavy_minutes)
     .bind(input.heavy_auto)
+    .bind(input.memory_guard)
     .execute(&mut *tx)
     .await?;
     if let Some(paused) = input.paused {

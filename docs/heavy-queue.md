@@ -2,7 +2,7 @@
 
 The first version was made in December 2026: `desktop/src/heavy.js`, `domovoi heavy` in `desktop/src/cli.js`, the
 `maxHeavy` setting. The weight of a program (`--slots`) and slots by load (`desktop/src/capacity.js`, the `heavyAuto`
-setting) were added later. The questions in "What to check" are still open.
+setting) were added later, then the `memoryGuard` setting. The questions in "What to check" are still open.
 
 The tray app runs up to `maxParallel` agents at once (up to 10), and each starts Unity in batch mode, Blender or a game
 build by itself. The app's limits count agent sessions, not these processes. Three agents in three Unity projects are
@@ -76,7 +76,8 @@ second wait for an answer stays as it is.
 A slot or a place in the queue is freed if:
 
 - `heavy-done` came;
-- there was no `heavy-take` or `heavy-beat` for 30 seconds: `cli.js` was killed;
+- there was no `heavy-take` or `heavy-beat` for 30 seconds: `cli.js` was killed ("Places of those who wait" tells what
+  happens if it was not);
 - the run ended (`desk.stop()` in `runner.js` removes everything held by the run's folder);
 - the app was closed: the queue lives only in memory.
 
@@ -145,26 +146,35 @@ without a parent counts as foreign.
 
 ## Places of those who wait
 
-A run that waits for a slot in the queue does not load the computer, but it takes one of the `maxParallel` places. So
-that the place does not stand idle, the app starts the next issue from the queue instead. Its agent meanwhile prepares
-its part of the work: reads the issue, writes a script for Blender, and, if it needs a heavy program too, joins the
-queue. This frees its place, and the heavy program of the next run starts as soon as the previous one frees the slot.
+A run that waits for a slot in the queue keeps its place in `maxParallel`: its agent, the agent's servers and shells
+hold memory all the same. Only a light issue may start past those that wait (`Runner.busy()`), as it never joins their
+line. So with `maxParallel` 4 there are at most four usual runs, and at most eight runs with the light ones.
 
-An example: `maxParallel` is 4, there is one slot for heavy programs, and all four agents build models. One works in
-Blender, three wait, and the app starts three more models. While they write scripts, Blender does not stand idle.
+In version 0.8.0 each waiting run made room for one more issue of any kind, without a limit. On a computer with one slot
+and a long backlog 63 runs gathered in the line, and memory ran out. Do not bring this back.
 
-- A new issue starts when fewer than `maxParallel` runs take up places (`Runner.busy()`). The place of a run whose
-  programs all only wait (`Heavy.idle()`) does not count as taken.
-- There is no limit on those who wait: each frees its place, however many there are. With `maxParallel` 4 and eight
-  waiting, up to 12 runs go on. There used to be no more than `maxParallel × 2`, and when almost all of them joined the
-  queue, new issues did not start. The limits per project and per day stop the growth.
-- When those who waited get a slot, the runs go on and nobody is stopped. New issues do not start until fewer than
-  `maxParallel` places are taken.
-- The limits per project and per day, pauses and the order of the queue apply as usual. The rule covers issues of any
-  kind: work, 3D models, videos.
+A program that was silent for 30 seconds loses its slot. If its heartbeat comes again, the program has been running all
+along: the computer was too busy or asleep. It takes its slot back, even past their number, and the next one waits.
+Otherwise every such pause would add one more heavy program.
 
-The price: more agents work at the same time, their subscriptions are used up faster, and the wait in the queue of heavy
-programs is longer. So an agent runs long commands in the background where its CLI can (`prompts/system.md`).
+## Keeping memory free
+
+An owner turns on "Keep some memory free" (`memoryGuard`) on the site. Then the app starts nothing new while the
+computer's memory runs short (`Runner.spare()`). It reads the memory every 15 seconds and before it takes issues from
+the queue.
+
+- An eighth of the memory stays free: 2 GB of 16, 8 GB of 64.
+- A new run needs 1 GB beyond that, a heavy program 6 GB for each slot it takes. What started less than two minutes ago
+  counts in full, as it has not taken its memory yet.
+- If no heavy program is running, the next one needs only the eighth to be free. Otherwise on a small computer the queue
+  would never move.
+- This holds for runs of all kinds, those outside `maxParallel` too. "Start now" goes past it, as it does past the other
+  limits.
+- What already runs is not stopped, so a program that grows a lot can still use the memory up.
+- An issue that waits for memory is marked `low memory` in the queue, and the slots say that the next program waits for it.
+
+It works with slots set by hand and with slots by load. The latter count off only what other programs take and always
+leave one slot, and they do not hold back new runs.
 
 ## Light issues
 
@@ -203,14 +213,16 @@ safe on any computer; an owner raises it themselves.
 `Automation.heavyMinutes: number`, 1–240, 60 by default: how many minutes one program may run. The app gives it out
 together with the slot, and `domovoi heavy` stops the program by it.
 
+`Automation.memoryGuard: boolean`, `false` by default: nothing new starts while memory runs short.
+
 By the project's rule the site holds the setting, not the app:
 
-- `backend/`: the migrations `0037_heavy_slots.sql`, `0044_heavy_minutes.sql` and `0079_heavy_auto.sql`,
-  `automation.rs`, the check of ranges; without `maxHeavy`, `heavyAuto` and `heavyMinutes` in a `PUT` the values stay as
-  they were, so that an old app and an old form do not reset them;
+- `backend/`: the migrations `0037_heavy_slots.sql`, `0044_heavy_minutes.sql`, `0079_heavy_auto.sql` and
+  `0097_memory_guard.sql`, `automation.rs`, the check of ranges; without these fields in a `PUT` the values stay as they
+  were, so that an old app and an old form do not reset them;
 - `docs/api.md`, "How agents work";
 - the site: `frontend/lib/api.ts`, `frontend/components/automation.tsx`;
-- `desktop/src/work.js`: `maxHeavy`, `heavyAuto` and `heavyMinutes` in `NOTHING` and `resolve`.
+- `desktop/src/work.js`: `maxHeavy`, `heavyAuto`, `heavyMinutes` and `memoryGuard` in `NOTHING` and `resolve`.
 
 ## What the app shows
 

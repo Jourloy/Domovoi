@@ -531,6 +531,7 @@ const automation = {
 	maxHeavy: 1,
 	heavyAuto: false,
 	heavyMinutes: 60,
+	memoryGuard: false,
 	agents: [{id: "claude", enabled: true, model: "", effort: "", mode: ""}],
 	projects: ["site"],
 	pushMain: [],
@@ -612,7 +613,7 @@ test("the order of chosen projects, steps and members is no change of the settin
 	assert.ok(!sameInput(automation, {...automation, projectPaths: {a: automation.path}}), "a path of its own, even a copy");
 	// Fields of an older API are not sent back.
 	assert.deepEqual(Object.keys(inputOf({...automation, afterTestingId: "a-review", groom: {}})).sort(),
-		["agents", "computerId", "heavyAuto", "heavyMinutes", "maxHeavy", "maxParallel", "maxPerProject", "maxRunsPerDay", "path", "projectComputers", "projectPaths", "projects", "pushMain"]);
+		["agents", "computerId", "heavyAuto", "heavyMinutes", "maxHeavy", "maxParallel", "maxPerProject", "maxRunsPerDay", "memoryGuard", "path", "projectComputers", "projectPaths", "projects", "pushMain"]);
 });
 
 test("a project follows its own path or the common one", () => {

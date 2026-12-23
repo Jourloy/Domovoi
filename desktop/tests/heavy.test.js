@@ -51,7 +51,41 @@ test('a place with no word for too long is free, and its holder hears of it', ()
   q.take('DOM-2', ask('b'));
   clock.t += LOST_MS + 1;
   assert.equal(q.take('DOM-3', ask('c')).granted, true, 'both went quiet');
-  assert.equal(q.beat('DOM-1', 'a'), false);
+  assert.equal(q.beat('DOM-2', 'b'), false, 'it had no place');
+});
+
+test('a program taken for lost that speaks again holds its place, so that no more start next to it', () => {
+  const { q, clock } = queue(1);
+  q.take('DOM-1', ask('a'));
+  clock.t = LOST_MS + 1; // the computer stood still
+  assert.ok(q.take('DOM-2', ask('b')).granted);
+  assert.equal(q.beat('DOM-1', 'a'), true, 'it runs all the same');
+  q.done('DOM-2', 'b');
+  assert.equal(q.take('DOM-3', ask('c')).granted, false);
+  assert.deepEqual(q.snapshot().running.map((e) => e.run), ['DOM-1']);
+  q.done('DOM-1', 'a');
+  assert.ok(q.take('DOM-3', ask('c')).granted);
+  // One that ended while it was taken for lost does not come back.
+  clock.t += LOST_MS + 1;
+  q.snapshot();
+  q.release('DOM-3');
+  assert.equal(q.beat('DOM-3', 'c'), false);
+});
+
+test('the next program waits for memory, the only one starts unless it has run short', () => {
+  const GB = 1024 ** 3;
+  let spare = -1;
+  const q = new Heavy(() => 3, () => 0, () => 60, () => null, () => spare);
+  assert.equal(q.take('DOM-1', ask('a')).granted, false);
+  assert.equal(q.snapshot().lowMemory, true);
+  spare = GB;
+  assert.ok(q.take('DOM-1', ask('a')).granted, 'the queue does not stand still on a small computer');
+  assert.equal(q.snapshot().lowMemory, false);
+  spare = 11 * GB;
+  assert.equal(q.take('DOM-2', ask('b', { slots: 2 })).granted, false, 'two slots are 12 GB');
+  assert.equal(q.snapshot().lowMemory, true);
+  spare = 12 * GB;
+  assert.ok(q.take('DOM-2', ask('b', { slots: 2 })).granted);
 });
 
 test('a run knows how long it only waited, not while a program of its own ran', () => {

@@ -121,4 +121,4 @@ class Capacity {
   }
 }
 
-module.exports = { Capacity, most, room, READ_MS };
+module.exports = { Capacity, most, room, READ_MS, SLOT };

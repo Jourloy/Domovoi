@@ -25,7 +25,8 @@ const steam = require('./analysis-steam');
 const { Heavy } = require('./heavy');
 const { Copies } = require('./copies');
 const { Shipping } = require('./shipping');
-const { Capacity, READ_MS } = require('./capacity');
+const { Capacity, READ_MS, SLOT } = require('./capacity');
+const machine = require('./machine');
 const pauses = require('./pauses');
 const temp = require('./temp');
 const logs = require('./logs');
@@ -54,6 +55,9 @@ const issueOf = (id) => id.split('#')[0];
 // Where a run works: the stage, and the assignment among those of a project.
 const placeOf = ({ stage, taskIndex }) => `${stage} ${taskIndex ?? ''}`;
 const STOPPED_MS = 60_000; // an issue stopped by hand is not taken again for this long, so the owner can move it
+const RUN_MEMORY = 1024 ** 3; // what an agent takes with its servers and shells
+const MEMORY_KEPT = 1 / 8; // the share of the memory that stays free when the owner asks for it
+const GROWS_MS = 2 * 60_000; // how long a program that has just started may still be taking its memory
 const ASIDE_MAX = 5; // runs outside maxParallel at a time: each is a CLI of its own and spends the agent's subscription
 const RUNS_BATCH = 500; // the site takes at most this many runs at a time,
 const RUNS_BYTES = 200_000; // and 256 KB
@@ -86,7 +90,9 @@ class Runner extends EventEmitter {
     this.running = new Map(); // job id → job: the issue's, with #N for a part of a 3D model
     this.queue = [];
     this.capacity = new Capacity(); // how many of them fit in, when the owner leaves it to the load
-    this.heavy = new Heavy(() => this.settings().maxHeavy, Date.now, () => this.settings().heavyMinutes, () => (this.settings().heavyAuto ? this.capacity : null)); // the heavy programs of all runs (docs/heavy-queue.md)
+    this.heavy = new Heavy(() => this.settings().maxHeavy, Date.now, () => this.settings().heavyMinutes, () => (this.settings().heavyAuto ? this.capacity : null), () => this.spare()); // the heavy programs of all runs (docs/heavy-queue.md)
+    this.memory = null; // { total, used } as last read, while the owner keeps some of it free, and
+    this.short = false; // there was not enough of it for one more run
     this.copies = new Copies(this); // the projects of other computers kept up to date here
     this.shipping = new Shipping(this); // releases of projects, built here
     this.apps = new Map(); // agent id → { key, app: DomovoiApp, viewerId }
@@ -513,17 +519,18 @@ class Runner extends EventEmitter {
     }
     this.save();
     if (s.paused || this.holds()) return;
+    await this.readMemory();
     // Other runs would spoil the numbers: no new ones start while a measurement goes on or waits for those running to end.
     if (this.measuring()) return;
     const measurement = (!s.limitRunsPerDay || this.state.runs < s.maxRunsPerDay) && this.queue.find((j) => j.kind === 'measure' && !this.stopped.has(j.id) && canStart(j));
     if (measurement) {
-      if (!this.running.size && !this.copies.busy() && !this.shipping.busy()) this.run(s, measurement.project, measurement);
+      if (!this.running.size && this.enough() && !this.copies.busy() && !this.shipping.busy()) this.run(s, measurement.project, measurement);
       return;
     }
     // One extra place for the orders of outside services. The usual daily cap, pauses and subscription limits still apply.
     const reserved = () => [...this.running.values()].some(j => j.job);
     for (const id of this.integrated.filter((x) => free.includes(x))) {
-      if (reserved() || (s.limitRunsPerDay && this.state.runs >= s.maxRunsPerDay)) break;
+      if (reserved() || !this.enough() || (s.limitRunsPerDay && this.state.runs >= s.maxRunsPerDay)) break;
       const { app } = await this.tracker(s, id);
       const list = await app.request('GET', await app.ws('/orders')).catch(() => null);
       for (const j of list?.jobs ?? []) {
@@ -540,28 +547,58 @@ class Runner extends EventEmitter {
     for (const job of this.queue) {
       if (this.stopped.has(job.id) || !canStart(job)) continue;
       if (s.limitRunsPerDay && this.state.runs >= s.maxRunsPerDay) return;
+      if (!this.enough()) return;
       if (job.aside) {
         if (this.aside() >= ASIDE_MAX) continue;
       } else {
-        if (this.busy() >= s.maxParallel + Number(reserved())) continue; // those aside may still follow
+        if (this.busy(job.light) >= s.maxParallel + Number(reserved())) continue; // those aside may still follow
         if (s.limitPerProject && inProject(job.project) >= s.maxPerProject) continue;
       }
       this.run(s, job.project, job);
     }
   }
 
-  // The places of maxParallel the next run finds taken: one that only waits for a heavy slot leaves its own to it, however
-  // many wait (docs/heavy-queue.md, "Places of those who wait"). Those aside take none.
-  busy() {
-    return [...this.running.values()].filter((j) => !j.aside && !this.heavy.idle(j.id)).length;
+  // The places of maxParallel the next run finds taken. One that waits for a heavy slot keeps its own: its agent holds memory
+  // all the same. Only a light issue goes past those, as it never joins their line (docs/heavy-queue.md, "Places of those who
+  // wait"). Those aside take none.
+  busy(light = false) {
+    return [...this.running.values()].filter((j) => !j.aside && !(light && this.heavy.idle(j.id))).length;
+  }
+
+  async readMemory() {
+    this.memory = this.settings().memoryGuard ? await machine.memory() : null;
+  }
+
+  // How many bytes new runs and heavy programs may still take; less than none when memory has run short
+  // (docs/heavy-queue.md, "Keeping memory free"). What has just started has not taken its memory yet: it counts in full.
+  spare() {
+    if (!this.settings().memoryGuard) return Infinity;
+    if (!this.memory) return -1; // not read yet
+    const young = (x) => Date.now() - x.started < GROWS_MS;
+    const runs = [...this.running.values()].filter(young).length;
+    const slots = this.heavy.list.filter(young).reduce((n, e) => n + e.places.length, 0);
+    return this.memory.total * (1 - MEMORY_KEPT) - this.memory.used - runs * RUN_MEMORY - slots * SLOT.memory;
   }
 
   aside() {
     return [...this.running.values()].filter((j) => j.aside).length;
   }
 
-  // Reads what other programs leave of the computer to heavy ones.
+  // Whether one more run may start; if not, weigh() has the queue looked at again once it may.
+  enough() {
+    const enough = this.spare() >= RUN_MEMORY;
+    this.short ||= !enough;
+    return enough;
+  }
+
+  // Reads what is left of the memory, if the owner keeps some of it free, and what other programs leave of the computer to
+  // heavy ones.
   async weigh() {
+    await this.readMemory();
+    if (this.short && this.spare() >= RUN_MEMORY) {
+      this.short = false;
+      this.soon();
+    }
     if (!this.settings().heavyAuto) return this.capacity.readings.length && this.capacity.reset();
     const agents = this.heavy.running().map((e) => [e.run, (this.running.get(e.run) ?? (this.shipping.current?.run === e.run ? this.shipping.current : null))?.child?.pid]);
     await this.capacity.look(new Map(agents.filter(([, pid]) => pid)));
@@ -1254,7 +1291,9 @@ class Runner extends EventEmitter {
   queued() {
     const s = this.settings();
     const capacity = s.maxParallel + Number([...this.running.values()].some(j => j.job));
-    let busy = this.busy(); // runs that wait for a heavy slot leave theirs to others
+    let busy = this.busy();
+    let busyForLight = this.busy(true);
+    let spare = this.spare();
     let aside = this.aside();
     let left = s.limitRunsPerDay ? s.maxRunsPerDay - this.state.runs : Infinity;
     const alone = this.measuring() || this.queue.find((j) => j.kind === 'measure' && canStart(j));
@@ -1263,16 +1302,19 @@ class Runner extends EventEmitter {
     return this.queue.map(({ template, vars, comments, ...job }) => {
       const projectFull = !job.aside && s.limitPerProject && (inProject[job.project] ?? 0) >= s.maxPerProject;
       const quiet = !alone || (alone.id === job.id && !this.running.size);
-      const next = quiet && canStart(job) && (job.aside ? aside < ASIDE_MAX : busy < capacity) && left > 0 && !projectFull;
+      const ready = quiet && canStart(job) && (job.aside ? aside < ASIDE_MAX : (job.light ? busyForLight : busy) < capacity) && left > 0 && !projectFull;
+      const next = ready && spare >= RUN_MEMORY;
       if (next) {
+        spare -= RUN_MEMORY;
         if (job.kind !== 'check') left--; // a part of the run that does the work
         if (job.aside) aside++;
         else {
           busy++;
+          busyForLight++;
           inProject[job.project] = (inProject[job.project] ?? 0) + 1;
         }
       }
-      const state = next ? 'next' : job.noFolder ? 'no_folder' : job.paused ? 'paused' : job.blockedBy.length ? 'blocked' : job.limitedUntil ? 'agent_limit' : left <= 0 ? 'daily_limit' : projectFull ? 'project_limit' : 'waits';
+      const state = next ? 'next' : ready ? 'memory' : job.noFolder ? 'no_folder' : job.paused ? 'paused' : job.blockedBy.length ? 'blocked' : job.limitedUntil ? 'agent_limit' : left <= 0 ? 'daily_limit' : projectFull ? 'project_limit' : 'waits';
       return { ...job, state };
     });
   }

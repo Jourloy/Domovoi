@@ -27,7 +27,7 @@ function state(snapshot, heavy, load, mine, projects, now = Date.now()) {
       swap: load.memory.swap === null ? null : Math.round(load.memory.swap),
       gpu: load.gpu?.percent ?? null,
     },
-    heavy: { slots: heavy.slots, most: heavy.most, shortOf: heavy.shortOf, running: heavy.running.map(program), waiting: heavy.waiting.map(program) },
+    heavy: { slots: heavy.slots, most: heavy.most, shortOf: heavy.shortOf, lowMemory: heavy.lowMemory, running: heavy.running.map(program), waiting: heavy.waiting.map(program) },
     running: snapshot.running.filter(ours).map((j) => ({
       ...job(j),
       seconds: seconds(j.started, now),

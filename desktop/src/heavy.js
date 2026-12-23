@@ -1,14 +1,19 @@
 // One queue for the heavy programs of all runs on this computer: game engines in batch mode, Blender, player builds
 // (docs/heavy-queue.md). `domovoi heavy` in a run asks for a place here and runs the program itself, with the agent's
 // rights: the app only says when. In order of asking; one that needs more places than are free holds back those behind it.
+const { SLOT } = require('./capacity');
+
 const LOST_MS = 30_000; // no word from a `domovoi heavy` for this long: it was killed, its place is free
 const runs = (e) => e.started !== null;
 
 class Heavy {
   // slots: how many places there are now, read at each turn, as the site's settings change; minutes: how long a
-  // program may run, told with its place; auto: the Capacity that sets the places instead, null while the owner does.
-  constructor(slots, now = Date.now, minutes = () => 60, auto = () => null) {
+  // program may run, told with its place; auto: the Capacity that sets the places instead, null while the owner does;
+  // spare: how many bytes of memory may still be taken, Infinity while the owner does not keep any free.
+  constructor(slots, now = Date.now, minutes = () => 60, auto = () => null, spare = () => Infinity) {
     this.auto = auto;
+    this.spare = spare;
+    this.lowMemory = false; // the next in line has its places and waits for memory
     this.slots = () => auto()?.slots ?? Math.max(1, slots() || 1);
     this.minutes = () => minutes() || 60;
     this.now = now;
@@ -16,6 +21,7 @@ class Heavy {
     // places it asked for; places: the numbers of those it has, from 0, kept to the end; limit: the minutes it may run,
     // known once it is told of its place.
     this.list = [];
+    this.lost = []; // those that ran and went quiet
   }
 
   take(run, { token, slots = 1, exclusive, program, limit }) {
@@ -34,16 +40,25 @@ class Heavy {
     return { granted: false, position: this.list.filter((e) => !runs(e)).indexOf(entry) + 1, running: this.running() };
   }
 
-  // false when the place is gone: it was taken for lost.
+  // false when it holds no place. One taken for lost that speaks again has been running all along, on a computer too busy to
+  // say so or asleep: it counts again, or programs would pile up past the places.
   beat(run, token) {
     const entry = this.find(run, token);
-    if (entry) entry.seen = this.now();
-    return Boolean(entry && runs(entry));
+    if (!entry) return false;
+    entry.seen = this.now();
+    if (this.lost.includes(entry)) {
+      this.lost = this.lost.filter((e) => e !== entry);
+      entry.places = []; // its numbers may be another's by now
+      this.list.unshift(entry);
+      this.turn();
+    }
+    return runs(entry);
   }
 
   done(run, token) {
     const entry = this.find(run, token);
     this.list = this.list.filter((e) => e !== entry);
+    this.lost = this.lost.filter((e) => e !== entry);
     this.turn();
     return entry;
   }
@@ -51,6 +66,7 @@ class Heavy {
   // The run is over: whatever it holds or waits for goes.
   release(run) {
     this.list = this.list.filter((e) => e.run !== run);
+    this.lost = this.lost.filter((e) => e.run !== run);
     this.turn();
   }
 
@@ -73,16 +89,18 @@ class Heavy {
       const { run, program, exclusive, since, started, places, limit } = e;
       return { run, program, exclusive, slots: runs(e) ? places.length : this.need(e, slots), since, started, places: places.toSorted((a, b) => a - b), limit };
     };
-    return { slots, most: auto?.most ?? null, shortOf: auto?.shortOf ?? null, running: this.list.filter(runs).map(shown), waiting: this.list.filter((e) => !runs(e)).map(shown) };
+    return { slots, most: auto?.most ?? null, shortOf: auto?.shortOf ?? null, lowMemory: this.lowMemory && this.list.some((e) => !runs(e)), running: this.list.filter(runs).map(shown), waiting: this.list.filter((e) => !runs(e)).map(shown) };
   }
 
   find(run, token) {
-    return this.list.find((e) => e.run === run && e.token === token);
+    return [...this.list, ...this.lost].find((e) => e.run === run && e.token === token);
   }
 
   prune() {
     const now = this.now();
-    this.list = this.list.filter((e) => now - e.seen <= LOST_MS);
+    const quiet = (e) => now - e.seen > LOST_MS;
+    this.lost.push(...this.list.filter((e) => quiet(e) && runs(e)));
+    this.list = this.list.filter((e) => !quiet(e));
   }
 
   // One that asks for more places than there are gets all of them.
@@ -110,10 +128,14 @@ class Heavy {
       this.seat(e, e.exclusive ? slots : Math.min(Math.max(1, e.slots + change), slots));
     }
     let free = slots - running.reduce((n, e) => n + e.places.length, 0);
+    this.lowMemory = false;
     for (const e of this.list) {
       if (runs(e)) continue;
       const need = this.need(e, slots);
       if (free < need) return;
+      // The only program starts as long as memory has not run short: asking for all it may take could hold the queue for good.
+      this.lowMemory = this.spare() < (free < slots ? need * SLOT.memory : 0);
+      if (this.lowMemory) return;
       e.started = this.now();
       this.seat(e, need);
       free -= need;

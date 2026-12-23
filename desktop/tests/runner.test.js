@@ -1540,52 +1540,82 @@ test('the load of the computer sets the heavy slots only when the owner leaves i
   assert.equal(r.heavy.snapshot().running.length, 2, 'the next one starts with the reading');
 });
 
-test('any issue starts in place of a run that waits for a heavy slot, however many wait', async () => {
+test('runs that wait for a heavy slot keep their places, and only light issues start past them', async (t) => {
   const store = require('../src/store');
-  const local = store.loadSettings;
   const r = runner();
   const projects = { Farm: { id: 'p1', enabled: true, folder: '/farm' } };
   const issue = (identifier, light) => ({ identifier, light, title: identifier, updatedAt: '2026-01-01T10:00:00Z', state: { name: 'Todo' }, project: { name: 'Farm' } });
   const run = (id, light = false) => r.running.set(id, { id, light, kind: 'work', project: 'Farm', projectId: 'p1', folder: '/farm' });
   const site = {
     analysisQueue: async () => [], comments: async () => [], stageOf: async () => ({}), staged: async () => [],
-    issues: async () => [issue('DOM-5', false), issue('DOM-6', true), issue('DOM-7', false), issue('DOM-8', false), issue('DOM-9', true)],
+    issues: async () => [issue('DOM-5', false), issue('DOM-6', true), issue('DOM-7', false), issue('DOM-8', true), issue('DOM-9', true)],
   };
   const conf = { ...settings, maxParallel: 2, maxHeavy: 1, agents: { codex: {} }, projects, paths: { Farm: [step('work', 'codex', 'Todo')] } };
   const started = [];
   const wait = (id) => r.heavy.take(id, { token: id, program: 'blender' });
-  try {
-    store.loadSettings = () => ({ account: { workspace: { slug: 'ws' } }, site: 'http://site' });
-    r.state.site = store.home(store.loadSettings());
-    Object.assign(r, { site, mine: { codex: 'x' }, readWork: async () => {}, follow: () => {}, ready: () => true, settings: () => conf,
-      run: (s, project, job) => started.push(job.id) && run(job.id, job.light) });
-    for (const id of ['DOM-1', 'DOM-2']) run(id);
-    await r.tick();
-    assert.deepEqual(started, [], 'both work');
-    for (const id of ['DOM-1', 'DOM-2']) wait(id);
-    assert.equal(r.busy(), 1, 'one runs Blender, the other waits for it');
-    assert.deepEqual(r.queued().map((j) => j.state), ['next', 'waits', 'waits', 'waits', 'waits']);
-    await r.tick();
-    assert.deepEqual(started, ['DOM-5'], 'a usual issue gets ready in the place of the one that waits');
-    await r.tick();
-    assert.equal(started.length, 1, 'no more than the one');
-    wait('DOM-5');
-    await r.tick();
-    assert.deepEqual(started, ['DOM-5', 'DOM-6'], 'it waits too: the next one starts');
-    wait('DOM-6'); // as if it were not light
-    await r.tick();
-    assert.deepEqual(started, ['DOM-5', 'DOM-6', 'DOM-7'], 'four runs, twice maxParallel, and the next one starts, in order');
-    wait('DOM-7');
-    await r.tick();
-    assert.equal(started.at(-1), 'DOM-8', 'each one that waits makes room for one more');
-    assert.equal(r.running.size, 6);
-    r.heavy.release('DOM-1');
-    r.running.delete('DOM-1');
-    await r.tick();
-    assert.equal(started.length, 4, 'the slot went to DOM-2, which works again');
-  } finally {
-    store.loadSettings = local;
-  }
+  t.mock.method(store, 'loadSettings', () => ({ account: { workspace: { slug: 'ws' } }, site: 'http://site' }));
+  r.state.site = store.home(store.loadSettings());
+  Object.assign(r, { site, mine: { codex: 'x' }, readWork: async () => {}, follow: () => {}, ready: () => true, settings: () => conf,
+    run: (s, project, job) => started.push(job.id) && run(job.id, job.light) });
+  for (const id of ['DOM-1', 'DOM-2']) run(id);
+  await r.tick();
+  assert.deepEqual(started, [], 'both work');
+  for (const id of ['DOM-1', 'DOM-2']) wait(id);
+  assert.deepEqual(r.queued().map((j) => j.state), ['waits', 'next', 'waits', 'waits', 'waits']);
+  await r.tick();
+  assert.deepEqual(started, ['DOM-6'], 'one runs Blender, a light issue goes past the one that waits');
+  r.heavy.take('DOM-0', { token: '0', program: 'blender' });
+  r.heavy.release('DOM-1');
+  r.heavy.release('DOM-2');
+  for (const id of ['DOM-1', 'DOM-2']) wait(id); // both wait for a program of another run
+  await r.tick();
+  await r.tick();
+  assert.deepEqual(started, ['DOM-6', 'DOM-8'], 'no more than twice maxParallel, and no usual issue');
+  r.running.delete('DOM-1');
+  r.running.delete('DOM-6');
+  await r.tick();
+  assert.deepEqual(started, ['DOM-6', 'DOM-8', 'DOM-6'], 'DOM-2 and DOM-8 fill both places for a usual one');
+});
+
+test('while memory runs short nothing new starts, and the queue goes on once there is enough', async (t) => {
+  const store = require('../src/store');
+  const machine = require('../src/machine');
+  const GB = 1024 ** 3;
+  const r = runner();
+  const issue = (identifier) => ({ identifier, light: false, title: identifier, updatedAt: '2026-01-01T10:00:00Z', state: { name: 'Todo' }, project: { name: 'Farm' } });
+  const site = { analysisQueue: async () => [], comments: async () => [], stageOf: async () => ({}), staged: async () => [], issues: async () => ['DOM-1', 'DOM-2', 'DOM-3', 'DOM-4'].map(issue) };
+  const conf = { ...settings, maxParallel: 4, maxHeavy: 2, memoryGuard: true, agents: { codex: {} }, projects: { Farm: { id: 'p1', enabled: true, folder: '/farm' } }, paths: { Farm: [step('work', 'codex', 'Todo')] } };
+  let used = 60;
+  let woken = 0;
+  t.mock.method(machine, 'memory', async () => ({ total: 64 * GB, used: used * GB, swap: null }));
+  t.mock.method(store, 'loadSettings', () => ({ account: { workspace: { slug: 'ws' } }, site: 'http://site' }));
+  r.state.site = store.home(store.loadSettings());
+  Object.assign(r, { site, mine: { codex: 'x' }, readWork: async () => {}, follow() {}, ready: () => true, settings: () => conf, soon: () => woken++,
+    run: (s, project, job) => r.running.set(job.id, { ...job, projectId: 'p1', folder: '/farm', started: Date.now() }) });
+  await r.tick();
+  assert.equal(r.running.size, 0, 'an eighth of 64 GB stays free');
+  assert.equal(r.queued()[0].state, 'memory');
+  await r.weigh();
+  assert.equal(woken, 0);
+  used = 54;
+  await r.weigh();
+  await r.weigh();
+  assert.equal(woken, 1, 'the queue is looked at again');
+  await r.tick();
+  assert.equal(r.running.size, 2, '2 GB to take, and each agent is counted before it takes its own');
+  assert.equal(r.queued()[0].state, 'memory');
+  // A heavy program counts in full too while it grows.
+  used = 40;
+  await r.weigh();
+  assert.ok(r.heavy.take('DOM-1', { token: 'a', program: 'blender' }).granted);
+  assert.equal(r.spare(), 8 * GB, '56 - 40 - 2 - 6');
+  used = 43;
+  await r.weigh();
+  assert.equal(r.heavy.take('DOM-2', { token: 'b', program: 'blender' }).granted, false);
+  conf.memoryGuard = false;
+  await r.weigh();
+  assert.ok(r.heavy.take('DOM-2', { token: 'b', program: 'blender' }).granted, 'the owner has switched it off');
+  assert.equal(r.spare(), Infinity);
 });
 
 test('analyses and references run next to the others, outside the parallel and project limits', async (t) => {

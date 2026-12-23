@@ -176,7 +176,7 @@ function setHtml(el, html) {
 }
 
 const SHORT_OF = { memory: 'memory', cpu: 'processor', gpu: 'graphics card' };
-function renderSlots({ slots, most, shortOf, running, waiting }) {
+function renderSlots({ slots, most, shortOf, lowMemory, running, waiting }) {
   const taken = running.flatMap((e) => e.places);
   // There may be fewer slots by now than running programs hold.
   const count = Math.max(slots, taken.length);
@@ -185,8 +185,8 @@ function renderSlots({ slots, most, shortOf, running, waiting }) {
   $('#slots').dataset.count = shown.length;
   setHtml($('#slots'), shown.map(([places, e]) => slotCell(places, e, count)).join(''));
   $('#slots-busy').textContent = !free.length ? (count > 1 ? 'all busy' : 'busy') : running.length ? `${free.length} of ${count} free` : count > 1 ? 'all free' : 'free';
-  $('#slots-auto').hidden = !shortOf;
-  $('#slots-auto').textContent = shortOf ? `${slots} of ${most} slots now: other programs load the ${SHORT_OF[shortOf]}.` : '';
+  $('#slots-auto').hidden = !shortOf && !lowMemory;
+  $('#slots-auto').textContent = [shortOf && `${slots} of ${most} slots now: other programs load the ${SHORT_OF[shortOf]}.`, lowMemory && 'The next program waits for free memory.'].filter(Boolean).join(' ');
   $('#slots-waiting').hidden = !waiting.length;
   setHtml($('#slots-waiting'), `<span>Waiting in line</span><ol>${waiting.map((e) => `<li><code>${esc(e.run)}</code> ${esc(e.program.replace(/\.exe$/i, ''))}${slots > 1 ? (e.exclusive ? ', needs all slots' : e.slots > 1 ? `, needs ${e.slots} slots` : '') : ''}</li>`).join('')}</ol>`);
 }
@@ -231,7 +231,7 @@ let queueHtml = '';
 let dragged = null; // the row being dragged; the queue is not drawn again meanwhile
 
 // What an issue waits for, as the runner worked it out.
-const QUEUE_STATE = { next: ['next', 'success'], no_folder: ['no folder', 'warning'], paused: ['paused', 'warning'], blocked: ['', ''], agent_limit: ['limit', 'warning'], daily_limit: ['daily limit', 'warning'], project_limit: ['project limit', 'warning'], waits: ['waits', ''] };
+const QUEUE_STATE = { next: ['next', 'success'], no_folder: ['no folder', 'warning'], paused: ['paused', 'warning'], blocked: ['', ''], agent_limit: ['limit', 'warning'], daily_limit: ['daily limit', 'warning'], project_limit: ['project limit', 'warning'], memory: ['low memory', 'warning'], waits: ['waits', ''] };
 function renderQueue() {
   if (dragged) return;
   const s = snap.settings;

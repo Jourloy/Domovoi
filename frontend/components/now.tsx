@@ -350,6 +350,7 @@ function LoadWindow({live: {load, heavy}}: {live: Live}) {
 						Slots: {heavy.slots} instead of {heavy.most}, because {shortages[heavy.shortOf]} by other programs.
 					</p>
 				) : null}
+				{heavy.lowMemory ? <p className={app.muted}>The next program waits for free memory.</p> : null}
 				{heavy.running.length || heavy.waiting.length ? (
 					<ul className={styles.programs}>
 						{heavy.running.map((item, index) => (

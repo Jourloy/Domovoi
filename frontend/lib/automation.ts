@@ -161,6 +161,7 @@ export function inputOf(automation: Automation): AutomationInput {
 		maxHeavy,
 		heavyAuto,
 		heavyMinutes,
+		memoryGuard,
 		agents,
 		projects,
 		pushMain,
@@ -176,6 +177,7 @@ export function inputOf(automation: Automation): AutomationInput {
 		maxHeavy: maxHeavy ?? 1,
 		heavyAuto: heavyAuto ?? false,
 		heavyMinutes: heavyMinutes ?? 60,
+		memoryGuard: memoryGuard ?? false,
 		agents: agents.map(({id, enabled, model, effort, mode, fallbackId}) => ({
 			id,
 			enabled,

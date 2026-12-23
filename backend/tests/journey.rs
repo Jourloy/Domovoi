@@ -2662,6 +2662,8 @@ async fn settings_of_agents_live_on_the_site() {
     input["maxHeavy"] = json!(2);
     input["heavyMinutes"] = json!(90);
     input["heavyAuto"] = json!(true);
+    assert_eq!(saved["memoryGuard"], false);
+    input["memoryGuard"] = json!(true);
     assert_eq!(saved["pushMain"], json!([]));
     input["pushMain"] = input["projects"].clone();
     let saved = api.ok(M::PUT, &settings, &owner, Some(input.clone())).await["automation"].clone();
@@ -2671,11 +2673,13 @@ async fn settings_of_agents_live_on_the_site() {
     older.as_object_mut().unwrap().remove("maxHeavy");
     older.as_object_mut().unwrap().remove("heavyMinutes");
     older.as_object_mut().unwrap().remove("heavyAuto");
+    older.as_object_mut().unwrap().remove("memoryGuard");
     older.as_object_mut().unwrap().remove("pushMain");
     let saved = api.ok(M::PUT, &settings, &owner, Some(older)).await["automation"].clone();
     assert_eq!(saved["maxHeavy"], 2, "a form without it keeps it");
     assert_eq!(saved["heavyMinutes"], 90, "a form without it keeps it");
     assert_eq!(saved["heavyAuto"], true, "a form without it keeps it");
+    assert_eq!(saved["memoryGuard"], true, "a form without it keeps it");
     assert_ne!(saved["pushMain"], json!([]));
     assert_eq!(
         saved["pushMain"], input["projects"],
@@ -2928,6 +2932,7 @@ async fn settings_of_agents_live_on_the_site() {
     let mut auto = state.clone();
     auto["heavy"]["most"] = json!(3);
     auto["heavy"]["shortOf"] = json!("memory");
+    auto["heavy"]["lowMemory"] = json!(true);
     auto["heavy"]["running"][0]["slots"] = json!(2);
     let watched = api.ok(M::PUT, &live, key, Some(auto)).await;
     assert_eq!(watched, json!({"watched": true, "commands": []}));
@@ -2939,6 +2944,7 @@ async fn settings_of_agents_live_on_the_site() {
     assert_eq!(shown["heavy"]["running"][0]["slots"], 2);
     assert_eq!(shown["heavy"]["most"], 3);
     assert_eq!(shown["heavy"]["shortOf"], "memory");
+    assert_eq!(shown["heavy"]["lowMemory"], true);
     assert_eq!(shown["queue"][0]["id"], "DOM-2");
     let invite = api
         .ok(M::POST, &format!("{ws}/invites"), &owner, None)

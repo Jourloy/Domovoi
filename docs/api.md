@@ -2214,6 +2214,7 @@ type Automation = {
   maxHeavy: number;               // 1–4, how many slots for heavy programs a computer has, docs/heavy-queue.md
   heavyAuto: boolean;             // slots by load: the app works out their number, maxHeavy has no effect
   heavyMinutes: number;           // 1–240, how many minutes one heavy program may run before the app stops it
+  memoryGuard: boolean;           // the app starts nothing new while the computer's memory runs short, docs/heavy-queue.md
   agents: {                       // all active agents, by creation date
     id: string; enabled: boolean; // one that is off takes no issues in any step
     model: string; effort: string; mode: string; // an empty string: the app's default
@@ -2294,13 +2295,14 @@ type Computer = {
   creates it if there is none) and a work step from it in the shared path. After the work the issue goes where it goes
   for the other agents, otherwise to the evaluation status, otherwise to the last status of the `started` type.
 - Agents missing from the `PUT` body keep their settings, and without `paused` the pause stays as it was.
-  Without `maxHeavy`, `heavyAuto` and `heavyMinutes` the previous values stay too; new settings get 1, `false` and 60.
+  Without `maxHeavy`, `heavyAuto`, `heavyMinutes` and `memoryGuard` the previous values stay too; new settings get 1,
+  `false`, 60 and `false`.
 - The agent determines the load on the computer (`light`) in the `groom` step, when it moves the groomed issue on. If
   `light` is still `null` when the work is about to start, the app runs the agent for a short check (`check`). It
   records `light`, after which the issue waits in the queue for the work itself. People do not choose the load; the site
   only shows it.
-- The app starts any issue even beyond `maxParallel`: one in place of each run that only waits for a slot in the queue
-  of heavy programs. The other limits and pauses apply to it. If the agent changes `light` to
+- A run that waits for a slot in the queue of heavy programs keeps its place in `maxParallel`. Only a light issue may
+  start past those that wait. The other limits and pauses apply to it. If the agent changes `light` to
   `false` during the work, the issue returns to the queue. The rules are in "Light issues" in `docs/heavy-queue.md`.
 - The app runs analyses and references outside `maxParallel` and `maxPerProject`, beside ordinary issues: there the
   agent only reads, searches the internet, writes and draws. These are the stages of idea analysis, `analysis` and
@@ -2409,6 +2411,7 @@ type Live = {
     slots: number;                // how many slots there are now
     most: number | null;          // how many without other programs' load; null: the owner sets the number
     shortOf: "memory" | "cpu" | "gpu" | null; // what other programs have taken up, if slots is less than most
+    lowMemory: boolean;           // the next program has its slots and waits for free memory (memoryGuard)
     running: Program[]; waiting: Program[];
   };
   running: (Job & {
@@ -2419,7 +2422,8 @@ type Live = {
     lines: string[];              // the last lines of the log; members other than owners get []
   })[];
   queue: (Job & {                 // the start of the queue in the order the app takes it
-    state: "next" | "waits" | "paused" | "no_folder" | "blocked" | "agent_limit" | "daily_limit" | "project_limit";
+    state: "next" | "waits" | "paused" | "no_folder" | "blocked" | "agent_limit" | "daily_limit" | "project_limit"
+      | "memory";                 // memoryGuard: there is not enough free memory for one more run
   })[];
   queueTotal: number;             // the whole queue
   runsToday: number;
