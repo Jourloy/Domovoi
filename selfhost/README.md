@@ -3,8 +3,7 @@
 The same Domovoi without plans and limits: the site, the API, the files and the database are on your server, and people
 sign in with an email and a password. It is a beta: update often and keep copies.
 
-Domovoi is licensed under the [GNU AGPL version 3](../LICENSE.md). If you modify Domovoi and let people use it over a
-network, you must prominently offer those users the corresponding source code of your version free of charge.
+Domovoi is licensed under the [MIT License](../LICENSE.md).
 
 ## Install
 

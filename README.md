@@ -262,7 +262,7 @@ The statistics of games need nothing to work with open data. To let people save 
 
 Copyright © 2026 Jourloy.
 
-Domovoi is licensed under the [GNU Affero General Public License, version 3 only](LICENSE.md) (`AGPL-3.0-only`).
+Domovoi is licensed under the [MIT License](LICENSE.md).
 Third-party components retain their own licenses.
 
 Before you open a pull request, read [CONTRIBUTING.md](CONTRIBUTING.md).

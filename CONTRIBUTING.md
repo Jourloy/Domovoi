@@ -6,7 +6,7 @@ Before a large change, open an issue first: it may not fit the plans, and your w
 
 ## Rights to your changes
 
-Domovoi is distributed under the [GNU AGPL version 3](LICENSE.md). Jourloy accepts contributions under the following
+Domovoi is distributed under the [MIT License](LICENSE.md). Jourloy accepts contributions under the following
 separate terms.
 
 1. You keep the copyright to your contribution.

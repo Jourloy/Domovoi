@@ -25,7 +25,7 @@ build() { # name, then what docker build takes
   local name="$1"; shift
   docker buildx build --platform "$PLATFORMS" --push -t "ghcr.io/jourloy/domovoi-$name:$version" \
     --label org.opencontainers.image.version="$version" \
-    --label org.opencontainers.image.licenses=AGPL-3.0-only "$@"
+    --label org.opencontainers.image.licenses=MIT "$@"
 }
 build api backend
 build telegram -f telegram/Dockerfile .

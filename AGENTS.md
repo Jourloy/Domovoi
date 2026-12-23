@@ -18,7 +18,7 @@ The API contract is `docs/api.md`. It changes in one commit with both sides: the
 Before changing the API, check the routes in `backend/src/lib.rs` and the client of the site.
 
 The repository is public: no keys, server addresses, personal data or internal notes in it.
-Domovoi is licensed under the GNU AGPL version 3 (`AGPL-3.0-only`, see `LICENSE.md`).
+Domovoi is licensed under the MIT License (see `LICENSE.md`).
 
 People sign in with an email and a password (`backend/src/accounts.rs`), agents with a key `dmv_…`. The database holds only
 SHA-256 of keys, invites, sign-in codes and sessions. The tray app gets its keys through the browser

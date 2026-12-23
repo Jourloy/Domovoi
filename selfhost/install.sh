@@ -27,7 +27,7 @@ main() {
     fail "there is an earlier Domovoi in Docker, but no $DIR/.env. Bring its .env back, or remove its containers and the volumes domovoi-server_*"
   fi
 
-  echo "Domovoi is licensed under GNU AGPL version 3. See https://github.com/Jourloy/Domovoi/blob/v__VERSION__/LICENSE.md"
+  echo "Domovoi is licensed under the MIT License. See https://github.com/Jourloy/Domovoi/blob/v__VERSION__/LICENSE.md"
   echo
   local domain="${DOMOVOI_DOMAIN:-}" email="${DOMOVOI_EMAIL:-}" telemetry="${DOMOVOI_TELEMETRY:-}"
   if [[ -z "$domain" ]]; then
