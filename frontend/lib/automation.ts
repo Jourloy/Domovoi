@@ -163,6 +163,7 @@ export function inputOf(automation: Automation): AutomationInput {
 		heavyMinutes,
 		agents,
 		projects,
+		pushMain,
 		path,
 		projectPaths,
 		computerId,
@@ -184,6 +185,7 @@ export function inputOf(automation: Automation): AutomationInput {
 			fallbackId: fallbackId ?? null,
 		})),
 		projects,
+		pushMain: pushMain ?? [],
 		path: path ?? [],
 		projectPaths: projectPaths ?? {},
 		computerId: computerId ?? null,
@@ -201,6 +203,7 @@ export function sameInput(a: AutomationInput, b: AutomationInput): boolean {
 		JSON.stringify({
 			...input,
 			projects: [...input.projects].sort(),
+			pushMain: [...input.pushMain].sort(),
 			projectComputers: Object.entries(input.projectComputers).sort(([x], [y]) => x.localeCompare(y)),
 			path: steps(input.path),
 			projectPaths: Object.keys(input.projectPaths)

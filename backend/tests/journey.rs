@@ -2662,6 +2662,8 @@ async fn settings_of_agents_live_on_the_site() {
     input["maxHeavy"] = json!(2);
     input["heavyMinutes"] = json!(90);
     input["heavyAuto"] = json!(true);
+    assert_eq!(saved["pushMain"], json!([]));
+    input["pushMain"] = input["projects"].clone();
     let saved = api.ok(M::PUT, &settings, &owner, Some(input.clone())).await["automation"].clone();
     assert_eq!(saved["maxHeavy"], 2);
     assert_eq!(saved["heavyMinutes"], 90);
@@ -2669,10 +2671,16 @@ async fn settings_of_agents_live_on_the_site() {
     older.as_object_mut().unwrap().remove("maxHeavy");
     older.as_object_mut().unwrap().remove("heavyMinutes");
     older.as_object_mut().unwrap().remove("heavyAuto");
+    older.as_object_mut().unwrap().remove("pushMain");
     let saved = api.ok(M::PUT, &settings, &owner, Some(older)).await["automation"].clone();
     assert_eq!(saved["maxHeavy"], 2, "a form without it keeps it");
     assert_eq!(saved["heavyMinutes"], 90, "a form without it keeps it");
     assert_eq!(saved["heavyAuto"], true, "a form without it keeps it");
+    assert_ne!(saved["pushMain"], json!([]));
+    assert_eq!(
+        saved["pushMain"], input["projects"],
+        "a form without it keeps it"
+    );
 
     // Pauses: of everything, a project, a kind of work or an issue; the same target again replaces the pause.
     let pauses = format!("{settings}/pauses");

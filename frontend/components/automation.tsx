@@ -320,7 +320,7 @@ function Limit({
 const PARTS = {
 	agents: ["agents"],
 	path: ["path", "projectPaths"],
-	projects: ["projects", "computerId", "projectComputers"],
+	projects: ["projects", "computerId", "projectComputers", "pushMain"],
 	limits: ["maxParallel", "maxHeavy", "heavyAuto", "heavyMinutes", "maxPerProject", "maxRunsPerDay"],
 } as const satisfies Record<string, readonly (keyof AutomationInput)[]>;
 type Part = keyof typeof PARTS;
@@ -444,6 +444,7 @@ function SettingsForm({
 				saving={saving("projects")}
 			>
 				<ProjectChecks input={input} computers={computers} onChange={change} />
+				<MainChecks input={input} onChange={change} />
 			</Group>
 
 			<LimitSettings input={input} several={computers.length > 1} saving={saving("limits")} onChange={change} />
@@ -882,6 +883,53 @@ function ProjectChecks({
 				))}
 			</div>
 		</>
+	);
+}
+
+/** The projects agents work in whose issues are finished only in the main branch on the server. */
+function MainChecks({
+	input,
+	onChange,
+}: {
+	input: AutomationInput;
+	onChange: (part: Partial<AutomationInput>) => void;
+}) {
+	const ws = useWorkspace();
+	const id = useId();
+	const projects = ws.projects
+		.filter(item => input.projects.includes(item.id))
+		.sort((a, b) => a.name.localeCompare(b.name, "en"));
+	if (!projects.length) return null;
+	return (
+		<div role="group" aria-labelledby={id} aria-describedby={`${id}-note`}>
+			<h4 id={id} className={styles.mainTitle}>
+				Finish work in the main branch on the server
+			</h4>
+			<p id={`${id}-note`} className={app.muted}>
+				Agents start from the newest main branch of the origin server and push their work there. An issue moves on only
+				once its commits are in that branch. Turn it on if a push to main is safe, for example does not release the
+				project by itself.
+			</p>
+			<div className={styles.checks}>
+				{projects.map(project => (
+					<label key={project.id} className={styles.check} htmlFor={`${id}-${project.id}`}>
+						<Checkbox
+							id={`${id}-${project.id}`}
+							checked={input.pushMain.includes(project.id)}
+							onCheckedChange={on =>
+								onChange({
+									pushMain: on
+										? [...input.pushMain, project.id]
+										: input.pushMain.filter(item => item !== project.id),
+								})
+							}
+						/>
+						<LabelMark color={project.color} icon={project.icon} />
+						<span>{project.name}</span>
+					</label>
+				))}
+			</div>
+		</div>
 	);
 }
 

@@ -55,6 +55,10 @@ Editor is open. Statistics of runs are kept by the API (`backend/src/runs.rs`, "
 finished run there, and the site shows them to owners of the workspace and in the admin pages. The app has no statistics of its
 own. The outcome for the issue goes with the run: the agent's comment and the commits found by `desktop/src/commits.js`.
 
+For the projects in `pushMain` the work on an issue ends in the server's main branch ("The main branch on the server" in `docs/api.md`):
+`desktop/src/mainline.js` fetches it before a run and compares commits, `landed` in `desktop/src/runner.js` holds back the status in
+`domovoi update`, the agent's rules are in `desktop/prompts/main.md`. The app does not push and does not change the owner's folder there.
+
 Releasing a project with one button is `backend/src/shipments.rs` and `desktop/src/shipping.js` ("Releases" in `docs/api.md`, setup in
 `docs/releases.md`). The commands are in the project's `.domovoi/release.json`: the app reads them from git at the commit being
 released and runs them only after the owner allows it on this computer. The API neither stores nor passes on commands. Build only in

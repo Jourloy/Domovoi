@@ -20,7 +20,7 @@ const NOTHING = {
   afterTesting: '',
   agents: {},
   computer: '', // what this computer is called on the site
-  projects: {}, // name → { id, enabled, build, elsewhere: the computer whose agents work in it, '' for this one }
+  projects: {}, // name → { id, enabled, build, elsewhere: the computer whose agents work in it, '' for this one, pushMain: see mainline.js }
   path: [], // the common path of an issue, its steps by names
   paths: {}, // project name → the steps of the path it follows
 };
@@ -63,7 +63,7 @@ function resolve(automation, workspace, mine) {
       }),
     ),
     computer: a.computer?.name ?? '',
-    projects: Object.fromEntries(workspace.projects.map((p) => [p.name, { id: p.id, enabled: a.projects.includes(p.id), elsewhere: elsewhere(p.id), build: p.build?.stage,
+    projects: Object.fromEntries(workspace.projects.map((p) => [p.name, { id: p.id, enabled: a.projects.includes(p.id), elsewhere: elsewhere(p.id), pushMain: Boolean(a.pushMain?.includes(p.id)), build: p.build?.stage,
       brief: { description: p.description, type: p.type, platforms: p.platforms, engine: p.engine, framework: p.framework, languages: p.languages } }])),
     path,
     paths: Object.fromEntries(workspace.projects.map((p) => [p.name, a.projectPaths?.[p.id]?.map(step) ?? path])),

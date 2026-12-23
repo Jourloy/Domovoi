@@ -361,6 +361,8 @@ async function update(app, v, id, files) {
   if (!Object.keys(v).length && !files.length) throw new Error('Nothing to change: give at least one field.');
   const [{ issue }, b] = await Promise.all([call(app, 'GET', at('issues', id)), bootstrap(app)]);
   const patch = changes(v, b);
+  // Only the app's own runs have it (runner.js), in projects whose work is finished on the server's main branch.
+  if (patch.statusId && issue.identifier === app.serviceIssue) await app.landed?.(b.statuses.find((s) => s.id === patch.statusId));
   if (files.length) patch.description = await withFiles(app, id, v.text ?? issue.description, files);
   if (Object.keys(patch).length) await call(app, 'PATCH', at('issues', id), patch);
   const saved = await saveLabels(app, v, id);

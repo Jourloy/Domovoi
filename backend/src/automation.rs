@@ -130,6 +130,8 @@ async fn load(conn: &mut PgConnection, workspace: Uuid) -> sqlx::Result<Option<V
                        WHERE u.workspace_id = a.workspace_id AND u.kind = 'app' AND u.disabled_at IS NULL),
             'projects', (SELECT COALESCE(json_agg(p.id ORDER BY lower(p.name)), '[]') FROM projects p
                          WHERE p.workspace_id = a.workspace_id AND p.agents AND p.archived_at IS NULL),
+            'pushMain', (SELECT COALESCE(json_agg(p.id ORDER BY lower(p.name)), '[]') FROM projects p
+                         WHERE p.workspace_id = a.workspace_id AND p.push_main AND p.archived_at IS NULL),
             'computerId', main_computer(a.workspace_id),
             'projectComputers', (SELECT COALESCE(json_object_agg(p.id, p.computer_id), '{}') FROM projects p
                                  WHERE p.workspace_id = a.workspace_id AND p.computer_id IS NOT NULL
@@ -306,6 +308,8 @@ pub struct Input {
     heavy_minutes: Option<i32>,
     agents: Vec<AgentInput>,
     projects: Vec<Uuid>,
+    /// The projects whose issues are finished only in the main branch on the server. Without it they stay as they are.
+    push_main: Option<Vec<Uuid>>,
     /// The main computer, and the projects given to one by name. Without them they stay as they are.
     computer_id: Option<Uuid>,
     project_computers: Option<HashMap<Uuid, Uuid>>,
@@ -559,6 +563,7 @@ pub async fn put(
         .collect();
     let mut selected = input.projects.clone();
     selected.extend(input.project_paths.keys());
+    selected.extend(input.push_main.iter().flatten());
     selected.sort_unstable();
     selected.dedup();
     let (known,): (i64,) =
@@ -692,6 +697,15 @@ pub async fn put(
     .bind(&input.projects)
     .execute(&mut *tx)
     .await?;
+    if let Some(push_main) = &input.push_main {
+        sqlx::query(
+            "UPDATE projects SET push_main = id = ANY($2) WHERE workspace_id = $1 AND archived_at IS NULL",
+        )
+        .bind(ws.id)
+        .bind(push_main)
+        .execute(&mut *tx)
+        .await?;
+    }
     computers::share(
         &mut tx,
         ws.id,

@@ -176,6 +176,8 @@ The app keeps only what belongs to the computer: your sign-in, folders, paths to
 
 **Several computers.** Install the app on each, for example a MacBook and a Windows PC, and sign in to the same workspace. The site shows each with its system and name, which an owner can change, and in **Settings → Agents → Projects** you choose which computer takes which project. Projects you have not given to any go to the main computer. A project waits while its computer is off: no other takes it over. The limits on runs count on each computer separately.
 
+**Main branch on the server.** In **Settings → Agents → Projects** an owner can have a project finish its work in the main branch of the `origin` server. Agents then start from its newest commit and push there, and an issue moves on only once its commits have arrived. It is off by default, since a push to main may release a project.
+
 **A copy on another computer.** Say agents make a game on the PC, and you play it on the MacBook. On the MacBook choose the project's folder on the app's **Projects** page, a clone of the same repository, and turn on **Keep this copy up to date**. The app looks at the server of the folder's branch after each change in the workspace, at most once a minute, brings the folder forward with `git merge --ff-only` and runs your **Build command** in it (`cmd` on Windows, `sh` elsewhere). Without a command it only updates the files.
 
 - Agents have to push `main`: say so in the project's `AGENTS.md` or `CLAUDE.md`. Work merged only on their computer does not come.

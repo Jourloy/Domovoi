@@ -2195,7 +2195,7 @@ folders, the paths to the agents' programs, sounds and launch at login.
 | Method and path | Body | Response | Who |
 | --- | --- | --- | --- |
 | `GET /workspaces/{slug}/automation` | | `{ automation: Automation \| null, computer: Computer \| null, computers: Computer[], criteria: Criteria }` | member, agent |
-| `PUT /workspaces/{slug}/automation` | `Automation`; `paused`, `computerId` and `projectComputers` may be left out | `{ automation }` | owner; an agent only while there are no settings, 403 after that |
+| `PUT /workspaces/{slug}/automation` | `Automation`; `paused`, `pushMain`, `computerId` and `projectComputers` may be left out | `{ automation }` | owner; an agent only while there are no settings, 403 after that |
 | `PUT /workspaces/{slug}/automation/paused` | `{ paused }` | 204; 409 without settings | owner, agent |
 | `POST /workspaces/{slug}/automation/pauses` | `PauseInput` | 201 `{ pauses: Pause[] }`; 409 without settings | owner |
 | `DELETE /workspaces/{slug}/automation/pauses/{id}` | | 204 | owner |
@@ -2220,6 +2220,7 @@ type Automation = {
     fallbackId: string | null;    // who does its issues while its subscription limit is used up; null: the issues wait
   }[];
   projects: string[];             // the projects agents work in; an agent gets only the projects of its computer
+  pushMain: string[];             // projects whose issues are finished only in the main branch on the server
   computerId: string | null;      // the main computer; null: there is none
   projectComputers: Record<string, string>; // projects given to a chosen computer; the main one takes the rest
   path: Step[];                   // the shared issue path, in the order of statuses
@@ -2340,6 +2341,24 @@ type Computer = {
   not touch pauses of a project, a kind of work or an issue. Apps from before partial pauses know only `paused`.
 - The app creates the first settings on its first launch after signing in. If it kept them itself before that (versions
   up to and including 0.4), those are the ones that get to the site.
+
+### The main branch on the server
+
+For the projects in `pushMain` the shared truth is the main branch of the git server `origin` (`origin/HEAD`), not the
+local one. It is off for a new project, because a push may start a deployment. `PUT` without the field leaves it as it was,
+an unknown project gives 400. The API only keeps the setting, the tray app follows it (`desktop/src/mainline.js`):
+
+- Before a run that works on an ordinary issue or answers a comment on it the app runs `git fetch origin` in the project
+  folder. It does not touch the files there. The agent learns the newest commit and the rules from
+  `desktop/prompts/main.md`: start from the server's branch, bring it in and check again before merging, push without
+  force, start over if the server refuses. If the fetch fails, the run starts anyway and the agent is told so.
+- `domovoi update` with a new status is refused while commits the agent made for the issue are not in the server's main
+  branch. This concerns the status the work step leads to and every status of the `completed` type, so issues blocked by
+  this one do not start early. Commits squashed or rebased on the server count by their changes. Commits of earlier runs of
+  the issue on this computer count too, those of other repositories and of removed branches do not.
+- The agent pushes itself, with the owner's access to the server and within its mode. Where its sandbox has no network and
+  nobody can approve the push, it asks the owner on the issue.
+- A person may move the issue at any time. Building a project, 3D models, videos and posts do not follow this setting.
 
 ### Workspace computers
 

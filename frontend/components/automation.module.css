@@ -173,6 +173,11 @@
 .checkNote {
 	color: var(--a00-muted);
 }
+.mainTitle {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 500;
+}
 .checks {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));

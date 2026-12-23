@@ -15,6 +15,7 @@ const AGENTS = require('./agents');
 const { DomovoiApp, STAGES, PARTS, ANIMATION } = require('./domovoi');
 const commands = require('./commands');
 const commits = require('./commits');
+const mainline = require('./mainline');
 const mcp = require('./mcp');
 const work = require('./work');
 const integrations = require('./integrations');
@@ -871,6 +872,9 @@ class Runner extends EventEmitter {
     let desk = null; // answers the agent's `domovoi` commands while it works
     let runApp = null;
     let made; // the commits of the run; none when it is not known
+    // The work of an issue is finished only on the server's main branch, if the owner has set the project so.
+    const toMain = Boolean(p.pushMain && p.folder) && ['work', 'comment'].includes(job.kind) && !job.staged && job.template !== 'post';
+    const unlanded = (list) => mainline.unlanded(p.folder, [...new Set([...(this.state.unlanded[issue] ?? []), ...(list ?? []).map((c) => c.sha)])]);
     try {
       const { app, viewerId } = await this.tracker(s, job.agent);
       if (live.stopped) throw new Error(live.stopped);
@@ -879,6 +883,16 @@ class Runner extends EventEmitter {
       // An issue that is being worked on does not wait for the owner. Before the agent starts, so that what it asks now stays.
       // Except a part of a model: the question is of another part.
       if (!analysis && !job.part && !evaluating) await app.dropQuestion(job.id).catch((e) => say(`💬 could not take the issue off those waiting for the owner: ${e.message}`));
+      if (toMain) {
+        live.download = new AbortController();
+        const now = await mainline.look(p.folder, live.download.signal).catch((e) => {
+          if (!resume) delete this.state.sessions[sessionKey]; // the conversation has not begun: there is nothing to resume
+          throw e;
+        });
+        say(now.error ? `could not fetch ${now.main}: ${now.error}` : `${now.main} is at ${now.commit}`);
+        const fresh = now.error ? 'Domovoi could not fetch it just now, so what is here may be old: fetch it before you start.' : `Domovoi has just fetched it: it is at ${now.commit}.`;
+        prompt = `${prompt}\n\n${this.template('main', { ...now, fresh, to: job.vars.to })}`;
+      }
       let instructions, analysisFiles;
       if (analysis) {
         analyst = app;
@@ -937,6 +951,14 @@ class Runner extends EventEmitter {
             return true;
           },
         });
+        if (toMain) {
+          // Asked before the issue goes to another status (commands.js): it is not finished while its commits are only here.
+          runApp.landed = async (status) => {
+            if (status.name !== job.vars.to && status.type !== 'completed') return;
+            const { main, left } = await unlanded(await commits.made(desk.dir, folder));
+            if (left.length) throw new Error(`${issue} stays where it is: ${left.map((sha) => sha.slice(0, 9)).join(', ')} not in ${main} on the server yet. Fetch, bring ${main} into your branch, check and push it, then repeat this command. If the commits were only a try, remove their branch. If you cannot push, ask the owner in a comment with --question and finish.`);
+          };
+        }
         if (evaluating) runApp.evaluation = { command: job.vars.command, id: issue, project: s.projects[project].brief };
         desk = commands.serve(runApp);
         if (!evaluating && job.agent !== 'antigravity') tools = mcp.forRun(job.agent, runApp, desk.dir);
@@ -1065,6 +1087,12 @@ class Runner extends EventEmitter {
     }
     const ended = Date.now();
     if (live.child && desk) made = await commits.made(desk.dir, folder).catch((e) => void say(`could not read the commits of the run: ${e.message}`));
+    if (toMain) {
+      // What is still to be pushed: the next run of the issue answers for it too.
+      const { left } = await unlanded(made).catch(() => ({ left: null }));
+      if (left?.length) this.state.unlanded[issue] = left;
+      else if (left) delete this.state.unlanded[issue];
+    }
     tools?.close();
     desk?.stop();
     this.heavy.release(job.id);

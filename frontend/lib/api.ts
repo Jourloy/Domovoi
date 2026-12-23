@@ -1073,6 +1073,8 @@ export type Automation = {
 	}[];
 	/** The projects agents work in. */
 	projects: string[];
+	/** The projects whose issues are finished only in the main branch on the server. */
+	pushMain: string[];
 	/** The common path of an issue. */
 	path: PathStep[];
 	/** The projects that follow a path of their own. */

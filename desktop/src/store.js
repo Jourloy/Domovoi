@@ -78,8 +78,9 @@ const home = (s) => s.account && `${s.site}/w/${s.account.workspace.slug}`;
 // work there, as it was last read; sentRuns: how many lines of runs.jsonl have gone to the site's statistics; limits: agent →
 // { until, known }, when an agent whose subscription limit is used up takes work again (see Runner.limit); totals: Codex thread →
 // the tokens it had used by the end of its last run (see agents.js); copies: project id → { built, failed }, the commits its
-// folder was last built from and last failed to (see copies.js).
-const STATE_DEFAULT = () => ({ site: '', work: null, sessions: {}, groomed: [], council: {}, pending: {}, failed: {}, retry: {}, givenUp: {}, videos: {}, evaluations: {}, queueOrder: [], limits: {}, totals: {}, copies: {}, commentsSince: new Date().toISOString(), day: '', runs: 0, sentRuns: 0 });
+// folder was last built from and last failed to (see copies.js); unlanded: issue → its commits that are not on the server's main
+// branch yet (see mainline.js).
+const STATE_DEFAULT = () => ({ site: '', work: null, sessions: {}, groomed: [], council: {}, pending: {}, failed: {}, retry: {}, givenUp: {}, videos: {}, evaluations: {}, queueOrder: [], limits: {}, totals: {}, copies: {}, unlanded: {}, commentsSince: new Date().toISOString(), day: '', runs: 0, sentRuns: 0 });
 
 module.exports = {
   DIR,

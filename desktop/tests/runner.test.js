@@ -954,6 +954,97 @@ test('every run that says how heavy an issue is goes by the same rule', () => {
   for (const kind of ['check', 'groom', 'comment']) assert.match(r.task({ kind, template: kind, vars }), /The issue is light when .* not sure about\./, kind);
 });
 
+test('an issue of a project with the main branch on the server moves on only once its commits are there', async (t) => {
+  const { execFileSync } = require('node:child_process');
+  const { claude } = require('../src/agents');
+  const { runCommand } = require('../src/commands');
+  const root = path.join(dir, 'to-main');
+  const [server, folder] = ['server', 'farm'].map((x) => path.join(root, x));
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=A', '-c', 'user.email=a@example.com', ...args], { cwd: folder, env, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  const env = { ...process.env, GIT_COMMITTER_DATE: '2026-01-01T00:00:00Z', GIT_AUTHOR_DATE: '2026-01-01T00:00:00Z' }; // the owner's commits are older than the run's
+  fs.mkdirSync(folder, { recursive: true });
+  git('init', '-q', '--bare', '-b', 'main', server);
+  git('init', '-q', '-b', 'main');
+  git('remote', 'add', 'origin', server);
+  git('commit', '-q', '--allow-empty', '-m', 'Start');
+  git('push', '-q', 'origin', 'main');
+
+  const statuses = [{ id: 'p', name: 'In Progress', type: 'started' }, { id: 'r', name: 'In Review', type: 'started' }, { id: 'd', name: 'Done', type: 'completed' }];
+  const moved = [];
+  const app = {
+    assign: async () => {}, dropQuestion: async () => {}, ws: async (url) => url,
+    request: async (method, url, body) => {
+      if (method === 'PATCH') moved.push(body.statusId);
+      return url === '' ? { statuses, projects: [], members: [] } : { issue: { identifier: 'DOM-1', description: '', status: statuses[0], labels: [], subIssues: [] } };
+    },
+  };
+  // Stands for the agent: what it does in the folder, then its `domovoi update` commands.
+  let act;
+  let runApp;
+  const prompts = [];
+  t.mock.method(require('../src/commands'), 'serve', (given) => {
+    runApp = given;
+    return { dir: path.join(root, 'run'), stop: () => fs.rmSync(path.join(root, 'run'), { recursive: true, force: true }) };
+  });
+  t.mock.method(claude, 'command', ({ prompt }) => {
+    prompts.push(prompt);
+    return { bin: process.execPath, args: ['-e', act] };
+  });
+  const agent = (lines) => `const git = (...a) => require('child_process').execFileSync('git', ['-c', 'user.name=A', '-c', 'user.email=a@example.com', ...a]); ${lines}; console.log(JSON.stringify({ type: 'result', is_error: false })); setTimeout(() => {}, 60000)`;
+  const update = (status) => runCommand(runApp, ['update', 'DOM-1', '--status', status], undefined, []);
+  const r = Object.assign(runner(), { tracker: async () => ({ app, viewerId: 'c' }), soon() {} });
+  const p = { id: 'farm', enabled: true, folder, pushMain: true };
+  const s = { ...on(step('work', 'claude', 'Todo')), projects: { Farm: p } };
+  const run = async (lines, during) => {
+    act = agent(lines);
+    const [job] = r.projectJobs(s, ['claude'], 'Farm', [{ ...model, state: { name: 'Todo' } }], []);
+    const running = r.run(s, 'Farm', job);
+    const live = r.running.get('DOM-1');
+    while (!live.child || live.child.stdout.bytesRead === 0) await new Promise((resolve) => setTimeout(resolve, 20));
+    await during();
+    live.child.kill();
+    await running;
+  };
+
+  await run(`require('fs').writeFileSync('pig.txt', 'pig'); git('checkout', '-q', '-b', 'fix'); git('add', '-A'); git('commit', '-q', '-m', 'Add a pig')`, async () => {
+    await update('In Progress');
+    await assert.rejects(update('In Review'), /not in origin\/main on the server yet/);
+    await assert.rejects(update('Done'), /stays where it is/);
+  });
+  assert.match(prompts[0], /`origin\/main`, the one on the server[^]*it is at \w+ Start\.[^]*moves the issue on to In Review/);
+  assert.deepEqual(moved, ['p']);
+  assert.deepEqual(r.state.unlanded['DOM-1'], [git('rev-parse', 'fix')], 'the next run answers for it too');
+
+  await run('0', async () => {
+    await assert.rejects(update('In Review'), /stays where it is/);
+    git('push', '-q', 'origin', 'fix:main');
+    await update('In Review');
+  });
+  assert.deepEqual(moved, ['p', 'r']);
+  assert.deepEqual(r.state.unlanded, {});
+
+  p.pushMain = false;
+  await run(`git('commit', '-q', '--allow-empty', '-m', 'Only here')`, () => update('Done'));
+  assert.deepEqual(moved, ['p', 'r', 'd']);
+  assert.doesNotMatch(prompts[2], /on the server/);
+});
+
+test('without a main branch on a server the run fails with the reason and leaves no conversation to resume', async (t) => {
+  const { execFileSync } = require('node:child_process');
+  const folder = path.join(dir, 'no-server');
+  fs.mkdirSync(folder);
+  execFileSync('git', ['init', '-q'], { cwd: folder });
+  const command = t.mock.method(require('../src/agents').claude, 'command', () => { throw new Error('unexpected launch'); });
+  const app = { assign: async () => {}, dropQuestion: async () => {} };
+  const r = Object.assign(runner(), { tracker: async () => ({ app }), soon() {} });
+  const s = { ...on(step('work', 'claude', 'Todo')), projects: { Farm: { id: 'farm', enabled: true, folder, pushMain: true } } };
+  const [job] = r.projectJobs(s, ['claude'], 'Farm', [{ ...model, state: { name: 'Todo' } }], []);
+  await r.run(s, 'Farm', job);
+  assert.equal(command.mock.callCount(), 0);
+  assert.deepEqual(r.state.sessions, {});
+  assert.match(Object.values(r.state.failed)[0], /main branch on the server/);
+});
+
 test('the issue goes to the status for work as the agent starts, and stays where it is on a retry', async () => {
   const store = require('../src/store');
   const { claude } = require('../src/agents');
