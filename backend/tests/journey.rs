@@ -4990,7 +4990,7 @@ async fn statistics_of_a_game_come_from_its_platforms() {
     let empty = api.ok(M::GET, &stats, &owner, None).await;
     assert_eq!(
         empty,
-        json!({"sources": [], "keysAllowed": true, "markers": [], "closed": []})
+        json!({"sources": [], "keysAllowed": true, "markers": [], "closed": [], "goals": []})
     );
 
     // Collecting goes on after the answer.
@@ -5080,7 +5080,7 @@ async fn statistics_of_a_game_come_from_its_platforms() {
         StatusCode::NOT_FOUND
     );
 
-    // Tasks closed in this project stand by the numbers; goals do not.
+    // Tasks closed in this project stand by the numbers, reached goals apart from them.
     let id = path.rsplit('/').next().unwrap();
     let made = api.ok(M::GET, &ws, &owner, None).await["statuses"].clone();
     let done = made
@@ -5094,13 +5094,16 @@ async fn statistics_of_a_game_come_from_its_platforms() {
         json!({"title": "New level", "projectId": id, "statusId": done}),
         json!({"title": "Open", "projectId": id}),
         json!({"title": "Goal", "projectId": id, "statusId": done, "goal": true}),
+        json!({"title": "Open goal", "projectId": id, "goal": true}),
+        json!({"title": "Goal elsewhere", "statusId": done, "goal": true}),
         json!({"title": "Elsewhere", "statusId": done}),
     ] {
         api.ok(M::POST, &format!("{ws}/issues"), &owner, Some(body))
             .await;
     }
-    let closed = api.ok(M::GET, &stats, &owner, None).await["closed"].clone();
-    assert_eq!(names(&closed, "title"), ["New level"]);
+    let shown = api.ok(M::GET, &stats, &owner, None).await;
+    assert_eq!(names(&shown["closed"], "title"), ["New level"]);
+    assert_eq!(names(&shown["goals"], "title"), ["Goal"]);
 
     let steam = format!("{stats}/steam");
     assert_eq!(

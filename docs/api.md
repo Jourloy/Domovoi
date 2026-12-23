@@ -703,6 +703,7 @@ The metrics of a game on Steam and Roblox. They are available to people, not age
 type ProjectStats = {
   markers?: { identifier: string; name: string; platform: Platform; channel: string | null; publishedAt: string }[];
   closed: { identifier: string; title: string; completedAt: string }[]; // completed issues of the project, oldest first
+  goals: { identifier: string; title: string; completedAt: string }[];  // reached goals of the project, oldest first
   sources: StatSource[]; // connected platforms out of those chosen in the project
   keysAllowed: boolean;  // SECRETS_KEY is set on the server, keys can be saved
 };
@@ -722,7 +723,8 @@ statistics over, without the previous metrics and key. A platform that is not in
 later, collection stops, and the metrics and the key are kept until it comes back or until `DELETE`.
 
 In the GET response the field `markers` marks video releases of the last 91 days, `closed` has the regular issues
-completed in the same period, archived ones too. Goals, videos, 3D models and project evaluations are not in it. To
+completed in the same period, archived ones too. Goals, videos, 3D models and project evaluations are not in it.
+`goals` has the goals reached in the same period, archived ones too: the site marks their days on the charts. To
 compare with an older publication, pass `?around=YYYY-MM-DD`. Then `metrics` has the 31 days before the chosen date, the
 date itself and 30 days after it. The extra day is needed to calculate the change of cumulative metrics.
 

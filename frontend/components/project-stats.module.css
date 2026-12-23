@@ -164,6 +164,10 @@
 	height: 12px;
 	background: var(--a00-muted);
 }
+.reached {
+	height: 14px;
+	border-inline-start: 2px solid var(--a00-signature);
+}
 .published {
 	height: 14px;
 	border-inline-start: 1px dashed var(--a00-muted);

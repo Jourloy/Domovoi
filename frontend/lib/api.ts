@@ -122,7 +122,7 @@ export type StatSource = {
 };
 /** `keysAllowed`: the server can keep keys. */
 export type ReleaseMarker = {identifier: string; name: string; publishedAt: string; platform: Platform; channel: string | null};
-/** A task of the project closed in the last 91 days. */
+/** A task or a goal of the project closed in the last 91 days. */
 export type ClosedIssue = {identifier: string; title: string; completedAt: string};
 export type ProjectStats = {
 	sources: StatSource[];
@@ -130,6 +130,8 @@ export type ProjectStats = {
 	markers?: ReleaseMarker[];
 	/** Not in older APIs. */
 	closed?: ClosedIssue[];
+	/** Reached goals. Not in older APIs. */
+	goals?: ClosedIssue[];
 };
 /** One assessment of a whole project: what it came to outlives its issue. */
 export type Assessment = {

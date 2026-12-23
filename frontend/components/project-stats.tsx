@@ -97,6 +97,7 @@ export function ProjectStats({project}: {project: Project}) {
 					platform={platform}
 					markers={stats.markers}
 					closed={stats.closed}
+					goals={stats.goals}
 					source={stats.sources.find(item => item.platform === platform)}
 					onEdit={() => setEditing(platform)}
 				/>
@@ -126,6 +127,7 @@ export function ProjectStats({project}: {project: Project}) {
 function PlatformStats({
 	markers,
 	closed,
+	goals,
 	platform,
 	source,
 	onEdit,
@@ -134,6 +136,7 @@ function PlatformStats({
 	source?: StatSource;
 	markers?: ReleaseMarker[];
 	closed?: ClosedIssue[];
+	goals?: ClosedIssue[];
 	onEdit: () => void;
 }) {
 	const id = useId();
@@ -234,6 +237,7 @@ function PlatformStats({
 								platform={name}
 								markers={markers}
 								closed={closed}
+								goals={goals}
 							/>
 						</div>
 					) : null}
@@ -271,17 +275,21 @@ function MetricChart({
 	platform,
 	markers = [],
 	closed = [],
+	goals = [],
 }: {
 	metric: Metric;
 	days: {day: string; value: number | null}[];
 	platform: string;
 	markers?: ReleaseMarker[];
 	closed?: ClosedIssue[];
+	goals?: ClosedIssue[];
 }) {
 	const ws = useWorkspace();
 	const syncId = useId();
 	const events = markers.filter(item => days.some(({day}) => day === item.publishedAt.slice(0, 10)));
 	const dates = [...new Set(events.map(item => item.publishedAt.slice(0, 10)))];
+	const reached = goals.filter(item => days.some(({day}) => day === item.completedAt.slice(0, 10)));
+	const goalDates = [...new Set(reached.map(item => item.completedAt.slice(0, 10)))];
 	const done = new Map(days.map(({day}) => [day, [] as ClosedIssue[]]));
 	for (const issue of closed) done.get(issue.completedAt.slice(0, 10))?.push(issue);
 	const doneDays = days.map(({day}) => ({day, closed: done.get(day)?.length ?? 0}));
@@ -324,6 +332,9 @@ function MetricChart({
 							strokeWidth={1}
 						/>
 					))}
+					{goalDates.map(day => (
+						<ReferenceLine key={`goal-${day}`} x={day} stroke="var(--a00-signature)" strokeWidth={2} />
+					))}
 					<ChartTooltip
 						content={
 							<ChartTooltipContent
@@ -333,6 +344,7 @@ function MetricChart({
 										day={String(day)}
 										videos={events.filter(item => item.publishedAt.startsWith(String(day)))}
 										issues={done.get(String(day)) ?? []}
+										goals={reached.filter(item => item.completedAt.startsWith(String(day)))}
 									/>
 								)}
 								formatter={(value: unknown) => formatValue(metric, Number(value))}
@@ -378,8 +390,14 @@ function MetricChart({
 					</BarChart>
 				</ChartContainer>
 			) : null}
-			{issues.length || events.length ? (
+			{issues.length || events.length || reached.length ? (
 				<ul className={styles.legend}>
+					{reached.length ? (
+						<li>
+							<span className={styles.reached} aria-hidden="true" />
+							Goal reached
+						</li>
+					) : null}
 					{issues.length ? (
 						<li>
 							<span className={styles.closed} aria-hidden="true" />
@@ -393,6 +411,26 @@ function MetricChart({
 						</li>
 					) : null}
 				</ul>
+			) : null}
+			{reached.length ? (
+				<Collapsible>
+					<CollapsibleTrigger className={styles.more}>
+						<ChevronDownIcon aria-hidden="true" size={16} strokeWidth={1.5} />
+						Goals reached in this period ({reached.length})
+					</CollapsibleTrigger>
+					<CollapsibleContent>
+						<ul className={app.rows}>
+							{reached.toReversed().map(item => (
+								<li className={app.rowItem} key={item.identifier}>
+									{formatDay(item.completedAt.slice(0, 10))}
+									<Link href={`/w/${ws.slug}/issue/${item.identifier}`}>
+										{item.identifier} {item.title}
+									</Link>
+								</li>
+							))}
+						</ul>
+					</CollapsibleContent>
+				</Collapsible>
 			) : null}
 			{issues.length ? (
 				<Collapsible>
@@ -465,11 +503,14 @@ function MetricChart({
 const NAMED = 3;
 
 /** What happened on a day of the chart, in its tooltip. */
-function DayEvents({day, videos, issues}: {day: string; videos: ReleaseMarker[]; issues: ClosedIssue[]}) {
+function DayEvents({day, videos, issues, goals}: {day: string; videos: ReleaseMarker[]; issues: ClosedIssue[]; goals: ClosedIssue[]}) {
 	const more = issues.length - NAMED;
 	return (
 		<span className={styles.events}>
 			<span>{formatDay(day)}</span>
+			{goals.map(item => (
+				<span key={item.identifier}>Goal reached: {item.title}</span>
+			))}
 			{videos.map((item, index) => (
 				<span key={index}>
 					Video: {item.name}, {item.channel ?? platformNames[item.platform]}

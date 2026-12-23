@@ -773,9 +773,20 @@ pub async fn get(
     .bind(id)
     .fetch_all(&app.pool)
     .await?;
+    let goals: Vec<Value> = sqlx::query_scalar(
+        "SELECT jsonb_build_object('identifier', t.key || '-' || i.number, 'title', i.title,
+                                   'completedAt', i.completed_at)
+         FROM issues i JOIN workspaces t ON t.id = i.workspace_id
+         WHERE i.project_id = $1 AND i.completed_at >= now() - interval '91 days' AND i.is_goal
+         ORDER BY i.completed_at",
+    )
+    .bind(id)
+    .fetch_all(&app.pool)
+    .await?;
     Ok(Json(json!({
         "markers":markers,
         "closed": closed,
+        "goals": goals,
         "sources": load(&app, id, range.around).await?,
         "keysAllowed": app.secrets.is_some(),
     })))
