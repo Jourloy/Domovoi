@@ -4,7 +4,7 @@ export type PlanId = "free" | "pro" | "studio";
 export type Plan = {
 	id: PlanId;
 	name: string;
-	/** Rubles for 30 days. */
+	/** US dollars for 30 days. */
 	price: number;
 	/** Bytes. */
 	storage: number;
@@ -17,15 +17,16 @@ export type Billing = {
 	plan: PlanId;
 	usage: {storage: number; issues: number};
 	/** Null on the free plan and on one given without payment. */
-	subscription: {plan: PlanId; email: string; paidUntil: string; renews: boolean} | null;
+	subscription: {plan: PlanId; email: string; price: number; currency: "USD" | "RUB"; paidUntil: string; renews: boolean} | null;
 	/** The server takes payments. */
 	available: boolean;
 };
-export type Checkout = {plan: PlanId; email: string; renewalAccepted: boolean; workspace: string};
+export type Checkout = {plan: PlanId; price: number; currency: "USD"; email: string; renewalAccepted: boolean; workspace: string};
 
 const number = new Intl.NumberFormat("en-US", {maximumFractionDigits: 2});
 
-export const rubles = (price: number) => `${number.format(price)}\u00a0₽`;
+export const planPrice = (price: number, currency: "USD" | "RUB" = "USD") =>
+	currency === "RUB" ? `${number.format(price)}\u00a0₽` : `$${number.format(price)}`;
 export const gigabytes = (bytes: number) => `${number.format(bytes / 1_000_000_000)}\u00a0GB`;
 
 /** The plans larger than the person's: only these can be bought. */

@@ -11,7 +11,7 @@ import {Progress, ProgressLabel, ProgressValue} from "@jourloy/00/ui/progress";
 import {Spinner} from "@jourloy/00/ui/spinner";
 import {toast} from "@jourloy/00/ui/toast";
 import {api, errorText} from "@/lib/api";
-import {gigabytes, largerPlans, rubles, type Billing, type Plan} from "@/lib/billing";
+import {gigabytes, largerPlans, planPrice, type Billing, type Plan} from "@/lib/billing";
 import {formatDate} from "@/lib/format";
 import {SERVER_GUIDE} from "@/lib/releases";
 import styles from "./app.module.css";
@@ -34,7 +34,9 @@ function Checkout({plan, current, onClose}: {plan: Plan; current: Billing["subsc
 		event.preventDefault();
 		setBusy(true);
 		try {
-			const {url} = await api.checkout({plan: plan.id, email, renewalAccepted: accepted, workspace: ws.slug});
+			const {url} = await api.checkout({
+				plan: plan.id, price: plan.price, currency: "USD", email, renewalAccepted: accepted, workspace: ws.slug,
+			});
 			window.location.assign(url);
 		} catch (cause) {
 			toast.add({title: errorText(cause, "Could not create the payment. You were not charged, try again."), type: "error"});
@@ -47,7 +49,7 @@ function Checkout({plan, current, onClose}: {plan: Plan; current: Billing["subsc
 			<DialogContent closeLabel="Close">
 				<DialogHeader>
 					<DialogTitle>
-						{plan.name} plan, {rubles(plan.price)}
+						{plan.name} plan, {planPrice(plan.price)}
 					</DialogTitle>
 					<DialogDescription>
 						You pay on a separate payment page.{" "}
@@ -70,7 +72,7 @@ function Checkout({plan, current, onClose}: {plan: Plan; current: Billing["subsc
 					</Field>
 					<label className={own.consent}>
 						<Checkbox required checked={accepted} onCheckedChange={setAccepted} />
-						I agree to be charged {rubles(plan.price)} every 30 days until I turn off renewal
+						I agree to be charged {planPrice(plan.price)} every 30 days until I turn off renewal
 					</label>
 				</form>
 				<DialogFooter>
@@ -177,7 +179,7 @@ export function PlanSettings() {
 			{subscription ? (
 				<p className={styles.muted}>
 					{subscription.renews
-						? `On ${formatDate(subscription.paidUntil)} you will be charged ${rubles(plan.price)} for the next 30 days. Receipts go to ${subscription.email}.`
+						? `On ${formatDate(subscription.paidUntil)} you will be charged ${planPrice(subscription.price, subscription.currency)} for the next 30 days. Receipts go to ${subscription.email}.`
 						: `Active until ${formatDate(subscription.paidUntil)}, with no further charges. After that the free plan starts: your issues and files will stay, but you will not be able to add new ones over its limits.`}
 				</p>
 			) : null}
@@ -204,10 +206,10 @@ export function PlanSettings() {
 						<p className={own.price}>
 							{item.price ? (
 								<>
-									{rubles(item.price)} <span>for 30 days</span>
+									{planPrice(item.price)} <span>for 30 days</span>
 								</>
 							) : (
-								rubles(0)
+								planPrice(0)
 							)}
 						</p>
 						<ul>
@@ -225,7 +227,7 @@ export function PlanSettings() {
 				))}
 				<li className={own.plan}>
 					<h3 className={styles.h3}>Your own server</h3>
-					<p className={own.price}>{rubles(0)}</p>
+					<p className={own.price}>{planPrice(0)}</p>
 					<ul>
 						<li>As much space for files as your disk has</li>
 						<li>Unlimited issues</li>

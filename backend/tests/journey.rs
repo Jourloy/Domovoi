@@ -12947,8 +12947,8 @@ async fn payment_service(
     if path == "/payments" {
         assert!(!headers["idempotency-key"].is_empty());
         let id = Uuid::new_v4().to_string();
-        let payment =
-            json!({"id": id, "status": "pending", "checkoutUrl": format!("https://pay.test/{id}")});
+        let payment = json!({"id": id, "status": "pending", "externalId": body["externalId"],
+                "currency":body["currency"], "amountMinor":body["amountMinor"], "checkoutUrl": format!("https://pay.test/{id}")});
         let mut kept = mock.kept.lock().unwrap();
         kept.insert(id, payment.clone());
         return (StatusCode::CREATED, Json(payment)).into_response();
@@ -12987,7 +12987,8 @@ async fn a_plan_is_paid_renewed_changed_and_refunded() {
     let person = format!("human-payer-{run}");
     let buy = |plan: &str| {
         Some(
-            json!({"plan": plan, "email": "anna@example.com", "renewalAccepted": true,
+            json!({"plan": plan, "price": if plan == "studio" { 100 } else { 20 }, "currency": "USD",
+                "email": "anna@example.com", "renewalAccepted": true,
             "workspace": "studio"}),
         )
     };
@@ -13001,6 +13002,8 @@ async fn a_plan_is_paid_renewed_changed_and_refunded() {
     for (field, bad) in [
         ("plan", json!("free")),
         ("email", json!("anna")),
+        ("price", json!(2000)),
+        ("currency", json!("RUB")),
         ("renewalAccepted", json!(false)),
     ] {
         let mut input = buy("pro").unwrap();
@@ -13016,8 +13019,8 @@ async fn a_plan_is_paid_renewed_changed_and_refunded() {
     assert_eq!(first, again);
     assert_eq!(mock.count("POST /api/v1/payments"), 1);
     let asked = mock.asked.lock().unwrap()[0].1.clone();
-    assert_eq!(asked["amountMinor"], 200_000);
-    assert_eq!(asked["currency"], "RUB");
+    assert_eq!(asked["amountMinor"], 2_000);
+    assert_eq!(asked["currency"], "USD");
     assert_eq!(asked["intervalMonths"], 1);
     assert_eq!(
         asked["successUrl"],
@@ -13035,13 +13038,24 @@ async fn a_plan_is_paid_renewed_changed_and_refunded() {
     let billing = now().await;
     assert_eq!(billing["plan"], "pro");
     assert_eq!(billing["subscription"]["renews"], true);
+    assert_eq!(billing["subscription"]["price"], 20);
+    assert_eq!(billing["subscription"]["currency"], "USD");
     assert_eq!(
         api.status(M::POST, BILLING, &person, buy("pro")).await,
         StatusCode::CONFLICT
     );
 
-    // The term is over, and the renewal is still being tried.
+    // Existing subscriptions keep the price agreed before the switch to USD.
     let pool = database().await;
+    sqlx::query(
+        "UPDATE subscriptions SET price = 2000, currency = 'RUB' WHERE subscription_id = $1::uuid",
+    )
+    .bind(&pro)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    // The term is over, and the renewal is still being tried.
     let expire = async |id: &str, hours: i32| {
         sqlx::query(
             "UPDATE subscriptions SET paid_until = now() - make_interval(hours => $2) WHERE subscription_id = $1::uuid",
@@ -13059,9 +13073,14 @@ async fn a_plan_is_paid_renewed_changed_and_refunded() {
     domovoi::billing::tend(&app).await;
     let billing = now().await;
     assert!(billing["subscription"]["paidUntil"].as_str().unwrap() > within(28).as_str());
+    assert_eq!(billing["subscription"]["price"], 2000);
+    assert_eq!(billing["subscription"]["currency"], "RUB");
 
     // The larger plan takes the place of the smaller one, and its renewal stops.
     let studio = payment(&api.ok(M::POST, BILLING, &person, buy("studio")).await);
+    let asked = mock.asked.lock().unwrap().last().unwrap().1.clone();
+    assert_eq!(asked["currency"], "USD");
+    assert_eq!(asked["amountMinor"], 10_000);
     let studio = mock.pay(&studio, within(30));
     domovoi::billing::tend(&app).await;
     domovoi::billing::tend(&app).await;
