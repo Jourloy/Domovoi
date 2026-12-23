@@ -4,6 +4,9 @@ const KEEP_MS = 60_000;
 // Without an answer from the site the agent is stopped this long before the lease runs out and another computer may start.
 const MARGIN_MS = 3 * 60_000;
 
+// What does not need the files and the conversation of the work before it.
+const ANYWHERE = ['check', 'groom', 'council', 'summary', 'analysis'];
+
 // DOM-12, DOM-12#2 for a part of a 3D model; the criteria of an evaluation, DOM-12#e3, are held together.
 const keyOf = (id) => id.replace(/#e\d+$/, '#e');
 const lease = (key) => {
@@ -48,6 +51,8 @@ class Leases {
     this.on = false; // the site has leases: an older one does not
     this.readAt = null; // the site's time of what the queue is made from
     this.others = new Map(); // key → the name of the computer that works on it
+    this.homes = {}; // issue → the id of the computer its work is on, when it is another one
+    this.told = new Map(); // key → when the queue was last found old because of it
     this.held = new Map(); // key → { site, runs: ids of runs, until }
     this.last = Promise.resolve();
     setInterval(() => this.keep(), KEEP_MS).unref();
@@ -68,6 +73,7 @@ class Leases {
       this.on = Boolean(found);
       this.readAt = found?.now ?? null;
       this.others = new Map((found?.leases ?? []).map((l) => [l.part ? `${l.issue}#${l.part}` : l.issue, l.computer]));
+      this.homes = found?.homes ?? {};
       learn(this.runner.state, found?.marks ?? {});
     });
   }
@@ -76,8 +82,14 @@ class Leases {
     return this.others.get(keyOf(id)) ?? '';
   }
 
-  // Resolves to whether this computer may start the run. 404: the issue is gone or not for this computer any more.
-  async take(site, id) {
+  // The other computer that has the work the job goes on from: commits, a conversation.
+  home(job) {
+    return ANYWHERE.includes(job.kind) ? '' : (this.homes[job.id.split('#')[0]] ?? '');
+  }
+
+  // Resolves to whether this computer may start the run. begins: it leaves work to go on from; moves: the owner has chosen this
+  // computer although the work is on another. 404: the issue is gone or not for this computer any more.
+  async take(site, id, { begins = false, moves = false } = {}) {
     if (!this.on) return true;
     const key = keyOf(id);
     const held = this.held.get(key) ?? { site, home: this.runner.state.site, runs: new Set(), until: 0 };
@@ -86,7 +98,7 @@ class Leases {
     try {
       await this.next(async () => {
         const asked = Date.now();
-        const { seconds } = await site.takeLease({ ...lease(key), readAt: this.readAt });
+        const { seconds } = await site.takeLease({ ...lease(key), readAt: this.readAt, begins, moves });
         Object.assign(held, { seconds, until: asked + seconds * 1000 });
       });
       return true;
@@ -96,16 +108,26 @@ class Leases {
       if (e.status !== 409 && e.status !== 404) throw e;
       if (e.status === 409) {
         this.others.set(key, 'another computer');
-        this.refused();
+        // Read again, but not over and over for the same issue.
+        if (Date.now() - (this.told.get(key) ?? 0) > KEEP_MS) this.refused();
+        this.told.set(key, Date.now());
       }
       return false;
     }
+  }
+
+  // The criteria of an evaluation are runs of their own, but the scores of all are on one computer: it keeps the issue from the
+  // first of them until the report is out, and give() with the same key ends that.
+  hold(id) {
+    this.held.get(keyOf(id))?.runs.add(keyOf(id));
   }
 
   // Prolongs what is held. Another computer has what the site does not prolong.
   keep() {
     return this.next(async () => {
       const now = Date.now();
+      // An evaluation begun in another workspace.
+      for (const [key, h] of this.held) if (h.home !== this.runner.state.site && h.runs.delete(key) && !h.runs.size) this.held.delete(key);
       for (const site of new Set([...this.held.values()].map((h) => h.site))) {
         const mine = [...this.held].filter(([, h]) => h.site === site && h.until);
         if (!mine.length) continue;

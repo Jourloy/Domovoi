@@ -231,13 +231,13 @@ let queueHtml = '';
 let dragged = null; // the row being dragged; the queue is not drawn again meanwhile
 
 // What an issue waits for, as the runner worked it out.
-const QUEUE_STATE = { next: ['next', 'success'], elsewhere: ['', ''], no_folder: ['no folder', 'warning'], paused: ['paused', 'warning'], blocked: ['', ''], agent_limit: ['limit', 'warning'], daily_limit: ['daily limit', 'warning'], project_limit: ['project limit', 'warning'], memory: ['low memory', 'warning'], waits: ['waits', ''] };
+const QUEUE_STATE = { next: ['next', 'success'], elsewhere: ['', ''], home: ['', ''], no_folder: ['no folder', 'warning'], paused: ['paused', 'warning'], blocked: ['', ''], agent_limit: ['limit', 'warning'], daily_limit: ['daily limit', 'warning'], project_limit: ['project limit', 'warning'], memory: ['low memory', 'warning'], waits: ['waits', ''] };
 function renderQueue() {
   if (dragged) return;
   const s = snap.settings;
   const rows = snap.runner.queue.map((j, i) => {
     const [label, tone] = QUEUE_STATE[j.state];
-    const text = j.state === 'blocked' ? `after ${esc(j.blockedBy.join(', '))}` : j.state === 'elsewhere' ? `on ${esc(j.elsewhere)}` : label;
+    const text = j.state === 'blocked' ? `after ${esc(j.blockedBy.join(', '))}` : j.state === 'elsewhere' ? `on ${esc(j.elsewhere)}` : j.state === 'home' ? `waits for ${esc(j.home)}` : label;
     return `<div class="queue-row" draggable="true" tabindex="0" data-id="${esc(j.id)}" aria-label="${i + 1}. ${esc(j.id)} ${esc(j.title)}">
       <svg class="grip" width="10" height="16" viewBox="0 0 5 8" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h1v1H0zM3 0h1v1H3zM0 3h1v1H0zM3 3h1v1H3zM0 6h1v1H0zM3 6h1v1H3z"/></svg><span class="num" aria-hidden="true">${i + 1}</span><strong>${esc(j.id)}</strong><span class="title">${esc(j.title)}</span>
       <span class="title hide-narrow">${esc(j.project)}</span><span class="title">${agentLabel(j.agent)}<span class="hide-narrow"> · ${esc(KIND[j.kind] ?? j.kind)}${j.light && j.kind !== 'check' ? ' · light' : ''}</span></span>
@@ -304,8 +304,8 @@ $('#queue').addEventListener('dragend', () => {
 
 let drawnSettings = ''; // what the forms below show
 
-// Agents create this project and wait until it has a folder here.
-const needsFolder = (p) => p.enabled && !p.folder && Boolean(p.build) && p.build !== 'done';
+// Agents create this project, or share it with other computers, and wait until it has a folder here.
+const needsFolder = (p) => p.enabled && !p.folder && (p.shared || (Boolean(p.build) && p.build !== 'done'));
 
 function renderForms() {
   const s = snap.settings;

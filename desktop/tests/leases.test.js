@@ -27,7 +27,7 @@ beforeEach(() => {
 
 // The site as backend/src/leases.rs has it, with a clock of its own. `away`: it is out of reach.
 function server() {
-  const db = { rows: new Map(), marks: {}, now: 1000, away: false, issues: [{ ...issue }], comments: [], log: [] };
+  const db = { rows: new Map(), marks: {}, homes: {}, now: 1000, away: false, issues: [{ ...issue }], comments: [], log: [] };
   db.client = (computer) => {
     const answer = (work) => async (...args) => {
       if (db.away) throw new TypeError('fetch failed');
@@ -39,10 +39,14 @@ function server() {
         now: db.now++,
         leases: [...db.rows].filter(([, r]) => r.computer !== computer && r.until > db.now).map(([k, r]) => ({ issue: k.split('#')[0], part: k.split('#')[1], computer: r.computer })),
         marks: structuredClone(db.marks),
+        homes: Object.fromEntries(Object.entries(db.homes).filter(([, c]) => c !== computer)),
       })),
       takeLease: answer((input) => {
         const row = db.rows.get(key(input));
+        const home = db.homes[input.issue] ?? computer;
+        if (input.begins && home !== computer && !input.moves) throw status(409);
         if (row && row.computer !== computer && row.until >= Math.min(input.readAt, db.now)) throw status(409);
+        if (input.begins) db.homes[input.issue] = computer;
         db.rows.set(key(input), { computer, until: db.now + 900 });
         db.log.push(`${computer} takes ${key(input)}`);
         return { seconds: 900 };
@@ -101,9 +105,14 @@ test('two computers with one project work on an issue only one after the other',
   mac.stop('DOM-1');
   await ended(mac);
   works();
+  pc.computers = [{ id: 'Mac', name: 'Mac', agents: [{ id: 'c', installed: true }] }];
   await pc.tick();
-  assert.equal(pc.running.size, 1);
+  assert.deepEqual(pc.queued().map((j) => [j.state, j.home]), [['home', 'Mac']], 'its commits are there');
+  await pc.startNow('DOM-1');
+  assert.equal(pc.running.size, 1, 'the owner may choose otherwise');
   await ended(pc);
+  await mac.tick();
+  assert.deepEqual(mac.queued().map((j) => j.state), ['home'], 'and it stays there');
   assert.deepEqual(db.log, ['Mac takes DOM-1#', 'Mac gives DOM-1#', 'PC takes DOM-1#', 'PC gives DOM-1#']);
 });
 
@@ -242,6 +251,76 @@ test('the criteria of an evaluation hold the issue together', async () => {
   assert.equal(db.log.at(-1), 'Mac gives DOM-1#e');
 });
 
+test('computers share new issues, and each goes on with what it has begun', async () => {
+  const db = server();
+  db.issues = [1, 2, 3].map((n) => ({ ...issue, identifier: `DOM-${n}` }));
+  const [mac, pc] = [computer(db, 'Mac'), computer(db, 'PC')];
+  for (const r of [mac, pc]) Object.assign(r.settings(), { maxParallel: 1 });
+  sleeps();
+  await Promise.all([mac.tick(), pc.tick()]);
+  assert.deepEqual([mac.running.size, pc.running.size], [1, 1]);
+  const [first, second] = [...mac.running.keys(), ...pc.running.keys()];
+  assert.notEqual(first, second);
+  await Promise.all([started(mac, first), started(pc, second)]);
+  for (const [r, id] of [[mac, first], [pc, second]]) {
+    r.stop(id);
+    await ended(r);
+    r.stopped.clear();
+    r.holds = () => true;
+  }
+  await mac.tick();
+  // Without the agent there, nobody would ever go on with it.
+  mac.computers = [{ id: 'PC', name: 'PC', agents: [{ id: 'c', installed: false }] }];
+  await mac.tick();
+  assert.equal(mac.queued().find((j) => j.id === second).home, '');
+  mac.computers[0].agents[0].installed = true;
+  await mac.tick();
+  const states = Object.fromEntries(mac.queued().map((j) => [j.id, j.home]));
+  assert.deepEqual(states, { [first]: '', [second]: 'PC', 'DOM-3': '' });
+});
+
+test('an evaluation stays with the computer that began it until its report is out', async () => {
+  const db = server();
+  db.issues[0].kind = 'task';
+  const [mac, pc] = [computer(db, 'Mac', [step('review', 'Todo')]), computer(db, 'PC', [step('review', 'Todo')])];
+  Object.assign(mac.settings(), { maxParallel: 1 });
+  sleeps();
+  await mac.tick();
+  await started(mac, 'DOM-1#e0');
+  mac.stop('DOM-1#e0');
+  await ended(mac);
+  await pc.tick();
+  assert.deepEqual(pc.queued().map((j) => j.elsewhere), ['Mac'], 'between two runs of it as well');
+  const round = mac.state.evaluations['DOM-1'];
+  Object.assign(round, { list: [{ name: 'Looks', check: 'Look' }], scores: [{ name: 'Looks', score: 9, reason: 'Fine' }] });
+  const told = [];
+  mac.site.evaluate = async (id) => {
+    told.push(id);
+    db.issues = [];
+  };
+  mac.holds = () => true;
+  await mac.tick();
+  await settled(mac);
+  assert.deepEqual([told, mac.state.evaluations], [['DOM-1'], {}]);
+  assert.equal(db.log.at(-1), 'Mac gives DOM-1#e');
+});
+
+test('a computer that helps takes neither councils nor measurements, and nothing without a folder', async () => {
+  const db = server();
+  const steps = [step('council', 'Council', { members: ['claude'] }), step('work', 'Todo')];
+  db.issues = [{ ...issue, state: { name: 'Council' } }, { ...issue, identifier: 'DOM-2', measure: true, assignee: 'c' }, { ...issue, identifier: 'DOM-3' }];
+  const queued = async (project) => {
+    const r = computer(db, 'PC', steps);
+    Object.assign(r.settings().projects.Farm, project);
+    r.holds = () => true;
+    await r.tick();
+    return r.queued().map((j) => [j.id, j.state]).sort();
+  };
+  assert.equal((await queued({ shared: true })).length, 3);
+  assert.deepEqual((await queued({ shared: true, helps: true })).map(([id]) => id), ['DOM-3']);
+  assert.deepEqual(await queued({ shared: true, helps: true, folder: '' }), [['DOM-3', 'no_folder']]);
+});
+
 test('an older site has no leases, and work goes on without them', async () => {
   const db = server();
   const r = computer(db, 'Mac');
@@ -252,4 +331,21 @@ test('an older site has no leases, and work goes on without them', async () => {
   assert.equal(r.running.size, 1);
   await ended(r);
   assert.deepEqual(db.log, []);
+});
+
+test('the evaluator of a shared project is told what main on the server is at', async () => {
+  const db = server();
+  db.issues[0].kind = 'task';
+  const r = computer(db, 'PC', [step('review', 'Todo')]);
+  r.settings().projects.Farm.shared = true;
+  mock.method(require('../src/mainline'), 'look', async () => ({ main: 'origin/main', branch: 'main', commit: 'abc Add a pig', error: '' }));
+  const prompts = [];
+  mock.method(claude, 'command', ({ prompt }) => {
+    prompts.push(prompt);
+    return { bin: process.execPath, args: ['-e', ''] };
+  });
+  await r.tick();
+  await ended(r);
+  assert.match(prompts[0], /judge what is in `origin\/main`/);
+  assert.match(prompts[0], /it is at abc Add a pig/);
 });

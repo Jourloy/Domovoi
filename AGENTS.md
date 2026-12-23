@@ -59,6 +59,10 @@ Before a run the app takes a lease of the issue, so two computers never do the s
 `desktop/src/leases.js`, "Leases of issues" in `docs/api.md`). What a run leaves in the app's state so as not to be repeated goes to
 the site as a mark with the lease: add a new one to `marks` in `run()`, to `learn` in `leases.js` and to the docs.
 
+A project may be shared by several computers ("A project on several computers" in `docs/api.md`). Which computers work on a project
+is decided only by `works_on` in the database; what only one may do goes by `first_computer`, in the app by `helps`. A new kind of
+run goes to `BEGINS` in `runner.js` if later runs need its files or conversation, or to `ANYWHERE` in `leases.js` if it needs none.
+
 For the projects in `pushMain` the work on an issue ends in the server's main branch ("The main branch on the server" in `docs/api.md`):
 `desktop/src/mainline.js` fetches it before a run and compares commits, `landed` in `desktop/src/runner.js` holds back the status in
 `domovoi update`, the agent's rules are in `desktop/prompts/main.md`. The app does not push and does not change the owner's folder there.

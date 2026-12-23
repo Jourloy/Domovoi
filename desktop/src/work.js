@@ -21,7 +21,8 @@ const NOTHING = {
   afterTesting: '',
   agents: {},
   computer: '', // what this computer is called on the site
-  projects: {}, // name → { id, enabled, build, elsewhere: the computer whose agents work in it, '' for this one, pushMain: see mainline.js }
+  projects: {}, // name → { id, enabled, build, elsewhere: the computer whose agents work in it, '' for this one, shared: with other computers,
+  // helps: another one comes first there, pushMain: see mainline.js }
   path: [], // the common path of an issue, its steps by names
   paths: {}, // project name → the steps of the path it follows
 };
@@ -38,10 +39,9 @@ function resolve(automation, workspace, mine) {
   });
   const path = (a.path ?? []).map(step);
   // A site with one computer says nothing of it.
-  const elsewhere = (project) => {
-    const id = a.projectComputers?.[project] ?? a.computerId;
-    return (id !== a.computer?.id && a.computers?.find((c) => c.id === id)?.name) || '';
-  };
+  const first = (project) => a.projectComputers?.[project] ?? a.computerId;
+  const elsewhere = (project) => (!a.projects.includes(project) && first(project) !== a.computer?.id && a.computers?.find((c) => c.id === first(project))?.name) || '';
+  const shared = (project) => Boolean(a.projectHelpers?.[project]?.length);
   const work = (id) => path.find((x) => x.kind === 'work' && x.agent === id);
   return {
     paused: a.paused,
@@ -65,7 +65,7 @@ function resolve(automation, workspace, mine) {
       }),
     ),
     computer: a.computer?.name ?? '',
-    projects: Object.fromEntries(workspace.projects.map((p) => [p.name, { id: p.id, enabled: a.projects.includes(p.id), elsewhere: elsewhere(p.id), pushMain: Boolean(a.pushMain?.includes(p.id)), build: p.build?.stage,
+    projects: Object.fromEntries(workspace.projects.map((p) => [p.name, { id: p.id, enabled: a.projects.includes(p.id), elsewhere: elsewhere(p.id), shared: shared(p.id), helps: shared(p.id) && first(p.id) !== a.computer?.id, pushMain: Boolean(a.pushMain?.includes(p.id)), build: p.build?.stage,
       brief: { description: p.description, type: p.type, platforms: p.platforms, engine: p.engine, framework: p.framework, languages: p.languages } }])),
     path,
     paths: Object.fromEntries(workspace.projects.map((p) => [p.name, a.projectPaths?.[p.id]?.map(step) ?? path])),

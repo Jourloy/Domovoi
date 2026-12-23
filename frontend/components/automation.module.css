@@ -247,3 +247,11 @@
 .shareDevice {
 	flex: 0 1 260px;
 }
+.helpers {
+	display: flex;
+	flex: 1 0 100%;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 20px;
+	font-size: 14px;
+}

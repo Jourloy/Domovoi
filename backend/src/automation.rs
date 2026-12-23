@@ -135,7 +135,13 @@ async fn load(conn: &mut PgConnection, workspace: Uuid) -> sqlx::Result<Option<V
             'computerId', main_computer(a.workspace_id),
             'projectComputers', (SELECT COALESCE(json_object_agg(p.id, p.computer_id), '{}') FROM projects p
                                  WHERE p.workspace_id = a.workspace_id AND p.computer_id IS NOT NULL
-                                   AND p.archived_at IS NULL))
+                                   AND p.archived_at IS NULL),
+            'projectHelpers', (SELECT COALESCE(json_object_agg(x.id, x.computers), '{}') FROM (
+                                 SELECT p.id, json_agg(h.computer_id ORDER BY h.computer_id) AS computers
+                                 FROM projects p JOIN project_helpers h ON h.project_id = p.id
+                                 WHERE p.workspace_id = a.workspace_id AND p.archived_at IS NULL
+                                   AND h.computer_id IS DISTINCT FROM first_computer(p.id)
+                                 GROUP BY p.id) x))
          FROM automation a WHERE a.workspace_id = $1",
     )
     .bind(workspace)
@@ -221,7 +227,7 @@ pub async fn get(viewer: Viewer, State(app): State<App>, P(slug): P<String>) -> 
         if let Some(automation) = &mut automation {
             let projects: Vec<Uuid> = sqlx::query_scalar(
                 "SELECT id FROM projects WHERE workspace_id = $1 AND agents AND archived_at IS NULL
-                     AND COALESCE(computer_id, main_computer($1)) IS NOT DISTINCT FROM $2 ORDER BY lower(name)",
+                     AND works_on(id, $2) ORDER BY lower(name)",
             )
             .bind(ws.id)
             .bind(own)
@@ -315,6 +321,8 @@ pub struct Input {
     /// The main computer, and the projects given to one by name. Without them they stay as they are.
     computer_id: Option<Uuid>,
     project_computers: Option<HashMap<Uuid, Uuid>>,
+    /// The computers that help the one a project is given to; kept the same way when absent.
+    project_helpers: Option<HashMap<Uuid, Vec<Uuid>>>,
     /// The common path. Apps before it send the settings below instead, and project paths stay as they are.
     path: Option<Vec<Step>>,
     /// The projects that follow a path of their own, and those paths.
@@ -716,6 +724,7 @@ pub async fn put(
         ws.id,
         input.computer_id,
         input.project_computers.as_ref(),
+        input.project_helpers.as_ref(),
     )
     .await?;
     announce(&mut tx, ws.id).await?;
@@ -815,6 +824,9 @@ pub struct Report {
     /// It takes measurements (`measurements.rs`).
     #[serde(default)]
     measurements: bool,
+    /// It takes leases of issues (`leases.rs`), so it can share a project with other computers.
+    #[serde(default)]
+    leases: bool,
     /// How its projects are released (`shipments.rs`); an app that cannot release them does not say.
     #[serde(default)]
     shipping: Option<Vec<shipments::Plan>>,

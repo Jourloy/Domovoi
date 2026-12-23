@@ -320,7 +320,7 @@ function Limit({
 const PARTS = {
 	agents: ["agents"],
 	path: ["path", "projectPaths"],
-	projects: ["projects", "computerId", "projectComputers", "pushMain"],
+	projects: ["projects", "computerId", "projectComputers", "projectHelpers", "pushMain"],
 	limits: ["maxParallel", "maxHeavy", "heavyAuto", "heavyMinutes", "memoryGuard", "maxPerProject", "maxRunsPerDay"],
 } as const satisfies Record<string, readonly (keyof AutomationInput)[]>;
 type Part = keyof typeof PARTS;
@@ -438,7 +438,7 @@ function SettingsForm({
 				title="Projects"
 				note={`Agents take issues and videos only from the selected projects.${
 					computers.length > 1
-						? " One computer works on a project. If you hand the project to another one, its runs in progress stop. While the computer is offline, the issues of the project wait for it."
+						? " One computer works on a project unless you share it with others. If you hand the project to another one, its runs in progress stop. While its computers are offline, the issues of the project wait for them."
 						: ""
 				} If the Domovoi app has no path for a project, agents work in the user's home folder. Creating a new project does not start without a folder.`}
 				saving={saving("projects")}
@@ -804,10 +804,35 @@ function ProjectChecks({
 	const give = (projectId: string, computerId: string) => {
 		const {[projectId]: dropped, ...rest} = input.projectComputers;
 		void dropped;
-		onChange({projectComputers: computerId ? {...rest, [projectId]: computerId} : rest});
+		const helpers = (input.projectHelpers[projectId] ?? []).filter(item => item !== (computerId || main.id));
+		onChange({
+			projectComputers: computerId ? {...rest, [projectId]: computerId} : rest,
+			projectHelpers: {...input.projectHelpers, [projectId]: helpers},
+		});
+	};
+	/** The new main computer comes first in the projects it helped with. */
+	const lead = (computerId: string) =>
+		onChange({
+			computerId,
+			projectHelpers: Object.fromEntries(
+				Object.entries(input.projectHelpers).map(([projectId, list]) => [
+					projectId,
+					input.projectComputers[projectId] ? list : list.filter(item => item !== computerId),
+				])
+			),
+		});
+	const firstOf = (projectId: string) =>
+		computers.find(item => item.id === input.projectComputers[projectId]) ?? main;
+	/** Computers meet only on the server, so sharing a project turns finishing work there on. */
+	const help = (projectId: string, computerId: string, on: boolean) => {
+		const others = (input.projectHelpers[projectId] ?? []).filter(item => item !== computerId);
+		onChange({
+			projectHelpers: {...input.projectHelpers, [projectId]: on ? [...others, computerId] : others},
+			...(on && !input.pushMain.includes(projectId) ? {pushMain: [...input.pushMain, projectId]} : {}),
+		});
 	};
 	const check = (project: (typeof ws.projects)[number]) => {
-		const computer = computers.find(item => item.id === input.projectComputers[project.id]) ?? main;
+		const computer = firstOf(project.id);
 		return (
 			<label key={project.id} className={styles.check} htmlFor={`${id}-${project.id}`}>
 				<Checkbox
@@ -848,7 +873,7 @@ function ProjectChecks({
 					id={`${id}-main`}
 					value={main.id}
 					aria-describedby={`${id}-main-note`}
-					onChange={event => onChange({computerId: event.target.value})}
+					onChange={event => lead(event.target.value)}
 				>
 					{computers.map(item => (
 						<NativeSelectOption key={item.id} value={item.id}>
@@ -879,9 +904,41 @@ function ProjectChecks({
 								))}
 							</NativeSelect>
 						) : null}
+						{input.projects.includes(project.id) ? (
+							<div className={styles.helpers} role="group" aria-label={`Computers that help with ${project.name}`}>
+								<span className={styles.checkNote}>Shared with</span>
+								{computers
+									.filter(item => item.id !== firstOf(project.id).id)
+									.map(item => {
+										const on = (input.projectHelpers[project.id] ?? []).includes(item.id);
+										const old = [item, firstOf(project.id)].find(one => one.reportedAt && !one.leases);
+										return (
+											<label key={item.id} className={styles.check} htmlFor={`${id}-${project.id}-${item.id}`}>
+												<Checkbox
+													id={`${id}-${project.id}-${item.id}`}
+													checked={on}
+													onCheckedChange={value => help(project.id, item.id, value === true)}
+												/>
+												<span>
+													{item.name}
+													{on && old ? (
+														<span className={styles.checkNote}> — update the app on {old.name}</span>
+													) : on && item.reportedAt && !item.projects.includes(project.id) ? (
+														<span className={styles.checkNote}> — no path set, add it in the app</span>
+													) : null}
+												</span>
+											</label>
+										);
+									})}
+							</div>
+						) : null}
 					</div>
 				))}
 			</div>
+			<p className={app.muted}>
+				Computers that share a project need its folder each. A new issue goes to whichever has a free place first, and goes
+				on where it was begun. Councils, measurements and analyses stay on the computer chosen for the project.
+			</p>
 		</>
 	);
 }
@@ -916,6 +973,7 @@ function MainChecks({
 						<Checkbox
 							id={`${id}-${project.id}`}
 							checked={input.pushMain.includes(project.id)}
+							disabled={Boolean(input.projectHelpers[project.id]?.length)}
 							onCheckedChange={on =>
 								onChange({
 									pushMain: on
@@ -925,7 +983,12 @@ function MainChecks({
 							}
 						/>
 						<LabelMark color={project.color} icon={project.icon} />
-						<span>{project.name}</span>
+						<span>
+							{project.name}
+							{input.projectHelpers[project.id]?.length ? (
+								<span className={styles.checkNote}> — always on for a shared project</span>
+							) : null}
+						</span>
 					</label>
 				))}
 			</div>

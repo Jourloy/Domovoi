@@ -1085,6 +1085,8 @@ export type Automation = {
 	computerId: string | null;
 	/** The projects given to a computer by name. */
 	projectComputers: Record<string, string>;
+	/** The computers that work on a project next to the one it is given to. Absent from older APIs. */
+	projectHelpers: Record<string, string[]>;
 };
 export type EvaluationCriteria = Record<"model" | "video" | "video_check" | "build", {name: string; check: string}[]>;
 export type AutomationInput = Omit<Automation, "paused" | "pauses">;
@@ -1126,6 +1128,8 @@ export type Computer = {
 	live?: boolean;
 	/** It takes measurements of projects. */
 	measurements?: boolean;
+	/** It can share a project with other computers. */
+	leases?: boolean;
 	agents: AgentReport[];
 	/** The projects that have a folder there. */
 	projects: string[];

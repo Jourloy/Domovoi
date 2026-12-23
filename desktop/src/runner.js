@@ -66,6 +66,8 @@ const RUNS_BATCH = 500; // the site takes at most this many runs at a time,
 const RUNS_BYTES = 200_000; // and 256 KB
 // Those that can be told to wrap up. The others are short, have a fixed answer or lose their meaning when cut short.
 const WRAPS_UP = ['work', 'groom', 'comment', 'council', 'summary', 'video', 'model', 'build'];
+// Leave commits or a conversation the next run of the issue goes on from, so it goes on at the same computer.
+const BEGINS = ['work', 'comment', 'video', 'model', 'build'];
 const RUN_KINDS = ['check', 'work', 'groom', 'comment', 'council', 'summary', 'video', 'model', 'build', 'evaluation', 'analysis', 'measure'];
 
 // The stages that only read, search the web and write or draw. Like analyses, they load neither the computer nor the project,
@@ -73,13 +75,15 @@ const RUN_KINDS = ['check', 'work', 'groom', 'comment', 'council', 'summary', 'v
 const ASIDE = { build: ['analysis', 'references'], model: ['references', 'motion_references', 'asset_plan'] };
 
 // Nothing but a free place keeps the job in the queue.
-const canStart = (job) => !job.elsewhere && !job.paused && !job.limitedUntil && !job.noFolder && !job.blockedBy.length;
+const canStart = (job) => !job.elsewhere && !job.home && !job.paused && !job.limitedUntil && !job.noFolder && !job.blockedBy.length;
 
 // A project without a folder here runs in the user's home directory, never in the app's own working directory.
 const canRun = (p) => p?.enabled;
-// Except while agents create the project: they start only once the owner has chosen where its files go.
+// Except while agents create the project, and in one shared with other computers: they start only once the owner has chosen
+// where its files are.
 const needsFolder = (p, job, assets) => {
   if (p?.folder) return false;
+  if (p?.shared) return true;
   const kind = pauses.workOf(job, assets);
   return kind === 'builds' || (kind === 'assets' && Boolean(p?.build) && p.build !== 'done');
 };
@@ -111,6 +115,7 @@ class Runner extends EventEmitter {
     this.holds = () => false; // no new runs start while it says so: a downloaded update waits for the running ones
     this.site = null; // its client, once the settings have been read through it, and
     this.mine = {}; // the app's agents there: agent → user id
+    this.computers = []; // of the workspace, with what their apps have told
     this.integrated = []; // those of them that do the orders of outside services
     this.models = new Map(); // CLI path → { at, list }
     this.reported = { at: 0, text: '' };
@@ -157,6 +162,7 @@ class Runner extends EventEmitter {
     store.dropOlder(workspace.projects);
     this.site = site;
     this.mine = mine;
+    this.computers = automation.computers ?? [];
   }
 
   async modelsOf(s, id) {
@@ -190,7 +196,7 @@ class Runner extends EventEmitter {
         };
       });
       const projects = Object.values(s.projects).filter((p) => p.folder).map((p) => p.id);
-      const report = { version: electron.getVersion(), analyses: true, marketAnalysis: true, decisionAnalysis: true, optionalDomain: true, analysisAttachments: true, analysisAgent: true, live: true, measurements: true, shipping: await this.shipping.plans(s), agents: await Promise.all(agents), projects };
+      const report = { version: electron.getVersion(), analyses: true, marketAnalysis: true, decisionAnalysis: true, optionalDomain: true, analysisAttachments: true, analysisAgent: true, live: true, measurements: true, leases: true, shipping: await this.shipping.plans(s), agents: await Promise.all(agents), projects };
       const text = JSON.stringify(report);
       if (text === this.reported.text && Date.now() - this.reported.at < REPORT_MS - 5000) return;
       await site.report(report);
@@ -501,6 +507,7 @@ class Runner extends EventEmitter {
       job.limitedUntil = this.state.limits[job.agent]?.until ?? null;
       job.noFolder = needsFolder(s.projects[job.project], job, this.assets);
       job.elsewhere = this.leases.elsewhere(job.id); // the computer that works on it
+      job.home = this.waitsFor(job); // the one it was begun on
       // An issue waits until its blockers are closed; the owner's comments on it are answered all the same.
       job.blockedBy = (job.kind !== 'comment' && blockers.get(issueOf(job.id))) || [];
     }
@@ -513,14 +520,19 @@ class Runner extends EventEmitter {
     const end = pauses.untilNextEnd([...paused, ...Object.values(this.state.limits)]);
     if (end !== null) this.pauseEnds = setTimeout(() => this.start(), end + 1000);
     // Publish on a fresh read, including after a restart or a lost network response.
+    const drop = (id) => {
+      delete this.state.evaluations[id];
+      this.leases.give(`${id}#e`);
+    };
     for (const [id, round] of Object.entries(this.state.evaluations)) {
       const current = [...staged, ...issues].find((i) => i.identifier === id);
       if (!current || current.asks || current.updatedAt !== round.updatedAt || current.agent !== round.agent) {
-        delete this.state.evaluations[id];
+        drop(id);
       } else if (evaluations.complete(round)) {
+        if (!(await this.leases.take(site, `${id}#e`))) continue; // begun again on another computer meanwhile
         const { app } = await this.tracker(s, round.agent);
         await app.evaluate(id, round);
-        delete this.state.evaluations[id];
+        drop(id);
       }
     }
     this.save();
@@ -565,9 +577,19 @@ class Runner extends EventEmitter {
     }
   }
 
+  // The name of the computer that has to go on with the job. One without the job's agent never would.
+  waitsFor(job) {
+    const id = this.leases.home(job);
+    if (!id) return '';
+    const home = this.computers.find((c) => c.id === id);
+    return !home || home.agents.some((a) => a.id === this.mine[job.agent] && a.installed) ? home?.name || 'another computer' : '';
+  }
+
   // Starts the run if the site gives the issue to this computer. The run goes on by itself.
   async begin(s, job) {
-    if (job.kind !== 'analysis' && !(await this.leases.take(this.site, job.id))) return void (job.elsewhere = this.leases.elsewhere(job.id));
+    const begins = BEGINS.includes(job.kind);
+    if (job.kind !== 'analysis' && !(await this.leases.take(this.site, job.id, { begins, moves: begins && Boolean(job.byHand || this.leases.home(job)) }))) return void (job.elsewhere = this.leases.elsewhere(job.id));
+    if (job.kind === 'evaluation') this.leases.hold(job.id);
     this.run(s, job.project, job);
     if (!this.running.has(job.id)) this.leases.give(job.id);
   }
@@ -735,12 +757,14 @@ class Runner extends EventEmitter {
       const step = evaluations.reviewStep(path, issue);
       if (step && agents.includes(step.agent)) jobs.push(...evaluations.jobs(this.state.evaluations, { ...issue, review: true }, step.agent));
     }
-    for (const issue of issues.filter((i) => i.measure && !i.asks && agents.includes(i.agent))) {
+    // Numbers are compared only within one computer, and a council needs all its members: both are for the first computer.
+    const helps = Boolean(s.projects?.[project]?.helps);
+    for (const issue of issues.filter((i) => !helps && i.measure && !i.asks && agents.includes(i.agent))) {
       const step = steps('work').find((x) => x.agent === issue.agent && x.from === issue.state.name);
       if (step) add('measure', issue.agent, issue, 'measure', { id: issue.identifier, title: issue.title, project }, step.from);
     }
     issues = issues.filter((i) => !i.evaluateProject && !i.measure && !evaluations.reviewStep(path, i));
-    for (const step of path.filter((x) => x.kind === 'council')) {
+    for (const step of path.filter((x) => !helps && x.kind === 'council')) {
       const members = step.members.filter((a) => agents.includes(a));
       for (const issue of issues.filter((i) => i.state.name === step.from)) {
         const done = this.state.council[issue.identifier]?.done ?? [];
@@ -948,6 +972,13 @@ class Runner extends EventEmitter {
         say(now.error ? `could not fetch ${now.main}: ${now.error}` : `${now.main} is at ${now.commit}`);
         const fresh = now.error ? 'Domovoi could not fetch it just now, so what is here may be old: fetch it before you start.' : `Domovoi has just fetched it: it is at ${now.commit}.`;
         prompt = `${prompt}\n\n${this.template('main', { ...now, fresh, to: job.vars.to })}`;
+      }
+      // The evaluator may be at another computer than the one the work was done on.
+      if (evaluating && p.shared && p.folder) {
+        live.download = new AbortController();
+        const now = await mainline.look(p.folder, live.download.signal);
+        const fresh = now.error ? 'Domovoi could not fetch it just now, so what is here may be old.' : `Domovoi has just fetched it: it is at ${now.commit}.`;
+        prompt = `${prompt}\n\n${this.template('evaluate-main', { main: now.main, fresh })}`;
       }
       let instructions, analysisFiles;
       if (analysis) {
@@ -1345,7 +1376,7 @@ class Runner extends EventEmitter {
           inProject[job.project] = (inProject[job.project] ?? 0) + 1;
         }
       }
-      const state = next ? 'next' : ready ? 'memory' : job.elsewhere ? 'elsewhere' : job.noFolder ? 'no_folder' : job.paused ? 'paused' : job.blockedBy.length ? 'blocked' : job.limitedUntil ? 'agent_limit' : left <= 0 ? 'daily_limit' : projectFull ? 'project_limit' : 'waits';
+      const state = next ? 'next' : ready ? 'memory' : job.elsewhere ? 'elsewhere' : job.home ? 'home' : job.noFolder ? 'no_folder' : job.paused ? 'paused' : job.blockedBy.length ? 'blocked' : job.limitedUntil ? 'agent_limit' : left <= 0 ? 'daily_limit' : projectFull ? 'project_limit' : 'waits';
       return { ...job, state };
     });
   }

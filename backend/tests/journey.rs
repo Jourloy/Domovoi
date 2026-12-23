@@ -9751,6 +9751,69 @@ async fn one_computer_at_a_time_works_on_an_issue() {
         "taken back, which others have to learn too"
     );
     assert_eq!(read(&pc[0]).await["leases"], json!([]));
+
+    // Both work on the project once it is shared and both apps can share.
+    let state = api.ok(M::GET, &settings, &owner, None).await;
+    let id = |name: &str| {
+        let list = state["computers"].as_array().unwrap();
+        list.iter().find(|c| c["name"] == name).unwrap()["id"].clone()
+    };
+    let game = game.as_str().unwrap();
+    let share = |push_main: Value| {
+        json!({
+            "maxParallel": 1, "maxPerProject": null, "maxRunsPerDay": null, "agents": [], "path": [], "projects": [game],
+            "pushMain": push_main, "projectComputers": { game: id("PC") }, "projectHelpers": { game: [id("Mac"), id("PC")] },
+        })
+    };
+    let apart = Some(share(json!([])));
+    assert_eq!(
+        api.status(M::PUT, &settings, &owner, apart).await,
+        StatusCode::BAD_REQUEST,
+        "computers meet only on the server"
+    );
+    let together = Some(share(json!([game])));
+    let saved = api.ok(M::PUT, &settings, &owner, together).await["automation"].clone();
+    assert_eq!(saved["projectHelpers"], json!({ game: [id("Mac")] }));
+    let takes = async |who: &str| {
+        api.ok(M::GET, &settings, who, None).await["automation"]["projects"].clone()
+    };
+    let report = async |who: &str, leases: bool| {
+        let report =
+            json!({"version": "1.0.0", "projects": [game], "agents": [], "leases": leases});
+        api.ok(M::PUT, &format!("{ws}/computer"), who, Some(report))
+            .await;
+    };
+    report(&mac[0], true).await;
+    report(&pc[0], false).await;
+    assert_eq!(takes(&mac[0]).await, json!([]), "the other app is too old");
+    report(&pc[0], true).await;
+    assert_eq!(takes(&mac[0]).await, json!([game]));
+    assert_eq!(takes(&pc[0]).await, json!([game]));
+
+    // Work begun on one of them goes on there, unless a person says otherwise.
+    let begin = async |who: &str, moves: bool| {
+        let input = json!({"issue": "DOM-2", "begins": true, "moves": moves});
+        api.status(M::POST, &leases, who, Some(input)).await
+    };
+    let end = async |who: &str| {
+        api.ok(M::POST, &release, who, Some(json!({"issue": "DOM-2"})))
+            .await;
+    };
+    assert_eq!(begin(&mac[0], false).await, StatusCode::OK);
+    assert_eq!(read(&pc[0]).await["homes"], json!({ "DOM-2": id("Mac") }));
+    assert_eq!(read(&mac[0]).await["homes"], json!({}));
+    let busy = begin(&pc[0], true).await;
+    assert_eq!(busy, StatusCode::CONFLICT, "not from under an agent");
+    end(&mac[0]).await;
+    assert_eq!(begin(&pc[0], false).await, StatusCode::CONFLICT);
+    assert_eq!(begin(&pc[0], true).await, StatusCode::OK);
+    end(&pc[0]).await;
+    assert_eq!(read(&mac[0]).await["homes"], json!({ "DOM-2": id("PC") }));
+
+    // A computer that no longer works on the project keeps nothing back.
+    give("Mac").await;
+    assert_eq!(takes(&pc[0]).await, json!([]));
+    assert_eq!(begin(&mac[0], false).await, StatusCode::OK);
 }
 
 #[tokio::test]

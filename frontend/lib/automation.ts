@@ -48,10 +48,17 @@ export function computersOf(state: Pick<AutomationState, "computer" | "computers
 	return state?.computers ?? (state?.computer ? [state.computer] : []);
 }
 
-/** The computer whose agents work in the project; without a project, the main one. */
+/** The first computer of the project, which may have helpers; without a project, the main one. */
 export function computerOf(state: AutomationState, projectId?: string | null): Computer | null {
 	const id = projectId ? state.automation?.projectComputers?.[projectId] : undefined;
 	return (id && state.computers?.find(computer => computer.id === id)) || state.computer;
+}
+
+/** The other computers that work on the project. They wait until their app and that of the first one can share it. */
+export function helpersOf(state: AutomationState, projectId: string): Computer[] {
+	const ids = state.automation?.projectHelpers?.[projectId] ?? [];
+	const helpers = computersOf(state).filter(computer => ids.includes(computer.id) && computer.leases);
+	return computerOf(state, projectId)?.leases ? helpers : [];
 }
 
 export function reportOf(computer: Computer | null, agentId: string): AgentReport | undefined {
@@ -114,8 +121,24 @@ export function agentTrouble(
 	/** Agents create the project: unlike other work, this does not start in the home folder. */
 	creating = false
 ): string | null {
+	const first = troubleOn(computerOf(state, projectId), state, agentId, projectId, creating);
+	if (!first || creating) return first;
+	// Any of the computers that share the project is enough.
+	const helps = helpersOf(state, projectId).some(
+		computer =>
+			computer.projects.includes(projectId) && !troubleOn(computer, state, agentId, projectId, creating)
+	);
+	return helps ? null : first;
+}
+
+function troubleOn(
+	computer: Computer | null,
+	state: AutomationState,
+	agentId: string,
+	projectId: string,
+	creating: boolean
+): string | null {
 	const {automation} = state;
-	const computer = computerOf(state, projectId);
 	// With several computers the reason is no use without the name of the one it is about.
 	const where = computer && computersOf(state).length > 1 ? `The project is on “${computer.name}”. ` : "";
 	const trouble = computerTrouble(computer, agentId);
@@ -169,6 +192,7 @@ export function inputOf(automation: Automation): AutomationInput {
 		projectPaths,
 		computerId,
 		projectComputers,
+		projectHelpers,
 	} = automation;
 	return {
 		maxParallel,
@@ -192,6 +216,7 @@ export function inputOf(automation: Automation): AutomationInput {
 		projectPaths: projectPaths ?? {},
 		computerId: computerId ?? null,
 		projectComputers: projectComputers ?? {},
+		projectHelpers: projectHelpers ?? {},
 	};
 }
 
@@ -207,6 +232,10 @@ export function sameInput(a: AutomationInput, b: AutomationInput): boolean {
 			projects: [...input.projects].sort(),
 			pushMain: [...input.pushMain].sort(),
 			projectComputers: Object.entries(input.projectComputers).sort(([x], [y]) => x.localeCompare(y)),
+			projectHelpers: Object.entries(input.projectHelpers)
+				.filter(([, list]) => list.length)
+				.sort(([x], [y]) => x.localeCompare(y))
+				.map(([id, list]) => [id, [...list].sort()]),
 			path: steps(input.path),
 			projectPaths: Object.keys(input.projectPaths)
 				.sort()

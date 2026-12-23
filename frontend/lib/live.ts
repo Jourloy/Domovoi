@@ -12,7 +12,7 @@ export type LiveRun = LiveJob & {
 	/** The last lines of its log; empty for those who are not owners. */
 	lines: string[];
 };
-export type QueueState = "next" | "waits" | "paused" | "no_folder" | "blocked" | "agent_limit" | "daily_limit" | "project_limit" | "memory" | "elsewhere";
+export type QueueState = "next" | "waits" | "paused" | "no_folder" | "blocked" | "agent_limit" | "daily_limit" | "project_limit" | "memory" | "elsewhere" | "home";
 export type QueuedJob = LiveJob & {state: QueueState};
 export type HeavyProgram = {
 	job: string;
@@ -63,6 +63,7 @@ export const queueStates: Record<QueueState, {label: string; tone: "success" | "
 	project_limit: {label: "Project limit", tone: "warning"},
 	memory: {label: "Low memory", tone: "warning"},
 	elsewhere: {label: "On another computer", tone: "outline"},
+	home: {label: "Waits for its computer", tone: "outline"},
 };
 
 export function jobHref(slug: string, job: Pick<LiveJob, "id" | "kind">): string {

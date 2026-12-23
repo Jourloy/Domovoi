@@ -543,6 +543,7 @@ const automation = {
 	projectPaths: {},
 	computerId: null,
 	projectComputers: {},
+	projectHelpers: {},
 };
 const report = {id: "claude", installed: true, modes: ["auto"], efforts: [], models: [], running: []};
 const computer = {version: "1", agents: [report], projects: ["site"], reportedAt: "", online: true};
@@ -595,6 +596,13 @@ test("with several computers a project is judged by the one it is given to", () 
 	assert.match(agentTrouble(state, "claude", "game"), /“Gaming”.*program was not found/);
 	assert.deepEqual(readyAgents(state).map(agent => agent.id), ["claude"]);
 	assert.deepEqual(readyAgents(state, "game"), []);
+	const shared = (leases, projects = ["game"]) => {
+		const helped = {...mac, leases, projects};
+		return {...state, automation: {...state.automation, projectHelpers: {game: ["mac"]}}, computers: [helped, {...pc, leases: true}]};
+	};
+	assert.equal(agentTrouble(shared(true), "claude", "game"), null, "one of the computers that share it is enough");
+	assert.match(agentTrouble(shared(false), "claude", "game"), /“Gaming”/, "its app cannot share yet");
+	assert.match(agentTrouble(shared(true, []), "claude", "game"), /“Gaming”/, "nor can one without a folder help");
 	const both = commonReport([mac, pc], "claude");
 	assert.deepEqual([both.installed, both.models, both.running], [true, ["big"], ["DOM-1"]]);
 	assert.deepEqual(commonReport([mac, {...pc, online: false}], "claude").running, [], "what a silent computer did is over");
@@ -605,6 +613,9 @@ test("the order of chosen projects, steps and members is no change of the settin
 	const of = projects => ({...automation, projects});
 	assert.ok(sameInput(of(["a", "b"]), of(["b", "a"])));
 	assert.ok(!sameInput(of(["a", "b"]), of(["a"])));
+	const helped = projectHelpers => ({...automation, projectHelpers});
+	assert.ok(sameInput(helped({a: ["x", "y"], b: []}), helped({a: ["y", "x"]})));
+	assert.ok(!sameInput(helped({a: ["x"]}), helped({})));
 	const [groom, council, work] = automation.path;
 	const turned = {...council, memberIds: ["codex", "claude"]};
 	assert.ok(sameInput(automation, {...automation, path: [work, turned, groom]}));
@@ -613,7 +624,7 @@ test("the order of chosen projects, steps and members is no change of the settin
 	assert.ok(!sameInput(automation, {...automation, projectPaths: {a: automation.path}}), "a path of its own, even a copy");
 	// Fields of an older API are not sent back.
 	assert.deepEqual(Object.keys(inputOf({...automation, afterTestingId: "a-review", groom: {}})).sort(),
-		["agents", "computerId", "heavyAuto", "heavyMinutes", "maxHeavy", "maxParallel", "maxPerProject", "maxRunsPerDay", "memoryGuard", "path", "projectComputers", "projectPaths", "projects", "pushMain"]);
+		["agents", "computerId", "heavyAuto", "heavyMinutes", "maxHeavy", "maxParallel", "maxPerProject", "maxRunsPerDay", "memoryGuard", "path", "projectComputers", "projectHelpers", "projectPaths", "projects", "pushMain"]);
 });
 
 test("a project follows its own path or the common one", () => {

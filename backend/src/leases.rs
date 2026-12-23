@@ -59,7 +59,7 @@ async fn find(conn: &mut PgConnection, workspace: Uuid, key: &Key) -> R<Uuid> {
         .ok_or(E::NotFound("Issue not found."))
 }
 
-/// What other computers work on, and the marks of issues in the projects of this one.
+/// What other computers work on, the marks of issues in the projects of this one, and those whose work is on another.
 pub async fn list(viewer: Viewer, State(app): State<App>, P(slug): P<String>) -> R<Json<Value>> {
     let (ws, computer) = caller(&app, &viewer, &slug).await?;
     let mut conn = app.pool.acquire().await?;
@@ -83,7 +83,7 @@ pub async fn list(viewer: Viewer, State(app): State<App>, P(slug): P<String>) ->
              FROM issue_marks m JOIN issues i ON i.id = m.issue_id JOIN workspaces w ON w.id = i.workspace_id
              JOIN projects p ON p.id = i.project_id JOIN statuses s ON s.id = i.status_id
              WHERE i.workspace_id = $1 AND p.agents AND p.archived_at IS NULL AND i.archived_at IS NULL
-               AND COALESCE(p.computer_id, main_computer($1)) = $2
+               AND works_on(p.id, $2)
                AND (s.type NOT IN ('completed', 'canceled') OR m.updated_at > now() - $3::interval)
              GROUP BY w.key, i.number) x",
     )
@@ -92,7 +92,23 @@ pub async fn list(viewer: Viewer, State(app): State<App>, P(slug): P<String>) ->
     .bind(RECENT)
     .fetch_one(&mut *conn)
     .await?;
-    Ok(Json(json!({"now": now, "leases": leases, "marks": marks})))
+    let homes: Value = sqlx::query_scalar(
+        "SELECT COALESCE(jsonb_object_agg(w.key || '-' || i.number, h.computer_id), '{}')
+         FROM issue_homes h JOIN issues i ON i.id = h.issue_id
+         JOIN workspaces w ON w.id = i.workspace_id JOIN projects p ON p.id = i.project_id
+         JOIN statuses s ON s.id = i.status_id
+         WHERE i.workspace_id = $1 AND p.agents AND p.archived_at IS NULL AND i.archived_at IS NULL
+           AND h.computer_id <> $2 AND works_on(p.id, $2) AND works_on(p.id, h.computer_id)
+           AND (s.type NOT IN ('completed', 'canceled') OR i.updated_at > now() - $3::interval)",
+    )
+    .bind(ws)
+    .bind(computer)
+    .bind(RECENT)
+    .fetch_one(&mut *conn)
+    .await?;
+    Ok(Json(
+        json!({"now": now, "leases": leases, "marks": marks, "homes": homes}),
+    ))
 }
 
 #[derive(Deserialize)]
@@ -102,6 +118,12 @@ pub struct Take {
     key: Key,
     /// `now` of the list the computer goes by.
     read_at: Option<DateTime<Utc>>,
+    /// The run leaves work that later ones go on from: the issue stays with this computer.
+    #[serde(default)]
+    begins: bool,
+    /// A person starts it here although its work is on another computer.
+    #[serde(default)]
+    moves: bool,
 }
 
 /// Takes the issue for this computer; its own lease it takes again. One that another computer has given back since `readAt`
@@ -113,19 +135,39 @@ pub async fn take(
     J(input): J<Take>,
 ) -> R<Json<Value>> {
     let (ws, computer) = caller(&app, &viewer, &slug).await?;
-    let mut conn = app.pool.acquire().await?;
-    let issue = find(&mut conn, ws, &input.key).await?;
+    let mut tx = app.pool.begin().await?;
+    let issue = find(&mut tx, ws, &input.key).await?;
     let ours: bool = sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM issues i JOIN projects p ON p.id = i.project_id
          WHERE i.id = $1 AND p.agents AND p.archived_at IS NULL AND i.archived_at IS NULL
-           AND COALESCE(p.computer_id, main_computer(i.workspace_id)) = $2)",
+           AND works_on(p.id, $2))",
     )
     .bind(issue)
     .bind(computer)
-    .fetch_one(&mut *conn)
+    .fetch_one(&mut *tx)
     .await?;
     if !ours {
         return Err(E::NotFound("This computer does not work on this issue."));
+    }
+    if input.begins {
+        let home = sqlx::query(
+            "INSERT INTO issue_homes (issue_id, computer_id) VALUES ($1, $2)
+             ON CONFLICT (issue_id) DO UPDATE SET computer_id = excluded.computer_id
+             WHERE issue_homes.computer_id = excluded.computer_id
+                OR NOT works_on((SELECT project_id FROM issues WHERE id = $1), issue_homes.computer_id)
+                OR ($3 AND NOT EXISTS (SELECT 1 FROM issue_leases l
+                                       WHERE l.issue_id = $1 AND l.computer_id <> $2 AND l.until > now()))",
+        )
+        .bind(issue)
+        .bind(computer)
+        .bind(input.moves)
+        .execute(&mut *tx)
+        .await?;
+        if home.rows_affected() == 0 {
+            return Err(E::Conflict(
+                "The work on this issue is on another computer.",
+            ));
+        }
     }
     let taken = sqlx::query(
         "INSERT INTO issue_leases (issue_id, part, computer_id, until)
@@ -138,11 +180,12 @@ pub async fn take(
     .bind(computer)
     .bind(f64::from(SECONDS))
     .bind(input.read_at)
-    .execute(&mut *conn)
+    .execute(&mut *tx)
     .await?;
     if taken.rows_affected() == 0 {
         return Err(E::Conflict(TAKEN));
     }
+    tx.commit().await?;
     Ok(Json(json!({ "seconds": SECONDS })))
 }
 

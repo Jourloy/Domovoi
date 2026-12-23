@@ -34,6 +34,12 @@ test('a project of another computer is off here and says where it is', () => {
   const mac = { computer: computers[0], computers, computerId: 'mac', projectComputers: { game: 'pc' } };
   assert.deepEqual(of(mac), [[false, 'Gaming'], [true, ''], [false, '']]);
   assert.deepEqual(of({}), [[false, ''], [true, ''], [false, '']], 'a site with one computer');
+  // The project of the Gaming computer is shared with this one, which gets it once both apps can share.
+  const game = (extra) => work.resolve({ ...automation, ...mac, projectHelpers: { game: ['mac'] }, ...extra }, workspace, {}).projects.game;
+  const { enabled, elsewhere, shared, helps } = game({ projects: ['game'] });
+  assert.deepEqual([enabled, elsewhere, shared, helps], [true, '', true, true]);
+  assert.equal(game({}).elsewhere, 'Gaming');
+  assert.equal(game({ projects: ['game'], computer: computers[1] }).helps, false);
 });
 
 test('a site that knows one computer is not told of it', async () => {

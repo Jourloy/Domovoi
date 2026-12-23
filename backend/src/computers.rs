@@ -1,5 +1,6 @@
 //! The computers of a workspace: each tray app that signed in is one, with its system, a name people may change and the
-//! projects its agents work in (`projects.computer_id`). The key an app calls with says which computer it is.
+//! projects its agents work in: `projects.computer_id` comes first, `project_helpers` join it (`works_on` in the
+//! database). The key an app calls with says which computer it is.
 
 use crate::{
     App, E, J, P, R,
@@ -14,6 +15,7 @@ use axum::{
 use serde::Deserialize;
 use serde_json::Value;
 use sqlx::PgConnection;
+use std::collections::HashMap;
 use uuid::Uuid;
 
 const MISSING: &str = "Device not found. It may have been disconnected.";
@@ -178,17 +180,19 @@ pub async fn remove(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Gives projects to computers: those not named here go to the main one.
+/// Gives projects to computers: those not named here go to the main one. `helpers` join them.
 pub async fn share(
     conn: &mut PgConnection,
     workspace: Uuid,
     main: Option<Uuid>,
-    projects: Option<&std::collections::HashMap<Uuid, Uuid>>,
+    projects: Option<&HashMap<Uuid, Uuid>>,
+    helpers: Option<&HashMap<Uuid, Vec<Uuid>>>,
 ) -> R<()> {
     let mut named: Vec<Uuid> = projects
         .into_iter()
         .flat_map(|p| p.values().copied())
         .collect();
+    named.extend(helpers.into_iter().flat_map(|h| h.values().flatten()));
     named.extend(main);
     named.sort_unstable();
     named.dedup();
@@ -222,6 +226,44 @@ pub async fn share(
         .bind(computers)
         .execute(&mut *conn)
         .await?;
+    }
+    if let Some(helpers) = helpers {
+        let (ids, computers): (Vec<Uuid>, Vec<Uuid>) = helpers
+            .iter()
+            .flat_map(|(p, list)| list.iter().map(|c| (*p, *c)))
+            .unzip();
+        sqlx::query(
+            "DELETE FROM project_helpers WHERE project_id IN
+                 (SELECT id FROM projects WHERE workspace_id = $1 AND archived_at IS NULL)",
+        )
+        .bind(workspace)
+        .execute(&mut *conn)
+        .await?;
+        sqlx::query(
+            "INSERT INTO project_helpers (project_id, computer_id)
+             SELECT DISTINCT p.id, g.computer FROM unnest($2::uuid[], $3::uuid[]) g(project, computer)
+             JOIN projects p ON p.id = g.project AND p.workspace_id = $1 AND p.archived_at IS NULL
+             WHERE g.computer IS DISTINCT FROM first_computer(p.id)",
+        )
+        .bind(workspace)
+        .bind(ids)
+        .bind(computers)
+        .execute(&mut *conn)
+        .await?;
+    }
+    // Computers meet only on the server: work left on one of them would never reach the others.
+    let apart: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM projects p JOIN project_helpers h ON h.project_id = p.id
+         WHERE p.workspace_id = $1 AND p.archived_at IS NULL AND NOT p.push_main
+           AND h.computer_id IS DISTINCT FROM first_computer(p.id))",
+    )
+    .bind(workspace)
+    .fetch_one(&mut *conn)
+    .await?;
+    if apart {
+        return Err(E::Bad(
+            "A project on several computers has to finish work in the main branch on the server. Turn it on for the project.",
+        ));
     }
     Ok(())
 }
