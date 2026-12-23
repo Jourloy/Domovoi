@@ -2,7 +2,7 @@ import {ArrowUpIcon} from "lucide-react";
 import Link from "next/link";
 import {AtmosphereFooter} from "@jourloy/00/components/AtmosphereFooter";
 import {atmosphereDropGroupProps, atmosphereSkyProps} from "@jourloy/00/components/AtmosphereMerge";
-import type {Release} from "@/lib/releases";
+import {REPOSITORY, type Release} from "@/lib/releases";
 import {PRODUCT_NAME} from "@/lib/format";
 import {AgentMark} from "./agent-mark";
 import {ProductMark} from "./icons";
@@ -62,6 +62,8 @@ export function LandingFooter({release}: {release: Release | null}) {
 						title: "Resources",
 						links: [
 							{href: "/#faq", label: "Questions"},
+							{href: "/#own-server", label: "Your own server"},
+							outside(REPOSITORY, "GitHub"),
 							outside("https://code.claude.com/docs", "Claude Code docs"),
 							outside("https://developers.openai.com/codex", "Codex docs"),
 							outside("https://antigravity.google/docs", "Antigravity docs"),

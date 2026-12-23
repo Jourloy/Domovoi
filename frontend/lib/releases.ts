@@ -1,6 +1,8 @@
 /* The tray app's installers: version and files come from the update manifests in the releases on GitHub, see desktop/scripts/release.sh. */
 
-const RELEASES = "https://github.com/Jourloy/Domovoi/releases";
+export const REPOSITORY = "https://github.com/Jourloy/Domovoi";
+export const SERVER_GUIDE = `${REPOSITORY}/blob/main/selfhost/README.md`;
+const RELEASES = `${REPOSITORY}/releases`;
 
 export type Download = {name: string; hint: string; href: string; size: number};
 export type Release = {version: string; downloads: Download[]};

@@ -13,16 +13,16 @@ import {
 import {AgentMark} from "@/components/agent-mark";
 import {Download} from "@/components/download";
 import {GameScene} from "@/components/game-scene";
-import {ProductMark} from "@/components/icons";
+import {GitHubMark, ProductMark} from "@/components/icons";
 import {ClosingSteps, Crossing, DesktopPreview, MotionToggle} from "@/components/landing-controls";
 import {LandingFooter} from "@/components/landing-footer";
 import {AssignStage} from "@/components/landing-hero";
 import {NightShift} from "@/components/landing-night";
-import {Compare, Connect, Council, HeavySlots, WorkKinds} from "@/components/landing-sections";
+import {Compare, Connect, Council, HeavySlots, OwnServer, WorkKinds} from "@/components/landing-sections";
 import styles from "@/components/landing.module.css";
 import sections from "@/components/landing-sections.module.css";
 import {PRODUCT_NAME} from "@/lib/format";
-import {getRelease} from "@/lib/releases";
+import {getRelease, REPOSITORY} from "@/lib/releases";
 
 export const revalidate = 300;
 
@@ -190,6 +190,9 @@ export default async function LandingPage() {
 				</nav>
 				<div {...atmosphereDropGroupProps(26)} className={styles.barActions}>
 					<MotionToggle />
+					<a {...atmosphereDropProps()} className={styles.github} href={REPOSITORY} target="_blank" rel="noopener">
+						<GitHubMark /> <span>GitHub</span>
+					</a>
 					<Link {...atmosphereDropProps("yellow")} href="/login">
 						Sign in
 					</Link>
@@ -303,6 +306,7 @@ export default async function LandingPage() {
 					</div>
 				</section>
 				{release ? <Download release={release} /> : null}
+				<OwnServer />
 				<section {...atmosphereSkyProps("ground")} className={`${styles.section} ${styles.duo} ${sections.faq}`} id="faq" aria-labelledby="faq-title">
 					<h2 className={styles.title} id="faq-title">
 						Questions

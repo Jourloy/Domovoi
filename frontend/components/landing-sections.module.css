@@ -260,6 +260,9 @@ html:not([data-a00-theme="dark"]) .screen [data-preview="dark"] {
 	color: var(--a00-sky-night);
 	font: 600 15px/1 var(--a00-font-ui);
 }
+.terminal > p {
+	margin: 0;
+}
 .session p {
 	display: flex;
 	align-items: center;

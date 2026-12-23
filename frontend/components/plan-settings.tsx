@@ -13,6 +13,7 @@ import {toast} from "@jourloy/00/ui/toast";
 import {api, errorText} from "@/lib/api";
 import {gigabytes, largerPlans, rubles, type Billing, type Plan} from "@/lib/billing";
 import {formatDate} from "@/lib/format";
+import {SERVER_GUIDE} from "@/lib/releases";
 import styles from "./app.module.css";
 import own from "./plan-settings.module.css";
 import {Confirm} from "./confirm";
@@ -222,6 +223,19 @@ export function PlanSettings() {
 						</div>
 					</li>
 				))}
+				<li className={own.plan}>
+					<h3 className={styles.h3}>Your own server</h3>
+					<p className={own.price}>{rubles(0)}</p>
+					<ul>
+						<li>As much space for files as your disk has</li>
+						<li>Unlimited issues</li>
+					</ul>
+					<div className={own.action}>
+						<Button variant="outline" nativeButton={false} render={<a href={SERVER_GUIDE} target="_blank" rel="noopener" />}>
+							How to install
+						</Button>
+					</div>
+				</li>
 			</ul>
 			{billing.available || !larger.length ? null : <p className={styles.muted}>Payment is not available yet.</p>}
 			{subscription?.renews ? (

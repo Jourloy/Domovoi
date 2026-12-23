@@ -5,7 +5,9 @@ import {CheckIcon, CopyIcon, UserIcon} from "lucide-react";
 import {useAtmosphereMotion} from "@jourloy/00/components";
 import {atmosphereDropGroupProps, atmosphereDropProps, atmosphereSkyProps} from "@jourloy/00/components/AtmosphereMerge";
 import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
+import {releaseUrl, REPOSITORY, SERVER_GUIDE} from "@/lib/releases";
 import {AgentMark, type marks} from "./agent-mark";
+import {GitHubMark} from "./icons";
 import {tones} from "./landing-night";
 import {ProgramIcon} from "./program-icon";
 import landing from "./landing.module.css";
@@ -343,9 +345,28 @@ const commands: Record<Agent, string> = {
 	antigravity: `agy mcp add domovoi ${PORT}/antigravity`,
 };
 
+function Command({text}: {text: string}) {
+	const [copied, setCopied] = useState("");
+	return (
+		<>
+			<code>
+				<span aria-hidden="true">$ </span>
+				{text}
+			</code>
+			<button
+				type="button"
+				aria-label="Copy the command"
+				onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(text))}
+			>
+				{copied === text ? <CheckIcon size={16} aria-hidden="true" /> : <CopyIcon size={16} aria-hidden="true" />}
+				<span aria-live="polite">{copied === text ? "Copied" : "Copy"}</span>
+			</button>
+		</>
+	);
+}
+
 export function Connect() {
 	const [selected, setSelected] = useState<Agent>("claude");
-	const [copied, setCopied] = useState("");
 	const command = commands[selected];
 	return (
 		<section {...atmosphereSkyProps("dusk")} className={`${landing.section} ${landing.duo}`} id="mcp" aria-labelledby="mcp-title">
@@ -367,18 +388,7 @@ export function Connect() {
 					))}
 				</div>
 				<div {...atmosphereDropProps("ink")} className={styles.terminal}>
-					<code>
-						<span aria-hidden="true">$ </span>
-						{command}
-					</code>
-					<button
-						type="button"
-						aria-label="Copy the command"
-						onClick={() => navigator.clipboard.writeText(command).then(() => setCopied(command))}
-					>
-						{copied === command ? <CheckIcon size={16} aria-hidden="true" /> : <CopyIcon size={16} aria-hidden="true" />}
-						<span aria-live="polite">{copied === command ? "Copied" : "Copy"}</span>
-					</button>
+					<Command text={command} />
 					<div className={styles.session} key={selected}>
 						<p>
 							<span aria-hidden="true">&gt; </span>Take DOM-12 from Domovoi
@@ -390,6 +400,38 @@ export function Connect() {
 							<AgentMark mark={selected} /> Moved DOM-12 to In Progress as {nameOf(selected)}
 						</p>
 					</div>
+				</div>
+			</div>
+		</section>
+	);
+}
+
+/* ---------- A server of one's own ---------- */
+
+export function OwnServer() {
+	return (
+		<section {...atmosphereSkyProps("mint")} className={`${landing.section} ${landing.duo}`} id="own-server" aria-labelledby="own-server-title">
+			<div>
+				<h2 className={landing.title} id="own-server-title">
+					Or host it yourself
+				</h2>
+				<p className={landing.lead}>
+					Domovoi is open source under the MIT License. Run the whole tracker on your own server for free, with no plans
+					and no limits on issues. The database and the files stay with you.
+				</p>
+			</div>
+			<div {...atmosphereDropGroupProps(34)}>
+				<div {...atmosphereDropProps("ink")} className={styles.terminal}>
+					<Command text={`curl -fsSL ${releaseUrl(undefined)}/install.sh | bash`} />
+					<p>You need an x86-64 Linux server with Docker and a domain.</p>
+				</div>
+				<div className={landing.pick}>
+					<a {...atmosphereDropProps("yellow")} href={SERVER_GUIDE} target="_blank" rel="noopener">
+						Read the server guide
+					</a>
+					<a {...atmosphereDropProps()} href={REPOSITORY} target="_blank" rel="noopener">
+						<GitHubMark /> View on GitHub
+					</a>
 				</div>
 			</div>
 		</section>
