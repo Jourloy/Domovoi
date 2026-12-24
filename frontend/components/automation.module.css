@@ -227,6 +227,26 @@
 .deviceAction {
 	margin-left: auto;
 }
+.deviceNotes {
+	display: flex;
+	align-items: center;
+	gap: 8px 12px;
+	padding-top: 12px;
+	border-top: 1px solid var(--a00-border);
+}
+/* The whole text is in the dialog. */
+.deviceNotes p {
+	display: -webkit-box;
+	flex: 1 1 0;
+	min-width: 0;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+.deviceNotes button {
+	flex: none;
+}
 /* With several computers each project says which one works on it. */
 .shares {
 	display: grid;
@@ -285,7 +305,6 @@
 	min-width: 0;
 	padding-top: 8px;
 }
-.notes > textarea,
 .notes > .scope,
 .notes > .preview {
 	width: 100%;

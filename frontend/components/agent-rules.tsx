@@ -1,11 +1,21 @@
 "use client";
 
-import {ChevronDownIcon} from "lucide-react";
-import Link from "next/link";
-import {useCallback, useEffect, useId, useState, type FormEvent} from "react";
+import {
+	ArrowDownIcon,
+	ArrowUpIcon,
+	ChevronDownIcon,
+	ExternalLinkIcon,
+	LockIcon,
+	MonitorIcon,
+	PencilIcon,
+	PlusIcon,
+} from "lucide-react";
+import {useCallback, useEffect, useId, useState, type FormEvent, type ReactNode} from "react";
+import {Badge} from "@jourloy/00/ui/badge";
 import {Button} from "@jourloy/00/ui/button";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/ui/collapsible";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/ui/dialog";
+import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@jourloy/00/ui/dropdown-menu";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Textarea} from "@jourloy/00/ui/textarea";
@@ -17,9 +27,11 @@ import {useAutomation} from "./automation";
 import {useIssuesChanged} from "./create-issue";
 import {useWorkspace} from "./workspace";
 import app from "./app.module.css";
+import rungs from "./agent-rules.module.css";
 import styles from "./automation.module.css";
 
 const LONGEST = 10_000;
+const INSTRUCTIONS = `${REPOSITORY}/blob/main/desktop/prompts/system.md`;
 
 /** The rules of the workspace, read again when something changes; null until they are read and with an older API. */
 function useRules(): [AgentRules | null, () => Promise<void>] {
@@ -31,33 +43,19 @@ function useRules(): [AgentRules | null, () => Promise<void>] {
 	return [rules, load];
 }
 
-/** The rules every agent gets in every project, and what an agent is told in the end. */
+/** What agents follow, from what always wins to what gives way, and what an agent is told in the end. */
 export function RulesSettings({computers}: {computers: Computer[]}) {
 	const ws = useWorkspace();
 	const id = useId();
 	const [rules, load] = useRules();
-	const [draft, setDraft] = useState<string | null>(null);
-	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const [editing, setEditing] = useState<Project | "common" | null>(null);
 	if (!rules) return null;
 
-	const text = draft ?? rules.text;
-	const dirty = text.trim() !== rules.text;
 	const own = ws.projects.filter(project => rules.projects[project.id]);
-	const submit = async (event: FormEvent) => {
-		event.preventDefault();
-		setBusy(true);
-		setError(null);
-		try {
-			await api.saveRules(ws.slug, text);
-			await load();
-			setDraft(null);
-			toast.add({title: "Rules saved"});
-		} catch (cause) {
-			setError(errorText(cause, "Could not save the rules. Try again."));
-		} finally {
-			setBusy(false);
-		}
+	const others = ws.projects.filter(project => !rules.projects[project.id]);
+	const close = () => {
+		setEditing(null);
+		void load();
 	};
 
 	return (
@@ -67,56 +65,178 @@ export function RulesSettings({computers}: {computers: Computer[]}) {
 					Rules for agents
 				</h3>
 				<p className={app.muted}>
-					How agents work in every project, on every computer: the order of work, commits, language. Each run starts
-					with the latest text, and nothing is written into the AGENTS.md or CLAUDE.md of your projects.
+					They are the same on every computer. Where two of them disagree, the agent follows the higher one.
 				</p>
 			</div>
-			<form className={styles.notes} onSubmit={submit}>
-				<Textarea
-					aria-label="Common rules for agents"
-					value={text}
-					rows={10}
-					maxLength={LONGEST}
-					readOnly={!ws.isOwner}
-					onChange={event => setDraft(event.target.value)}
-				/>
-				<p className={app.muted}>
-					{rules.custom
-						? "This is your own text: updates of Domovoi do not change it."
-						: "This is the standard text. It changes with updates of Domovoi until you edit it."}
+			<div className={rungs.order}>
+				<p className={rungs.end}>
+					<ArrowUpIcon aria-hidden="true" />
+					Strongest: wins over everything below
 				</p>
-				{error ? <FieldError>{error}</FieldError> : null}
-				{ws.isOwner ? (
-					<div className={styles.saveActions}>
-						{text.trim() === rules.standard ? null : (
-							<Button type="button" variant="ghost" disabled={busy} onClick={() => setDraft(rules.standard)}>
-								Use the standard text
+				<ol className={rungs.ladder} aria-label="Rules from the strongest to the weakest">
+					<Rung
+						mark={<LockIcon aria-hidden="true" />}
+						title="Domovoi’s own instructions"
+						note="Always in force"
+						who="Domovoi, with updates"
+						action={
+							<Button
+								variant="ghost"
+								size="sm"
+								nativeButton={false}
+								render={<a href={INSTRUCTIONS} target="_blank" rel="noopener noreferrer" />}
+							>
+								Read
+								<ExternalLinkIcon aria-hidden="true" data-icon="inline-end" />
 							</Button>
-						)}
-						{dirty ? (
-							<Button type="button" variant="outline" disabled={busy} onClick={() => setDraft(null)}>
-								Cancel
-							</Button>
+						}
+					>
+						How to work with the tracker: its commands, statuses and the main branch.
+					</Rung>
+					<Rung mark="1" title="The issue" who="Whoever writes the issue">
+						What this one task asks for.
+					</Rung>
+					<Rung
+						mark="2"
+						title="Rules of the project"
+						who="Owner of the workspace"
+						action={
+							others.length ? (
+								<DropdownMenu>
+									<DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
+										<PlusIcon aria-hidden="true" data-icon="inline-start" />
+										Add
+									</DropdownMenuTrigger>
+									<DropdownMenuContent align="end">
+										{others.map(project => (
+											<DropdownMenuItem key={project.id} onClick={() => setEditing(project)}>
+												{project.name}
+											</DropdownMenuItem>
+										))}
+									</DropdownMenuContent>
+								</DropdownMenu>
+							) : null
+						}
+					>
+						What is particular to one project.
+						{own.length ? (
+							<span className={rungs.projects}>
+								{own.map(project => (
+									<Button
+										key={project.id}
+										variant="outline"
+										size="sm"
+										aria-label={`Edit the rules of “${project.name}”`}
+										onClick={() => setEditing(project)}
+									>
+										<PencilIcon aria-hidden="true" data-icon="inline-start" />
+										<span className={rungs.project}>{project.name}</span>
+									</Button>
+								))}
+							</span>
 						) : null}
-						<Button type="submit" disabled={!dirty || busy} aria-busy={busy || undefined}>
-							Save
-						</Button>
-					</div>
-				) : null}
-			</form>
+					</Rung>
+					<Rung mark="3" title="AGENTS.md or CLAUDE.md" who="Your team, in the repository">
+						How the code is built, checked and written. Domovoi never changes these files.
+					</Rung>
+					<Rung
+						mark="4"
+						title="Common rules"
+						note={rules.custom ? "Your own text" : "Standard text"}
+						who="Owner of the workspace"
+						action={
+							<Button
+								variant="outline"
+								size="sm"
+								aria-label="Edit the common rules"
+								onClick={() => setEditing("common")}
+							>
+								<PencilIcon aria-hidden="true" data-icon="inline-start" />
+								Edit
+							</Button>
+						}
+					>
+						The order of work, commits and language in every project.
+					</Rung>
+				</ol>
+				<p className={rungs.end}>
+					<ArrowDownIcon aria-hidden="true" />
+					Weakest: gives way to everything above
+				</p>
+			</div>
+			<ul className={rungs.order}>
+				<Rung
+					mark={<MonitorIcon aria-hidden="true" />}
+					title="Notes on a computer"
+					note="Outside the order"
+					who="Owner of the workspace"
+				>
+					Paths and programs of one computer, for the agents on it. They are edited on its card, under “Computers”.
+				</Rung>
+			</ul>
 			<p className={app.muted}>
-				Rules for one project are in the menu of its page, under “Rules for agents”.
-				{own.length ? " Projects that have them: " : ""}
-				{own.map((project, index) => (
-					<span key={project.id}>
-						{index ? ", " : ""}
-						<Link href={`/w/${ws.slug}/projects/${project.id}`}>{project.name}</Link>
-					</span>
-				))}
-				{own.length ? "." : ""}
+				Every run starts with the latest text. Analyses, evaluations and orders of outside services work without your
+				rules.
 			</p>
 			<RulesPreview computers={computers} saved={rules} />
+			{editing === "common" ? <CommonRulesDialog rules={rules} onClose={close} /> : null}
+			{editing && editing !== "common" ? <ProjectRulesDialog project={editing} onClose={close} /> : null}
 		</section>
+	);
+}
+
+/** One kind of rules in the order: how strong it is, what it is for and who changes it. */
+function Rung({
+	mark,
+	title,
+	note,
+	who,
+	action,
+	children,
+}: {
+	mark: ReactNode;
+	title: string;
+	note?: string;
+	who: string;
+	action?: ReactNode;
+	children: ReactNode;
+}) {
+	return (
+		<li className={rungs.rung}>
+			<span className={rungs.mark}>{mark}</span>
+			<div className={rungs.body}>
+				<div className={rungs.head}>
+					<h4>{title}</h4>
+					{note ? <Badge variant="outline">{note}</Badge> : null}
+				</div>
+				<div className={rungs.about}>{children}</div>
+			</div>
+			<p className={rungs.who}>
+				<span>Changed by</span>
+				{who}
+			</p>
+			<div className={rungs.action}>{action}</div>
+		</li>
+	);
+}
+
+function CommonRulesDialog({rules, onClose}: {rules: AgentRules; onClose: () => void}) {
+	const ws = useWorkspace();
+	return (
+		<RulesDialog
+			title="Common rules"
+			description={`How agents work in every project, on every computer. ${
+				rules.custom
+					? "This is your own text: updates of Domovoi do not change it."
+					: "This is the standard text. It changes with updates of Domovoi until you edit it."
+			}`}
+			label="Common rules for agents"
+			saved={rules.text}
+			standard={rules.standard}
+			rows={14}
+			onSave={text => api.saveRules(ws.slug, text)}
+			onClose={onClose}
+		/>
 	);
 }
 
@@ -125,22 +245,88 @@ export function ProjectRulesDialog({project, onClose}: {project: Project; onClos
 	const ws = useWorkspace();
 	const [rules] = useRules();
 	const [automation] = useAutomation();
+	return (
+		<RulesDialog
+			title={`Rules of “${project.name}”`}
+			description="They add to the common rules and win where the two disagree. Keep what describes the code itself in the AGENTS.md of the repository."
+			label={`Rules for agents in “${project.name}”`}
+			saved={rules ? (rules.projects[project.id] ?? "") : null}
+			placeholder="For example: do not touch the folder Plugins, ask before adding a dependency"
+			onSave={text => api.saveProjectRules(ws.slug, project.id, text)}
+			onClose={onClose}
+		>
+			{rules ? <RulesPreview computers={computersOf(automation)} saved={rules} project={project} /> : null}
+		</RulesDialog>
+	);
+}
+
+/** What the agents on one computer have to know of it. */
+export function ComputerNotesDialog({
+	computer,
+	onSave,
+	onClose,
+}: {
+	computer: Computer;
+	onSave: (notes: string) => Promise<void>;
+	onClose: () => void;
+}) {
+	return (
+		<RulesDialog
+			title={`Notes on “${computer.name}”`}
+			description="Agents get them only on this computer: where the programs are, what it lacks, what must not be touched."
+			label="Notes for agents on this computer"
+			saved={computer.notes ?? ""}
+			longest={2000}
+			placeholder="For example: Unity is in D:\Unity, there is no graphics card, leave the folder D:\Work alone"
+			onSave={onSave}
+			onClose={onClose}
+		/>
+	);
+}
+
+/** One text for agents, edited in a dialog so that the page itself stays short. */
+function RulesDialog({
+	title,
+	description,
+	label,
+	saved,
+	standard,
+	longest = LONGEST,
+	rows = 8,
+	placeholder,
+	onSave,
+	onClose,
+	children,
+}: {
+	title: string;
+	description: string;
+	label: string;
+	/** null until it is read. */
+	saved: string | null;
+	/** The text to go back to, if there is one. */
+	standard?: string;
+	longest?: number;
+	rows?: number;
+	placeholder?: string;
+	onSave: (text: string) => Promise<void>;
+	onClose: () => void;
+	children?: ReactNode;
+}) {
 	const [draft, setDraft] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const saved = rules?.projects[project.id] ?? "";
-	const text = draft ?? saved;
+	const text = draft ?? saved ?? "";
 
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
 		setBusy(true);
 		setError(null);
 		try {
-			await api.saveProjectRules(ws.slug, project.id, text);
-			toast.add({title: "Rules saved"});
+			await onSave(text.trim());
+			toast.add({title: "Saved"});
 			onClose();
 		} catch (cause) {
-			setError(errorText(cause, "Could not save the rules. Try again."));
+			setError(errorText(cause, "Could not save the text. Try again."));
 			setBusy(false);
 		}
 	};
@@ -150,28 +336,40 @@ export function ProjectRulesDialog({project, onClose}: {project: Project; onClos
 			<DialogContent closeLabel="Close" className={app.createDialog}>
 				<form className={app.createForm} onSubmit={submit}>
 					<DialogHeader>
-						<DialogTitle>Rules for agents</DialogTitle>
-						<DialogDescription>
-							How agents work in “{project.name}”. They add to the common rules and win where the two disagree. Keep what
-							describes the code itself in the AGENTS.md of the repository.
-						</DialogDescription>
+						<DialogTitle>{title}</DialogTitle>
+						<DialogDescription>{description}</DialogDescription>
 					</DialogHeader>
 					<Textarea
-						aria-label={`Rules for agents in “${project.name}”`}
+						aria-label={label}
 						value={text}
-						rows={8}
-						maxLength={LONGEST}
-						disabled={!rules}
-						placeholder="For example: do not touch the folder Plugins, ask before adding a dependency"
+						rows={rows}
+						maxLength={longest}
+						disabled={saved === null}
+						placeholder={placeholder}
 						onChange={event => setDraft(event.target.value)}
 					/>
-					{rules ? <RulesPreview computers={computersOf(automation)} saved={rules} project={project} /> : null}
+					{children}
 					{error ? <FieldError>{error}</FieldError> : null}
 					<DialogFooter>
+						{standard === undefined || text.trim() === standard ? null : (
+							<Button
+								type="button"
+								variant="ghost"
+								className={rungs.standard}
+								disabled={busy}
+								onClick={() => setDraft(standard)}
+							>
+								Use the standard text
+							</Button>
+						)}
 						<Button type="button" variant="outline" onClick={onClose}>
 							Cancel
 						</Button>
-						<Button type="submit" disabled={text.trim() === saved || busy} aria-busy={busy || undefined}>
+						<Button
+							type="submit"
+							disabled={saved === null || text.trim() === saved || busy}
+							aria-busy={busy || undefined}
+						>
 							Save
 						</Button>
 					</DialogFooter>
@@ -266,7 +464,7 @@ function RulesPreview({
 					)}
 					<p className={app.muted}>
 						This is the saved text. The app adds{" "}
-						<a href={`${REPOSITORY}/blob/main/desktop/prompts/system.md`} target="_blank" rel="noopener noreferrer">
+						<a href={INSTRUCTIONS} target="_blank" rel="noopener noreferrer">
 							Domovoi’s own instructions
 						</a>{" "}
 						and the task, and the agent reads the AGENTS.md or CLAUDE.md of the project by itself.

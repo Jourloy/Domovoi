@@ -1,0 +1,156 @@
+/* What agents follow, the strongest on top: a line runs down through the marks from what wins to what gives way. */
+.order {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	border: 1px solid var(--a00-border);
+	background: var(--a00-surface);
+}
+.ladder {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	border-block: 1px solid var(--a00-border);
+}
+.end {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	margin: 0;
+	padding: 8px 16px;
+	background: var(--a00-soft);
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 1.5;
+}
+.end svg {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	margin-inline: 8px;
+}
+.rung {
+	position: relative;
+	display: grid;
+	grid-template-columns: 32px minmax(0, 1fr) minmax(0, 200px) 88px;
+	align-items: start;
+	gap: 8px 16px;
+	padding: 16px;
+}
+.rung + .rung {
+	border-top: 1px solid var(--a00-border);
+}
+.rung:not(:last-child)::before {
+	position: absolute;
+	top: 48px;
+	bottom: -17px;
+	left: 31px;
+	width: 2px;
+	background: var(--a00-ink);
+	content: "";
+}
+.mark {
+	position: relative;
+	display: grid;
+	place-items: center;
+	box-sizing: border-box;
+	width: 32px;
+	height: 32px;
+	border: 2px solid var(--a00-ink);
+	color: var(--a00-ink);
+	background: var(--a00-surface);
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1;
+}
+/* What nothing overrules is filled. */
+.ladder > .rung:first-child .mark {
+	color: var(--a00-surface);
+	background: var(--a00-ink);
+}
+.mark svg {
+	width: 16px;
+	height: 16px;
+}
+.body {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 4px;
+	min-width: 0;
+}
+.head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 12px;
+	min-height: 32px;
+}
+.head h4 {
+	margin: 0;
+	font-size: 16px;
+	font-weight: 600;
+	line-height: 1.4;
+}
+.about {
+	color: var(--a00-muted);
+	font-size: 14px;
+	line-height: 1.5;
+}
+.who {
+	display: grid;
+	margin: 0;
+	padding-top: 5px;
+	font-size: 14px;
+	line-height: 1.5;
+}
+.who span {
+	color: var(--a00-muted);
+}
+.action {
+	display: flex;
+	justify-content: flex-end;
+}
+.projects {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding-top: 8px;
+}
+.projects > button {
+	max-width: 100%;
+}
+.project {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.standard {
+	margin-inline-end: auto;
+}
+@media (max-width: 720px) {
+	.rung {
+		grid-template-columns: 32px minmax(0, 1fr) auto;
+	}
+	.who {
+		display: block;
+		grid-row: 2;
+		grid-column: 2 / -1;
+		padding: 0;
+	}
+	.who span::after {
+		content: " ";
+	}
+	.action {
+		grid-row: 1;
+		grid-column: 3;
+	}
+	.action:empty {
+		display: none;
+	}
+}
+@media (max-width: 480px) {
+	.standard {
+		margin-inline-end: 0;
+	}
+}
