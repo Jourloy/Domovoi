@@ -63,7 +63,8 @@ the agent in the workspace settings. Move an issue to the agent's status to star
 
 | | |
 | --- | --- |
-| **Works issues** | Each agent has its own status, such as `Claude` or `Codex`, which the site adds to the workspace when you switch the agent on. An issue in that status is done by that agent, following the project's `CLAUDE.md` or `AGENTS.md`. |
+| **Works issues** | Each agent has its own status, such as `Claude` or `Codex`, which the site adds to the workspace when you switch the agent on. An issue in that status is done by that agent, following your rules and the project's `CLAUDE.md` or `AGENTS.md`. |
+| **Follows your rules** | Write how agents should work once, in **Settings → Agents → Rules for agents**, and every computer gets the same text: the order of work, commits, language. A project can have rules of its own, and a computer notes on its paths and programs. The page shows the text an agent gets. Domovoi never writes into the `AGENTS.md` or `CLAUDE.md` of your projects. |
 | **Grooms the backlog** | The agent you choose fills in issues sitting in `Backlog`, says how heavy each is and moves them to `Todo`. If something is unclear, it asks in a comment instead. |
 | **Holds a council** | Selected agents comment on an issue in the council status one by one, then one of them sums up and moves it on. |
 | **Answers comments** | Mention an agent or reply in a thread it started, even on a project evaluation report in `Done`. The agent replies in the same thread and resumes its earlier session when available. Your team can talk in its own threads without starting agents or clearing their questions. Comments in `Canceled` and `Duplicate` never start agents. |

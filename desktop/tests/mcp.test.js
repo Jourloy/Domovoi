@@ -9,6 +9,7 @@ const mcp = require('../src/mcp');
 const calls = [];
 // The site, as one agent sees it.
 const site = (name) => ({
+  rules: async () => 'Commit in English.',
   ws: async (at) => `/ws${at}`,
   async request(method, at, body) {
     calls.push({ name, method, at, body });
@@ -59,6 +60,7 @@ test('the address names the agent that acts', async () => {
     // Its own step of the common path says where the work goes; the statuses that start runs are kept out of it.
     assert.match(instructions, agent === 'claude' ? /move the issue to "Testing"/ : /move the issue to "In Review"/);
     assert.match(instructions, /Do not put an issue you work on into "Claude":/);
+    assert.match(instructions, /\n\nCommit in English\.$/, "the owner's rules");
     calls.length = 0;
     await call(agent, 'add_comment', { id: 'DOM-1', text: 'Done', reply_to: 'c0' });
     assert.deepEqual(calls, [{ name: agent, method: 'POST', at: '/ws/issues/DOM-1/comments', body: { body: 'Done', parentId: 'c0', question: undefined } }]);

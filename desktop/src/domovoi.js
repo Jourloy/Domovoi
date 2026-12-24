@@ -2,6 +2,7 @@
 // under its own name. The key does not expire until the owner revokes it on the site.
 const FEED_PAGE = 200; // the comment feed gives at most this many at a time
 const LEASE_MS = 20_000;
+const RULES_MS = 10_000; // a session of the owner's own waits for them as it begins
 const SILENCE_MS = 60_000; // the site writes to the stream of changes every 20 seconds: a silent one is a lost connection
 // Where agents work on a video or a 3D model; the rest is done by people.
 const ANIMATION = ['finding', 'motion_references', 'animating', 'saving_animation'];
@@ -83,6 +84,16 @@ class DomovoiApp {
     const { automation, criteria, computer, computers } = await this.request('GET', await this.ws('/automation'));
     this.criteria = criteria;
     return automation && { ...automation, computer, computers };
+  }
+
+  // The owner's rules for agents on this computer, as the site puts them together; those of the project too when it is named.
+  async rules(project) {
+    try {
+      return (await this.request('GET', await this.ws(`/rules/text${project ? `?project=${project}` : ''}`), undefined, AbortSignal.timeout(RULES_MS))).text;
+    } catch (error) {
+      if (error.status === 404) return ''; // older API
+      throw error;
+    }
   }
 
   // An agent key can only do this while there are no settings yet.

@@ -9838,6 +9838,84 @@ async fn one_computer_at_a_time_works_on_an_issue() {
     assert_eq!(pause(&owner, false).await, StatusCode::NO_CONTENT);
     assert_eq!(state_of(&mac[0]).await["automation"]["paused"], false);
 
+    // The owner's rules: common ones, those of the project and notes on a computer, put together for whoever asks.
+    let rules = format!("{ws}/rules");
+    let told = async |who: &str, query: String| {
+        api.ok(M::GET, &format!("{rules}/text?{query}"), who, None)
+            .await["text"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let first = api.ok(M::GET, &rules, &owner, None).await;
+    assert_eq!(first["custom"], false);
+    assert_eq!(first["text"], first["standard"]);
+    assert_eq!(first["projects"], json!({}));
+    let of_project = format!("{ws}/projects/{game}/rules");
+    for path in [&rules, &of_project] {
+        let input = Some(json!({"text": "Never push."}));
+        assert_eq!(
+            api.status(M::PUT, path, &mac[0], input).await,
+            StatusCode::FORBIDDEN,
+            "agents do not set their own rules"
+        );
+        let long = Some(json!({"text": "x".repeat(10_001)}));
+        for bad in [long, Some(json!({}))] {
+            let status = api.status(M::PUT, path, &owner, bad).await;
+            assert!(status.is_client_error(), "{status}");
+        }
+    }
+    let common = json!({"text": " Commit in English. "});
+    api.ok(M::PUT, &rules, &owner, Some(common)).await;
+    let own = json!({"text": "Use Unity 6."});
+    api.ok(M::PUT, &of_project, &owner, Some(own)).await;
+    let notes = json!({"notes": "Unity is in /opt/unity."});
+    api.ok(M::PATCH, &one, &owner, Some(notes)).await;
+    let saved = api.ok(M::GET, &rules, &owner, None).await;
+    assert_eq!(saved["custom"], true);
+    assert_eq!(saved["text"], "Commit in English.");
+    assert_eq!(saved["projects"], json!({ game: "Use Unity 6." }));
+    let on_mac = told(&mac[0], format!("project={game}")).await;
+    for part in [
+        "Commit in English.",
+        "Use Unity 6.",
+        "Unity is in /opt/unity.",
+    ] {
+        assert!(on_mac.contains(part), "{on_mac}");
+    }
+    let query = format!("project={game}&computer={}", id("Mac").as_str().unwrap());
+    assert_eq!(
+        told(&owner, query.clone()).await,
+        on_mac,
+        "what the site shows"
+    );
+    let on_pc = told(&pc[0], query).await;
+    assert!(on_pc.contains("Use Unity 6.") && !on_pc.contains("/opt/unity"));
+    let unknown = format!("{rules}/text?project={}", Uuid::new_v4());
+    assert_eq!(
+        api.status(M::GET, &unknown, &mac[0], None).await,
+        StatusCode::BAD_REQUEST
+    );
+    let issue = api
+        .ok(M::GET, &format!("{ws}/issues/DOM-1"), &mac[0], None)
+        .await;
+    assert_eq!(issue["issue"]["project"]["rules"], "Use Unity 6.");
+    let hello = json!({"jsonrpc": "2.0", "id": 1, "method": "initialize"});
+    let hello = api.ok(M::POST, "/api/v1/mcp", &mac[0], Some(hello)).await;
+    let instructions = hello["result"]["instructions"].as_str().unwrap();
+    assert!(instructions.contains("Commit in English.") && instructions.contains("/opt/unity"));
+    // The standard text comes back also when it is saved word for word.
+    for back in [Value::Null, first["standard"].clone()] {
+        api.ok(M::PUT, &rules, &owner, Some(json!({"text": back})))
+            .await;
+        let now = api.ok(M::GET, &rules, &owner, None).await;
+        assert_eq!(now["custom"], false);
+    }
+    // No rules at all is a choice too.
+    api.ok(M::PUT, &rules, &owner, Some(json!({"text": ""})))
+        .await;
+    assert_eq!(told(&pc[0], String::new()).await, "");
+
     // Work begun on one of them goes on there, unless a person says otherwise.
     let begin = async |who: &str, moves: bool| {
         let input = json!({"issue": "DOM-2", "begins": true, "moves": moves});

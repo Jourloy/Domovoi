@@ -94,7 +94,8 @@ type Issue = {
   assignee: User | null; creator: User;
   labels: Label[];
   // stack — only on a single issue (GET …/issues/{id}, MCP get_issue): what the project is made with, agents stick to it
-  project: { id: string; name: string; stack?: ProjectStack } | null;
+  // rules — there too, if the project has any: "Rules for agents"
+  project: { id: string; name: string; stack?: ProjectStack; rules?: string } | null;
   parent: IssueBrief | null; childCount: number;
   blockedBy: IssueBrief[]; // the issues it waits for, by number, closed ones too; see "Dependencies"
   dueDate: string | null; sortOrder: number;
@@ -2236,7 +2237,7 @@ folders, the paths to the agents' programs, sounds and launch at login.
 | `DELETE /workspaces/{slug}/automation/pauses/{id}` | | 204 | owner |
 | `PUT /workspaces/{slug}/computer` | `{ version, agents, projects }` as in `Computer`, `shipping` from "Releases" | 204 | agent |
 | `POST /workspaces/{slug}/computers` | `{ installation, os, name }` | 204 | agent |
-| `PATCH /workspaces/{slug}/computers/{id}` | `{ name?, paused? }`, the name up to 80 characters | 204 | owner |
+| `PATCH /workspaces/{slug}/computers/{id}` | `{ name?, paused?, notes? }`: up to 80 characters of the name, 2,000 of the notes | 204 | owner |
 | `DELETE /workspaces/{slug}/computers/{id}` | | 204: the app's keys are revoked, its projects have moved to the main computer | owner |
 
 ```ts
@@ -2316,6 +2317,7 @@ type Computer = {
   projects: string[];             // projects a folder is chosen for
   leases?: boolean;               // the app takes leases of issues, so it can share a project; earlier ones do not
   live?: boolean;                 // the app can show what it is busy with now; earlier ones do not report it
+  notes: string;                  // what agents are told of this computer, "Rules for agents"
   pausedAt: string | null;        // since when this computer alone takes no work; null: it is not paused
   reportedAt: string | null; online: boolean; // online: the report is at most 150 seconds old
 };
@@ -2391,6 +2393,49 @@ type Computer = {
   An app that has not told of its computer yet pauses all work, as before.
 - The app creates the first settings on its first launch after signing in. If it kept them itself before that (versions
   up to and including 0.4), those are the ones that get to the site.
+
+### Rules for agents
+
+What the owner wants of agents is kept by the API (`backend/src/rules.rs`), so that it is the same on every computer. The app
+tells it to an agent before the task and writes nothing into the files of a project: AGENTS.md and CLAUDE.md belong to the
+repository, and the agent's own program reads them.
+
+| What | Where it is set | What it is for |
+| --- | --- | --- |
+| Domovoi's own instructions | `desktop/prompts/`, with a version of the app | the `domovoi` command, questions, heavy programs |
+| Common rules | "Settings → Agents" | the order of work, commits, language |
+| Rules of a project | the menu of the project's page | what is particular to agents' work in it |
+| AGENTS.md, CLAUDE.md | the repository | the code: how it is built, checked and written |
+| Notes on a computer | its card in "Settings → Agents" | paths, programs, what must not be touched |
+
+| Method and path | Body | Response | Who |
+| --- | --- | --- | --- |
+| `GET /workspaces/{slug}/rules` | | `Rules` | member, agent |
+| `PUT /workspaces/{slug}/rules` | `{ text: string \| null }`, up to 10,000 characters | 204; `null` brings the standard text back | owner |
+| `PUT /workspaces/{slug}/projects/{id}/rules` | `{ text }`, up to 10,000 characters, empty: none | 204 | owner |
+| `GET /workspaces/{slug}/rules/text?project=&computer=` | | `{ text }`; 400 for an unknown project or computer | member, agent |
+
+```ts
+type Rules = {
+  text: string;                     // the common rules in force
+  custom: boolean;                  // false: it is the standard text
+  standard: string;
+  projects: Record<string, string>; // by the id of the project, only those that have rules
+};
+```
+
+- The standard text is `backend/src/rules.md` and changes with the server until the owner edits it. The same text saved word
+  for word counts as unedited. Empty common rules are allowed and stay empty.
+- `rules/text` is the only place that puts the rules together, so the site shows what an agent gets. A part without a text is
+  left out, and without any the answer is an empty string. An agent always gets the notes of its own computer; for a person
+  `computer` says whose.
+- Domovoi's own instructions come first. Then the narrower wins: the issue, the rules of the project, its AGENTS.md or
+  CLAUDE.md, the common rules. The text says so to the agent.
+- The app reads the text before every run, also when it resumes a conversation, and starts no run if the site does not give it;
+  an API without rules gives none. Analyses, evaluations and orders of outside services do not get it: they have a narrow
+  task of their own.
+- Sessions a person starts get the common rules and the notes when they connect to the app's MCP server, the rules of a
+  project with its issues (`projectRules`). So do programs that use `POST /mcp`: there it is `project.rules`.
 
 ### The main branch on the server
 

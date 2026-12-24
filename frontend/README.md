@@ -363,6 +363,10 @@ The formats of the report and of the API responses are described in "YouTube cha
   over a day" (`components/pulse.tsx`) shows the processor, the graphics card and memory, and below them when agents ran
   heavy programs. A gap means the app was not running. Programs opened by a person are not on the chart. This needs an
   API with the migration `0074_charts.sql` and an app that records the load once a minute.
+- "Rules for agents" in "Settings → Agents" (`components/agent-rules.tsx`) are the common rules; those of a project are in the
+  menu of its page, notes on a computer in its card. "Show what an agent gets" shows the text the API puts together. This
+  needs an API with the migration `0106_agent_rules.sql` and an app that passes the rules on. The rules are in "Rules for
+  agents" in `docs/api.md`.
 - In "Settings → Agents → Run limits" the number of slots for heavy programs is set by hand, or "Adjust the slots to the computer load" is turned on: then the app counts it on each computer (`heavyAuto`, the rules are in
   `docs/heavy-queue.md`). If other programs leave fewer slots, "Now" shows the reason. This needs an API with the
   migration `0079_heavy_auto.sql` and an app with this setting; with an earlier one the number set by hand applies.

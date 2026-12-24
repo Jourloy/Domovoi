@@ -20,6 +20,7 @@ after(() => fs.rmSync(dir, { recursive: true }));
 const runner = () => {
   const r = Object.assign(new Runner(path.join(__dirname, '../prompts')), { site: { criteria }, save() {}, report() {} });
   r.leases.read = async () => {}; // leases have tests of their own
+  r.withRules = async (app, project, agent, runDir, prompt) => prompt; // so have the owner's rules
   return r;
 };
 const settings = { agents: { claude: {}, codex: {} }, paths: {} };
@@ -1555,6 +1556,45 @@ test('a decision uses the saved project, then compares both options before recom
   assert.match(calls[2].prompt, /keep\|change\|test/);
   assert.match(calls[2].prompt, /adoptIf.*stopIf/);
   assert.deepEqual(sections.conclusion, { verdict: 'test' });
+});
+
+test("the owner's rules go before the task, through a file for Antigravity, and never into the project", async (t) => {
+  const { withRules } = Runner.prototype;
+  const runDir = fs.mkdtempSync(path.join(dir, 'rules-'));
+  const asked = [];
+  const app = (text) => ({ rules: async (project) => (asked.push(project), text) });
+  assert.equal(await withRules(app(''), 'farm', 'claude', runDir, 'Do it'), 'Do it');
+  assert.equal(await withRules(app('Never push.'), 'farm', 'codex', runDir, 'Do it'), 'Never push.\n\n# Your task\n\nDo it');
+  assert.deepEqual(fs.readdirSync(runDir), []);
+  const prompt = await withRules(app('Never push.'), 'farm', 'antigravity', runDir, 'Do it');
+  const file = path.join(runDir, 'rules.md');
+  assert.ok(prompt.includes(file) && !prompt.includes('Never push.'));
+  assert.equal(fs.readFileSync(file, 'utf8'), 'Never push.');
+  assert.deepEqual(asked, ['farm', 'farm', 'farm']);
+
+  // A run is told them, and its `domovoi issue` does not repeat those of the project.
+  const seen = [];
+  t.mock.method(require('../src/agents').claude, 'command', ({ prompt }) => (seen.push(prompt), { bin: process.execPath, args: ['-e', 'console.log(JSON.stringify({ type: "result", is_error: false }))'] }));
+  const site = { ...app('Never push.'), assign: async () => {}, dropQuestion: async () => {} };
+  const served = t.mock.method(require('../src/commands'), 'serve');
+  const r = Object.assign(runner(), { withRules, tracker: async () => ({ app: site }), soon() {} });
+  const s = { ...on(step('work', 'claude', 'Todo')), projects: { Farm: { id: 'farm', enabled: true, folder: runDir } } };
+  const [job] = r.projectJobs(s, ['claude'], 'Farm', [{ ...model, state: { name: 'Todo' } }], []);
+  await r.run(s, 'Farm', job);
+  assert.match(seen[0], /^Never push\.\n\n# Your task\n\nTake issue DOM-1/);
+  assert.equal(served.mock.calls[0].arguments[0].ruled, true);
+});
+
+test('a site before the rules gives none', async () => {
+  const site = new DomovoiApp('http://site', 'key');
+  site.slug = 'ws';
+  const paths = [];
+  const answer = (status) => (site.request = async (_, url) => { paths.push(url); throw Object.assign(new Error('no'), { status }); });
+  answer(404);
+  assert.equal(await site.rules('farm'), '');
+  answer(500);
+  await assert.rejects(site.rules(), { status: 500 });
+  assert.deepEqual(paths, ['/workspaces/ws/rules/text?project=farm', '/workspaces/ws/rules/text']);
 });
 
 test('a pause keeps its jobs in the queue and stops the runs started before it, not one started by hand since', async () => {

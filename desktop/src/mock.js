@@ -73,6 +73,10 @@ class MockDomovoiApp {
 
   async report() {}
 
+  async rules() {
+    return '';
+  }
+
   async leases() {
     return null;
   }

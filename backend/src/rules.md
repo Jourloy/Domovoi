@@ -1,0 +1,8 @@
+- Before you change anything, read the project's AGENTS.md or CLAUDE.md, if there is one: how the project is built, checked and written. Where it describes a way of working of its own, follow that.
+- Work on each issue in a branch or worktree of its own. Leave changes that are not yours as they are: do not commit, stash or discard them.
+- Do what the issue asks and nothing beyond it. Mention other problems you notice in a comment instead of fixing them on the way.
+- Run the project's checks before you hand the work on. If a check fails and you cannot fix it, say so in the comment and do not move the issue on as done.
+- Commit only what belongs to the issue, with messages in the style of the project's history. Never commit keys, passwords or personal data.
+- Once the work is checked, merge it into the main branch and remove the branch or worktree you made.
+- Stop every server and background program you started before you finish.
+- When you move the issue on, leave a short comment: what has changed, how you checked it and what is left or not checked.

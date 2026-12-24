@@ -9,6 +9,7 @@ use crate::{
     issues::{self, Changes, Filter},
     labels, posts, present,
     projects::{self, Project},
+    rules,
     statuses::{self, STATUS_TYPES, Status},
     workspaces::{self, Member},
 };
@@ -98,7 +99,18 @@ pub async fn handle(
     match route(&message) {
         Step::Accepted => StatusCode::ACCEPTED.into_response(),
         Step::Invalid(answer) => (StatusCode::BAD_REQUEST, Json(answer)).into_response(),
-        Step::Answer(answer) => Json(answer).into_response(),
+        Step::Answer(mut answer) => {
+            if message["method"] == "initialize" {
+                let rules = match rules_for(&app, &viewer, &ws).await {
+                    Ok(rules) => rules,
+                    Err(error) => return error.into_response(),
+                };
+                if !rules.is_empty() {
+                    answer["result"]["instructions"] = json!(format!("{INSTRUCTIONS}\n\n{rules}"));
+                }
+            }
+            Json(answer).into_response()
+        }
         Step::Call(id, params) => {
             let ctx = Ctx {
                 app: &app,
@@ -112,6 +124,12 @@ pub async fn handle(
             .into_response()
         }
     }
+}
+
+/// The rules of a project come with its issues: here nobody knows which one the session is in.
+async fn rules_for(app: &App, viewer: &Viewer, ws: &Ws) -> R<String> {
+    let mut conn = app.pool.acquire().await?;
+    rules::compose(&mut conn, ws.id, None, viewer.computer).await
 }
 
 async fn session(app: &App, headers: &HeaderMap, workspace: Option<&str>) -> R<(Viewer, Ws)> {

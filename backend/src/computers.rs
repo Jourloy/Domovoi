@@ -6,7 +6,7 @@ use crate::{
     App, E, J, P, R,
     auth::{self, Role, Viewer, access, bearer},
     automation::{AWAY, announce},
-    text,
+    rules, text,
 };
 use axum::{
     extract::State,
@@ -114,7 +114,7 @@ pub async fn list(conn: &mut PgConnection, workspace: Uuid) -> R<Vec<Value>> {
     Ok(sqlx::query_scalar(
         r#"SELECT COALESCE(report, '{"version": "", "agents": [], "projects": []}')
              || jsonb_build_object('id', id, 'name', name, 'os', os, 'main', id = main_computer($1),
-                                   'pausedAt', paused_at,
+                                   'pausedAt', paused_at, 'notes', notes,
                                    'reportedAt', reported_at,
                                    'online', COALESCE(reported_at > now() - $2::interval, false))
          FROM computers WHERE workspace_id = $1 ORDER BY id = main_computer($1) DESC, created_at, id"#,
@@ -143,6 +143,8 @@ pub async fn pause(conn: &mut PgConnection, computer: Uuid, paused: bool) -> sql
 pub struct Changes {
     name: Option<String>,
     paused: Option<bool>,
+    /// What its agents have to know of it (`rules.rs`).
+    notes: Option<String>,
 }
 
 pub async fn patch(
@@ -155,12 +157,19 @@ pub async fn patch(
     ws.owner()?;
     let mut tx = app.pool.begin().await?;
     let name = input.name.as_deref().map(clean_name).transpose()?;
+    let notes = input
+        .notes
+        .as_deref()
+        .map(|notes| rules::clean(notes, 2_000, "Notes take up to 2,000 characters."))
+        .transpose()?;
     let done = sqlx::query(
-        "UPDATE computers SET name = COALESCE($3, name) WHERE id = $1 AND workspace_id = $2",
+        "UPDATE computers SET name = COALESCE($3, name), notes = COALESCE($4, notes)
+         WHERE id = $1 AND workspace_id = $2",
     )
     .bind(id)
     .bind(ws.id)
     .bind(name)
+    .bind(notes)
     .execute(&mut *tx)
     .await?;
     if done.rows_affected() == 0 {

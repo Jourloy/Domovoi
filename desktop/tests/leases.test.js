@@ -72,7 +72,7 @@ function server() {
       issue: answer((id) => structuredClone(db.issues.find((i) => i.identifier === id))),
       queued: (i) => i,
       comments: answer(() => db.comments),
-      staged: async () => [], analysisQueue: async () => [], stageOf: async () => ({}), assign: async () => {}, dropQuestion: async () => {},
+      staged: async () => [], analysisQueue: async () => [], stageOf: async () => ({}), rules: async () => '', assign: async () => {}, dropQuestion: async () => {},
     };
   };
   return db;

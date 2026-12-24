@@ -1,4 +1,4 @@
-Take issue {{id}} "{{title}}" from the {{status}} status of the {{project}} project in Domovoi and do it following the process in this project's CLAUDE.md or AGENTS.md: statuses, worktree, checks, commit, merge into main, a comment when moving it on. {{started}}Once it is tested and merged, move it to {{to}}, whatever status the project's file names for that step.
+Take issue {{id}} "{{title}}" from the {{status}} status of the {{project}} project in Domovoi and do it following the owner's rules for agents and this project's AGENTS.md or CLAUDE.md: statuses, worktree, checks, commit, merge into main, a comment when moving it on. {{started}}Once it is tested and merged, move it to {{to}}, whatever status the project's file names for that step.
 
 Read the issue and all its comments before you start.
 

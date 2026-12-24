@@ -42,6 +42,7 @@ import {defaultProjectLook, type LabelLook} from "@/lib/labels";
 import {isMeasured} from "@/lib/measurements";
 import {showProjectSections} from "@/lib/routes";
 import {engineNames, frameworkNames, languageNames, type Framework, type GameEngine, type Language} from "@/lib/stack";
+import {ProjectRulesDialog} from "./agent-rules";
 import {BugIntakeDialog} from "./bug-intake";
 import {ProjectBuild} from "./project-build";
 import {Confirm} from "./confirm";
@@ -463,6 +464,7 @@ export function ProjectPage({id}: {id: string}) {
 	const [editing, setEditing] = useState(false);
 	const [integration, setIntegration] = useState(false);
 	const [intake, setIntake] = useState(false);
+	const [rules, setRules] = useState(false);
 	const [archiving, setArchiving] = useState(false);
 	const router = useRouter();
 	const closeIntake = useCallback(() => setIntake(false), []);
@@ -545,6 +547,7 @@ export function ProjectPage({id}: {id: string}) {
 										{ws.isOwner && <DropdownMenuItem onClick={() => setIntegration(true)}>Integration</DropdownMenuItem>}
 									</>
 								) : null}
+								{ws.isOwner && <DropdownMenuItem onClick={() => setRules(true)}>Rules for agents</DropdownMenuItem>}
 								<DropdownMenuItem onClick={() => setArchiving(true)}>Archive</DropdownMenuItem>
 							</DropdownMenuContent>
 						</DropdownMenu>
@@ -640,6 +643,7 @@ export function ProjectPage({id}: {id: string}) {
 				</>
 			) : null}
 			{integration && <IntegrationDialog project={project} onClose={() => setIntegration(false)} />}
+			{rules ? <ProjectRulesDialog project={project} onClose={() => setRules(false)} /> : null}
 			{intake ? <BugIntakeDialog project={project} onClose={closeIntake} /> : null}
 			{editing ? (
 				<ProjectDialog open project={project} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />

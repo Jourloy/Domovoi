@@ -35,6 +35,9 @@ pub struct ProjectRef {
     /// before they work on it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stack: Option<Value>,
+    /// The owner's rules for agents in the project (`rules.rs`), also only in a single issue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rules: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, FromRow)]
@@ -143,7 +146,7 @@ fn issue_select(full: bool) -> String {
     };
     let stack = if full {
         ", 'stack', json_build_object('type', p.type, 'engine', p.engine, 'framework', p.framework,
-                                      'languages', p.languages, 'platforms', p.platforms)"
+                                      'languages', p.languages, 'platforms', p.platforms), 'rules', NULLIF(p.agent_rules, '')"
     } else {
         ""
     };

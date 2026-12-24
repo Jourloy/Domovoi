@@ -44,6 +44,7 @@ import {
 import {ago} from "@/lib/format";
 import {PauseButton, PauseList} from "./agent-pauses";
 import {useIssuesChanged} from "./create-issue";
+import {RulesSettings} from "./agent-rules";
 import {Devices} from "./devices";
 import {UserAvatar} from "./icons";
 import {LabelMark} from "./label";
@@ -102,6 +103,7 @@ export function AutomationSettings() {
 			<LimitList automation={state.automation} computers={computers} />
 			{state.automation ? <PauseList pauses={state.automation.pauses ?? []} onChange={load} /> : null}
 			{computers.length ? <Devices computers={computers} onChange={load} /> : null}
+			<RulesSettings computers={computers} />
 			{state.automation ? (
 				<SettingsForm
 					key={ws.slug}

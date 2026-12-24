@@ -401,6 +401,19 @@ class Runner extends EventEmitter {
     store.saveState(this.state);
   }
 
+  // The owner's rules for agents go before the task and are read anew for every run. Nothing is written into the project.
+  async withRules(app, project, agent, runDir, prompt) {
+    let rules = await app.rules(project);
+    if (!rules) return prompt;
+    if (agent === 'antigravity') {
+      // Its prompt is a command line argument, and Windows does not take one that long.
+      const file = path.join(runDir, 'rules.md');
+      fs.writeFileSync(file, rules);
+      rules = `Read the owner's rules for agents in ${file} before anything else, and follow them in this run.`;
+    }
+    return `${rules}\n\n# Your task\n\n${prompt}`;
+  }
+
   template(name, vars) {
     return fs.readFileSync(path.join(this.promptsDir, `${name}.md`), 'utf8').replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? '');
   }
@@ -1126,6 +1139,10 @@ class Runner extends EventEmitter {
         }
         if (evaluating) runApp.evaluation = { command: job.vars.command, id: issue, project: s.projects[project].brief };
         desk = commands.serve(runApp);
+        if (!evaluating) {
+          prompt = await this.withRules(app, p.id, job.agent, desk.dir, prompt);
+          runApp.ruled = true;
+        }
         if (!evaluating && job.agent !== 'antigravity') tools = mcp.forRun(job.agent, runApp, desk.dir);
         instructions = p.folder ? system : `${system}\n\n${scope}`;
       }

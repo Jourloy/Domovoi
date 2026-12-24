@@ -1,8 +1,11 @@
 "use client";
 
+import {ChevronDownIcon} from "lucide-react";
 import {useState} from "react";
 import {Badge} from "@jourloy/00/ui/badge";
 import {Button} from "@jourloy/00/ui/button";
+import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/ui/collapsible";
+import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
 import {api, errorText, type Computer} from "@/lib/api";
 import {osNames} from "@/lib/automation";
@@ -119,6 +122,52 @@ function Device({
 				) : null}
 			</div>
 			<p className={app.muted}>{details.join(" · ")}</p>
+			{/* An older API keeps no notes. */}
+			{computer.notes === undefined ? null : (
+				<Notes
+					value={computer.notes}
+					busy={busy}
+					onSave={notes => act(api.saveComputerNotes(ws.slug, computer.id, notes), "Could not save the notes.")}
+				/>
+			)}
 		</li>
+	);
+}
+
+/** What the agents on this computer have to know of it, folded under its first line. */
+function Notes({value, busy, onSave}: {value: string; busy: boolean; onSave: (notes: string) => Promise<void>}) {
+	const [draft, setDraft] = useState<string | null>(null);
+	const text = draft ?? value;
+	const changed = text.trim() !== value;
+	return (
+		<Collapsible>
+			<CollapsibleTrigger className={styles.notesTrigger}>
+				<ChevronDownIcon aria-hidden="true" size={16} strokeWidth={1.5} />
+				<span>{value ? `Notes for agents: ${value.split("\n")[0]}` : "Add notes for agents"}</span>
+			</CollapsibleTrigger>
+			<CollapsibleContent>
+				<div className={styles.notes}>
+					<Textarea
+						aria-label="Notes for agents on this computer"
+						value={text}
+						rows={3}
+						maxLength={2000}
+						placeholder="For example: Unity is in D:\Unity, there is no graphics card, leave the folder D:\Work alone"
+						onChange={event => setDraft(event.target.value)}
+					/>
+					{changed ? (
+						<Button
+							variant="outline"
+							size="sm"
+							disabled={busy}
+							aria-busy={busy || undefined}
+							onClick={() => void onSave(text.trim()).then(() => setDraft(null))}
+						>
+							Save
+						</Button>
+					) : null}
+				</div>
+			</CollapsibleContent>
+		</Collapsible>
 	);
 }

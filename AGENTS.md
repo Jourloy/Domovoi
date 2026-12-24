@@ -82,6 +82,10 @@ workspace or a project's own. It is read by the API (evaluation, the issue for e
 an agent switched on for the first time without a step of work, the API adds a status with its name and a step from it.
 Agents may not create other statuses.
 
+The owner's rules for agents ("Rules for agents" in `docs/api.md`) are put together only by `backend/src/rules.rs`: the site shows and
+the app passes on the ready text (`withRules` in `desktop/src/runner.js`). Never write them into the files of a project. The standard
+text is `backend/src/rules.md`: general habits of work go there, what an agent needs to use Domovoi goes to `desktop/prompts/`.
+
 The marks of agents are pixel grids in `desktop/src/ui/marks.js`; the same grids are on the site in
 `frontend/components/agent-mark.tsx`. Change them together.
 

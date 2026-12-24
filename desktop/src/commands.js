@@ -278,6 +278,8 @@ async function showIssue(app, _, id) {
     ...brief(issue),
     // What the owner chose the project to be made with; an older site does not send it.
     ...(issue.project?.stack && { projectStack: issue.project.stack }),
+    // Runs of the app have been told the rules of the project already.
+    ...(issue.project?.rules && !app.ruled && { projectRules: issue.project.rules }),
     creator: issue.creator.name,
     createdAt: issue.createdAt,
     description: issue.description,

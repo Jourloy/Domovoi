@@ -1123,6 +1123,8 @@ export type AgentReport = {
 };
 /** `known` is false when nobody says when the limit resets: the agent only tries again then. */
 export type AgentLimit = {until: string; known: boolean};
+/** The owner's rules for agents. `text`: the common ones, the standard text while `custom` is false; `projects`: those that have their own. */
+export type AgentRules = {custom: boolean; text: string; standard: string; projects: Record<string, string>};
 export type ComputerOs = "macos" | "windows" | "linux";
 /** A computer with the tray app and what the app last told about it. */
 export type Computer = {
@@ -1150,6 +1152,8 @@ export type Computer = {
 	projects: string[];
 	/** Since when this computer alone takes no work; `null`: it is not paused. Absent from older APIs. */
 	pausedAt?: string | null;
+	/** What agents are told of this computer. Absent from older APIs. */
+	notes?: string;
 	/** `null`: signed in and has not reported yet. */
 	reportedAt: string | null;
 	online: boolean;
@@ -1895,6 +1899,17 @@ export const api = {
 		request<void>(`/workspaces/${enc(ws)}/computers/${enc(id)}`, send("PATCH", {name})),
 	pauseComputer: (ws: string, id: string, paused: boolean) =>
 		request<void>(`/workspaces/${enc(ws)}/computers/${enc(id)}`, send("PATCH", {paused})),
+	saveComputerNotes: (ws: string, id: string, notes: string) =>
+		request<void>(`/workspaces/${enc(ws)}/computers/${enc(id)}`, send("PATCH", {notes})),
+	rules: (ws: string) => request<AgentRules>(`/workspaces/${enc(ws)}/rules`),
+	/** The rules as an agent gets them in this project on this computer. */
+	rulesText: (ws: string, project: string, computer: string) => {
+		const query = new URLSearchParams({...(project && {project}), ...(computer && {computer})});
+		return request<{text: string}>(`/workspaces/${enc(ws)}/rules/text?${query}`);
+	},
+	saveRules: (ws: string, text: string) => request<void>(`/workspaces/${enc(ws)}/rules`, send("PUT", {text})),
+	saveProjectRules: (ws: string, project: string, text: string) =>
+		request<void>(`/workspaces/${enc(ws)}/projects/${enc(project)}/rules`, send("PUT", {text})),
 	disconnectComputer: (ws: string, id: string) =>
 		request<void>(`/workspaces/${enc(ws)}/computers/${enc(id)}`, send("DELETE")),
 	/** Asking is also what makes the app send it, so it comes a moment after the first time. */

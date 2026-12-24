@@ -255,3 +255,52 @@
 	gap: 0 20px;
 	font-size: 14px;
 }
+/* The owner's rules and what comes of them. */
+.notesTrigger {
+	justify-content: flex-start;
+	gap: 8px;
+	min-width: 0;
+	max-width: 100%;
+	min-height: 32px;
+	padding: 0;
+	color: var(--a00-muted);
+	font-size: 14px;
+	text-align: left;
+}
+.notesTrigger span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.notesTrigger svg {
+	flex: none;
+}
+.notesTrigger[data-panel-open] svg {
+	rotate: 180deg;
+}
+.notes {
+	display: grid;
+	gap: 12px;
+	justify-items: start;
+	min-width: 0;
+	padding-top: 8px;
+}
+.notes > textarea,
+.notes > .scope,
+.notes > .preview {
+	width: 100%;
+}
+.preview {
+	box-sizing: border-box;
+	max-height: 420px;
+	margin: 0;
+	padding: 16px;
+	overflow: auto;
+	border: 1px solid var(--a00-border);
+	background: var(--a00-surface);
+	font: inherit;
+	font-size: 14px;
+	line-height: 1.5;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
