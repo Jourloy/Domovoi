@@ -1060,6 +1060,89 @@ test('an issue of a project with the main branch on the server moves on only onc
   assert.doesNotMatch(prompts[2], /on the server/);
 });
 
+test('an accepted 3D model is handed on only once its commits are in the main branch on the server', async (t) => {
+  const { execFileSync } = require('node:child_process');
+  const { claude } = require('../src/agents');
+  const { runCommand } = require('../src/commands');
+  const root = path.join(fs.realpathSync(dir), 'main-model');
+  const folder = path.join(root, 'farm');
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=A', '-c', 'user.email=a@example.com', ...args], { cwd: folder, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  fs.mkdirSync(folder, { recursive: true });
+  execFileSync('git', ['init', '-q', '--bare', '-b', 'main', path.join(root, 'server')]);
+  git('init', '-q', '-b', 'main');
+  git('remote', 'add', 'origin', path.join(root, 'server'));
+  git('commit', '-q', '--allow-empty', '-m', 'Start');
+  git('push', '-q', 'origin', 'main');
+
+  const submitted = [];
+  const app = {
+    dropQuestion: async () => {}, ws: async (url) => url, comment: async () => 'note',
+    stageOf: async () => ({ stage: 'saved', stageAt: 'later', parts: [] }),
+    request: async (method, url) => {
+      submitted.push(url);
+      return { model: { ...model, stage: 'saved', versions: [], parts: [] } };
+    },
+  };
+  let act;
+  let runApp;
+  const prompts = [];
+  t.mock.method(require('../src/commands'), 'serve', (given) => {
+    runApp = given;
+    return { dir: path.join(root, 'run'), stop: () => fs.rmSync(path.join(root, 'run'), { recursive: true, force: true }) };
+  });
+  t.mock.method(claude, 'command', ({ prompt }) => {
+    prompts.push(prompt);
+    return { bin: process.execPath, args: ['-e', act] };
+  });
+  const r = Object.assign(runner(), { tracker: async () => ({ app, viewerId: 'c' }), soon() {} });
+  // A shared project: the commits of a model still do not go to refs/domovoi/.
+  const p = { id: 'farm', enabled: true, folder, pushMain: true, shared: true };
+  const s = { ...settings, projects: { Farm: p } };
+  const run = async (job, lines, during) => {
+    act = `const git = (...a) => require('child_process').execFileSync('git', ['-c', 'user.name=A', '-c', 'user.email=a@example.com', ...a]); ${lines}; console.log(JSON.stringify({ type: 'result', is_error: false })); setTimeout(() => {}, 60000)`;
+    const running = r.run(s, 'Farm', job);
+    const live = r.running.get('DOM-1');
+    while (!live.child || live.child.stdout.bytesRead === 0) await new Promise((resolve) => setTimeout(resolve, 20));
+    await during();
+    live.child.kill();
+    await running;
+  };
+  const submit = () => runCommand(runApp, ['model-submit', 'DOM-1'], undefined, []);
+  const at = async (stage) => (await staged([{ ...model, assignee: person, stage }]));
+
+  const [save] = r.projectJobs(s, ['claude'], 'Farm', [], await at('saving'));
+  await run(save, `git('checkout', '-q', '-b', 'pig'); require('fs').writeFileSync('pig.glb', 'pig'); git('add', '-A'); git('commit', '-q', '-m', 'Add the pig')`, async () => {
+    await assert.rejects(submit(), /not in origin\/main on the server yet/);
+  });
+  assert.match(prompts[0], /takes `domovoi model-submit DOM-1` only once/);
+  assert.ok(!prompts[0].includes('{{'));
+  assert.deepEqual(submitted, []);
+  assert.deepEqual(r.state.unlanded['DOM-1'], [git('rev-parse', 'pig')]);
+  assert.equal(git('ls-remote', 'origin', 'refs/domovoi/*'), '');
+
+  // The owner's answer comes to a comment run; the comment itself may be from before the model was accepted.
+  r.state.pending['DOM-1'] = { title: 'Pig', project: 'Farm', comments: [{ agent: 'claude', thread: '1', body: 'Push it' }], model: { agent: 'claude', stage: 'model_review' } };
+  const [reply] = r.projectJobs(s, ['claude'], 'Farm', [], await at('saving'));
+  assert.equal(reply.kind, 'comment');
+  await run(reply, '0', async () => {
+    await assert.rejects(submit(), /stays where it is/);
+    git('push', '-q', 'origin', 'pig:main');
+    await submit();
+  });
+  assert.deepEqual(submitted, ['/models/DOM-1/submit']);
+  assert.deepEqual(r.state.unlanded, {});
+
+  // Other stages leave nothing in the repository, and without the setting a commit may stay on this computer.
+  for (const stage of ['modeling', 'saving']) {
+    p.pushMain = stage === 'modeling';
+    r.state.videos = {};
+    const [job] = r.projectJobs(s, ['claude'], 'Farm', [], await at(stage));
+    await run(job, `git('commit', '-q', '--allow-empty', '-m', 'Only here')`, submit);
+    assert.doesNotMatch(prompts.at(-1), /on the server/);
+  }
+  assert.equal(submitted.length, 3);
+});
+
 test('without a main branch on a server the run fails with the reason and leaves no conversation to resume', async (t) => {
   const { execFileSync } = require('node:child_process');
   const folder = path.join(dir, 'no-server');

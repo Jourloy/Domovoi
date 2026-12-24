@@ -576,6 +576,8 @@ async function addModelVersion(app, v, id, files) {
 }
 
 async function submitModel(app, _, id) {
+  // Only the app's own runs that save a model have it (runner.js), in projects whose work is finished on the server's main branch.
+  await app.landed?.();
   return modelNow((await call(app, 'POST', `${at('models', id)}/submit`)).model);
 }
 

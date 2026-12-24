@@ -69,7 +69,8 @@ issue is free. Never push there commits that are not of the issue: the owner may
 
 For the projects in `pushMain` the work on an issue ends in the server's main branch ("The main branch on the server" in `docs/api.md`):
 `desktop/src/mainline.js` fetches it before a run and compares commits, `landed` in `desktop/src/runner.js` holds back the status in
-`domovoi update`, the agent's rules are in `desktop/prompts/main.md`. The app does not push to branches and does not change the owner's folder there.
+`domovoi update` and, while an accepted 3D model is being saved, `domovoi model-submit`; the agent's rules are in
+`desktop/prompts/main.md`. The app does not push to branches and does not change the owner's folder there.
 
 Releasing a project with one button is `backend/src/shipments.rs` and `desktop/src/shipping.js` ("Releases" in `docs/api.md`, setup in
 `docs/releases.md`). The commands are in the project's `.domovoi/release.json`: the app reads them from git at the commit being

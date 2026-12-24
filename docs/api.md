@@ -1490,7 +1490,7 @@ is chosen for them.
 | `modeling` | an agent builds the model in Blender or assembles it from the sub-issues | `submit` → `model_check` or `model_review` |
 | `model_check` | the evaluator checks the model against seven criteria | `accept` → `model_review`, `return` → `modeling` |
 | `model_review` | a person looks at the model | `accept` → `saving`, `return` → `planning` or `modeling`; with the project's `autoAccept`, straight to `saving` |
-| `saving` | the same agent puts the model into the project's repository | `submit` → `saved`, `return` → `planning` or `modeling` |
+| `saving` | the same agent puts the model into the project's repository, with `pushMain` into the server's main branch | `submit` → `saved`, `return` → `planning` or `modeling` |
 | `saved` | | |
 
 For an animation of an existing model, `isAnimation: true` is sent on creation. Such an issue has its own path from
@@ -2400,7 +2400,10 @@ an unknown project gives 400. The API only keeps the setting, the tray app follo
   the issue on this computer count too, those of other repositories and of removed branches do not.
 - The agent pushes itself, with the owner's access to the server and within its mode. Where its sandbox has no network and
   nobody can approve the push, it asks the owner on the issue. The app itself never pushes to a branch.
-- A person may move the issue at any time. Building a project, 3D models, videos and posts do not follow this setting.
+- Saving an accepted 3D model or animation (`saving`, `saving_animation`) follows the same rules, also in answer to a comment
+  at these stages: `domovoi model-submit` is refused until the commits are in the server's main branch.
+- A person may move the issue at any time. Building a project with its automatic models, the other stages of 3D models, videos
+  and posts do not follow this setting.
 
 ### Workspace computers
 

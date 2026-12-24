@@ -76,6 +76,9 @@ const RUN_KINDS = ['check', 'work', 'groom', 'comment', 'council', 'summary', 'v
 // so they run next to the others instead of in their places.
 const ASIDE = { build: ['analysis', 'references'], model: ['references', 'motion_references', 'asset_plan'] };
 
+// The stages that put an accepted 3D model or animation into the project's repository.
+const savesModel = (v) => v?.kind === 'model' && ['saving', 'saving_animation'].includes(v.stage);
+
 // Nothing but a free place keeps the job in the queue.
 const canStart = (job) => !job.elsewhere && !job.home && !job.paused && !job.limitedUntil && !job.noFolder && !job.blockedBy.length;
 
@@ -769,8 +772,9 @@ class Runner extends EventEmitter {
       const mine = p.comments.filter((c) => c.agent === agent);
       const comments = mine.map((c) => `Thread ${c.thread}:\n> ${c.body.replace(/\n/g, '\n> ')}`).join('\n\n');
       add('comment', agent, { identifier: id, ...p }, kind ? `${kind}-comment` : 'comment', { id, title: p.title, project, status: p.status, comments, to: workOf(agent)?.to || s.afterTesting || 'the status for review' });
+      const now = staged.find((v) => v.identifier === id && v.agent === agent); // the stage may have changed since the comment
       const taskIndex = kind === 'build' ? staged.find((v) => v.identifier === id)?.taskIndex : undefined;
-      Object.assign(jobs.at(-1), { comments: mine, staged: kind, stageAt: p[kind]?.stageAt, ...(agent === p[kind]?.agent && { apart: apart(kind, p[kind].stage, taskIndex), place: placeOf({ stage: p[kind].stage, taskIndex }) }) });
+      Object.assign(jobs.at(-1), { comments: mine, staged: kind, saves: savesModel(now), stageAt: p[kind]?.stageAt, ...(agent === p[kind]?.agent && { apart: apart(kind, p[kind].stage, taskIndex), place: placeOf({ stage: p[kind].stage, taskIndex }) }) });
     }
     // A question waits for an answer. After two failures, editing the issue also requests a retry.
     const open = (i) => {
@@ -816,7 +820,7 @@ class Runner extends EventEmitter {
       const template = v.isSet ? 'model-set' : v.automatic ? 'asset' : v.kind;
       add(v.kind, v.agent, v, `${template}-${v.stage}`, { id: v.identifier, title: v.title, project, part: v.part });
       // A part must not go on in the conversation where the model was built.
-      Object.assign(jobs.at(-1), { staged: v.kind, stageAt: v.stageAt, place: placeOf(v), part: v.part, runsOn: v.runsOn, aside: Boolean(ASIDE[v.kind]?.includes(v.stage)), apart: v.part ? v.stageAt : apart(v.kind, v.stage, v.taskIndex) });
+      Object.assign(jobs.at(-1), { staged: v.kind, saves: savesModel(v), stageAt: v.stageAt, place: placeOf(v), part: v.part, runsOn: v.runsOn, aside: Boolean(ASIDE[v.kind]?.includes(v.stage)), apart: v.part ? v.stageAt : apart(v.kind, v.stage, v.taskIndex) });
     }
     for (const a of agents) {
       for (const step of steps('work').filter((x) => x.agent === a)) {
@@ -985,9 +989,10 @@ class Runner extends EventEmitter {
     let desk = null; // answers the agent's `domovoi` commands while it works
     let runApp = null;
     let made; // the commits of the run; none when it is not known
-    // The work of an issue is finished only on the server's main branch, if the owner has set the project so.
-    const toMain = Boolean(p.pushMain && p.folder) && ['work', 'comment'].includes(job.kind) && !job.staged && job.template !== 'post';
-    const saving = toMain && p.shared;
+    // The work of an issue is finished only on the server's main branch, if the owner has set the project so. So is the saving
+    // of a 3D model, but no other computer goes on with a model by itself.
+    const toMain = Boolean(p.pushMain && p.folder) && (job.saves || (['work', 'comment'].includes(job.kind) && !job.staged && job.template !== 'post'));
+    const saving = toMain && p.shared && !job.staged;
     const unlanded = async (list) => mainline.unlanded(p.folder, [...new Set([...(this.state.unlanded[issue] ?? []), ...(list ?? []).map((c) => c.sha), ...(saving ? await saves.mine(p.folder, this.state.saves[issue]) : [])])]);
     // Another computer goes on from what is saved here, if this one goes silent.
     const save = async (list) => {
@@ -1023,7 +1028,7 @@ class Runner extends EventEmitter {
         });
         say(now.error ? `could not fetch ${now.main}: ${now.error}` : `${now.main} is at ${now.commit}`);
         const fresh = now.error ? 'Domovoi could not fetch it just now, so what is here may be old: fetch it before you start.' : `Domovoi has just fetched it: it is at ${now.commit}.`;
-        prompt = `${prompt}\n\n${this.template('main', { ...now, fresh, to: job.vars.to })}`;
+        prompt = `${prompt}\n\n${this.template('main', { ...now, fresh, held: job.saves ? `Domovoi takes \`domovoi model-submit ${issue}\`` : `Domovoi moves the issue on to ${job.vars.to} or a completed status` })}`;
         if (saving) {
           const known = (this.state.saves[issue] ??= { own: [], refs: {}, failed: '' });
           const { own, refs, left, changed } = await saves.bring(p.folder, issue, known, live.download.signal).catch((e) => {
@@ -1111,9 +1116,10 @@ class Runner extends EventEmitter {
           },
         });
         if (toMain) {
-          // Asked before the issue goes to another status (commands.js): it is not finished while its commits are only here.
+          // Asked before the issue goes to another status or the model is handed on (commands.js): it is not finished while its
+          // commits are only here.
           runApp.landed = async (status) => {
-            if (status.name !== job.vars.to && status.type !== 'completed') return;
+            if (status && status.name !== job.vars.to && status.type !== 'completed') return;
             const { main, left } = await unlanded(await commits.made(desk.dir, folder));
             if (left.length) throw new Error(`${issue} stays where it is: ${left.map((sha) => sha.slice(0, 9)).join(', ')} not in ${main} on the server yet. Fetch, bring ${main} into your branch, check and push it, then repeat this command. If the commits were only a try, remove their branch. If you cannot push, ask the owner in a comment with --question and finish.`);
           };

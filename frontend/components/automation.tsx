@@ -969,9 +969,9 @@ function MainChecks({
 				Finish work in the main branch on the server
 			</h4>
 			<p id={`${id}-note`} className={app.muted}>
-				Agents start from the newest main branch of the origin server and push their work there. An issue moves on only
-				once its commits are in that branch. Turn it on if a push to main is safe, for example does not release the
-				project by itself.
+				Agents start from the newest main branch of the origin server and push their work there. An issue moves on,
+				and an accepted 3D model counts as saved, only once its commits are in that branch. Turn it on if a push to main
+				is safe, for example does not release the project by itself.
 			</p>
 			<div className={styles.checks}>
 				{projects.map(project => (
