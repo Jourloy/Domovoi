@@ -45,7 +45,18 @@ async fn expire(conn: &mut PgConnection, workspace: Uuid) -> sqlx::Result<()> {
     Ok(())
 }
 
-/// The pause of everything as the tray app's button and the settings form set it: runs started finish, no end.
+/// Whether everything is paused.
+pub async fn all(conn: &mut PgConnection, workspace: Uuid) -> sqlx::Result<bool> {
+    sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM agent_pauses WHERE workspace_id = $1 AND project_id IS NULL AND work IS NULL
+             AND issue_id IS NULL AND (until IS NULL OR until > now()))",
+    )
+    .bind(workspace)
+    .fetch_one(conn)
+    .await
+}
+
+/// The pause of everything as the site's button and the settings form set it: runs started finish, no end.
 /// The caller makes sure the workspace has settings.
 pub async fn set_all(conn: &mut PgConnection, workspace: Uuid, paused: bool) -> sqlx::Result<()> {
     expire(conn, workspace).await?;

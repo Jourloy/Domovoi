@@ -2231,12 +2231,12 @@ folders, the paths to the agents' programs, sounds and launch at login.
 | --- | --- | --- | --- |
 | `GET /workspaces/{slug}/automation` | | `{ automation: Automation \| null, computer: Computer \| null, computers: Computer[], criteria: Criteria }` | member, agent |
 | `PUT /workspaces/{slug}/automation` | `Automation`; `paused`, `pushMain`, `computerId`, `projectComputers` and `projectHelpers` may be left out | `{ automation }` | owner; an agent only while there are no settings, 403 after that |
-| `PUT /workspaces/{slug}/automation/paused` | `{ paused }` | 204; 409 without settings | owner, agent |
+| `PUT /workspaces/{slug}/automation/paused` | `{ paused }` | 204; 409 without settings | owner: all work; agent: its own computer |
 | `POST /workspaces/{slug}/automation/pauses` | `PauseInput` | 201 `{ pauses: Pause[] }`; 409 without settings | owner |
 | `DELETE /workspaces/{slug}/automation/pauses/{id}` | | 204 | owner |
 | `PUT /workspaces/{slug}/computer` | `{ version, agents, projects }` as in `Computer`, `shipping` from "Releases" | 204 | agent |
 | `POST /workspaces/{slug}/computers` | `{ installation, os, name }` | 204 | agent |
-| `PATCH /workspaces/{slug}/computers/{id}` | `{ name }`, up to 80 characters | 204 | owner |
+| `PATCH /workspaces/{slug}/computers/{id}` | `{ name?, paused? }`, the name up to 80 characters | 204 | owner |
 | `DELETE /workspaces/{slug}/computers/{id}` | | 204: the app's keys are revoked, its projects have moved to the main computer | owner |
 
 ```ts
@@ -2316,6 +2316,7 @@ type Computer = {
   projects: string[];             // projects a folder is chosen for
   leases?: boolean;               // the app takes leases of issues, so it can share a project; earlier ones do not
   live?: boolean;                 // the app can show what it is busy with now; earlier ones do not report it
+  pausedAt: string | null;        // since when this computer alone takes no work; null: it is not paused
   reportedAt: string | null; online: boolean; // online: the report is at most 150 seconds old
 };
 ```
@@ -2381,6 +2382,13 @@ type Computer = {
 - `paused` is a pause of all work with no end time and no stopping. `PUT …/automation/paused` and `paused` in `PUT
   …/automation` set and lift it; lifting it also removes a pause of all work that has an end time or stops runs. They do
   not touch pauses of a project, a kind of work or an issue. Apps from before partial pauses know only `paused`.
+- A computer is paused by the button of its app (`PUT …/automation/paused` with an agent's key) or by an owner on the site
+  (`PATCH …/computers/{id}`). The other computers go on, also with the projects they share with it; what only it may do
+  waits: issues begun there, its own projects and, on the first computer of a shared project, councils and measurements.
+  Runs already started finish.
+  In `GET …/automation` its app gets `paused: true` and one more pause of all work, a person gets `pausedAt` of the computer.
+- When an app resumes a computer that is not paused while all work is, the answer is 409: that pause is lifted on the site.
+  An app that has not told of its computer yet pauses all work, as before.
 - The app creates the first settings on its first launch after signing in. If it kept them itself before that (versions
   up to and including 0.4), those are the ones that get to the site.
 

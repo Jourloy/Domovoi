@@ -7,7 +7,8 @@ const IDS = Object.keys(AGENTS);
 
 // Nothing read from the site yet.
 const NOTHING = {
-  paused: false,
+  paused: false, // everything here, by the pause of this computer or of the whole workspace
+  pausedHere: false, // this computer alone, by the button of the app
   pauses: [], // pauses.resolve()
   maxParallel: 1,
   limitPerProject: false,
@@ -42,9 +43,11 @@ function resolve(automation, workspace, mine) {
   const first = (project) => a.projectComputers?.[project] ?? a.computerId;
   const elsewhere = (project) => (!a.projects.includes(project) && first(project) !== a.computer?.id && a.computers?.find((c) => c.id === first(project))?.name) || '';
   const shared = (project) => Boolean(a.projectHelpers?.[project]?.length);
+  const here = a.computer?.pausedAt; // a site before it pauses all computers together
   const work = (id) => path.find((x) => x.kind === 'work' && x.agent === id);
   return {
     paused: a.paused,
+    pausedHere: here === undefined ? a.paused : here !== null,
     pauses: pauses.resolve(a.pauses ?? (a.paused ? [{ id: 'all' }] : []), workspace), // a site before them has only `paused`
     maxParallel: a.maxParallel,
     limitPerProject: a.maxPerProject !== null,

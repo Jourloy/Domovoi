@@ -123,14 +123,14 @@ const send = (channel, payload) => win?.webContents.send(channel, payload);
 function refreshTray() {
   const s = runner.settings();
   const { running, shipping } = runner.snapshot();
-  const status = shipping ? `releasing ${shipping.project}` : s.paused ? 'paused' : running.length ? `working on ${running.map((j) => j.id).join(', ')}` : 'waiting for issues';
+  const status = shipping ? `releasing ${shipping.project}` : s.pausedHere ? 'paused' : s.paused ? 'paused on the site' : running.length ? `working on ${running.map((j) => j.id).join(', ')}` : 'waiting for issues';
   tray.setToolTip(`Domovoi — ${status}`);
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: `Domovoi: ${status}`, enabled: false },
       { type: 'separator' },
       { label: 'Open Domovoi', click: showWindow },
-      { label: s.paused ? 'Resume taking issues' : 'Pause', click: () => setPaused(!s.paused).catch((e) => dialog.showErrorBox(`Couldn't ${s.paused ? 'resume' : 'pause'} Domovoi`, e.message)) },
+      { label: s.pausedHere ? 'Resume this computer' : 'Pause this computer', click: () => setPaused(!s.pausedHere).catch((e) => dialog.showErrorBox(`Couldn't ${s.pausedHere ? 'resume' : 'pause'} Domovoi`, e.message)) },
       { type: 'separator' },
       { label: 'Quit', click: () => quit() },
     ]),

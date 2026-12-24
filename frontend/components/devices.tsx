@@ -80,7 +80,25 @@ function Device({
 			/>
 			<div className={styles.deviceState}>
 				<Badge variant={computer.online ? "success" : "outline"}>{computer.online ? "Online" : "Offline"}</Badge>
+				{computer.pausedAt ? <Badge variant="warning">Paused</Badge> : null}
 				{computer.main && !alone ? <Badge variant="outline">Main</Badge> : null}
+				{/* An older API pauses only all computers together. */}
+				{computer.pausedAt !== undefined ? (
+					<Button
+						variant="ghost"
+						size="sm"
+						disabled={busy}
+						className={styles.deviceAction}
+						onClick={() =>
+							void act(
+								api.pauseComputer(ws.slug, computer.id, !computer.pausedAt),
+								`Could not ${computer.pausedAt ? "resume" : "pause"} the computer.`
+							)
+						}
+					>
+						{computer.pausedAt ? "Resume" : "Pause"}
+					</Button>
+				) : null}
 				{/* An app that does not tell which computer it is keeps its keys, so it would come back at once. */}
 				{computer.os || !computer.online ? (
 					<Confirm

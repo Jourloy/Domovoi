@@ -90,7 +90,7 @@ function renderStatus() {
       : r.shipping
         ? [`Releasing ${r.shipping.project}`, 'success']
         : s.paused
-          ? ['Paused', 'warning']
+          ? [s.pausedHere ? 'Paused' : 'Paused on the site', 'warning']
           : r.running.length
             ? [`Working: ${r.running.length}`, 'success']
             : ['Waiting for issues', 'success'];
@@ -102,7 +102,7 @@ function renderStatus() {
   $('#version').textContent = `Domovoi ${snap.version}${snap.mock ? ' · mock data' : ''}${snap.updateReady ? ' · update ready' : ''}`;
   $('#dev-card').hidden = $('#setup-mock').hidden = !snap.dev;
   $('#mock-switch').checked = $('#setup-mock-switch').checked = snap.mock;
-  $('#pause').textContent = s.paused ? 'Resume' : 'Pause';
+  $('#pause').textContent = s.pausedHere ? 'Resume' : 'Pause';
   $('#setup-banner').hidden = !lack;
   $('#setup-missing').textContent = lack?.text ?? '';
   $('#open-setup').textContent = lack?.site ? 'Settings on the site ↗' : 'Set up';
@@ -596,7 +596,7 @@ $('#check-updates').addEventListener('click', async () => {
 
 $('#install-update').addEventListener('click', () => api.installUpdate().catch((e) => notice(errText(e), true)));
 
-$('#pause').addEventListener('click', () => api.setPaused(!snap.settings.paused).catch((e) => notice(errText(e), true)));
+$('#pause').addEventListener('click', () => api.setPaused(!snap.settings.pausedHere).catch((e) => notice(errText(e), true)));
 
 $('#running').addEventListener('click', (e) => {
   if (e.target.dataset.wrapUp) api.wrapUpJob(e.target.dataset.wrapUp);
@@ -845,7 +845,7 @@ const TOUR = [
   ['[aria-labelledby=w-heavy]', 'Heavy slots', 'Game engines, Blender and builds share these slots. One program can take several slots. Builds in the same checkout wait for each other even when a slot is free. Connect your own sessions in Settings → Local agents to share this queue.'],
   ['[aria-labelledby=w-running]', 'Working now', 'Each issue an agent is on right now. Show log unfolds its live log, Stop ends the run, Domovoi ↗ opens the issue.'],
   ['[aria-labelledby=w-queue]', 'Queue', 'Issues waiting for an agent, in the order they will be taken. Drag a row to change the order, or click it and press ↑ or ↓. Start now takes an issue at once, past the pause and the limits. A project that agents create waits until you choose its folder.'],
-  ['#pause', 'Pause', 'No new issues are taken while paused; runs already started finish. The tray menu has it too. On the site you can also pause one project, one kind of work or one issue.'],
+  ['#pause', 'Pause', 'This computer takes no new issues while paused; runs already started finish, and your other computers go on. The tray menu has it too. On the site you can pause all computers, one project, one kind of work or one issue.'],
   ['.sidebar nav a[href="#history"]', 'History', 'Every run there was, done or failed. Click one to read its full log.'],
   ['.sidebar nav a[href="#projects"]', 'Projects', 'Where each project is on this computer, and whether agents work in it.'],
   ['.sidebar nav a[href="#agents"]', 'Agents', 'Which agents are ready here and where their CLIs are. How they work is set on the site.'],

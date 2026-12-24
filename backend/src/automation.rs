@@ -242,6 +242,14 @@ pub async fn get(viewer: Viewer, State(app): State<App>, P(slug): P<String>) -> 
                 .await?
             );
             automation["projects"] = json!(projects);
+            // For its app the pause of a computer is one of everything.
+            if let Some(at) = computer.map(|c| &c["pausedAt"]).filter(|at| !at.is_null()) {
+                automation["paused"] = json!(true);
+                automation["pauses"].as_array_mut().unwrap().push(
+                    json!({"id": own, "projectId": null, "work": null, "issue": null, "stop": false,
+                           "until": null, "createdAt": at}),
+                );
+            }
         }
     }
     // Pages before several computers take the only one for having reported.
@@ -641,7 +649,12 @@ pub async fn put(
     .execute(&mut *tx)
     .await?;
     if let Some(paused) = input.paused {
-        pauses::set_all(&mut tx, ws.id, paused).await?;
+        match app_computer(&mut tx, ws.id, ws.role, &viewer).await? {
+            Some(computer) => {
+                computers::pause(&mut tx, computer, paused).await?;
+            }
+            None => pauses::set_all(&mut tx, ws.id, paused).await?,
+        }
     }
     for agent in &input.agents {
         sqlx::query(
@@ -738,7 +751,20 @@ pub struct Pause {
     paused: bool,
 }
 
-/// Owners on the site and the app's own button.
+/// The computer whose app is asking; `None` for a person and for an app that has not told where it runs.
+async fn app_computer(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+    role: Role,
+    viewer: &Viewer,
+) -> R<Option<Uuid>> {
+    if role != Role::App {
+        return Ok(None);
+    }
+    computers::of(conn, workspace, viewer).await
+}
+
+/// Owners pause all work on the site, the app's button pauses only its computer.
 pub async fn pause(
     viewer: Viewer,
     State(app): State<App>,
@@ -758,7 +784,18 @@ pub async fn pause(
     if !set_up {
         return Err(E::Conflict("Set up how agents work first."));
     }
-    pauses::set_all(&mut tx, ws.id, input.paused).await?;
+    match app_computer(&mut tx, ws.id, ws.role, &viewer).await? {
+        Some(computer) => {
+            let changed = computers::pause(&mut tx, computer, input.paused).await?;
+            // The button would do nothing, so it says why.
+            if !input.paused && !changed && pauses::all(&mut tx, ws.id).await? {
+                return Err(E::Conflict(
+                    "All agent work is paused on the site. Resume it there.",
+                ));
+            }
+        }
+        None => pauses::set_all(&mut tx, ws.id, input.paused).await?,
+    }
     announce(&mut tx, ws.id).await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)

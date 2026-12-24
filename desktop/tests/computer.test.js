@@ -42,6 +42,19 @@ test('a project of another computer is off here and says where it is', () => {
   assert.equal(game({ projects: ['game'], computer: computers[1] }).helps, false);
 });
 
+test('the button of the app follows the pause of this computer, not that of all work', () => {
+  const workspace = { statuses: [], projects: [] };
+  const automation = { pauses: [], agents: [], path: [], maxPerProject: null, maxRunsPerDay: null, projects: [] };
+  const of = (paused, computer) => {
+    const s = work.resolve({ ...automation, paused, computer }, workspace, {});
+    return [s.paused, s.pausedHere];
+  };
+  assert.deepEqual(of(true, { id: 'mac', pausedAt: '2026-12-24T10:00:00Z' }), [true, true]);
+  assert.deepEqual(of(true, { id: 'mac', pausedAt: null }), [true, false], 'paused on the site');
+  assert.deepEqual(of(true, { id: 'mac' }), [true, true], 'an older site pauses all computers together');
+  assert.deepEqual(of(false, undefined), [false, false]);
+});
+
 test('a site that knows one computer is not told of it', async () => {
   const site = new DomovoiApp('http://site', 'key');
   site.slug = 'ws';

@@ -1148,6 +1148,8 @@ export type Computer = {
 	agents: AgentReport[];
 	/** The projects that have a folder there. */
 	projects: string[];
+	/** Since when this computer alone takes no work; `null`: it is not paused. Absent from older APIs. */
+	pausedAt?: string | null;
 	/** `null`: signed in and has not reported yet. */
 	reportedAt: string | null;
 	online: boolean;
@@ -1891,6 +1893,8 @@ export const api = {
 		),
 	renameComputer: (ws: string, id: string, name: string) =>
 		request<void>(`/workspaces/${enc(ws)}/computers/${enc(id)}`, send("PATCH", {name})),
+	pauseComputer: (ws: string, id: string, paused: boolean) =>
+		request<void>(`/workspaces/${enc(ws)}/computers/${enc(id)}`, send("PATCH", {paused})),
 	disconnectComputer: (ws: string, id: string) =>
 		request<void>(`/workspaces/${enc(ws)}/computers/${enc(id)}`, send("DELETE")),
 	/** Asking is also what makes the app send it, so it comes a moment after the first time. */

@@ -459,6 +459,7 @@ export function analysisWait(
 	)
 		return "Update the Domovoi app on the computer to run this analysis.";
 	if (automation?.paused) return "Agents are paused.";
+	if (computer.pausedAt) return "The computer is paused.";
 	const ready = readyAgents(state, projectId);
 	if (!ready.length)
 		return "An analysis needs at least one agent that is turned on and has its program installed.";

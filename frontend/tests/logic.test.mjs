@@ -597,6 +597,8 @@ test("with several computers a project is judged by the one it is given to", () 
 	assert.equal(computerOf(state), mac);
 	assert.equal(agentTrouble(state, "claude", "site"), null);
 	assert.match(agentTrouble(state, "claude", "game"), /“Gaming”.*program was not found/);
+	const resting = {...mac, pausedAt: "2026-12-24T10:00:00Z"};
+	assert.match(agentTrouble({...state, computer: resting, computers: [resting, pc]}, "claude", "site"), /“MacBook”.*paused/);
 	assert.deepEqual(readyAgents(state).map(agent => agent.id), ["claude"]);
 	assert.deepEqual(readyAgents(state, "game"), []);
 	const shared = (leases, projects = ["game"]) => {

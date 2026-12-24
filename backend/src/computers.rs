@@ -114,6 +114,7 @@ pub async fn list(conn: &mut PgConnection, workspace: Uuid) -> R<Vec<Value>> {
     Ok(sqlx::query_scalar(
         r#"SELECT COALESCE(report, '{"version": "", "agents": [], "projects": []}')
              || jsonb_build_object('id', id, 'name', name, 'os', os, 'main', id = main_computer($1),
+                                   'pausedAt', paused_at,
                                    'reportedAt', reported_at,
                                    'online', COALESCE(reported_at > now() - $2::interval, false))
          FROM computers WHERE workspace_id = $1 ORDER BY id = main_computer($1) DESC, created_at, id"#,
@@ -124,28 +125,49 @@ pub async fn list(conn: &mut PgConnection, workspace: Uuid) -> R<Vec<Value>> {
     .await?)
 }
 
+/// Pauses or resumes this computer alone. Returns whether that changed anything.
+pub async fn pause(conn: &mut PgConnection, computer: Uuid, paused: bool) -> sqlx::Result<bool> {
+    let done = sqlx::query(
+        "UPDATE computers SET paused_at = CASE WHEN $2 THEN now() END
+         WHERE id = $1 AND (paused_at IS NOT NULL) <> $2",
+    )
+    .bind(computer)
+    .bind(paused)
+    .execute(conn)
+    .await?;
+    Ok(done.rows_affected() > 0)
+}
+
+/// What is not given stays as it is.
 #[derive(Deserialize)]
-pub struct NameInput {
-    name: String,
+pub struct Changes {
+    name: Option<String>,
+    paused: Option<bool>,
 }
 
 pub async fn patch(
     viewer: Viewer,
     State(app): State<App>,
     P((slug, id)): P<(String, Uuid)>,
-    J(input): J<NameInput>,
+    J(input): J<Changes>,
 ) -> R<StatusCode> {
     let ws = access(&app, &viewer, &slug).await?;
     ws.owner()?;
     let mut tx = app.pool.begin().await?;
-    let done = sqlx::query("UPDATE computers SET name = $3 WHERE id = $1 AND workspace_id = $2")
-        .bind(id)
-        .bind(ws.id)
-        .bind(clean_name(&input.name)?)
-        .execute(&mut *tx)
-        .await?;
+    let name = input.name.as_deref().map(clean_name).transpose()?;
+    let done = sqlx::query(
+        "UPDATE computers SET name = COALESCE($3, name) WHERE id = $1 AND workspace_id = $2",
+    )
+    .bind(id)
+    .bind(ws.id)
+    .bind(name)
+    .execute(&mut *tx)
+    .await?;
     if done.rows_affected() == 0 {
         return Err(E::NotFound(MISSING));
+    }
+    if let Some(paused) = input.paused {
+        pause(&mut tx, id, paused).await?;
     }
     announce(&mut tx, ws.id).await?;
     tx.commit().await?;

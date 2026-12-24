@@ -149,6 +149,7 @@ function troubleOn(
 	if (creating && !computer?.projects.includes(projectId))
 		return `${where}Choose the project folder in the Domovoi app: agents will create the project there.`;
 	if (automation.paused) return "Agents are paused.";
+	if (computer?.pausedAt) return `${where}The computer is paused.`;
 	if (automation.pauses?.some(pause => pause.projectId === projectId)) return "The project is paused.";
 	const limit = limitOf(computer, agentId);
 	if (limit) return `The subscription limit is used up, the agent ${backText(limit)}.`;

@@ -279,11 +279,11 @@ class Runner extends EventEmitter {
     }
   }
 
-  // The pause is the site's too: without it nothing is paused.
+  // The pause of this computer is kept on the site too: without it nothing is paused.
   async pause(paused) {
     if (!this.site) throw new Error('There is no connection to the Domovoi site yet');
     await this.site.pause(paused);
-    this.state.work.paused = paused;
+    this.state.work.paused = this.state.work.pausedHere = paused; // a pause of all work comes with the next reading
     this.start();
   }
 

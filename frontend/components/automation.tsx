@@ -129,14 +129,17 @@ export function ComputerState({
 	// The last one to be heard of, for when none is on.
 	const computer = online[0] ?? computers.toSorted((a, b) => (b.reportedAt ?? "").localeCompare(a.reportedAt ?? ""))[0];
 	const version = computers.length === 1 && computer?.version ? ` Domovoi ${computer.version}.` : "";
-	const paused = automation?.paused ?? false;
+	const all = automation?.paused ?? false;
+	const resting = online.filter(item => item.pausedAt);
+	const paused = all || (resting.length > 0 && resting.length === online.length);
 	const [busy, setBusy] = useState(false);
 
-	// Resumes all work: the pause of everything goes, those of a project, a kind of work or an issue stay.
+	// The pause of everything goes, or else those of the computers; those of a project, a kind of work or an issue stay.
 	const resume = async () => {
 		setBusy(true);
 		try {
-			await api.pauseAgents(ws.slug, false);
+			if (all) await api.pauseAgents(ws.slug, false);
+			else await Promise.all(resting.map(item => api.pauseComputer(ws.slug, item.id, false)));
 			await onChange();
 		} catch (cause) {
 			toast.add({title: errorText(cause, "Could not resume the work."), type: "error"});
@@ -148,7 +151,10 @@ export function ComputerState({
 	const running = online
 		.flatMap(item => item.agents)
 		.reduce((sum, agent) => sum + agent.running.length, 0);
-	const some = !paused && automation?.pauses?.length ? " Some work is paused, see the list below." : "";
+	const some = [
+		!paused && resting.length ? ` Paused: ${resting.map(item => item.name).join(", ")}.` : "",
+		!paused && automation?.pauses?.length ? " Some work is paused, see the list below." : "",
+	].join("");
 	return (
 		<div className={styles.computer}>
 			<Badge variant={computer?.online ? (paused ? "warning" : "success") : "outline"}>

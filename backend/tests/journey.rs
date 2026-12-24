@@ -9793,6 +9793,51 @@ async fn one_computer_at_a_time_works_on_an_issue() {
     assert_eq!(takes(&mac[0]).await, json!([game]));
     assert_eq!(takes(&pc[0]).await, json!([game]));
 
+    // The button of an app pauses its computer alone: the other one goes on with the shared project.
+    let pause = async |who: &str, on: bool| {
+        let path = format!("{settings}/paused");
+        api.status(M::PUT, &path, who, Some(json!({"paused": on})))
+            .await
+    };
+    let state_of = async |who: &str| api.ok(M::GET, &settings, who, None).await;
+    let resting = |state: &Value| -> Vec<Value> {
+        let list = state["computers"].as_array().unwrap().iter();
+        list.filter(|c| !c["pausedAt"].is_null())
+            .map(|c| c["name"].clone())
+            .collect()
+    };
+    assert_eq!(pause(&mac[0], true).await, StatusCode::NO_CONTENT);
+    let own = state_of(&mac[1]).await;
+    assert_eq!(own["automation"]["paused"], true);
+    assert_eq!(
+        own["automation"]["pauses"][0]["createdAt"],
+        own["computer"]["pausedAt"]
+    );
+    for who in [&pc[0], &owner] {
+        let seen = state_of(who).await;
+        assert_eq!(seen["automation"]["paused"], false);
+        assert_eq!(seen["automation"]["pauses"], json!([]));
+        assert_eq!(resting(&seen), ["Mac"]);
+    }
+    // The owner may resume it from the site, which leaves its name alone.
+    let one = format!("{ws}/computers/{}", id("Mac").as_str().unwrap());
+    let resume = Some(json!({"paused": false}));
+    assert_eq!(
+        api.status(M::PATCH, &one, &mac[0], resume.clone()).await,
+        StatusCode::FORBIDDEN
+    );
+    api.ok(M::PATCH, &one, &owner, resume).await;
+    let seen = state_of(&owner).await;
+    assert!(resting(&seen).is_empty());
+    assert_eq!(id("Mac"), seen["computers"][0]["id"]);
+    assert_eq!(seen["computers"][0]["name"], "Mac");
+    // A pause of all work is the owner's: no app lifts it.
+    assert_eq!(pause(&owner, true).await, StatusCode::NO_CONTENT);
+    assert_eq!(pause(&mac[0], false).await, StatusCode::CONFLICT);
+    assert_eq!(state_of(&pc[0]).await["automation"]["paused"], true);
+    assert_eq!(pause(&owner, false).await, StatusCode::NO_CONTENT);
+    assert_eq!(state_of(&mac[0]).await["automation"]["paused"], false);
+
     // Work begun on one of them goes on there, unless a person says otherwise.
     let begin = async |who: &str, moves: bool| {
         let input = json!({"issue": "DOM-2", "begins": true, "moves": moves});
