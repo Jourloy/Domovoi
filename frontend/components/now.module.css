@@ -4,12 +4,16 @@
 .device {
 	max-width: 360px;
 }
-/* On a phone: who works, the computer, the queue. On a wide screen the computer stands beside both lists. */
+/* On a phone: who works, the computer, the queue. On a wide screen the computers stand beside both lists. */
 .page {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: 24px;
 	align-items: start;
+}
+.load {
+	display: grid;
+	gap: 24px;
 }
 @media (min-width: 1280px) {
 	.page {

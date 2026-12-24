@@ -833,6 +833,7 @@ pub fn build_router(app: App) -> Router {
             get(leases::list).post(leases::take).put(leases::keep),
         )
         .route(&format!("{ws}/leases/release"), post(leases::release))
+        .route(&format!("{ws}/queue"), put(leases::reorder))
         .route(
             &format!("{ws}/computers/{{id}}"),
             patch(computers::patch).delete(computers::remove),

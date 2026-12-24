@@ -21,6 +21,10 @@ const SECONDS: i32 = 15 * 60;
 /// A closed issue still gets comments, so its marks are given out for this long after they were made.
 const RECENT: &str = "14 days";
 const MOST: usize = 200;
+/// After a person has stopped a run other computers wait for this long, so that the issue can be moved.
+const STOPPED: i32 = 60;
+/// The longest order of the queue.
+const ORDER: usize = 2000;
 const TAKEN: &str = "Another computer works on this issue.";
 const LOST: &str = "This computer no longer holds the issue.";
 
@@ -86,8 +90,8 @@ async fn find(conn: &mut PgConnection, workspace: Uuid, key: &Key) -> R<Uuid> {
         .ok_or(E::NotFound("Issue not found."))
 }
 
-/// What other computers work on, the marks of issues in the projects of this one, those whose work is on another, and those
-/// another has left unfinished.
+/// What other computers work on, the marks of issues in the projects of this one, those whose work is on another, those
+/// another has left unfinished, and the order of the queue.
 pub async fn list(viewer: Viewer, State(app): State<App>, P(slug): P<String>) -> R<Json<Value>> {
     let (ws, computer) = caller(&app, &viewer, &slug).await?;
     let mut conn = app.pool.acquire().await?;
@@ -147,9 +151,41 @@ pub async fn list(viewer: Viewer, State(app): State<App>, P(slug): P<String>) ->
     .bind(computer)
     .fetch_one(&mut *conn)
     .await?;
+    let order: Option<Option<Vec<String>>> =
+        sqlx::query_scalar("SELECT queue_order FROM automation WHERE workspace_id = $1")
+            .bind(ws)
+            .fetch_optional(&mut *conn)
+            .await?;
     Ok(Json(
-        json!({"now": now, "leases": leases, "marks": marks, "homes": homes, "unfinished": unfinished}),
+        json!({"now": now, "leases": leases, "marks": marks, "homes": homes, "unfinished": unfinished, "order": order.flatten()}),
     ))
+}
+
+#[derive(Deserialize)]
+pub struct Order {
+    order: Vec<String>,
+}
+
+/// The order of the queue all computers take issues in; it replaces the one before.
+pub async fn reorder(
+    viewer: Viewer,
+    State(app): State<App>,
+    P(slug): P<String>,
+    J(input): J<Order>,
+) -> R<StatusCode> {
+    if input.order.len() > ORDER || input.order.iter().any(|id| id.len() > 60) {
+        return Err(E::Bad("The order of the queue is recorded incorrectly."));
+    }
+    let (ws, _) = caller(&app, &viewer, &slug).await?;
+    let mut tx = app.pool.begin().await?;
+    sqlx::query("UPDATE automation SET queue_order = $2 WHERE workspace_id = $1")
+        .bind(ws)
+        .bind(input.order)
+        .execute(&mut *tx)
+        .await?;
+    announce(&mut tx, ws).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Deserialize)]
@@ -277,6 +313,9 @@ pub struct Release {
     #[serde(default)]
     marks: HashMap<String, String>,
     home: Option<Home>,
+    /// A person has just stopped the run.
+    #[serde(default)]
+    stopped: bool,
 }
 
 /// Gives the issue back. Marks are taken only from the computer that held it: the work of any other is not wanted.
@@ -328,10 +367,11 @@ pub async fn release(
         announce(&mut tx, ws).await?;
     }
     sqlx::query(
-        "UPDATE issue_leases SET until = clock_timestamp() WHERE issue_id = $1 AND part = $2",
+        "UPDATE issue_leases SET until = clock_timestamp() + make_interval(secs => $3) WHERE issue_id = $1 AND part = $2",
     )
     .bind(issue)
     .bind(&input.key.part)
+    .bind(f64::from(if input.stopped { STOPPED } else { 0 }))
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;

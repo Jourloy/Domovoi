@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import {FlagIcon, PlayIcon, SquareIcon} from "lucide-react";
-import {useCallback, useEffect, useId, useState, type ReactNode} from "react";
+import {useCallback, useEffect, useId, useMemo, useState, type ReactNode} from "react";
 import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
 import {Badge} from "@jourloy/00/ui/badge";
 import {Button} from "@jourloy/00/ui/button";
+import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@jourloy/00/ui/dropdown-menu";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Progress} from "@jourloy/00/ui/progress";
@@ -18,6 +19,7 @@ import {
 	jobHref,
 	programName,
 	queueStates,
+	sharedQueue,
 	sortAsked,
 	takenSlots,
 	type Asked,
@@ -26,6 +28,8 @@ import {
 	type LiveCommand,
 	type LiveJob,
 	type LiveRun,
+	type SharedJob,
+	type Told,
 } from "@/lib/live";
 import {formatDuration, runKindNames} from "@/lib/runs";
 import {PauseList} from "./agent-pauses";
@@ -48,40 +52,49 @@ const lostTitles: Record<LiveCommand["action"], (job: string) => string> = {
 /** Answers without a word from the app before the page says so: the first ones only wake it up. */
 const SILENT_POLLS = 5;
 
-/** What the computer is doing, read again and again while the page is in sight; the app sends nothing otherwise. */
-function useLive(computer: string, active: boolean) {
+/** What the computers are doing, read again and again while the page is in sight; the apps send nothing otherwise. */
+function useLive(computers: Computer[]) {
 	const {slug} = useWorkspace();
-	const [live, setLive] = useState<Live | null>(null);
-	const [misses, setMisses] = useState(0);
+	const [told, setTold] = useState<Record<string, {live: Live | null; misses: number}>>({});
+	const key = computers.map(computer => computer.id).join();
 	useEffect(() => {
-		if (!active) return;
+		const ids = key ? key.split(",") : [];
 		let current = true;
-		let timer: ReturnType<typeof setTimeout>;
-		const ask = async () => {
-			clearTimeout(timer);
+		const timers = new Map<string, ReturnType<typeof setTimeout>>();
+		const ask = async (id: string) => {
+			clearTimeout(timers.get(id));
 			if (document.hidden) return;
-			const next = await api.live(slug, computer).then(
+			const next = await api.live(slug, id).then(
 				answer => answer.live,
 				() => null
 			);
 			if (!current) return;
 			// One lost answer does not empty the page.
-			if (next) setLive(next);
-			setMisses(count => (next ? 0 : count + 1));
-			clearTimeout(timer);
-			timer = setTimeout(ask, POLL_MS);
+			setTold(all => ({
+				...all,
+				[id]: next ? {live: next, misses: 0} : {live: all[id]?.live ?? null, misses: (all[id]?.misses ?? 0) + 1},
+			}));
+			clearTimeout(timers.get(id));
+			timers.set(id, setTimeout(() => void ask(id), POLL_MS));
 		};
-		const onVisible = () => void ask();
-		void ask();
-		document.addEventListener("visibilitychange", onVisible);
+		const askAll = () => ids.forEach(id => void ask(id));
+		askAll();
+		document.addEventListener("visibilitychange", askAll);
 		return () => {
 			current = false;
-			clearTimeout(timer);
-			document.removeEventListener("visibilitychange", onVisible);
+			timers.forEach(timer => clearTimeout(timer));
+			document.removeEventListener("visibilitychange", askAll);
 		};
-	}, [slug, computer, active]);
-	const silent = misses >= SILENT_POLLS;
-	return {live: active && !silent ? live : null, silent};
+	}, [slug, key]);
+	return useMemo(() => {
+		const ids = key ? key.split(",") : [];
+		const silent = ids.filter(id => (told[id]?.misses ?? 0) >= SILENT_POLLS);
+		const lives = ids.flatMap((id): Told[] => {
+			const live = told[id]?.live;
+			return live && !silent.includes(id) ? [{id, live}] : [];
+		});
+		return {told: lives, silent, loading: lives.length + silent.length < ids.length};
+	}, [told, key]);
 }
 
 export function NowPage() {
@@ -90,22 +103,30 @@ export function NowPage() {
 	const [state, reload] = useAutomation();
 	const [picked, setPicked] = useState("");
 	const computers = computersOf(state);
+	const online = computers.filter(item => item.online);
 	// The main one goes first in the list; one that is on tells more than one that is off.
-	const computer =
-		computers.find(item => item.id === picked) ?? computers.find(item => item.online) ?? computers[0] ?? null;
+	const computer = computers.find(item => item.id === picked) ?? online[0] ?? computers[0] ?? null;
 	return (
 		<>
 			<PageHeader
 				title="Now"
-				description="What agents are doing on the computer with the Domovoi app, how loaded it is, and what is in the queue."
+				description="What agents are doing on the computers with the Domovoi app, how loaded they are, and what is in the queue."
 			/>
 			{!state ? (
 				<Skeleton className={styles.skeleton} />
 			) : (
 				<>
+					<ComputerState automation={state.automation} computers={computers} onChange={reload} />
+					{state.automation && ws.isOwner ? (
+						<PauseList pauses={state.automation.pauses ?? []} onChange={reload} />
+					) : null}
+					<StoppedAgents />
+					{online.length ? (
+						<ComputersNow computers={online} several={computers.length > 1} automation={state.automation} />
+					) : null}
 					{computers.length > 1 && computer ? (
 						<Field className={styles.device}>
-							<FieldLabel htmlFor={id}>Device</FieldLabel>
+							<FieldLabel htmlFor={id}>Load over a day on</FieldLabel>
 							<NativeSelect id={id} value={computer.id} onChange={event => setPicked(event.target.value)}>
 								{computers.map(item => (
 									<NativeSelectOption key={item.id} value={item.id}>
@@ -116,14 +137,6 @@ export function NowPage() {
 							</NativeSelect>
 						</Field>
 					) : null}
-					<ComputerState automation={state.automation} computers={computer ? [computer] : []} onChange={reload} />
-					{state.automation && ws.isOwner ? (
-						<PauseList pauses={state.automation.pauses ?? []} onChange={reload} />
-					) : null}
-					<StoppedAgents />
-					{computer?.online ? (
-						<ComputerNow key={computer.id} computer={computer} automation={state.automation} />
-					) : null}
 					{computer ? <Pulse key={`pulse ${computer.id}`} computer={computer.id} /> : null}
 				</>
 			)}
@@ -131,15 +144,25 @@ export function NowPage() {
 	);
 }
 
-/** Who is busy with what on the computer, its load, the heavy programs and the queue. */
-function ComputerNow({computer, automation}: {computer: Computer; automation: Automation | null}) {
+/** Who is busy with what on the computers, the queue they share, and the load and the heavy programs of each. */
+function ComputersNow({
+	computers,
+	several,
+	automation,
+}: {
+	computers: Computer[];
+	/** The workspace has more than one, so each is named. */
+	several: boolean;
+	automation: Automation | null;
+}) {
 	const ws = useWorkspace();
-	const {live, silent} = useLive(computer.id, Boolean(computer.live));
+	const {told, silent, loading} = useLive(computers.filter(computer => computer.live));
 	const [asked, setAsked] = useState<Asked[]>([]);
+	const nameOf = (id: string) => computers.find(computer => computer.id === id)?.name ?? "";
 
 	useEffect(() => {
-		if (!live || !asked.length) return;
-		const {waiting, lost} = sortAsked(asked, live);
+		if (!told.length || !asked.length) return;
+		const {waiting, lost} = sortAsked(asked, told);
 		if (waiting.length === asked.length) return;
 		setAsked(waiting);
 		for (const {action, job} of lost) {
@@ -149,49 +172,68 @@ function ComputerNow({computer, automation}: {computer: Computer; automation: Au
 				type: "error",
 			});
 		}
-	}, [live, asked]);
+	}, [told, asked]);
 
 	const send = useCallback(
-		async (command: LiveCommand) => {
-			const item = {...command, at: Date.now()};
+		async (computer: string, command: LiveCommand) => {
+			const item = {...command, computer, at: Date.now()};
 			setAsked(list => [...list, item]);
 			try {
-				await api.commandComputer(ws.slug, computer.id, command);
+				await api.commandComputer(ws.slug, computer, command);
 			} catch (cause) {
 				setAsked(list => list.filter(other => other !== item));
 				toast.add({title: errorText(cause, "Could not send the command to the computer."), type: "error"});
 			}
 		},
-		[ws.slug, computer.id]
+		[ws.slug]
 	);
 	const isAsked = (action: LiveCommand["action"], job: string) =>
 		asked.some(item => item.action === action && item.job === job);
 
-	if (!computer.live)
-		return (
-			<p className={app.muted}>
-				Update the Domovoi app on the computer: this version cannot show its work on the site.
-			</p>
-		);
-	if (silent)
-		return (
-			<p className={app.muted} role="status">
-				The app is not responding. The page will update by itself when the connection is back.
-			</p>
-		);
-	if (!live) return <Skeleton className={styles.skeleton} />;
 	return (
-		<div className={styles.page}>
-			<Running live={live} send={send} isAsked={isAsked} />
-			<LoadWindow live={live} />
-			<Queue live={live} maxRunsPerDay={automation?.maxRunsPerDay ?? null} send={send} isAsked={isAsked} />
-		</div>
+		<>
+			{computers
+				.filter(computer => !computer.live)
+				.map(computer => (
+					<p key={computer.id} className={app.muted}>
+						Update the Domovoi app on {several ? computer.name : "the computer"}: this version cannot show its work on the
+						site.
+					</p>
+				))}
+			{silent.map(id => (
+				<p key={id} className={app.muted} role="status">
+					The app {several ? `on ${nameOf(id)} ` : ""}is not responding. The page will update by itself when the connection is
+					back.
+				</p>
+			))}
+			{told.length ? (
+				<div className={styles.page}>
+					<Running told={told} nameOf={several ? nameOf : null} send={send} isAsked={isAsked} />
+					<div className={styles.load}>
+						{told.map(({id, live}) => (
+							<LoadWindow key={id} title={several ? nameOf(id) : "Computer"} live={live} />
+						))}
+					</div>
+					<Queue
+						told={told}
+						nameOf={several ? nameOf : null}
+						maxRunsPerDay={automation?.maxRunsPerDay ?? null}
+						send={send}
+						isAsked={isAsked}
+					/>
+				</div>
+			) : loading ? (
+				<Skeleton className={styles.skeleton} />
+			) : null}
+		</>
 	);
 }
 
 type Commands = {
-	send: (command: LiveCommand) => Promise<void>;
+	send: (computer: string, command: LiveCommand) => Promise<void>;
 	isAsked: (action: LiveCommand["action"], job: string) => boolean;
+	/** The name of a computer; nothing when there is only one. */
+	nameOf: ((id: string) => string) | null;
 };
 
 /** An analysis has no number, only an id nobody reads. */
@@ -218,15 +260,16 @@ function JobHead({job, details, children}: {job: LiveJob; details?: ReactNode; c
 	);
 }
 
-function Running({live, send, isAsked}: {live: Live} & Commands) {
+function Running({told, nameOf, send, isAsked}: {told: Told[]} & Commands) {
 	const {isOwner} = useWorkspace();
+	const runs = told.flatMap(({id, live}) => live.running.map(run => ({computer: id, run})));
 	return (
 		<AtmosphereWindow
 			title="Running"
-			titleAside={String(live.running.length)}
+			titleAside={String(runs.length)}
 			className={styles.running}
 			footer={
-				isOwner && live.running.some(run => run.wrapUp) ? (
+				isOwner && runs.some(({run}) => run.wrapUp) ? (
 					<p>
 						“Wrap up” interrupts the current step: the agent gets what it has started into working order, hands in
 						the issue, and writes down what is left.
@@ -234,15 +277,16 @@ function Running({live, send, isAsked}: {live: Live} & Commands) {
 				) : undefined
 			}
 		>
-			{live.running.length ? (
+			{runs.length ? (
 				<ul className={styles.list}>
-					{live.running.map(run => (
+					{runs.map(({computer, run}) => (
 						<Run
-							key={run.id}
+							key={`${computer} ${run.id}`}
 							run={run}
+							where={nameOf?.(computer)}
 							stopping={run.stopping || isAsked("stop", run.id)}
 							wrapping={run.wrapUp === "asked" || isAsked("wrapUp", run.id)}
-							send={send}
+							send={command => send(computer, command)}
 						/>
 					))}
 				</ul>
@@ -255,19 +299,22 @@ function Running({live, send, isAsked}: {live: Live} & Commands) {
 
 function Run({
 	run,
+	where,
 	stopping,
 	wrapping,
 	send,
 }: {
 	run: LiveRun;
+	/** The computer it goes on at, if there are several. */
+	where?: string;
 	stopping: boolean;
 	wrapping: boolean;
-	send: Commands["send"];
+	send: (command: LiveCommand) => Promise<void>;
 }) {
 	const {isOwner} = useWorkspace();
 	return (
 		<li className={styles.item}>
-			<JobHead job={run} details={` · ${formatDuration(run.seconds * 1000)}`}>
+			<JobHead job={run} details={`${where ? ` · ${where}` : ""} · ${formatDuration(run.seconds * 1000)}`}>
 				{run.waits && !stopping ? <Badge variant="warning">Waiting for a slot</Badge> : null}
 				{isOwner && run.wrapUp && !stopping ? (
 					<Button
@@ -326,11 +373,11 @@ function Meter({label, percent, note}: {label: string; percent: number; note: st
 
 const shortages = {memory: "the memory is taken", cpu: "the CPU is loaded", gpu: "the GPU is loaded"};
 
-function LoadWindow({live: {load, heavy}}: {live: Live}) {
+function LoadWindow({title, live: {load, heavy}}: {title: string; live: Live}) {
 	const taken = takenSlots(heavy);
 	const memory = `${formatGigabytes(load.memoryUsed)} of ${formatGigabytes(load.memoryTotal)} GB`;
 	return (
-		<AtmosphereWindow title="Computer" className={styles.load}>
+		<AtmosphereWindow title={title}>
 			<div className={styles.meters}>
 				<Meter label="CPU" percent={load.cpu} note={`Cores: ${load.cores}`} />
 				{load.gpu === null ? null : <Meter label="GPU" percent={load.gpu} note="" />}
@@ -384,46 +431,40 @@ function Program({item, waits = false}: {item: HeavyProgram; waits?: boolean}) {
 	);
 }
 
-function Queue({live, maxRunsPerDay, send, isAsked}: {live: Live; maxRunsPerDay: number | null} & Commands) {
+function Queue({told, nameOf, maxRunsPerDay, send, isAsked}: {told: Told[]; maxRunsPerDay: number | null} & Commands) {
 	const {isOwner} = useWorkspace();
-	const hidden = live.queueTotal - live.queue.length;
-	const today = `Runs today: ${live.runsToday}${maxRunsPerDay === null ? "" : ` of ${maxRunsPerDay}`}.`;
+	const queue = sharedQueue(told);
+	// The apps name only the first issues of a long queue, and most of the rest are the same for all.
+	const hidden = Math.max(...told.map(({live}) => live.queueTotal - live.queue.length));
+	const today = told
+		.map(({id, live}) => `${nameOf ? `${nameOf(id)} ` : ""}${live.runsToday}${maxRunsPerDay === null ? "" : ` of ${maxRunsPerDay}`}`)
+		.join(", ");
 	return (
 		<AtmosphereWindow
 			title="Queue"
-			titleAside={String(live.queueTotal)}
+			titleAside={`${queue.length}${hidden ? "+" : ""}`}
 			className={styles.queue}
 			footer={
 				<p>
-					{hidden ? `More in the queue: ${hidden}. ` : ""}
-					{today}
-					{isOwner && live.queue.length
-						? " “Start now” begins the work at once, even when paused or over the limits."
+					{nameOf
+						? "One queue for all computers: whichever has a free place takes the next issue it can do, and the issue leaves the queue. "
 						: ""}
+					{hidden ? "Only the first issues are shown. " : ""}
+					Runs today: {today}.
+					{isOwner && queue.length ? " “Start now” begins the work at once, even when paused or over the limits." : ""}
 				</p>
 			}
 		>
-			{live.queue.length ? (
+			{queue.length ? (
 				<ol className={styles.list}>
-					{live.queue.map(item => {
-						const starting = isAsked("start", item.id);
+					{queue.map(item => {
 						const {label, tone} = queueStates[item.state];
 						return (
 							<li key={item.id} className={styles.item}>
 								<JobHead job={item}>
 									<Badge variant={tone}>{label}</Badge>
-									{isOwner && item.state !== "no_folder" && item.state !== "elsewhere" ? (
-										<Button
-											variant="outline"
-											size="sm"
-											className={styles.action}
-											disabled={starting}
-											aria-busy={starting || undefined}
-											onClick={() => void send({action: "start", job: item.id})}
-										>
-											<PlayIcon aria-hidden="true" strokeWidth={1.5} />
-											{starting ? "Starting" : "Start now"}
-										</Button>
+									{isOwner && item.computers.length ? (
+										<Start job={item} nameOf={nameOf} starting={isAsked("start", item.id)} send={send} />
 									) : null}
 								</JobHead>
 							</li>
@@ -434,5 +475,46 @@ function Queue({live, maxRunsPerDay, send, isAsked}: {live: Live; maxRunsPerDay:
 				<p className={styles.empty}>The queue is empty.</p>
 			)}
 		</AtmosphereWindow>
+	);
+}
+
+/** Starts the issue at once; if several computers can, the owner says which. */
+function Start({
+	job,
+	nameOf,
+	starting,
+	send,
+}: {job: SharedJob; starting: boolean} & Pick<Commands, "nameOf" | "send">) {
+	const start = (computer: string) => void send(computer, {action: "start", job: job.id});
+	const content = (
+		<>
+			<PlayIcon aria-hidden="true" strokeWidth={1.5} />
+			{starting ? "Starting" : "Start now"}
+		</>
+	);
+	const look = {
+		variant: "outline",
+		size: "sm",
+		className: styles.action,
+		disabled: starting,
+		"aria-busy": starting || undefined,
+	} as const;
+	if (!nameOf || job.computers.length === 1)
+		return (
+			<Button {...look} onClick={() => start(job.computers[0])}>
+				{content}
+			</Button>
+		);
+	return (
+		<DropdownMenu>
+			<DropdownMenuTrigger render={<Button {...look} />}>{content}</DropdownMenuTrigger>
+			<DropdownMenuContent align="end">
+				{job.computers.map(id => (
+					<DropdownMenuItem key={id} onClick={() => start(id)}>
+						On {nameOf(id)}
+					</DropdownMenuItem>
+				))}
+			</DropdownMenuContent>
+		</DropdownMenu>
 	);
 }

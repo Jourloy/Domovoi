@@ -536,7 +536,7 @@ class Runner extends EventEmitter {
       job.limitedUntil = this.state.limits[job.agent]?.until ?? null;
       job.noFolder = needsFolder(s.projects[job.project], job, this.assets);
       job.elsewhere = this.leases.elsewhere(job.id); // the computer that works on it
-      job.home = this.waitsFor(job); // the one it was begun on
+      job.home = this.waitsFor(job); // the one that has work on it nobody else can go on from
       // An issue waits until its blockers are closed; the owner's comments on it are answered all the same.
       job.blockedBy = (job.kind !== 'comment' && blockers.get(issueOf(job.id))) || [];
     }
@@ -874,12 +874,13 @@ class Runner extends EventEmitter {
     return [...jobs].sort((a, b) => rank.get(a) - rank.get(b));
   }
 
-  // ids: the whole queue in the owner's new order.
-  reorder(ids) {
+  // ids: the whole queue in the owner's new order, which is the same for all computers.
+  async reorder(ids) {
     this.state.queueOrder = ids;
     this.save();
     this.queue = this.ordered(this.queue);
     this.emit('status');
+    await this.site?.reorder(ids);
   }
 
   // Started by hand: past the pause, the blockers, the agent's limit and the parallel and daily limits, but not without the folder a new project needs.
@@ -1052,10 +1053,12 @@ class Runner extends EventEmitter {
           Object.assign(known, { own, refs });
           if (left.length) this.state.unlanded[issue] = [...new Set([...(this.state.unlanded[issue] ?? []), ...left.map((c) => c.sha)])];
           prompt = `${prompt}\n\n${this.template('main-shared', { id: issue, branch: now.branch })}`;
-          if (left.length ? changed || !resume : job.taken) {
+          // Its conversation may be at the computer that had it before.
+          const worked = !resume && Object.entries(this.state.marks[issue] ?? {}).some(([name, at]) => at && /^(work$|answered:)/.test(name));
+          if (left.length ? changed || !resume : job.taken || worked) {
             const list = left.map((c) => `\`${c.sha.slice(0, 12)}\` ${c.subject}`).join(', ');
-            say(left.length ? `☁ goes on from ${list}` : '☁ goes on with what another computer has begun, which has no commits');
-            const note = left.length ? `What was committed is in this repository: ${list}. Unless a branch here has it already, make yours from that commit, and go on from that work instead of starting over.` : 'No commits were saved.';
+            say(left.length ? `☁ goes on from ${list}` : '☁ goes on with what was begun before, which has no commits outside the main branch');
+            const note = left.length ? `What was committed is in this repository: ${list}. Unless a branch here has it already, make yours from that commit, and go on from that work instead of starting over.` : `No commits of it wait on the server: what was finished is in \`${now.main}\`.`;
             prompt = `${this.template('moved', { saved: note })}\n\n${prompt}`;
           }
           saver = setInterval(() => {
@@ -1298,7 +1301,8 @@ class Runner extends EventEmitter {
     }
     if (counted && job.kind === 'groom') this.state.groomed.push(job.id);
     if (counted && ['groom', 'work'].includes(job.kind)) marks[job.kind] = new Date(ended).toISOString();
-    if (counted && pending) marks[`answered:${job.agent}`] = pending.comments.map((c) => c.at).filter(Boolean).sort().at(-1) ?? '';
+    const latest = pending?.comments.map((c) => c.at).filter(Boolean).sort().at(-1) ?? '';
+    if (counted && pending) marks[`answered:${job.agent}`] = latest;
     if (this.state.marks[issue]?.givenUp) marks.givenUp = '';
     const stage = job.part ? `stage#${job.part}` : 'stage';
     if (counted && job.kind === job.staged) this.state.videos[job.id] = marks[stage] = job.stageAt;
@@ -1336,7 +1340,10 @@ class Runner extends EventEmitter {
         const note = await app.comment(issue, body, true, true); // the owner sees the issue among those waiting for an answer
         commentId ??= note;
         say('💬 left a comment that the run failed');
-        if (pending) (this.state.pending[job.id].givenUp ??= []).push(job.agent);
+        if (pending) {
+          (this.state.pending[job.id].givenUp ??= []).push(job.agent);
+          marks[`unanswered:${job.agent}`] = latest;
+        }
         // A part waits for a comment only: the other ones change the issue too.
         if (job.part) this.state.videos[job.id] = marks[stage] = job.stageAt;
         else this.state.givenUp[issue] = marks.givenUp = await app.updatedAt(issue); // after the comment, which changes the issue too
@@ -1348,6 +1355,7 @@ class Runner extends EventEmitter {
     const record = { issue: job.id, title: job.title, url: job.url, site: this.state.site, project, projectId: p.id, agent: job.agent, kind: job.kind, started: live.started, ended, ok: result.ok, tokens, ...spent, waitedMs: waits?.() ?? 0, model, effort, commentId, commits: made };
     this.running.delete(job.id);
     delete this.state.begun[job.id];
+    if (live.stopped === BY_HAND) this.stopped.add(job.id);
     this.leases.give(job.id, marks, this.homeOf(s, job, this.state.retry[job.id]?.from));
     this.save();
     if (live.stopped === DELETED) fs.rmSync(logFile, { force: true });
@@ -1358,7 +1366,6 @@ class Runner extends EventEmitter {
     this.emit('status');
     if (!this.running.size) this.emit('idle');
     if (live.stopped === BY_HAND) {
-      this.stopped.add(job.id);
       setTimeout(() => {
         this.stopped.delete(job.id);
         this.start();
@@ -1449,7 +1456,8 @@ class Runner extends EventEmitter {
     for (const id of this.running.keys()) this.stop(id);
   }
 
-  // What each job of the queue waits for, worked out as tick() takes them: in order, while the limits allow.
+  // What each job of the queue waits for, worked out as tick() takes them: in order, while the limits allow. What another
+  // computer has taken is not in the queue any more.
   queued() {
     const s = this.settings();
     const capacity = s.maxParallel + Number([...this.running.values()].some(j => j.job));
@@ -1462,7 +1470,7 @@ class Runner extends EventEmitter {
     const alone = this.measuring() || this.queue.find((j) => j.kind === 'measure' && canStart(j));
     const inProject = {};
     for (const j of this.running.values()) if (!j.aside) inProject[j.project] = (inProject[j.project] ?? 0) + 1;
-    return this.queue.map(({ template, vars, comments, ...job }) => {
+    return this.queue.filter((j) => !j.elsewhere).map(({ template, vars, comments, ...job }) => {
       const projectFull = !job.aside && s.limitPerProject && (inProject[job.project] ?? 0) >= s.maxPerProject;
       const quiet = !alone || (alone.id === job.id && !this.running.size);
       const ready = quiet && canStart(job) && (job.aside ? aside < ASIDE_MAX : job.light ? light < LIGHT_MAX && busyForLight < capacity : busy < capacity) && left > 0 && !projectFull;
@@ -1478,7 +1486,7 @@ class Runner extends EventEmitter {
           inProject[job.project] = (inProject[job.project] ?? 0) + 1;
         }
       }
-      const state = next ? 'next' : ready ? 'memory' : job.elsewhere ? 'elsewhere' : job.home ? 'home' : job.noFolder ? 'no_folder' : job.paused ? 'paused' : job.blockedBy.length ? 'blocked' : job.limitedUntil ? 'agent_limit' : left <= 0 ? 'daily_limit' : projectFull ? 'project_limit' : 'waits';
+      const state = next ? 'next' : ready ? 'memory' : job.home ? 'home' : job.noFolder ? 'no_folder' : job.paused ? 'paused' : job.blockedBy.length ? 'blocked' : job.limitedUntil ? 'agent_limit' : left <= 0 ? 'daily_limit' : projectFull ? 'project_limit' : 'waits';
       return { ...job, state };
     });
   }

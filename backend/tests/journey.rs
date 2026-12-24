@@ -9936,6 +9936,54 @@ async fn one_computer_at_a_time_works_on_an_issue() {
     end(&pc[0]).await;
     assert_eq!(read(&mac[0]).await["homes"], json!({ "DOM-2": id("PC") }));
 
+    // Once the run has ended and its commits are on the server, the issue is for whoever is free.
+    let ends = async |who: &str, stopped: bool| {
+        let home = json!({"saved": true, "unfinished": null});
+        let input = json!({"issue": "DOM-2", "home": home, "stopped": stopped});
+        api.ok(M::POST, &release, who, Some(input)).await;
+    };
+    assert_eq!(begin(&pc[0], false).await, StatusCode::OK);
+    ends(&pc[0], false).await;
+    let free = read(&mac[0]).await;
+    assert_eq!(free["homes"], json!({}));
+    assert_eq!(free["unfinished"], json!({}));
+    assert_eq!(begin(&mac[0], false).await, StatusCode::OK);
+    assert_eq!(
+        begin(&pc[0], false).await,
+        StatusCode::CONFLICT,
+        "one has taken it, so the other cannot"
+    );
+    // A person who has stopped a run has a minute to move the issue.
+    ends(&mac[0], true).await;
+    assert_eq!(
+        names(&read(&pc[0]).await["leases"], "issue"),
+        ["DOM-2"],
+        "it is not in the queue of others yet"
+    );
+    assert_eq!(begin(&pc[0], false).await, StatusCode::CONFLICT);
+    assert_eq!(begin(&mac[0], false).await, StatusCode::OK);
+    ends(&mac[0], false).await;
+
+    // The order of the queue is one for all computers.
+    let queue = format!("{ws}/queue");
+    assert_eq!(read(&mac[0]).await["order"], Value::Null);
+    let order = json!({"order": ["DOM-2", "DOM-1#2"]});
+    assert_eq!(
+        api.status(M::PUT, &queue, &pc[0], Some(order.clone()))
+            .await,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(read(&mac[0]).await["order"], order["order"]);
+    let long = json!({"order": ["x".repeat(61)]});
+    assert_eq!(
+        api.status(M::PUT, &queue, &pc[0], Some(long)).await,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        api.status(M::PUT, &queue, &owner, Some(order)).await,
+        StatusCode::FORBIDDEN
+    );
+
     // One that has gone silent keeps an issue only while its commits are nowhere else.
     let pool = sqlx::PgPool::connect(&std::env::var("DATABASE_DSN_TEST").unwrap())
         .await

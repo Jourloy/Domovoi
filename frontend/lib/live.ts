@@ -1,4 +1,4 @@
-/** The page "Now": what the tray app's computer is doing this very moment (`backend/src/live.rs`). */
+/** The page "Now": what the computers with the tray app are doing this very moment (`backend/src/live.rs`). */
 
 /** `id` is DOM-12, DOM-12#2 for a part of a 3D model, or the report's id for an analysis. */
 export type LiveJob = {id: string; title: string; agentId: string; kind: string; projectId: string | null};
@@ -14,6 +14,10 @@ export type LiveRun = LiveJob & {
 };
 export type QueueState = "next" | "waits" | "paused" | "no_folder" | "blocked" | "agent_limit" | "daily_limit" | "project_limit" | "memory" | "elsewhere" | "home";
 export type QueuedJob = LiveJob & {state: QueueState};
+/** One computer of the workspace and what its app has told. */
+export type Told = {id: string; live: Live};
+/** `computers`: those that can start it, the one that is closest to it first. */
+export type SharedJob = QueuedJob & {computers: string[]};
 export type HeavyProgram = {
 	job: string;
 	program: string;
@@ -47,7 +51,7 @@ export type Live = {
 };
 export type LiveCommand = {action: "stop" | "wrapUp" | "start"; job: string};
 /** A command the page has sent and the computer has not carried out yet. */
-export type Asked = LiveCommand & {at: number};
+export type Asked = LiveCommand & {computer: string; at: number};
 
 /** The app looks at the site first, so a start takes longer than a stop. */
 const PATIENCE_MS = 30_000;
@@ -66,6 +70,35 @@ export const queueStates: Record<QueueState, {label: string; tone: "success" | "
 	home: {label: "Waits for its computer", tone: "outline"},
 };
 
+/** Of what several computers say of one issue the first in this list counts: any of them may take it. */
+const NEAREST: QueueState[] = [
+	"next", "waits", "memory", "project_limit", "agent_limit", "daily_limit", "blocked", "paused", "home", "no_folder", "elsewhere",
+];
+
+/** The queue all computers take from: an issue is there once, and not at all as soon as one of them has it. */
+export function sharedQueue(told: Told[]): SharedJob[] {
+	const taken = new Set(told.flatMap(({live}) => live.running.map(run => run.id)));
+	const queue: (SharedJob & {states: Map<string, QueueState>})[] = [];
+	for (const {id: computer, live} of told) {
+		// An issue only this computer has goes right after the one it follows there.
+		let at = 0;
+		for (const job of live.queue) {
+			// An older app still tells of what others work on.
+			if (taken.has(job.id) || job.state === "elsewhere") continue;
+			const known = queue.findIndex(item => item.id === job.id);
+			if (known < 0) queue.splice(at++, 0, {...job, computers: [], states: new Map([[computer, job.state]])});
+			else {
+				queue[known].states.set(computer, job.state);
+				at = known + 1;
+			}
+		}
+	}
+	return queue.map(({states, ...job}) => {
+		const near = [...states].sort(([, a], [, b]) => NEAREST.indexOf(a) - NEAREST.indexOf(b));
+		return {...job, state: near[0][1], computers: near.filter(([, state]) => state !== "no_folder").map(([id]) => id)};
+	});
+}
+
 export function jobHref(slug: string, job: Pick<LiveJob, "id" | "kind">): string {
 	if (job.kind === "analysis") return `/w/${slug}/analysis/${job.id}`;
 	return `/w/${slug}/issue/${job.id.split("#")[0]}`;
@@ -79,9 +112,11 @@ export function stopReason(body: string): string {
 		.replace(/ Reply here to have it go on\.$/, "");
 }
 
-/** The commands still on their way, and those the computer has left without an answer. */
-export function sortAsked(asked: Asked[], live: Live, now = Date.now()): {waiting: Asked[]; lost: Asked[]} {
-	const open = asked.filter(({action, job}) => {
+/** The commands still on their way, and those a computer has left without an answer. */
+export function sortAsked(asked: Asked[], told: Told[], now = Date.now()): {waiting: Asked[]; lost: Asked[]} {
+	const open = asked.filter(({action, job, computer}) => {
+		const live = told.find(item => item.id === computer)?.live;
+		if (!live) return true;
 		if (action === "start") return live.queue.some(item => item.id === job);
 		const run = live.running.find(item => item.id === job);
 		return run && !run.stopping && (action === "stop" || run.wrapUp === "ready");

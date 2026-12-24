@@ -354,10 +354,11 @@ The formats of the report and of the API responses are described in "YouTube cha
 - Claude, Codex and Antigravity are pixel ghosts from `components/agent-mark.tsx`, with the same grids as in the tray
   app (`desktop/src/ui/marks.js`). At 16 px it is a figure without a background, at 32 px a portrait in a circle. The
   mark is chosen by the agent's name; other agents have initials.
-- "Now" (`/w/<slug>/now`) shows what a computer with the tray app is busy with: runs, load, heavy programs and the
-  queue. Only an owner sees the last lines of the log, "Wrap up", "Stop" and "Start now". While the page is visible it
+- "Now" (`/w/<slug>/now`) shows what the computers with the tray app are busy with: runs, load, heavy programs and the
+  queue. The queue is one for all computers, and an issue leaves it as soon as one of them takes it. Only an owner sees the last lines of the log, "Wrap up", "Stop" and "Start now". While the page is visible it
   asks the API every 3 seconds, and only then does the app send data. It needs an app that reports `live: true`; with an
-  earlier one the page asks to update it. If there are several devices, you choose which one to show at the top. "Wrap
+  earlier one the page asks to update it. If there are several computers, each run names its own, "Start now" asks where to start, and you choose whose
+  "Load over a day" to show. "Wrap
   up" asks the agent to bring what it has begun to a working state, hand in the issue and finish. The button is on runs
   for which the app sends `wrapUp`: an earlier app, an analysis, an evaluation and a measurement do not have it. "Load
   over a day" (`components/pulse.tsx`) shows the processor, the graphics card and memory, and below them when agents ran

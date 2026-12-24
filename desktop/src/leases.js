@@ -33,6 +33,10 @@ function learn(state, marks) {
       if (what === 'givenUp' && value) state.givenUp[issue] = value;
       if (what === 'givenUp' && !value) delete state.givenUp[issue];
       if (what === 'work') delete state.retry[issue];
+      // Another computer has failed on them twice: they wait for a newer one here too.
+      if (what === 'unanswered' && state.pending[issue]?.comments.every((c) => c.agent !== of || Date.parse(c.at) <= Date.parse(value))) {
+        (state.pending[issue].givenUp ??= []).push(of);
+      }
       if (what === 'answered' && state.pending[issue]) {
         const left = state.pending[issue].comments.filter((c) => !(c.agent === of && Date.parse(c.at) <= Date.parse(value)));
         if (left.length) state.pending[issue].comments = left;
@@ -76,6 +80,7 @@ class Leases {
       this.others = new Map((found?.leases ?? []).map((l) => [l.part ? `${l.issue}#${l.part}` : l.issue, l.computer]));
       this.homes = found?.homes ?? {};
       this.unfinished = found?.unfinished ?? {};
+      if (found?.order) this.runner.state.queueOrder = found.order; // null: nobody has set it since computers share it
       learn(this.runner.state, found?.marks ?? {});
     });
   }
@@ -170,7 +175,8 @@ class Leases {
     const { state } = this.runner;
     for (const [key, marks] of Object.entries(state.given)) {
       if (this.held.has(key)) continue; // taken again since: goes when that run ends
-      await site.giveLease({ ...lease(key), marks, home: state.left[key] }).catch((e) => {
+      const stopped = [...this.runner.stopped].some((id) => keyOf(id) === key); // by hand a moment ago: others wait too
+      await site.giveLease({ ...lease(key), marks, home: state.left[key], stopped }).catch((e) => {
         if (e.status !== 409 && e.status !== 404) throw e; // another computer has the issue now, or it is deleted
       });
       if (state.given[key] === marks) {

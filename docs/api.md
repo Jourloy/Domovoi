@@ -2386,7 +2386,7 @@ type Computer = {
   not touch pauses of a project, a kind of work or an issue. Apps from before partial pauses know only `paused`.
 - A computer is paused by the button of its app (`PUT …/automation/paused` with an agent's key) or by an owner on the site
   (`PATCH …/computers/{id}`). The other computers go on, also with the projects they share with it; what only it may do
-  waits: issues begun there, its own projects and, on the first computer of a shared project, councils and measurements.
+  waits: work cut short there, its own projects and, on the first computer of a shared project, councils and measurements.
   Runs already started finish.
   In `GET …/automation` its app gets `paused: true` and one more pause of all work, a person gets `pausedAt` of the computer.
 - When an app resumes a computer that is not paused while all work is, the answer is 409: that pause is lifted on the site.
@@ -2489,16 +2489,23 @@ Each installation of the tray app is a separate computer with its own system, na
 ### A project on several computers
 
 The owner shares a project with more computers in `projectHelpers`: they help the first one, that of `projectComputers` or the
-main one. Each of them gets the project in its `projects` and makes a queue of its own; the lease decides who does an issue.
+main one. They take issues from one queue: nothing is divided between them in advance. Each of them gets the project in its
+`projects` and reads the same queue; whichever has a free place takes a lease of the next issue it can do, and with that the
+issue leaves the queue of the others.
 
 - A computer joins in once its app and that of the first computer have `leases: true` in their reports, and once agents have
   finished creating the project. Until then the first one works alone.
 - Each needs a folder of the project: without it the issues wait there (`no_folder`) and are taken by the others.
 - A shared project has to be in `pushMain`, otherwise 400: the computers meet only in the main branch on the server.
-- A new issue goes to the first computer that has an agent for it and a free place. Its run of the kinds `work`, `comment`,
-  `video` or `model` makes that computer the home of the issue: its commits and the conversation with the agent are there.
-  Later work, replies and evaluations of the issue wait for the home (`home` in the queue) until it is away (below). A
-  check, a write-up and a council do not make a home.
+- An issue goes to the first computer that has an agent for it and a free place. When its run has ended, the next one, such
+  as an evaluation, a reply or work sent back, is in the queue for all again. If another computer takes it, the commits are
+  fetched from the server, and the agent begins a new conversation and is told that work was done before.
+- A run of the kinds `work`, `comment`, `video` or `model` makes the computer the home of the issue. The issue waits for its
+  home (`home` in the queue) only if no other computer can go on from there: its commits could not be saved on the server, its
+  work was cut short (a failed run, a pause that stops runs, a subscription limit) and the home is not away (below), or it is
+  a video or a 3D model, whose files may be only there. A check, a write-up and a council do not make a home.
+- The order of the queue is one too (`order` in "Leases of issues"): a row dragged in the app of one computer moves on all.
+- After a person stops a run, the issue is kept from the other computers for a minute, so that it can be moved.
 - If the home does not have the agent of the next step, another computer goes on, and with work or a reply becomes the home.
   An evaluator is told what the server's main branch is at, as its own folder may be behind.
 - The owner may start an issue on another computer by hand, when no agent works on it: that one becomes its home, and goes on
@@ -2510,7 +2517,7 @@ main one. Each of them gets the project in its `projects` and makes a queue of i
 
 ### Taking over from a computer that is away
 
-In a shared project an issue does not wait for a computer that has been switched off or has lost its connection:
+In a shared project work that was cut short does not wait for a computer that has been switched off or has lost its connection:
 
 - While an agent works on an issue or answers a comment on it, the app pushes the commits it has made for the issue to `origin`
   every five minutes and once more when the run ends (`desktop/src/saves.js`). They go to `refs/domovoi/DOM-12/1`, one number
@@ -2538,10 +2545,11 @@ that has told its computer may ask, others get 403.
 
 | Request | Body | Response |
 | --- | --- | --- |
-| `GET /workspaces/{slug}/leases` | | `{ now, leases: { issue, part, computer, until }[], marks: { [issue]: { [name]: value } }, homes: { [issue]: computerId }, unfinished: { [issue]: status } }` |
+| `GET /workspaces/{slug}/leases` | | `{ now, leases: { issue, part, computer, until }[], marks: { [issue]: { [name]: value } }, homes: { [issue]: computerId }, unfinished: { [issue]: status }, order: string[] \| null }` |
 | `POST /workspaces/{slug}/leases` | `{ issue, part?, readAt?, begins?, moves?, home? }` | `{ seconds }`; 409: another computer works on it or is its home, 404: it is not for this computer |
 | `PUT /workspaces/{slug}/leases` | `{ leases: { issue, part }[] }`, up to 200 | `{ kept: { issue, part }[] }` |
-| `POST /workspaces/{slug}/leases/release` | `{ issue, part?, marks?, home? }` | 204; 409: this computer no longer holds it |
+| `POST /workspaces/{slug}/leases/release` | `{ issue, part?, marks?, home?, stopped? }` | 204; 409: this computer no longer holds it |
+| `PUT /workspaces/{slug}/queue` | `{ order: string[] }`, up to 2000 | 204 |
 
 - `issue` is DOM-12. `part` is empty for the issue itself, a number for a part of a 3D model, `e` for its evaluation: these
   are held apart. Analyses and orders of integrations have claims of their own.
@@ -2549,7 +2557,10 @@ that has told its computer may ask, others get 403.
   lease lasts 15 minutes. All agents of a computer hold it together, and the app takes it again after a restart.
 - `leases` in the list are only those of other computers. `readAt` is `now` of the list the queue was made from: an issue
   another computer has given back since gives 409, as its work may already be done. The app then reads the site again.
-- `homes` are the issues whose home is another computer of the project. `begins` makes the computer that takes the issue its
+- `stopped`: a person has just stopped the run. The lease then lasts one more minute, which only this computer may use.
+- `order` are the ids of the queue (DOM-12, DOM-12#2) in the order the owner has given it on any of the computers; `null`: nobody
+  has yet. `PUT …/queue` replaces it. What it does not name follows the usual order.
+- `homes` are the issues that wait for another computer of the project, their home. `begins` makes the computer that takes the issue its
   home; `moves`, with it, takes the issue from its home: the app sends it for a start by hand and when the home does not have
   the agent.
 - `home` is `{ saved: boolean, unfinished: string | null }`, for the home of the issue: whether its commits are on the git
@@ -2562,7 +2573,7 @@ that has told its computer may ask, others get 403.
   starts without them.
 - `marks` tell other computers what the status of the issue does not: `council:<agent>` (has voted), `groom` and `work` (when it was
   finished), `stage` and `stage#<part>` (`stageAt` of the stage that had its run), `answered:<agent>` (the time of the last owner's
-  comment answered), `givenUp` (`updatedAt` of the issue the agents failed on twice). An empty value takes the mark back.
+  comment answered), `unanswered:<agent>` (the same for comments the agent failed on twice: they wait for a newer one), `givenUp` (`updatedAt` of the issue the agents failed on twice). An empty value takes the mark back.
   Only the computer that holds the issue leaves them, together with the lease. The list has those of issues that are open or
   were marked in the last 14 days, in the projects of the computer that asks.
 - Sessions of agents stay on their computer, and so does interrupted work outside shared projects.
@@ -2571,8 +2582,9 @@ that has told its computer may ask, others get 403.
 
 ### A computer right now
 
-The "Now" page on the site shows the computer's load, heavy programs, runs with the last lines of their logs and the
-queue. The app sends this only while somebody keeps the page open. Everything is held in the API's memory
+The "Now" page on the site shows the load of each computer, heavy programs, runs with the last lines of their logs and the
+queue. It puts the queues of all computers together (`sharedQueue` in `frontend/lib/live.ts`): an issue is there once, and not
+at all once one of them works on it. The app sends this only while somebody keeps the page open. Everything is held in the API's memory
 (`backend/src/live.rs`): the logs do not get into the database, and after the API restarts the page waits for a new
 answer from the app.
 
@@ -2604,8 +2616,8 @@ type Live = {
   queue: (Job & {                 // the start of the queue in the order the app takes it
     state: "next" | "waits" | "paused" | "no_folder" | "blocked" | "agent_limit" | "daily_limit" | "project_limit"
       | "memory"                  // memoryGuard: there is not enough free memory for one more run
-      | "elsewhere"               // another computer works on it
-      | "home";                   // it was begun on another computer and waits for that one
+      | "elsewhere"               // another computer works on it; only earlier apps, others leave it out of the queue
+      | "home";                   // only another computer can go on with it, see "A project on several computers"
   })[];
   queueTotal: number;             // the whole queue
   runsToday: number;

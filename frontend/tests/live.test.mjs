@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {formatGigabytes, jobHref, programName, sortAsked, stopReason, takenSlots} from "../lib/live.ts";
+import {formatGigabytes, jobHref, programName, sharedQueue, sortAsked, stopReason, takenSlots} from "../lib/live.ts";
 
 test("a job leads to its issue, a part of a model to the model, an analysis to its report", () => {
 	assert.equal(jobHref("home", {id: "DOM-12", kind: "work"}), "/w/home/issue/DOM-12");
@@ -12,23 +12,44 @@ test("a command is on its way until the computer shows it done, and lost after h
 	const live = {running: [{id: "DOM-1", stopping: false}, {id: "DOM-2", stopping: true}], queue: [{id: "DOM-4"}, {id: "DOM-5"}]};
 	const now = 100_000;
 	const asked = [
-		{action: "stop", job: "DOM-1", at: now - 1000},
-		{action: "stop", job: "DOM-2", at: now - 1000},
-		{action: "stop", job: "DOM-3", at: now - 1000},
-		{action: "start", job: "DOM-4", at: now - 1000},
-		{action: "start", job: "DOM-5", at: now - 30_000},
-		{action: "start", job: "DOM-6", at: now - 30_000},
+		{action: "stop", job: "DOM-1", computer: "mac", at: now - 1000},
+		{action: "stop", job: "DOM-2", computer: "mac", at: now - 1000},
+		{action: "stop", job: "DOM-3", computer: "mac", at: now - 1000},
+		{action: "start", job: "DOM-4", computer: "mac", at: now - 1000},
+		{action: "start", job: "DOM-5", computer: "mac", at: now - 30_000},
+		{action: "start", job: "DOM-6", computer: "mac", at: now - 30_000},
 	];
-	const {waiting, lost} = sortAsked(asked, live, now);
+	const {waiting, lost} = sortAsked(asked, [{id: "mac", live}], now);
 	assert.deepEqual(waiting.map(item => item.job), ["DOM-1", "DOM-4"]);
 	assert.deepEqual(lost.map(item => item.job), ["DOM-5"]);
 });
 
 test("a run asked to wrap up goes on, so the command is done once the computer says it has been told", () => {
 	const live = {running: [{id: "DOM-1", wrapUp: "ready"}, {id: "DOM-2", wrapUp: "asked"}], queue: []};
-	const asked = ["DOM-1", "DOM-2", "DOM-3"].map(job => ({action: "wrapUp", job, at: 0}));
-	assert.deepEqual(sortAsked(asked, live, 1000).waiting.map(item => item.job), ["DOM-1"]);
-	assert.deepEqual(sortAsked(asked, live, 30_000).lost.map(item => item.job), ["DOM-1"]);
+	const asked = ["DOM-1", "DOM-2", "DOM-3"].map(job => ({action: "wrapUp", job, computer: "mac", at: 0}));
+	assert.deepEqual(sortAsked(asked, [{id: "mac", live}], 1000).waiting.map(item => item.job), ["DOM-1"]);
+	assert.deepEqual(sortAsked(asked, [{id: "mac", live}], 30_000).lost.map(item => item.job), ["DOM-1"]);
+});
+
+test("a command waits for the computer it was sent to", () => {
+	const told = [{id: "mac", live: {running: [], queue: []}}, {id: "pc", live: {running: [], queue: [{id: "DOM-1"}]}}];
+	const asked = ["mac", "pc", "gone"].map(computer => ({action: "start", job: "DOM-1", computer, at: 0}));
+	assert.deepEqual(sortAsked(asked, told, 1000).waiting.map(item => item.computer), ["pc", "gone"]);
+	assert.deepEqual(sortAsked(asked, told, 30_000).lost.map(item => item.computer), ["pc", "gone"]);
+});
+
+test("all computers take from one queue, and an issue leaves it once one of them has it", () => {
+	const jobs = list => list.map(([id, state]) => ({id, state}));
+	const mac = {running: [{id: "DOM-1"}], queue: jobs([["DOM-2", "agent_limit"], ["DOM-3", "home"], ["DOM-5", "no_folder"], ["DOM-9", "waits"]])};
+	const pc = {running: [], queue: jobs([["DOM-1", "elsewhere"], ["DOM-2", "next"], ["DOM-4", "waits"], ["DOM-3", "waits"], ["DOM-7", "elsewhere"], ["DOM-9", "waits"]])};
+	const shared = sharedQueue([{id: "mac", live: mac}, {id: "pc", live: pc}]);
+	assert.deepEqual(shared.map(({id, state, computers}) => [id, state, computers]), [
+		["DOM-2", "next", ["pc", "mac"]],
+		["DOM-4", "waits", ["pc"]],
+		["DOM-3", "waits", ["pc", "mac"]],
+		["DOM-5", "no_folder", []],
+		["DOM-9", "waits", ["mac", "pc"]],
+	]);
 });
 
 test("memory is in gigabytes and a program goes without .exe", () => {

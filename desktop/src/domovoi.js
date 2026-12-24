@@ -133,6 +133,15 @@ class DomovoiApp {
     await this.lease('POST', '/release', input);
   }
 
+  // The order all computers take the queue in.
+  async reorder(order) {
+    try {
+      await this.request('PUT', await this.ws('/queue'), { order });
+    } catch (error) {
+      if (error.status !== 404) throw error; // older API: the order stays on this computer
+    }
+  }
+
   // Not for longer than the time left to stop the agents when the site is away.
   async lease(method, path, body) {
     return this.request(method, await this.ws(`/leases${path}`), body, AbortSignal.timeout(LEASE_MS));
