@@ -1,4 +1,5 @@
 import type {Build, BuildAgents, BuildSetup, BuildStage, Project, ProjectType} from "./api";
+import {t} from "./language";
 
 export type BuildSize = "small" | "medium" | "large" | "custom";
 type ScopeOption = {value: BuildSize; label: string; detail: string};
@@ -7,81 +8,81 @@ export const buildScopes: Record<ProjectType, ScopeOption[]> = {
 	game: [
 		{
 			value: "small",
-			label: "Demo",
-			detail: "The core game loop with a goal and an outcome: a level, a match or a session of 10–15 minutes.",
+			get label() { return t("Demo"); },
+			get detail() { return t("The core game loop with a goal and an outcome: a level, a match or a session of 10–15 minutes."); },
 		},
 		{
 			value: "medium",
-			label: "Small game",
-			detail: "Several levels, maps or modes, a menu and a clear ending.",
+			get label() { return t("Small game"); },
+			get detail() { return t("Several levels, maps or modes, a menu and a clear ending."); },
 		},
 		{
 			value: "large",
-			label: "Full game",
-			detail: "Everything the description promises. For example, a campaign of 3–5 hours or online matches with matchmaking and ratings.",
+			get label() { return t("Full game"); },
+			get detail() { return t("Everything the description promises. For example, a campaign of 3–5 hours or online matches with matchmaking and ratings."); },
 		},
 		{
 			value: "custom",
-			label: "Custom scope",
-			detail: "Name the modes, the number of levels or maps and the length.",
+			get label() { return t("Custom scope"); },
+			get detail() { return t("Name the modes, the number of levels or maps and the length."); },
 		},
 	],
 	site: [
-		{value: "small", label: "One page", detail: "For example, a landing page for a service with a request form."},
+		{value: "small", get label() { return t("One page"); }, get detail() { return t("For example, a landing page for a service with a request form."); }},
 		{
 			value: "medium",
-			label: "3–5 pages",
-			detail: "For example, home, services, portfolio and contacts.",
+			get label() { return t("3–5 pages"); },
+			get detail() { return t("For example, home, services, portfolio and contacts."); },
 		},
 		{
 			value: "large",
-			label: "Large site",
-			detail: "Several sections and user flows. For example, a catalog with search, filters and ordering.",
+			get label() { return t("Large site"); },
+			get detail() { return t("Several sections and user flows. For example, a catalog with search, filters and ordering."); },
 		},
 		{
 			value: "custom",
-			label: "Custom scope",
-			detail: "List the pages you need and what a visitor can do.",
+			get label() { return t("Custom scope"); },
+			get detail() { return t("List the pages you need and what a visitor can do."); },
 		},
 	],
 	app: [
 		{
 			value: "small",
-			label: "One user flow",
-			detail: "For example, add an expense and see the total for the day.",
+			get label() { return t("One user flow"); },
+			get detail() { return t("For example, add an expense and see the total for the day."); },
 		},
 		{
 			value: "medium",
-			label: "2–3 user flows",
-			detail: "For example, expense tracking, history and a monthly report.",
+			get label() { return t("2–3 user flows"); },
+			get detail() { return t("For example, expense tracking, history and a monthly report."); },
 		},
 		{
 			value: "large",
-			label: "Full version",
-			detail: "Several connected sections. For example, shared budgets, roles, reports and export.",
+			get label() { return t("Full version"); },
+			get detail() { return t("Several connected sections. For example, shared budgets, roles, reports and export."); },
 		},
 		{
 			value: "custom",
-			label: "Custom scope",
-			detail: "Describe the main screens and features of the app.",
+			get label() { return t("Custom scope"); },
+			get detail() { return t("Describe the main screens and features of the app."); },
 		},
 	],
 	other: [
-		{value: "small", label: "One task", detail: "For example, convert a single file."},
+		{value: "small", get label() { return t("One task"); }, get detail() { return t("For example, convert a single file."); }},
 		{
 			value: "medium",
-			label: "Working version",
-			detail: "Several connected actions. For example, processing a folder and an error report.",
+			get label() { return t("Working version"); },
+			get detail() { return t("Several connected actions. For example, processing a folder and an error report."); },
 		},
 		{
 			value: "large",
-			label: "Extended version",
-			detail: "Several use cases. For example, batch processing, a schedule and a run log.",
+			get label() { return t("Extended version"); },
+			get detail() { return t("Several use cases. For example, batch processing, a schedule and a run log."); },
 		},
 		{
 			value: "custom",
-			label: "Custom scope",
-			detail: "Say what has to be ready and how to check it.",
+			get label() { return t("Custom scope"); },
+			get detail() { return t("Say what has to be ready and how to check it."); },
 		},
 	],
 };
@@ -104,17 +105,17 @@ export function buildDefaults(size: BuildSize | null, builderId: string | null) 
 }
 
 export const buildStageNames: Record<BuildStage, string> = {
-	analysis: "Market analysis",
-	analysis_review: "Choose a direction",
-	references: "References",
-	references_review: "Review the references",
-	planning: "Work plan",
-	worker: "Working on tasks",
-	building: "Building the project",
-	assets: "Making 3D models",
-	review: "Build evaluation",
-	demo: "Recording the demo",
-	done: "Project ready",
+	get analysis() { return t("Market analysis"); },
+	get analysis_review() { return t("Choose a direction"); },
+	get references() { return t("References"); },
+	get references_review() { return t("Review the references"); },
+	get planning() { return t("Work plan"); },
+	get worker() { return t("Working on tasks"); },
+	get building() { return t("Building the project"); },
+	get assets() { return t("Making 3D models"); },
+	get review() { return t("Build evaluation"); },
+	get demo() { return t("Recording the demo"); },
+	get done() { return t("Project ready"); },
 };
 
 export type BuildActivity = {
@@ -127,25 +128,25 @@ export type BuildActivity = {
 export function buildActivity(build: Build): BuildActivity | null {
 	const {stage, assignee} = build;
 	if (build.questionId || stage === "done") return null;
-	if (stage === "analysis_review") return {stage, agentId: null, text: "Which direction to choose?"};
-	if (stage === "references_review") return {stage, agentId: null, text: "Do the drawings need changes?"};
+	if (stage === "analysis_review") return {stage, agentId: null, text: t("Which direction to choose?")};
+	if (stage === "references_review") return {stage, agentId: null, text: t("Do the drawings need changes?")};
 	if (!assignee) return null;
 	if (stage === "assets") {
 		// The project keeps the requester as its assignee while the model tasks run.
 		const active = build.models.filter(model => model.stage !== "saved" && !model.questionId);
 		if (!active.length) return null;
 		if (active.every(model => model.stage === "references"))
-			return {stage: "concept", agentId: build.modelArtistId, text: "is sketching the 3D model"};
-		return {stage, agentId: build.modelerId ?? assignee.id, text: "is making the 3D model"};
+			return {stage: "concept", agentId: build.modelArtistId, text: t("is sketching the 3D model")};
+		return {stage, agentId: build.modelerId ?? assignee.id, text: t("is making the 3D model")};
 	}
 	const actions = {
-		analysis: "is researching the market",
-		references: "is drawing references",
-		planning: "is writing the work plan",
-		worker: `is working on task ${build.results.length + 1} of ${build.taskWorkers.length}`,
-		building: "is building the project",
-		review: "is checking the build",
-		demo: "is recording the demo",
+		analysis: t("is researching the market"),
+		references: t("is drawing references"),
+		planning: t("is writing the work plan"),
+		worker: t("is working on task {length} of {length2}", {length: build.results.length + 1, length2: build.taskWorkers.length}),
+		building: t("is building the project"),
+		review: t("is checking the build"),
+		demo: t("is recording the demo"),
 	};
 	return {stage, agentId: assignee.id, text: actions[stage]};
 }
@@ -204,18 +205,18 @@ export function buildRoles(build: Build): BuildRole[] {
 	const modeled = (drawn: boolean) =>
 		stage === "assets" && build.models.some(model => model.stage !== "saved" && (model.stage === "references") === drawn);
 	const roles: (BuildRole | false)[] = [
-		analysing && {key: "analystId", name: "Analyst", agentId: build.analystId, active: stage === "analysis"},
-		drawing && {key: "artistId", name: "Artist", agentId: build.artistId, draws: true, active: stage === "references"},
+		analysing && {key: "analystId", name: t("Analyst"), agentId: build.analystId, active: stage === "analysis"},
+		drawing && {key: "artistId", name: t("Artist"), agentId: build.artistId, draws: true, active: stage === "references"},
 		{
 			key: "builderId",
-			name: workers.length && !solo ? "Orchestrator" : "Builder",
+			name: workers.length && !solo ? t("Orchestrator") : t("Builder"),
 			agentId: builderId,
 			active: before("planning", "building", "demo") || (solo && stage === "worker"),
 		},
 		...(tasks && !solo
 			? workers.map((agentId, place): BuildRole => ({
 					key: `worker${place}`,
-					name: workers.length > 1 ? `Task worker ${place + 1}` : "Task worker",
+					name: workers.length > 1 ? t("Task worker {place}", {place: place + 1}) : t("Task worker"),
 					agentId,
 					active: stage === "worker" && taskWorkers[results.length] === agentId,
 				}))
@@ -223,7 +224,7 @@ export function buildRoles(build: Build): BuildRole[] {
 		build.allowModels &&
 			stage !== "demo" && {
 				key: "modelArtistId",
-				name: "3D model artist",
+				name: t("3D model artist"),
 				agentId: build.modelArtistId,
 				draws: true,
 				active: modeled(true),
@@ -231,11 +232,11 @@ export function buildRoles(build: Build): BuildRole[] {
 		build.allowModels &&
 			stage !== "demo" && {
 				key: "modelerId",
-				name: "3D modeler",
+				name: t("3D modeler"),
 				agentId: build.modelerId ?? build.assignee?.id ?? builderId,
 				active: modeled(false),
 			},
-		stage !== "demo" && {key: "reviewerId", name: "Evaluator", agentId: build.reviewerId, active: stage === "review"},
+		stage !== "demo" && {key: "reviewerId", name: t("Evaluator"), agentId: build.reviewerId, active: stage === "review"},
 	];
 	return stage === "done" ? [] : roles.filter(role => role !== false).filter(role => role.agentId);
 }

@@ -3,6 +3,7 @@ import {toString} from "mdast-util-to-string";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import {unified} from "unified";
+import {perLanguage, t} from "./language";
 
 type Direction = {key: string; title: string; pros?: string; description?: string; cons?: string; test?: string};
 type Finding = {text: string; url?: string};
@@ -23,7 +24,7 @@ function links(node: Paragraph | TableCell) {
 	return node.children.filter((child): child is Link => child.type === "link" && /^https?:\/\//i.test(child.url));
 }
 
-const percent = new Intl.NumberFormat("en", {style: "percent", maximumFractionDigits: 1, signDisplay: "exceptZero"});
+const percent = perLanguage(locale => new Intl.NumberFormat(locale, {style: "percent", maximumFractionDigits: 1, signDisplay: "exceptZero"}));
 
 /** Leave dates and ranges exactly as written, without a calculated trend. Older reports have "4 190" and "16,75". */
 export function onlineChange({before, after}: Pick<Online, "before" | "after">) {
@@ -33,7 +34,7 @@ export function onlineChange({before, after}: Pick<Online, "before" | "after">) 
 			: NaN
 	);
 	const change = (to - from) / from;
-	return Number.isFinite(change) ? percent.format(change) : null;
+	return Number.isFinite(change) ? percent().format(change) : null;
 }
 
 /** Older analysts wrote one bold title and a paragraph per option, without labelled columns. */
@@ -61,7 +62,7 @@ function competitor(row: TableRow, labels: string[]): Competitor {
 		if (!value || !label) return [];
 		const [peak, reviews] = value.split(" · ");
 		if (/^(?:Peak and date · review|Пик и дата · отзыв)/i.test(label) && reviews)
-			return [{label: "Peak and date", value: peak}, {label: "Reviews", value: reviews}];
+			return [{label: t("Peak and date"), value: peak}, {label: t("Reviews"), value: reviews}];
 		return [{label, value}];
 	});
 	return {name, date, url: links(row.children[0])[0]?.url, reason, metrics};
@@ -164,6 +165,6 @@ export function readMarket(markdown: string) {
 }
 
 export function marketDecision(selected: Direction | undefined, comment: string) {
-	const choice = selected && `I choose option ${selected.key} — ${selected.title}`;
+	const choice = selected && t("I choose option {key} — {title}", {key: selected.key, title: selected.title});
 	return [choice, comment.trim()].filter(Boolean).join("\n\n") || undefined;
 }

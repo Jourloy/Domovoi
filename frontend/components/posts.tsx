@@ -1,15 +1,16 @@
 "use client";
 
-import Link from "next/link";
-import {usePathname, useRouter, useSearchParams} from "next/navigation";
+import {useSearchParams} from "next/navigation";
 import {PlusIcon} from "lucide-react";
 import {useCallback, useEffect, useState} from "react";
 import {Button} from "@jourloy/00/ui/button";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
+import {Link, usePathname, useRouter} from "@/components/navigation";
 import {api, type Post} from "@/lib/api";
 import {count} from "@/lib/format";
+import {rich, t} from "@/lib/language";
 import {postStageNames, postStageOrder, reactionTotal} from "@/lib/posts";
 import {useCreateIssue, useIssuesChanged} from "./create-issue";
 import {PageHeader} from "./page-header";
@@ -59,26 +60,26 @@ export function PostsPage() {
 
 	return (
 		<>
-			<title>{`Posts${project ? ` · ${project.name}` : ""} · Domovoi`}</title>
+			<title>{project ? t("Posts · {name} · Domovoi", {name: project.name}) : t("Posts · Domovoi")}</title>
 			<PageHeader
-				title="Posts"
-				description="Agents write Telegram posts in issues, you review and accept them. A post goes out right away or at the scheduled time."
+				title={t("Posts")}
+				description={t("Agents write Telegram posts in issues, you review and accept them. A post goes out right away or at the scheduled time.")}
 				actions={
 					<>
 						<Button variant="outline" nativeButton={false} render={<Link href={`/w/${ws.slug}/settings?tab=telegram`} />}>
-							Telegram channels
+							{t("Telegram channels")}
 						</Button>
 						<Button onClick={newPost}>
 							<PlusIcon aria-hidden="true" strokeWidth={1.5} />
-							New post
+							{t("New post")}
 						</Button>
 					</>
 				}
 			/>
-			<section className={issues.view} aria-label="Posts">
+			<section className={issues.view} aria-label={t("Posts")}>
 				<div className={issues.toolbar}>
-					<NativeSelect aria-label="Project" value={project?.id ?? ""} onChange={event => choose(event.target.value)}>
-						<NativeSelectOption value="">All projects</NativeSelectOption>
+					<NativeSelect aria-label={t("Project")} value={project?.id ?? ""} onChange={event => choose(event.target.value)}>
+						<NativeSelectOption value="">{t("All projects")}</NativeSelectOption>
 						{ws.projects.map(item => (
 							<NativeSelectOption key={item.id} value={item.id}>
 								{item.name}
@@ -88,23 +89,22 @@ export function PostsPage() {
 				</div>
 				{setup && !setup.channels.length ? (
 					<p className={app.muted}>
-						No channels yet: you can write a post, but there is nowhere to publish it. Connect a bot and channels in the{" "}
-						<Link href={`/w/${ws.slug}/settings?tab=telegram`}>Telegram settings</Link>.
+						{rich("No channels yet: you can write a post, but there is nowhere to publish it. Connect a bot and channels in the <a>Telegram settings</a>.", {a: text => <Link href={`/w/${ws.slug}/settings?tab=telegram`}>{text}</Link>})}
 					</p>
 				) : null}
 				{posts === null ? (
 					failed ? (
 						<Empty>
 							<EmptyHeader>
-								<EmptyTitle>Could not load the posts</EmptyTitle>
-								<EmptyDescription>The service did not respond. Your posts are unchanged.</EmptyDescription>
+								<EmptyTitle>{t("Could not load the posts")}</EmptyTitle>
+								<EmptyDescription>{t("The service did not respond. Your posts are unchanged.")}</EmptyDescription>
 							</EmptyHeader>
 							<EmptyContent>
-								<Button onClick={() => void load()}>Try again</Button>
+								<Button onClick={() => void load()}>{t("Try again")}</Button>
 							</EmptyContent>
 						</Empty>
 					) : (
-						<div className={issues.skeleton} aria-busy="true" aria-label="Loading posts">
+						<div className={issues.skeleton} aria-busy="true" aria-label={t("Loading posts")}>
 							{[0, 1, 2, 3].map(row => (
 								<Skeleton key={row} className={issues.skeletonRow} />
 							))}
@@ -113,11 +113,11 @@ export function PostsPage() {
 				) : posts.length === 0 ? (
 					<Empty>
 						<EmptyHeader>
-							<EmptyTitle>No posts yet</EmptyTitle>
-							<EmptyDescription>Describe what to write about and assign an agent: it will prepare the text and pictures.</EmptyDescription>
+							<EmptyTitle>{t("No posts yet")}</EmptyTitle>
+							<EmptyDescription>{t("Describe what to write about and assign an agent: it will prepare the text and pictures.")}</EmptyDescription>
 						</EmptyHeader>
 						<EmptyContent>
-							<Button onClick={newPost}>New post</Button>
+							<Button onClick={newPost}>{t("New post")}</Button>
 						</EmptyContent>
 					</Empty>
 				) : (
@@ -144,7 +144,7 @@ export function PostsPage() {
 												<span className={videos.rowMeta}>
 													{project || !post.project ? null : <span className={issues.project}>{post.project.name}</span>}
 													<span className={issues.project}>
-														{post.targets.length ? post.targets.map(target => target.title || (target.username ? "@" + target.username : "Channel")).join(", ") : "No channels"}
+														{post.targets.length ? post.targets.map(target => target.title || (target.username ? "@" + target.username : t("Channel"))).join(", ") : t("No channels")}
 													</span>
 													<span className={issues.due}>{postTime(post)}</span>
 													{post.targets.some(target => target.sentAt) ? <span className={issues.due}>{postNumbers(post)}</span> : null}

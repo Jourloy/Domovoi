@@ -4,6 +4,7 @@ import {useCallback, useEffect, useState} from "react";
 import {api, type Analytics, type Project, type Video} from "@/lib/api";
 import {youtubeDays} from "@/lib/analytics";
 import {formatDay} from "@/lib/format";
+import {t} from "@/lib/language";
 import {everyDay, shiftDay, summary, type Metric} from "@/lib/stats";
 import {dayOf, isLate, isOut, toLocalInput, waitsFor} from "@/lib/videos";
 import {useIssuesChanged} from "./create-issue";
@@ -12,8 +13,8 @@ import {useWorkspace} from "./workspace";
 import app from "./app.module.css";
 import styles from "./project-stats.module.css";
 
-const views: Metric = {id: "views", name: "YouTube views", kind: "sum"};
-const subscribers: Metric = {id: "subscribers", name: "New subscribers", kind: "sum"};
+const views: Metric = {id: "views", get name() { return t("YouTube views"); }, kind: "sum"};
+const subscribers: Metric = {id: "subscribers", get name() { return t("New subscribers"); }, kind: "sum"};
 
 /**
  * The videos of a project in one line of numbers: how they do on YouTube, then how the work on them goes.
@@ -38,7 +39,7 @@ export function VideoStats({project, frame}: {project: Project; frame: (stats: R
 	useIssuesChanged(load);
 
 	if (data === "loading") return null;
-	if (data === "failed") return frame(<p className={app.muted}>Could not load video statistics.</p>);
+	if (data === "failed") return frame(<p className={app.muted}>{t("Could not load video statistics.")}</p>);
 	const {videos, posts} = data;
 	const viewed = youtubeDays(posts, 1);
 	if (!viewed.length) return null;
@@ -63,12 +64,12 @@ export function VideoStats({project, frame}: {project: Project; frame: (stats: R
 					{lately.length ? <Sparkline values={everyDay(views, lately, lately[lately.length - 1][0])} /> : null}
 				</Cell>
 				<Cell name={subscribers.name} {...summary(subscribers, youtubeDays(posts, 6), today)} />
-				<Cell name="Published" value={published.length} note={fresh.length ? `${fresh.length} in 30 days` : ""} />
-				<Cell name="In progress" value={inProgress} note={ideas ? `ideas: ${ideas}` : ""} />
-				<Cell name="Waiting for you" value={waiting} />
+				<Cell name={t("Published")} value={published.length} note={fresh.length ? t("{length} in 30 days", {length: fresh.length}) : ""} />
+				<Cell name={t("In progress")} value={inProgress} note={ideas ? t("ideas: {ideas}", {ideas}) : ""} />
+				<Cell name={t("Waiting for you")} value={waiting} />
 				{next ? (
 					<Cell
-						name={isLate(next) ? "Release overdue" : "Next release"}
+						name={isLate(next) ? t("Release overdue") : t("Next release")}
 						value={formatDay(dayOf(new Date(next.publishAt!)))}
 						note={toLocalInput(next.publishAt).slice(11)}
 					/>

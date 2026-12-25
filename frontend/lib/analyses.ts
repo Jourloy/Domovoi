@@ -2,6 +2,7 @@ import type {Attachment, Project, ProjectType} from "./api";
 import {backText, computerOf, limitOf, type AutomationState} from "./automation";
 import type {BuildActivity} from "./builds";
 import {gamePlatformNames, gamePlatformOrder} from "./format";
+import {t} from "./language";
 
 export const analysisTextLimit = 20_000;
 export const analysisFileLimit = 10;
@@ -9,7 +10,7 @@ export const analysisFileLimit = 10;
 // Count Unicode code points just like the API, including emoji.
 export const analysisLength = (text: string) => Array.from(text.trim()).length;
 
-export const modes = {market: "Market analysis", idea: "Idea analysis", decision: "Decision analysis"};
+export const modes = {get market() { return t("Market analysis"); }, get idea() { return t("Idea analysis"); }, get decision() { return t("Decision analysis"); }};
 export type AnalysisMode = keyof typeof modes;
 type DecisionRequest = {
 	mode: "decision";
@@ -56,19 +57,19 @@ export type AnalysisBrief =
 			>;
 	  });
 export const steps = {
-	naming: "Name check",
-	market: "Demand and competitors",
-	strategy: "Ways to develop it",
+	get naming() { return t("Name check"); },
+	get market() { return t("Demand and competitors"); },
+	get strategy() { return t("Ways to develop it"); },
 };
 export const marketSteps = {
-	landscape: "Supply and demand",
-	preferences: "Reviews and preferences",
-	opportunities: "Niches to start in",
+	get landscape() { return t("Supply and demand"); },
+	get preferences() { return t("Reviews and preferences"); },
+	get opportunities() { return t("Niches to start in"); },
 };
 export const decisionSteps = {
-	context: "Problem and facts",
-	comparison: "Comparing the options",
-	conclusion: "Recommendation and test",
+	get context() { return t("Problem and facts"); },
+	get comparison() { return t("Comparing the options"); },
+	get conclusion() { return t("Recommendation and test"); },
 };
 export const analysisSteps = {idea: steps, market: marketSteps, decision: decisionSteps};
 export type AnalysisSummary = {
@@ -98,9 +99,9 @@ export function analysisGroups<T extends Pick<AnalysisSummary, "stage">>(items: 
 	const of = (item: T) => (item.stage === "done" || item.stage === "failed" ? item.stage : "running");
 	return (
 		[
-			["running", "In progress"],
-			["failed", "Not finished"],
-			["done", "Done"],
+			["running", t("In progress")],
+			["failed", t("Not finished")],
+			["done", t("Done")],
 		] as const
 	)
 		.map(([key, title]) => ({key, title, items: items.filter(item => of(item) === key)}))
@@ -114,15 +115,15 @@ export function analysisActivity(
 ): BuildActivity | null {
 	if (!agentId || stage === "done" || stage === "failed") return null;
 	const actions = {
-		naming: ["analysis", skipDomains ? "is checking the name" : "is checking the name and domains"],
-		market: ["analysis", "is comparing competitors and demand"],
-		strategy: ["planning", "is looking for ways to develop it"],
-		landscape: ["analysis", "is studying what the market offers"],
-		preferences: ["worker", "is going through user reviews"],
-		opportunities: ["planning", "is comparing niches to start in"],
-		context: ["analysis", "is studying the problem and similar solutions"],
-		comparison: ["worker", "is comparing the effects on users"],
-		conclusion: ["planning", "is preparing a recommendation and a test plan"],
+		naming: ["analysis", skipDomains ? t("is checking the name") : t("is checking the name and domains")],
+		market: ["analysis", t("is comparing competitors and demand")],
+		strategy: ["planning", t("is looking for ways to develop it")],
+		landscape: ["analysis", t("is studying what the market offers")],
+		preferences: ["worker", t("is going through user reviews")],
+		opportunities: ["planning", t("is comparing niches to start in")],
+		context: ["analysis", t("is studying the problem and similar solutions")],
+		comparison: ["worker", t("is comparing the effects on users")],
+		conclusion: ["planning", t("is preparing a recommendation and a test plan")],
 	} as const;
 	const [scene, text] = actions[stage];
 	return {agentId, stage: scene, text};
@@ -242,32 +243,32 @@ export function preferencesByPopularity({axes, reviews}: MarketReport["preferenc
 
 export const markets = {
 	game: {
-		topic: "Indie games",
-		platforms: ["Steam", "itch.io", "Roblox", "Google Play", "App Store"],
-		focus: "For example, sandbox games with two-player co-op, up to $15",
-		metrics: "Games in the catalog, prices, concurrent players and activity peaks if the platform publishes them.",
-		audience: "players",
+		get topic() { return t("Indie games"); },
+		get platforms() { return ["Steam", "itch.io", "Roblox", "Google Play", "App Store"]; },
+		get focus() { return t("For example, sandbox games with two-player co-op, up to $15"); },
+		get metrics() { return t("Games in the catalog, prices, concurrent players and activity peaks if the platform publishes them."); },
+		get audience() { return t("players"); },
 	},
 	site: {
-		topic: "Finding a tutor",
-		platforms: ["Yandex", "Google"],
-		focus: "For example, parents of schoolchildren in London looking for a math tutor",
-		metrics: "Sites in search results for the target queries, traffic from public data and the path to a request.",
-		audience: "visitors",
+		get topic() { return t("Finding a tutor"); },
+		get platforms() { return [t("Yandex"), t("Google")]; },
+		get focus() { return t("For example, parents of schoolchildren in London looking for a math tutor"); },
+		get metrics() { return t("Sites in search results for the target queries, traffic from public data and the path to a request."); },
+		get audience() { return t("visitors"); },
 	},
 	app: {
-		topic: "Task planners",
-		platforms: ["App Store", "Google Play", "RuStore", "Microsoft Store"],
-		focus: "For example, shift planning for small teams, up to $5 a month",
-		metrics: "Apps in the category, plans, installs and rating trends from public data.",
-		audience: "users",
+		get topic() { return t("Task planners"); },
+		get platforms() { return ["App Store", "Google Play", t("RuStore"), t("Microsoft Store")]; },
+		get focus() { return t("For example, shift planning for small teams, up to $5 a month"); },
+		get metrics() { return t("Apps in the category, plans, installs and rating trends from public data."); },
+		get audience() { return t("users"); },
 	},
 	other: {
-		topic: "Online drawing courses",
-		platforms: ["Marketplaces", "Social networks", "Search engines"],
-		focus: "For example, classes for adult beginners, English-speaking audience",
-		metrics: "Offers on the market, prices, sales channels and available signs of demand.",
-		audience: "customers",
+		get topic() { return t("Online drawing courses"); },
+		get platforms() { return [t("Marketplaces"), t("Social networks"), t("Search engines")]; },
+		get focus() { return t("For example, classes for adult beginners, English-speaking audience"); },
+		get metrics() { return t("Offers on the market, prices, sales channels and available signs of demand."); },
+		get audience() { return t("customers"); },
 	},
 };
 
@@ -276,32 +277,32 @@ export const profiles: Record<
 	{idea: string; focus: string; market: string; signal: string; comparison: string}
 > = {
 	game: {
-		signal: "Activity and reviews",
-		comparison: "Similar games",
-		idea: "What does the player do, alone or with friends? How does one session differ from another?",
-		focus: "For example, two-player co-op on Steam, up to $15",
-		market: "Games with similar mechanics, prices, player activity and common complaints in reviews.",
+		get signal() { return t("Activity and reviews"); },
+		get comparison() { return t("Similar games"); },
+		get idea() { return t("What does the player do, alone or with friends? How does one session differ from another?"); },
+		get focus() { return t("For example, two-player co-op on Steam, up to $15"); },
+		get market() { return t("Games with similar mechanics, prices, player activity and common complaints in reviews."); },
 	},
 	site: {
-		signal: "Search and the path to a request",
-		comparison: "Sites and alternatives",
-		idea: "What is the visitor looking for? What should they do on the site?",
-		focus: "For example, parents in London, finding after-school clubs and booking a class",
-		market: "Search queries, sites and directories in search results, offers and the path to a request.",
+		get signal() { return t("Search and the path to a request"); },
+		get comparison() { return t("Sites and alternatives"); },
+		get idea() { return t("What is the visitor looking for? What should they do on the site?"); },
+		get focus() { return t("For example, parents in London, finding after-school clubs and booking a class"); },
+		get market() { return t("Search queries, sites and directories in search results, offers and the path to a request."); },
 	},
 	app: {
-		signal: "Ratings and user experience",
-		comparison: "Apps and alternatives",
-		idea: "What problem does the app solve? Why would people come back to it?",
-		focus: "For example, freelancers on iOS and Android, a subscription up to $5 a month",
-		market: "Apps and built-in device features, plans, reviews and reasons to switch.",
+		get signal() { return t("Ratings and user experience"); },
+		get comparison() { return t("Apps and alternatives"); },
+		get idea() { return t("What problem does the app solve? Why would people come back to it?"); },
+		get focus() { return t("For example, freelancers on iOS and Android, a subscription up to $5 a month"); },
+		get market() { return t("Apps and built-in device features, plans, reviews and reasons to switch."); },
 	},
 	other: {
-		signal: "Signs of demand",
-		comparison: "Compared with",
-		idea: "What do you want to offer, to whom, and how do these people solve the problem now?",
-		focus: "For example, independent workshops in the UK, sales through partners",
-		market: "Direct competitors, the usual ways to solve the problem, costs and reasons to choose.",
+		get signal() { return t("Signs of demand"); },
+		get comparison() { return t("Compared with"); },
+		get idea() { return t("What do you want to offer, to whom, and how do these people solve the problem now?"); },
+		get focus() { return t("For example, independent workshops in the UK, sales through partners"); },
+		get market() { return t("Direct competitors, the usual ways to solve the problem, costs and reasons to choose."); },
 	},
 };
 
@@ -362,9 +363,9 @@ export function ideaFromNiche(
 	const idea = [
 		...(moveMarket ? [market] : []),
 		chosen.change,
-		`Why: ${chosen.reason}`,
-		`Risks: ${chosen.risk}`,
-		`Demand test: ${chosen.test}`,
+		t("Why: {reason}", {reason: chosen.reason}),
+		t("Risks: {risk}", {risk: chosen.risk}),
+		t("Demand test: {test}", {test: chosen.test}),
 	].join("\n\n");
 	return {
 		type: brief.type,
@@ -394,11 +395,11 @@ export function projectFromIdea(
 		.split(/\s*(?:[,;/+]|\s(?:and|и)\s)\s*/);
 	const platforms =
 		type === "game"
-			? gamePlatformOrder.filter(key => stores.includes(gamePlatformNames[key].toLowerCase()))
+			? gamePlatformOrder.filter(key => stores.includes(gamePlatformNames[key].toLowerCase()) || (key === "browser" && stores.includes(key)))
 			: [];
 	const reports = [
-		`[Idea analysis](/w/${slug}/analysis/${id})`,
-		source && `[Market analysis](/w/${slug}/analysis/${source.marketId}#niche-${source.niche})`,
+		t("[Idea analysis](/w/{slug}/analysis/{id})", {slug, id}),
+		source && t("[Market analysis](/w/{slug}/analysis/{marketId}#niche-{niche})", {slug, marketId: source.marketId, niche: source.niche}),
 	]
 		.filter(Boolean)
 		.join(" · ");
@@ -408,11 +409,11 @@ export function projectFromIdea(
 	const description = fitBrief(
 		plain([brief.idea, brief.focus].filter(Boolean).join("\n\n")),
 		[
-			`**Name “${name}”${domain ? `, domain base ${domain}` : ""}** — ${naming.summary}`,
-			`**Audience** — ${market.audience}`,
-			`**What the audience is missing** — ${market.gap}`,
-			`**Recommendation** — ${strategy.recommendation}`,
-			`**First step** — ${strategy.firstStep}`,
+			domain ? t("**Name “{name}”, domain base {domain}** — {summary}", {name, domain, summary: naming.summary}) : t("**Name “{name}”** — {summary}", {name, summary: naming.summary}),
+			t("**Audience** — {audience}", {audience: market.audience}),
+			t("**What the audience is missing** — {gap}", {gap: market.gap}),
+			t("**Recommendation** — {recommendation}", {recommendation: strategy.recommendation}),
+			t("**First step** — {firstStep}", {firstStep: strategy.firstStep}),
 		].map(plain),
 		10000 - reports.length - 2
 	);
@@ -445,8 +446,8 @@ export function analysisWait(
 	const {automation} = state;
 	const computer = computerOf(state, projectId);
 	if (!computer)
-		return "Connect the Domovoi app on a computer and turn on at least one agent.";
-	if (!computer.online) return "The computer is offline. Open the Domovoi app there.";
+		return t("Connect the Domovoi app on a computer and turn on at least one agent.");
+	if (!computer.online) return t("The computer is offline. Open the Domovoi app there.");
 	const supported = {
 		idea: computer.analyses && (!skipDomains || computer.optionalDomain),
 		market: computer.marketAnalysis,
@@ -457,14 +458,14 @@ export function analysisWait(
 		(hasFiles && !computer.analysisAttachments) ||
 		(agentId && !computer.analysisAgent)
 	)
-		return "Update the Domovoi app on the computer to run this analysis.";
-	if (automation?.paused) return "Agents are paused.";
-	if (computer.pausedAt) return "The computer is paused.";
+		return t("Update the Domovoi app on the computer to run this analysis.");
+	if (automation?.paused) return t("Agents are paused.");
+	if (computer.pausedAt) return t("The computer is paused.");
 	const ready = readyAgents(state, projectId);
 	if (!ready.length)
-		return "An analysis needs at least one agent that is turned on and has its program installed.";
+		return t("An analysis needs at least one agent that is turned on and has its program installed.");
 	if (agentId && !ready.some(a => a.id === agentId))
-		return "The chosen agent is turned off or its program is not installed on the computer.";
+		return t("The chosen agent is turned off or its program is not installed on the computer.");
 	// Any agent with limit left takes a report nobody is chosen for, so the first one back matters.
 	const limits = ready
 		.filter(a => !agentId || a.id === agentId)
@@ -472,6 +473,6 @@ export function analysisWait(
 		.sort((a, b) => (a && b ? Date.parse(a.until) - Date.parse(b.until) : 0));
 	const [first] = limits;
 	if (first && limits.every(Boolean))
-		return `The subscription limit is used up${agentId ? "" : " for all agents"}. The analysis is waiting: the agent ${backText(first)}.`;
+		return agentId ? t("The subscription limit is used up. The analysis is waiting: the agent {backText}.", {backText: backText(first)}) : t("The subscription limit is used up for all agents. The analysis is waiting: the agent {backText}.", {backText: backText(first)});
 	return null;
 }

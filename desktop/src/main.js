@@ -5,6 +5,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const { autoUpdater } = require('electron-updater');
 const connect = require('./connect');
+const { LANGUAGES, speak, t } = require('./ui/language');
 
 if (!app.requestSingleInstanceLock()) {
   app.quit(); // the running instance shows its window (second-instance)
@@ -118,21 +119,30 @@ function showWindow() {
   win.focus();
 }
 
+// The language chosen in Settings, or the first one of the system that the app has.
+let language;
+function setLanguage(chosen) {
+  const known = (tag) => Object.keys(LANGUAGES).find((code) => code.split('-')[0] === tag.split('-')[0]);
+  const code = chosen === 'system' ? (app.getPreferredSystemLanguages().map(known).find(Boolean) ?? 'en') : chosen;
+  language = { code, texts: code === 'en' ? {} : require(`./languages/${code}.json`) };
+  speak(language.code, language.texts);
+}
+
 const send = (channel, payload) => win?.webContents.send(channel, payload);
 
 function refreshTray() {
   const s = runner.settings();
   const { running, shipping, testing } = runner.snapshot();
-  const status = shipping ? `releasing ${shipping.project}` : testing ? `building ${testing.project}` : s.pausedHere ? 'paused' : s.paused ? 'paused on the site' : running.length ? `working on ${running.map((j) => j.id).join(', ')}` : 'waiting for issues';
+  const status = shipping ? t('releasing {project}', { project: shipping.project }) : testing ? t('building {project}', { project: testing.project }) : s.pausedHere ? t('paused') : s.paused ? t('paused on the site') : running.length ? t('working on {issues}', { issues: running.map((j) => j.id).join(', ') }) : t('waiting for issues');
   tray.setToolTip(`Domovoi — ${status}`);
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: `Domovoi: ${status}`, enabled: false },
       { type: 'separator' },
-      { label: 'Open Domovoi', click: showWindow },
-      { label: s.pausedHere ? 'Resume this computer' : 'Pause this computer', click: () => setPaused(!s.pausedHere).catch((e) => dialog.showErrorBox(`Couldn't ${s.pausedHere ? 'resume' : 'pause'} Domovoi`, e.message)) },
+      { label: t('Open Domovoi'), click: showWindow },
+      { label: s.pausedHere ? t('Resume this computer') : t('Pause this computer'), click: () => setPaused(!s.pausedHere).catch((e) => dialog.showErrorBox(s.pausedHere ? t("Couldn't resume Domovoi") : t("Couldn't pause Domovoi"), e.message)) },
       { type: 'separator' },
-      { label: 'Quit', click: () => quit() },
+      { label: t('Quit'), click: () => quit() },
     ]),
   );
 }
@@ -151,10 +161,10 @@ async function quit(beforeExit) {
   if (running.length || shipping || local) {
     const { response } = await dialog.showMessageBox({
       type: 'warning',
-      buttons: ['Stop and quit', 'Cancel'],
+      buttons: [t('Stop and quit'), t('Cancel')],
       defaultId: 1,
-      message: `Working on: ${[...running.map((j) => j.id), ...(shipping ? [`the release of ${shipping.project}`] : []), ...(local ? ['personal commands'] : [])].join(', ')}`,
-      detail: [running.length && 'Agents will be stopped mid-task. Issues will stay in their current status.', shipping && 'The release will have to be tried again on the site.', local && 'Waiting personal commands will fail. Running personal commands will continue without their slots or build locks.'].filter(Boolean).join(' '),
+      message: t('Working on: {what}', { what: [...running.map((j) => j.id), ...(shipping ? [t('the release of {project}', { project: shipping.project })] : []), ...(local ? [t('personal commands')] : [])].join(', ') }),
+      detail: [running.length && t('Agents will be stopped mid-task. Issues will stay in their current status.'), shipping && t('The release will have to be tried again on the site.'), local && t('Waiting personal commands will fail. Running personal commands will continue without their slots or build locks.')].filter(Boolean).join(' '),
     });
     if (response !== 0) return;
     runner.stopAll();
@@ -216,6 +226,14 @@ ipcMain.handle('set-theme', (_, theme) => {
   store.saveSettings({ ...store.loadSettings(), theme });
   nativeTheme.themeSource = theme;
 });
+ipcMain.on('language', (e) => (e.returnValue = language));
+// The window loads itself again after this, in the new language.
+ipcMain.handle('set-language', (_, chosen) => {
+  if (chosen !== 'system' && !Object.hasOwn(LANGUAGES, chosen)) throw new Error('Unknown language');
+  store.saveSettings({ ...store.loadSettings(), language: chosen });
+  setLanguage(chosen);
+  refreshTray();
+});
 ipcMain.handle('runs', () => store.readRuns());
 ipcMain.handle('machine', async () => ({ ...(await machine.load()), heavy: runner.heavy.snapshot(true) }));
 ipcMain.handle('local-agents', (_, agent, enabled) => {
@@ -246,7 +264,7 @@ ipcMain.handle('log', (_, agentId, issue) => {
 });
 ipcMain.handle('save-settings', async (_, patch) => {
   const current = store.loadSettings();
-  if (patch.mcp && !(Number.isInteger(patch.mcp.port) && patch.mcp.port >= 1024 && patch.mcp.port <= 65535)) throw new Error('The port is a number from 1024 to 65535');
+  if (patch.mcp && !(Number.isInteger(patch.mcp.port) && patch.mcp.port >= 1024 && patch.mcp.port <= 65535)) throw new Error(t('The port is a number from 1024 to 65535'));
   const next = { ...current, ...patch, agents: { ...current.agents } };
   // A patch may name only some agents and some of their fields; keys come only from signing in.
   for (const [id, a] of Object.entries(patch.agents ?? {})) next.agents[id] = { ...current.agents[id], ...a };
@@ -283,7 +301,7 @@ function saveAccount(s) {
 // server: the address of a server of the owner's own, empty for ours.
 ipcMain.handle('sign-in', async (_, server) => {
   const ids = Object.keys(AGENTS).filter((id) => fs.existsSync(runner.bin(store.loadSettings(), id)));
-  if (!ids.length) throw new Error('Install the CLI of at least one agent first');
+  if (!ids.length) throw new Error(t('Install the CLI of at least one agent first'));
   const site = server?.trim() ? connect.serverOrigin(server) : SITE;
   if (site !== SITE && !MOCK) await connect.reach(site);
   const { user, workspace, agents } = await connect.signIn(site, ids.map((id) => AGENTS[id].name), await computer.describe(), (url) => shell.openExternal(url));
@@ -339,7 +357,7 @@ ipcMain.handle('install-update', async () => {
   } catch (e) {
     updateWanted = false;
     send('snapshot', snapshot());
-    throw new Error(`Domovoi ${updateOffered} was not downloaded: ${e.message.split('\n')[0]}`);
+    throw new Error(t('Domovoi {version} was not downloaded: {error}', { version: updateOffered, error: e.message.split('\n')[0] }));
   }
 });
 // Mock mode is chosen at start (it moves userData), so switching it restarts the app.
@@ -360,35 +378,36 @@ runner.on('run', (r) => send('run', r));
 runner.on('watched', live.watcher(runner, machine.load));
 runner.on('history-changed', () => send('history-changed'));
 runner.on('copy-failed', ({ project, state, text }) => {
-  const note = new Notification({ title: state === 'broken' ? `${project} did not build here` : `${project} was not updated here`, body: text });
+  const note = new Notification({ title: state === 'broken' ? t('{project} did not build here', { project }) : t('{project} was not updated here', { project }), body: text });
   note.on('click', showWindow);
   note.show();
 });
 // What a person waited for is here: a click opens it.
 runner.on('test-build', ({ id, project, name, issues }) => {
-  const note = new Notification({ title: `${project} is ready to try: ${name}`, body: `${issues.length ? `${issues.join(', ')}. ` : ''}Click to open the build.` });
+  const note = new Notification({ title: t('{project} is ready to try: {name}', { project, name }), body: `${issues.length ? `${issues.join(', ')}. ` : ''}${t('Click to open the build.')}` });
   note.on('click', () => openTestBuild(id));
   note.show();
 });
 async function openTestBuild(id) {
   const target = runner.parcels.target(id);
   const error = target && (await shell.openPath(target));
-  if (error) dialog.showErrorBox("The build didn't open", error);
+  if (error) dialog.showErrorBox(t("The build didn't open"), error);
 }
 // A release runs commands from the project's repository outside any sandbox: the first time, and when they change, the owner
 // sees them here. A stop on the site closes the question, except on macOS: a box without a window stays there, and its
 // answer changes nothing.
 runner.on('shipping-asks', async ({ kind, file, project, target, steps, signal, answer }) => {
-  const note = new Notification({ title: `${project}: allow the ${kind} on this computer?`, body: 'Look at the commands before they run here for the first time.' });
+  const release = kind === 'release';
+  const note = new Notification({ title: release ? t('{project}: allow the release on this computer?', { project }) : t('{project}: allow the build on this computer?', { project }), body: t('Look at the commands before they run here for the first time.') });
   note.show();
   app.focus({ steal: true });
   const { response } = await dialog.showMessageBox({
     type: 'question',
-    buttons: ['Allow', "Don't allow"],
+    buttons: [t('Allow'), t("Don't allow")],
     defaultId: 1,
     cancelId: 1,
-    message: kind === 'release' ? `Release ${project} (${target}) from this computer?` : `Build ${project} (${target}) for tests on this computer?`,
-    detail: `These commands come from ${file} in the project's repository. They run with your rights, now and in later ${kind}s until they change. The scripts they start may change with the project.\n\n${steps.join('\n')}`,
+    message: release ? t('Release {project} ({target}) from this computer?', { project, target }) : t('Build {project} ({target}) for tests on this computer?', { project, target }),
+    detail: `${release ? t("These commands come from {file} in the project's repository. They run with your rights, now and in later releases until they change. The scripts they start may change with the project.", { file }) : t("These commands come from {file} in the project's repository. They run with your rights, now and in later builds until they change. The scripts they start may change with the project.", { file })}\n\n${steps.join('\n')}`,
     signal,
   });
   if (!signal.aborted) await answer(response === 0);
@@ -548,6 +567,7 @@ app.whenReady().then(() => {
   app.setAppUserModelId('com.jourloy.domovoi');
   const settings = store.loadSettings();
   nativeTheme.themeSource = settings.theme;
+  setLanguage(settings.language);
   tray = new Tray(trayIcon());
   tray.on('click', showWindow);
   refreshTray();

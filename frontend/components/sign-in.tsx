@@ -1,16 +1,17 @@
 "use client";
 
-import Link from "next/link";
-import {useRouter, useSearchParams} from "next/navigation";
+import {useSearchParams} from "next/navigation";
 import {useEffect, useRef, useState} from "react";
 import {AtmosphereCircled, AtmosphereShiftTitle} from "@jourloy/00/components/AtmosphereShift";
 import {Alert, AlertDescription, AlertTitle} from "@jourloy/00/ui/alert";
 import {Button} from "@jourloy/00/ui/button";
 import {Spinner} from "@jourloy/00/ui/spinner";
+import {Link, useRouter} from "@/components/navigation";
 import {api, refreshSession} from "@/lib/api";
-import {PRODUCT_NAME} from "@/lib/format";
+import {t} from "@/lib/language";
 import {homePath, inviteOf, safeNext} from "@/lib/routes";
 import {ProductMark} from "./icons";
+import {LanguageMenu} from "./language-menu";
 import {PasswordSignIn} from "./password-sign-in";
 import {SignInScene} from "./sign-in-scene";
 import {ThemeMenu} from "./theme-menu";
@@ -18,20 +19,20 @@ import styles from "./sign-in.module.css";
 
 type Provider = "google" | "apple" | "telegram";
 const providers: {id: Provider; label: string}[] = [
-	{id: "google", label: "Sign in with Google"},
-	{id: "apple", label: "Sign in with Apple"},
-	{id: "telegram", label: "Sign in with Telegram"},
+	{id: "google", get label() { return t("Sign in with Google"); }},
+	{id: "apple", get label() { return t("Sign in with Apple"); }},
+	{id: "telegram", get label() { return t("Sign in with Telegram"); }},
 ];
 
 const authErrors: Record<string, string> = {
-	cancelled: "Sign-in was canceled. Choose how to sign in again.",
-	provider_error: "The sign-in service did not confirm the sign-in. Try again or choose another method.",
-	registration_suspended: "New accounts are closed for now.",
-	profile_blocked: "This account no longer has access to Domovoi.",
-	method_disabled: "This sign-in method is not available now. Choose another one.",
-	expired: "The sign-in link has expired. Start again.",
+	get cancelled() { return t("Sign-in was canceled. Choose how to sign in again."); },
+	get provider_error() { return t("The sign-in service did not confirm the sign-in. Try again or choose another method."); },
+	get registration_suspended() { return t("New accounts are closed for now."); },
+	get profile_blocked() { return t("This account no longer has access to Domovoi."); },
+	get method_disabled() { return t("This sign-in method is not available now. Choose another one."); },
+	get expired() { return t("The sign-in link has expired. Start again."); },
 };
-const fallbackError = "Could not sign in. Try again.";
+const fallbackError = () => t("Could not sign in. Try again.");
 
 /**
  * Sign-in with an email and a password (`own`), or on the hosted site through Google, Apple or Telegram: its sign-in
@@ -46,7 +47,7 @@ export function SignIn({projectCode, own}: {projectCode: string; own: boolean}) 
 	const [phase, setPhase] = useState<"checking" | "choose">("checking");
 	const [error, setError] = useState<string | null>(() => {
 		const reason = params.get("authError");
-		return reason ? (authErrors[reason] ?? fallbackError) : null;
+		return reason ? (authErrors[reason] ?? fallbackError()) : null;
 	});
 	const [methods, setMethods] = useState<Provider[] | null>(null);
 	const started = useRef(false);
@@ -104,26 +105,29 @@ export function SignIn({projectCode, own}: {projectCode: string; own: boolean}) 
 		<div className={styles.page}>
 			<div className={styles.side}>
 				<header className={styles.header}>
-					<Link href="/" className={styles.brand} aria-label={`${PRODUCT_NAME}, home page`}>
+					<Link href="/" className={styles.brand} aria-label={t("Domovoi, home page")}>
 						<ProductMark size={32} />
-						{PRODUCT_NAME}
+						Domovoi
 					</Link>
-					<ThemeMenu render={<Button variant="outline" size="icon" />} />
+					<div className={styles.menus}>
+						<LanguageMenu render={<Button variant="outline" size="icon" />} />
+						<ThemeMenu render={<Button variant="outline" size="icon" />} />
+					</div>
 				</header>
 				<main className={styles.form}>
 					<h1 className={styles.title}>
-						<AtmosphereShiftTitle lines={["Sign in to", <AtmosphereCircled key="name">{PRODUCT_NAME}</AtmosphereCircled>]} />
+						<AtmosphereShiftTitle lines={[t("Sign in to"), <AtmosphereCircled key="name">Domovoi</AtmosphereCircled>]} />
 					</h1>
 					<p className={styles.lead}>
 						{!own
-							? "Choose a service to sign in with. We create your account the first time. No password needed."
+							? t("Choose a service to sign in with. We create your account the first time. No password needed.")
 							: invite
-								? "You are invited to a workspace. Sign in or create an account on this server."
-								: "Accounts exist only on this server. To create one, open an invite link."}
+								? t("You are invited to a workspace. Sign in or create an account on this server.")
+								: t("Accounts exist only on this server. To create one, open an invite link.")}
 					</p>
 					{error ? (
 						<Alert variant="destructive">
-							<AlertTitle>Could not sign in</AlertTitle>
+							<AlertTitle>{t("Could not sign in")}</AlertTitle>
 							<AlertDescription>{error}</AlertDescription>
 						</Alert>
 					) : null}
@@ -132,10 +136,10 @@ export function SignIn({projectCode, own}: {projectCode: string; own: boolean}) 
 							<PasswordSignIn invite={invite} onDone={async () => router.replace(homePath(await api.me(), next))} />
 						) : phase === "checking" || methods === null ? (
 							<p className={styles.status} role="status">
-								<Spinner aria-hidden="true" /> {phase === "checking" ? "Checking your session" : "Loading sign-in methods"}
+								<Spinner aria-hidden="true" /> {phase === "checking" ? t("Checking your session") : t("Loading sign-in methods")}
 							</p>
 						) : methods.length === 0 ? (
-							<p className={styles.lead}>Sign-in is temporarily unavailable. Try again later.</p>
+							<p className={styles.lead}>{t("Sign-in is temporarily unavailable. Try again later.")}</p>
 						) : (
 							providers
 								.filter(provider => methods.includes(provider.id))

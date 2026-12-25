@@ -1,18 +1,19 @@
 /* Rules and wording of the video screens: stages, publication dates, timecodes in comments. */
 import type {Platform, Video, VideoFormat, VideoStage, VideoVersion, VideoWorkflow, WorkStage} from "./api";
+import {t} from "./language";
 
-export const videoFormats: Record<VideoFormat, string> = {video: "Regular video", short: "Shorts", stream: "Live stream"};
+export const videoFormats: Record<VideoFormat, string> = {get video() { return t("Regular video"); }, get short() { return t("Shorts"); }, get stream() { return t("Live stream"); }};
 
 export const stageNames: Record<VideoStage, string> = {
-	idea: "Idea",
-	brief: "Brief",
-	brief_review: "Brief review",
-	production: "Filming and editing",
-	video_check: "Video analysis",
-	review: "Review",
-	localization: "Translations and texts",
-	publication: "Publication",
-	published: "Published",
+	get idea() { return t("Idea"); },
+	get brief() { return t("Brief"); },
+	get brief_review() { return t("Brief review"); },
+	get production() { return t("Filming and editing"); },
+	get video_check() { return t("Video analysis"); },
+	get review() { return t("Review"); },
+	get localization() { return t("Translations and texts"); },
+	get publication() { return t("Publication"); },
+	get published() { return t("Published"); },
 };
 export const stageOrder: VideoStage[] = [
 	"idea",
@@ -62,40 +63,40 @@ export function routeSteps(enabled: WorkStage[], who: (stage: WorkStage) => stri
 		const name = who(stage);
 		return name
 			? {at: stage, text: `${name} ${does}`, by: stage}
-			: {at: stage, text: `${stageNames[stage]}: nobody assigned`, by: null};
+			: {at: stage, text: t("{stage}: nobody assigned", {stage: stageNames[stage]}), by: null};
 	};
 	const returned = enabled.find(stage => stage === "brief_review" || stage === "video_check" || stage === "review");
 	const tell: Record<WorkStage, () => RouteStep[]> = {
-		brief: () => [step("brief", "writes the brief")],
+		brief: () => [step("brief", t("writes the brief"))],
 		brief_review: () => [
-			step("brief_review", "sends the brief back with changes"),
-			step("brief", "corrects the brief"),
-			step("brief_review", "accepts the brief"),
+			step("brief_review", t("sends the brief back with changes")),
+			step("brief", t("corrects the brief")),
+			step("brief_review", t("accepts the brief")),
 		],
-		production: () => [step("production", "films and edits the video")],
+		production: () => [step("production", t("films and edits the video"))],
 		video_check: () =>
 			returned === "video_check"
 				? [
-						step("video_check", "sends the video back with notes"),
-						step("production", "corrects the video"),
-						step("video_check", "passes the video on for review"),
+						step("video_check", t("sends the video back with notes")),
+						step("production", t("corrects the video")),
+						step("video_check", t("passes the video on for review")),
 					]
-				: [step("video_check", "evaluates the finished video")],
+				: [step("video_check", t("evaluates the finished video"))],
 		review: () =>
 			returned === "review"
 				? [
-						step("review", "sends the video back with changes"),
-						step("production", "corrects the video"),
-						step("review", "accepts the video"),
+						step("review", t("sends the video back with changes")),
+						step("production", t("corrects the video")),
+						step("review", t("accepts the video")),
 					]
-				: [step("review", "watches and accepts the video")],
-		localization: () => [step("localization", "translates the video and writes the texts")],
-		publication: () => [step("publication", "publishes the video")],
+				: [step("review", t("watches and accepts the video"))],
+		localization: () => [step("localization", t("translates the video and writes the texts"))],
+		publication: () => [step("publication", t("publishes the video"))],
 	};
 	return [
-		{at: "idea", text: "The author writes down the idea", by: null},
+		{at: "idea", text: t("The author writes down the idea"), by: null},
 		...enabled.flatMap(stage => tell[stage]()),
-		{at: "published", text: "The video is ready", by: null},
+		{at: "published", text: t("The video is ready"), by: null},
 	];
 }
 

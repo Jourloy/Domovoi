@@ -1,5 +1,7 @@
 // The Domovoi site's REST API with an agent key: the agent is a member of one workspace and acts
 // under its own name. The key does not expire until the owner revokes it on the site.
+const { t } = require('./ui/language');
+
 const FEED_PAGE = 200; // the comment feed gives at most this many at a time
 const LEASE_MS = 20_000;
 const RULES_MS = 10_000; // a session of the owner's own waits for them as it begins
@@ -47,8 +49,8 @@ class DomovoiApp {
 
   async viewer() {
     const { user, workspaces, api = 1 } = await this.request('GET', '/me');
-    if (api < API) throw new Error(`The server ${this.site} is older than this app. Update the server in the settings of its site`);
-    if (!workspaces.length) throw new Error('The key belongs to no workspace: it was revoked or the agent turned off');
+    if (api < API) throw new Error(t('The server {site} is older than this app. Update the server in the settings of its site', { site: this.site }));
+    if (!workspaces.length) throw new Error(t('The key belongs to no workspace: it was revoked or the agent turned off'));
     this.slug = workspaces[0].slug;
     return { id: user.id, name: user.name };
   }

@@ -6,6 +6,7 @@ import type {Appearance} from "./appearance";
 import type {Billing, Checkout} from "./billing";
 import type {Channel, LinkChannel} from "./channels";
 import type {LabelLook} from "./labels";
+import {t} from "./language";
 import type {Live, LiveCommand} from "./live";
 import type {Schedule} from "./recurrences";
 import type {Framework, GameEngine, Language} from "./stack";
@@ -1318,7 +1319,7 @@ export type BugIntake = {statusId: string; labelIds: string[]; issuedAt: string}
 
 export function errorText(cause: unknown, fallback: string): string {
 	return cause instanceof ApiError && [400, 402, 403, 404, 409].includes(cause.status) && cause.message
-		? cause.message
+		? t(cause.message)
 		: fallback;
 }
 
@@ -1431,6 +1432,11 @@ const send = (method: string, value?: unknown): RequestInit => ({
 });
 
 const enc = encodeURIComponent;
+/** The API names its metrics in English. */
+const namedMetrics = (project: ProjectMeasurements): ProjectMeasurements => ({
+	...project,
+	metrics: project.metrics.map(metric => ({...metric, name: t(metric.name)})),
+});
 
 export function issueQuery(filter: IssueFilter | ConversationFilter): string {
 	const query = new URLSearchParams();
@@ -1770,11 +1776,11 @@ export const api = {
 		request<void>(`/workspaces/${enc(ws)}/recurrences/${enc(id)}`, send("DELETE")),
 	measurements: (ws: string) => request<{projects: MeasuredProject[]}>(`/workspaces/${enc(ws)}/measurements`),
 	projectMeasurements: (ws: string, id: string) =>
-		request<ProjectMeasurements>(`/workspaces/${enc(ws)}/projects/${enc(id)}/measurements`),
+		request<ProjectMeasurements>(`/workspaces/${enc(ws)}/projects/${enc(id)}/measurements`).then(namedMetrics),
 	setBaseline: (ws: string, id: string, measurementId: string | null) =>
-		request<ProjectMeasurements>(`/workspaces/${enc(ws)}/projects/${enc(id)}/measurements/baseline`, send("PUT", {measurementId})),
+		request<ProjectMeasurements>(`/workspaces/${enc(ws)}/projects/${enc(id)}/measurements/baseline`, send("PUT", {measurementId})).then(namedMetrics),
 	deleteMeasurement: (ws: string, id: string, measurementId: string) =>
-		request<ProjectMeasurements>(`/workspaces/${enc(ws)}/projects/${enc(id)}/measurements/${enc(measurementId)}`, send("DELETE")),
+		request<ProjectMeasurements>(`/workspaces/${enc(ws)}/projects/${enc(id)}/measurements/${enc(measurementId)}`, send("DELETE")).then(namedMetrics),
 	shipments: (ws: string, project: string) =>
 		request<ProjectShipments>(`/workspaces/${enc(ws)}/projects/${enc(project)}/shipments`),
 	createShipment: (ws: string, project: string, input: {sha: string; channel: string | null; targets: string[]}) =>

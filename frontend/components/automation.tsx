@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {ChevronDownIcon, CircleHelpIcon, PlayIcon} from "lucide-react";
 import {useCallback, useEffect, useId, useState, type FormEvent, type ReactNode} from "react";
 import {Badge} from "@jourloy/00/ui/badge";
@@ -19,6 +18,7 @@ import {
 } from "@jourloy/00/ui/popover";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@jourloy/00/ui/select";
 import {toast} from "@jourloy/00/ui/toast";
+import {Link} from "@/components/navigation";
 import {
 	api,
 	errorText,
@@ -42,6 +42,7 @@ import {
 	type AutomationState,
 } from "@/lib/automation";
 import {ago} from "@/lib/format";
+import {inside, rich, t} from "@/lib/language";
 import {PauseButton, PauseList} from "./agent-pauses";
 import {useIssuesChanged} from "./create-issue";
 import {RulesSettings} from "./agent-rules";
@@ -93,11 +94,10 @@ export function AutomationSettings() {
 	return (
 		<section className={app.stack} aria-labelledby="automation-title">
 			<h2 id="automation-title" className={app.h2}>
-				How agents work
+				{t("How agents work")}
 			</h2>
 			<p className={app.muted}>
-				The Domovoi app applies these settings on your computers. The app itself
-				keeps the sign-in, the project folders and the paths to agent programs.
+				{t("The Domovoi app applies these settings on your computers. The app itself keeps the sign-in, the project folders and the paths to agent programs.")}
 			</p>
 			<ComputerState automation={state.automation} computers={computers} onChange={load} />
 			<LimitList automation={state.automation} computers={computers} />
@@ -130,7 +130,7 @@ export function ComputerState({
 	const online = computers.filter(computer => computer.online);
 	// The last one to be heard of, for when none is on.
 	const computer = online[0] ?? computers.toSorted((a, b) => (b.reportedAt ?? "").localeCompare(a.reportedAt ?? ""))[0];
-	const version = computers.length === 1 && computer?.version ? ` Domovoi ${computer.version}.` : "";
+	const version = computers.length === 1 && computer?.version ? t(" Domovoi {version}.", {version: computer.version}) : "";
 	const all = automation?.paused ?? false;
 	const resting = online.filter(item => item.pausedAt);
 	const paused = all || (resting.length > 0 && resting.length === online.length);
@@ -144,7 +144,7 @@ export function ComputerState({
 			else await Promise.all(resting.map(item => api.pauseComputer(ws.slug, item.id, false)));
 			await onChange();
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not resume the work."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not resume the work.")), type: "error"});
 		} finally {
 			setBusy(false);
 		}
@@ -154,33 +154,31 @@ export function ComputerState({
 		.flatMap(item => item.agents)
 		.reduce((sum, agent) => sum + agent.running.length, 0);
 	const some = [
-		!paused && resting.length ? ` Paused: ${resting.map(item => item.name).join(", ")}.` : "",
-		!paused && automation?.pauses?.length ? " Some work is paused, see the list below." : "",
+		!paused && resting.length ? t(" Paused: {resting}.", {resting: resting.map(item => item.name).join(", ")}) : "",
+		!paused && automation?.pauses?.length ? t(" Some work is paused, see the list below.") : "",
 	].join("");
 	return (
 		<div className={styles.computer}>
 			<Badge variant={computer?.online ? (paused ? "warning" : "success") : "outline"}>
 				{!computer
-					? "Not connected"
+					? t("Not connected")
 					: !computer.online
-						? "Offline"
+						? t("Offline")
 						: paused
-							? "Paused"
-							: "Online"}
+							? t("Paused")
+							: t("Online")}
 			</Badge>
 			<p>
 				{!computer?.reportedAt ? (
 					<>
-						The app has not reported on its agents yet. Install the latest version of Domovoi,
-						sign in there and wait for the first check.
-						{automation ? null : " The initial settings will appear here on their own."}
+						{t("The app has not reported on its agents yet. Install the latest version of Domovoi, sign in there and wait for the first check.{part}", {part: automation ? null : t(" The initial settings will appear here on their own.")})}
 					</>
 				) : !computer.online ? (
-					`Last report from the app: ${ago(computer.reportedAt)}. It will apply changes when it starts again.`
+					t("Last report from the app: {ago}. It will apply changes when it starts again.", {ago: ago(computer.reportedAt)})
 				) : paused ? (
-					`Agents do not pick up new issues${running ? `, in progress: ${running}` : ""}.${version}`
+					running ? t("Agents do not pick up new issues, in progress: {running}.{version}", {running, version}) : t("Agents do not pick up new issues.{version}", {version})
 				) : (
-					`${running ? `Issues in progress: ${running}` : "Agents are waiting for issues"}.${some}${version}`
+					`${running ? t("Issues in progress: {running}", {running}) : t("Agents are waiting for issues")}.${some}${version}`
 				)}
 			</p>
 			{automation && ws.isOwner ? (
@@ -196,7 +194,7 @@ export function ComputerState({
 							onClick={() => void resume()}
 						>
 							<PlayIcon aria-hidden="true" strokeWidth={1.5} />
-							Resume
+							{t("Resume")}
 						</Button>
 					) : null}
 				</>
@@ -217,24 +215,21 @@ function LimitList({automation, computers}: {automation: Automation | null; comp
 	);
 	if (!waiting.length) return null;
 	return (
-		<ul className={pauses.list} aria-label="Subscription limits reached">
+		<ul className={pauses.list} aria-label={t("Subscription limits reached")}>
 			{waiting.map(({id, user, computer, limit, fallbackId}) => {
 				const other = automation?.agents.find(agent => agent.id === fallbackId);
 				const stands =
 					other?.enabled && !computerTrouble(computer, other.id) && !limitOf(computer, other.id);
 				return (
 					<li key={`${computer.id} ${id}`} className={pauses.row}>
-						<Badge variant="warning">Limit</Badge>
+						<Badge variant="warning">{t("Limit")}</Badge>
 						<div className={pauses.what}>
 							<span className={styles.back}>
 								{user.name} {backText(limit)}
-								{computers.length > 1 ? ` on “${computer.name}”` : ""}
+								{computers.length > 1 ? t(" on “{name}”", {name: computer.name}) : ""}
 							</span>
 							<span className={pauses.muted}>
-								The subscription limit is reached.{" "}
-								{stands
-									? `${ws.member(other.id)?.name ?? "Another agent"} picks up the issues for now.`
-									: "The agent's issues are waiting."}
+								{stands ? t("The subscription limit is reached. {name} picks up the issues for now.", {name: ws.member(other.id)?.name ?? t("Another agent")}) : t("The subscription limit is reached. The agent's issues are waiting.")}
 							</span>
 						</div>
 					</li>
@@ -264,7 +259,7 @@ function Choice({
 	// What is chosen stays in the list even if the computer does not offer it any more.
 	const known = !value || options.some(option => option.value === value);
 	const items = [
-		...(none !== undefined || !value ? [{value: "", label: none ?? "Select"}] : []),
+		...(none !== undefined || !value ? [{value: "", label: none ?? t("Select")}] : []),
 		...(known || !value ? [] : [{value, label: value}]),
 		...options,
 	];
@@ -395,12 +390,12 @@ function SettingsForm({
 			await api.saveAutomation(ws.slug, withPart(part));
 			// An agent may have got a status of its own.
 			await Promise.all([onSaved(), ws.reload()]);
-			toast.add({title: "Agent settings saved"});
+			toast.add({title: t("Agent settings saved")});
 			drop(part);
 		} catch (cause) {
 			setErrors(old => ({
 				...old,
-				[part]: errorText(cause, "Could not save the settings. Try again."),
+				[part]: errorText(cause, t("Could not save the settings. Try again.")),
 			}));
 		} finally {
 			setBusy(null);
@@ -418,8 +413,8 @@ function SettingsForm({
 	return (
 		<div className={styles.form}>
 			<Group
-				title="Agents"
-				note="Who picks up issues and what they work with. The issue path sets where an agent takes issues and where it moves them."
+				title={t("Agents")}
+				note={t("Who picks up issues and what they work with. The issue path sets where an agent takes issues and where it moves them.")}
 				saving={saving("agents")}
 			>
 				{agents.length ? (
@@ -439,7 +434,7 @@ function SettingsForm({
 					</div>
 				) : (
 					<p className={app.muted}>
-						No agents yet. Sign in to the Domovoi app and it will add them.
+						{t("No agents yet. Sign in to the Domovoi app and it will add them.")}
 					</p>
 				)}
 			</Group>
@@ -447,12 +442,8 @@ function SettingsForm({
 			<PathSettings input={input} agents={agents} saving={saving("path")} onChange={change} />
 
 			<Group
-				title="Projects"
-				note={`Agents take issues and videos only from the selected projects.${
-					computers.length > 1
-						? " One computer works on a project unless you share it with others. If you hand the project to another one, its runs in progress stop. While its computers are offline, the issues of the project wait for them."
-						: ""
-				} If the Domovoi app has no path for a project, agents work in the user's home folder. Creating a new project does not start without a folder.`}
+				title={t("Projects")}
+				note={computers.length > 1 ? t("Agents take issues and videos only from the selected projects. One computer works on a project unless you share it with others. If you hand the project to another one, its runs in progress stop. While its computers are offline, the issues of the project wait for them. If the Domovoi app has no path for a project, agents work in the user's home folder. Creating a new project does not start without a folder.") : t("Agents take issues and videos only from the selected projects. If the Domovoi app has no path for a project, agents work in the user's home folder. Creating a new project does not start without a folder.")}
 				saving={saving("projects")}
 			>
 				<ProjectChecks input={input} computers={computers} onChange={change} />
@@ -502,15 +493,15 @@ function SaveBar({dirty, busy, locked, error, onCancel}: Saving) {
 	return (
 		<div className={styles.save}>
 			{error ? <FieldError>{error}</FieldError> : null}
-			{dirty ? <p className={app.muted}>You have unsaved changes.</p> : null}
+			{dirty ? <p className={app.muted}>{t("You have unsaved changes.")}</p> : null}
 			<div className={styles.saveActions}>
 				{dirty ? (
 					<Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
-						Cancel
+						{t("Cancel")}
 					</Button>
 				) : null}
 				<Button type="submit" disabled={!dirty || busy || locked} aria-busy={busy || undefined}>
-					Save
+					{t("Save")}
 				</Button>
 			</div>
 		</div>
@@ -555,7 +546,7 @@ function AgentCard({
 	const mine = (step: PathStep) => step.agentId === agent.id || step.memberIds.includes(agent.id);
 	const common = input.path.filter(mine);
 	const elsewhere = Object.values(input.projectPaths).filter(steps => steps.some(mine)).length;
-	const status = (statusId: string) => ws.status(statusId)?.name ?? "deleted status";
+	const status = (statusId: string) => ws.status(statusId)?.name ?? t("deleted status");
 
 	return (
 		<div className={styles.agent} role="group" aria-labelledby={`${id}-name`}>
@@ -573,14 +564,14 @@ function AgentCard({
 					}
 				>
 					{running.length
-						? "Working"
+						? t("Working")
 						: !saved?.enabled
-							? "Off"
+							? t("Off")
 							: trouble
-								? "Unavailable"
+								? t("Unavailable")
 								: limited
-									? "Limit"
-									: "Ready"}
+									? t("Limit")
+									: t("Ready")}
 				</Badge>
 			</div>
 			<label className={styles.check} htmlFor={`${id}-enabled`}>
@@ -589,31 +580,31 @@ function AgentCard({
 					checked={agent.enabled}
 					onCheckedChange={enabled => onChange({enabled})}
 				/>
-				Picks up issues
+				{t("Picks up issues")}
 			</label>
 			{/* The fields go first: cards side by side keep them on one line, whatever the notes below say. */}
 			{agent.enabled ? (
 				<div className={styles.agentFields}>
 					<Choice
-						label="Model"
+						label={t("Model")}
 						value={agent.model}
 						options={(report?.models ?? []).map(model => ({value: model, label: model}))}
-						none={report?.defaultModel ? `Default: ${report.defaultModel}` : "Default"}
+						none={report?.defaultModel ? t("Default: {defaultModel}", {defaultModel: report.defaultModel}) : t("Default")}
 						onChange={model => onChange({model: model ?? ""})}
 					/>
 					<Choice
-						label="Permission mode"
+						label={t("Permission mode")}
 						value={agent.mode}
 						options={(report?.modes ?? []).map(mode => ({
 							value: mode,
 							label: modeName(mode),
 						}))}
-						none={defaultMode ? `Default: ${modeName(defaultMode)}` : "Default"}
+						none={defaultMode ? t("Default: {modeName}", {modeName: modeName(defaultMode)}) : t("Default")}
 						onChange={mode => onChange({mode: mode ?? ""})}
 					/>
 					{report?.efforts.length || agent.effort ? (
 						<Choice
-							label="Reasoning"
+							label={t("Reasoning")}
 							value={agent.effort}
 							options={(report?.efforts ?? []).map(effort => ({
 								value: effort,
@@ -621,18 +612,18 @@ function AgentCard({
 							}))}
 							none={
 								report?.defaultEffort
-									? `Default: ${effortName(report.defaultEffort)}`
-									: "Default"
+									? t("Default: {effortName}", {effortName: effortName(report.defaultEffort)})
+									: t("Default")
 							}
 							onChange={effort => onChange({effort: effort ?? ""})}
 						/>
 					) : null}
 					{others.length ? (
 						<Choice
-							label="When the limit is reached, issues go to"
+							label={t("When the limit is reached, issues go to")}
 							value={agent.fallbackId}
 							options={others.map(other => ({value: other.id, label: other.name}))}
-							none="No one, issues wait"
+							none={t("No one, issues wait")}
 							onChange={fallbackId => onChange({fallbackId})}
 						/>
 					) : null}
@@ -640,12 +631,12 @@ function AgentCard({
 			) : null}
 			{running.length ? (
 				<p className={app.muted}>
-					Working on:{" "}
+					{t("Working on:")}{" "}
 					{running.map((identifier, index) => (
 						<span key={identifier}>
 							{index ? ", " : ""}
 							{/^[a-f0-9-]{36}$/.test(identifier) ? (
-								<Link href={`/w/${ws.slug}/analysis/${identifier}`}>Analysis</Link>
+								<Link href={`/w/${ws.slug}/analysis/${identifier}`}>{t("Analysis")}</Link>
 							) : (
 								<Link href={`/w/${ws.slug}/issue/${identifier}`}>{identifier}</Link>
 							)}
@@ -662,8 +653,7 @@ function AgentCard({
 			{saved?.enabled
 				? limits.map(({computer, limit}) => (
 						<p key={computer.id} className={app.muted}>
-							{computers.length > 1 ? `${computer.name}: subscription` : "Subscription"} limit reached, the agent{" "}
-							{backText(limit)}.
+							{computers.length > 1 ? t("{name}: subscription limit reached, the agent {backText}.", {name: computer.name, backText: backText(limit)}) : t("Subscription limit reached, the agent {backText}.", {backText: backText(limit)})}
 						</p>
 					))
 				: null}
@@ -671,18 +661,17 @@ function AgentCard({
 				<>
 					<p className={app.muted}>
 						{common.length
-							? `In the common path: ${common.map(step => `${kindName(step.kind).toLowerCase()} from “${status(step.statusId)}”`).join(", ")}.`
+							? t("In the common path: {common}.", {common: common.map(step => t("{kindName} from “{status}”", {kindName: inside(kindName(step.kind)), status: status(step.statusId)})).join(", ")})
 							: elsewhere
-								? "The common path has no steps for this agent."
+								? t("The common path has no steps for this agent.")
 								: saved?.enabled
-									? "The issue path has no steps for this agent, so it picks up nothing. Add a step for it."
-									: `After you save, the common path gets the status “${user.name}” and a work step from it.`}
-						{elsewhere ? ` Projects whose own path includes this agent: ${elsewhere}.` : ""}
+									? t("The issue path has no steps for this agent, so it picks up nothing. Add a step for it.")
+									: t("After you save, the common path gets the status “{name}” and a work step from it.", {name: user.name})}
+						{elsewhere ? t(" Projects whose own path includes this agent: {elsewhere}.", {elsewhere}) : ""}
 					</p>
 					{isUnchecked(agent.mode) ? (
 						<p className={styles.warning}>
-							<strong>No checks.</strong> The agent can run any command on the computer
-							without asking anyone.
+							{rich("<b>No checks.</b> The agent can run any command on the computer without asking anyone.", {b: text => <strong>{text}</strong>})}
 						</p>
 					) : null}
 				</>
@@ -722,40 +711,38 @@ function PathSettings({
 
 	return (
 		<Group
-			title="Issue path"
-			note="What happens to an issue in each status: which agent picks it up and where it moves it. A person moves issues out of a status that has no step."
+			title={t("Issue path")}
+			note={t("What happens to an issue in each status: which agent picks it up and where it moves it. A person moves issues out of a status that has no step.")}
 			saving={saving}
 		>
 			<div className={styles.scope}>
 				<Field className={styles.scopeField}>
-					<FieldLabel htmlFor={`${id}-scope`}>Path for</FieldLabel>
+					<FieldLabel htmlFor={`${id}-scope`}>{t("Path for")}</FieldLabel>
 					<NativeSelect
 						id={`${id}-scope`}
 						value={scope}
 						onChange={event => setScope(event.target.value)}
 					>
 						<NativeSelectOption value="">
-							Common path{ownCount ? ` — projects without their own` : " — all projects"}
+							{ownCount ? t("Common path — projects without their own") : t("Common path — all projects")}
 						</NativeSelectOption>
 						{projects.map(item => (
 							<NativeSelectOption key={item.id} value={item.id}>
 								{item.name}
-								{input.projectPaths[item.id] ? " — own path" : ""}
+								{input.projectPaths[item.id] ? t(" — own path") : ""}
 							</NativeSelectOption>
 						))}
 					</NativeSelect>
 				</Field>
 				{project ? (
 					<label className={styles.check} htmlFor={`${id}-own`}>
-						<Checkbox id={`${id}-own`} checked={Boolean(own)} onCheckedChange={setOwn} />The
-						project has its own path
+						<Checkbox id={`${id}-own`} checked={Boolean(own)} onCheckedChange={setOwn} />{t("The project has its own path")}
 					</label>
 				) : null}
 			</div>
 			{project && !own ? (
 				<p className={app.muted}>
-					“{project.name}” follows the common path. Select “The project has its own path” to change
-					the path for this project only: it starts as a copy of the common one.
+					{t("“{name}” follows the common path. Select “The project has its own path” to change the path for this project only: it starts as a copy of the common one.", {name: project.name})}
 				</p>
 			) : null}
 			{project ? (
@@ -782,12 +769,10 @@ function PathSettings({
 			)}
 			{scope === "" && ownCount ? (
 				<p className={app.muted}>
-					Projects with their own path:{" "}
-					{projects
+					{t("Projects with their own path: {projects}. Changes to the common path do not affect them.", {projects: projects
 						.filter(item => input.projectPaths[item.id])
 						.map(item => item.name)
-						.join(", ")}
-					. Changes to the common path do not affect them.
+						.join(", ")})}
 				</p>
 			) : null}
 		</Group>
@@ -808,7 +793,7 @@ function ProjectChecks({
 	if (!ws.projects.length)
 		return (
 			<p className={app.muted}>
-				No projects yet. <Link href={`/w/${ws.slug}/projects`}>Create project</Link>
+				{rich("No projects yet. <a>Create project</a>", {a: text => <Link href={`/w/${ws.slug}/projects`}>{text}</Link>})}
 			</p>
 		);
 	const main = computers.find(item => item.id === input.computerId) ?? computers[0];
@@ -866,10 +851,10 @@ function ProjectChecks({
 					!computer.projects.includes(project.id) ? (
 						<span className={styles.checkNote}>
 							{" "}
-							— no path set, add it in the app
+							{" "}{t("— no path set, add it in the app")}
 						</span>
 					) : input.projectPaths[project.id] ? (
-						<span className={styles.checkNote}> — own path</span>
+						<span className={styles.checkNote}> {t("— own path")}</span>
 					) : null}
 				</span>
 			</label>
@@ -880,7 +865,7 @@ function ProjectChecks({
 	return (
 		<>
 			<Field className={styles.scopeField}>
-				<FieldLabel htmlFor={`${id}-main`}>Main computer</FieldLabel>
+				<FieldLabel htmlFor={`${id}-main`}>{t("Main computer")}</FieldLabel>
 				<NativeSelect
 					id={`${id}-main`}
 					value={main.id}
@@ -894,7 +879,7 @@ function ProjectChecks({
 					))}
 				</NativeSelect>
 				<p id={`${id}-main-note`} className={app.muted}>
-					Takes new projects, projects with no computer chosen, and analyses of markets and ideas.
+					{t("Takes new projects, projects with no computer chosen, and analyses of markets and ideas.")}
 				</p>
 			</Field>
 			<div className={styles.shares}>
@@ -904,11 +889,11 @@ function ProjectChecks({
 						{input.projects.includes(project.id) ? (
 							<NativeSelect
 								className={styles.shareDevice}
-								aria-label={`Computer for project ${project.name}`}
+								aria-label={t("Computer for project {name}", {name: project.name})}
 								value={input.projectComputers[project.id] ?? ""}
 								onChange={event => give(project.id, event.target.value)}
 							>
-								<NativeSelectOption value="">Main: {main.name}</NativeSelectOption>
+								<NativeSelectOption value="">{t("Main: {name}", {name: main.name})}</NativeSelectOption>
 								{computers.map(item => (
 									<NativeSelectOption key={item.id} value={item.id}>
 										{item.name}
@@ -917,8 +902,8 @@ function ProjectChecks({
 							</NativeSelect>
 						) : null}
 						{input.projects.includes(project.id) ? (
-							<div className={styles.helpers} role="group" aria-label={`Computers that help with ${project.name}`}>
-								<span className={styles.checkNote}>Shared with</span>
+							<div className={styles.helpers} role="group" aria-label={t("Computers that help with {name}", {name: project.name})}>
+								<span className={styles.checkNote}>{t("Shared with")}</span>
 								{computers
 									.filter(item => item.id !== firstOf(project.id).id)
 									.map(item => {
@@ -934,9 +919,9 @@ function ProjectChecks({
 												<span>
 													{item.name}
 													{on && old ? (
-														<span className={styles.checkNote}> — update the app on {old.name}</span>
+														<span className={styles.checkNote}> {t("— update the app on {name}", {name: old.name})}</span>
 													) : on && item.reportedAt && !item.projects.includes(project.id) ? (
-														<span className={styles.checkNote}> — no path set, add it in the app</span>
+														<span className={styles.checkNote}> {t("— no path set, add it in the app")}</span>
 													) : null}
 												</span>
 											</label>
@@ -948,10 +933,7 @@ function ProjectChecks({
 				))}
 			</div>
 			<p className={app.muted}>
-				Computers that share a project need its folder each. A new issue goes to whichever has a free place first, and goes
-				on where it was begun. Its commits are saved on the git server every few minutes, so if that computer is silent for
-				15 minutes, another one goes on from them. Councils, measurements and analyses stay on the computer chosen for
-				the project.
+				{t("Computers that share a project need its folder each. A new issue goes to whichever has a free place first, and goes on where it was begun. Its commits are saved on the git server every few minutes, so if that computer is silent for 15 minutes, another one goes on from them. Councils, measurements and analyses stay on the computer chosen for the project.")}
 			</p>
 		</>
 	);
@@ -974,12 +956,10 @@ function MainChecks({
 	return (
 		<div role="group" aria-labelledby={id} aria-describedby={`${id}-note`}>
 			<h4 id={id} className={styles.mainTitle}>
-				Finish work in the main branch on the server
+				{t("Finish work in the main branch on the server")}
 			</h4>
 			<p id={`${id}-note`} className={app.muted}>
-				Agents start from the newest main branch of the origin server and push their work there. An issue moves on,
-				and an accepted 3D model counts as saved, only once its commits are in that branch. Turn it on if a push to main
-				is safe, for example does not release the project by itself.
+				{t("Agents start from the newest main branch of the origin server and push their work there. An issue moves on, and an accepted 3D model counts as saved, only once its commits are in that branch. Turn it on if a push to main is safe, for example does not release the project by itself.")}
 			</p>
 			<div className={styles.checks}>
 				{projects.map(project => (
@@ -1000,7 +980,7 @@ function MainChecks({
 						<span>
 							{project.name}
 							{input.projectHelpers[project.id]?.length ? (
-								<span className={styles.checkNote}> — always on for a shared project</span>
+								<span className={styles.checkNote}> {t("— always on for a shared project")}</span>
 							) : null}
 						</span>
 					</label>
@@ -1026,26 +1006,26 @@ function LimitSettings({
 	const id = useId();
 	const [open, setOpen] = useState(false);
 	const summary = [
-		`issues at once: ${input.maxParallel}`,
-		`slots for heavy programs: ${input.heavyAuto ? "by load" : input.maxHeavy}`,
-		`heavy program up to ${input.heavyMinutes} min`,
-		input.memoryGuard ? "some memory kept free" : null,
-		input.maxPerProject === null ? null : `per project: ${input.maxPerProject}`,
+		t("issues at once: {maxParallel}", {maxParallel: input.maxParallel}),
+		t("slots for heavy programs: {part}", {part: input.heavyAuto ? t("by load") : input.maxHeavy}),
+		t("heavy program up to {heavyMinutes} min", {heavyMinutes: input.heavyMinutes}),
+		input.memoryGuard ? t("some memory kept free") : null,
+		input.maxPerProject === null ? null : t("per project: {maxPerProject}", {maxPerProject: input.maxPerProject}),
 		input.maxRunsPerDay === null
-			? "unlimited runs per day"
-			: `runs per day: ${input.maxRunsPerDay}`,
+			? t("unlimited runs per day")
+			: t("runs per day: {maxRunsPerDay}", {maxRunsPerDay: input.maxRunsPerDay}),
 	].filter(Boolean);
 	return (
 		<Collapsible open={open} onOpenChange={setOpen}>
 			<Group
 				title={
 					<CollapsibleTrigger className={styles.groupTrigger}>
-						Run limits
+						{t("Run limits")}
 						<ChevronDownIcon aria-hidden="true" strokeWidth={1.5} />
 					</CollapsibleTrigger>
 				}
 				note={`${summary.join(", ").replace(/^./, letter => letter.toUpperCase())}.${
-					several ? " Each computer counts its own runs." : ""
+					several ? t(" Each computer counts its own runs.") : ""
 				}`}
 				saving={saving}
 				showSave={open}
@@ -1054,7 +1034,7 @@ function LimitSettings({
 					<div className={styles.limits}>
 						<div className={styles.fields}>
 							<Field>
-								<FieldLabel htmlFor={`${id}-parallel`}>Issues at once</FieldLabel>
+								<FieldLabel htmlFor={`${id}-parallel`}>{t("Issues at once")}</FieldLabel>
 								<Input
 									id={`${id}-parallel`}
 									type="number"
@@ -1067,7 +1047,7 @@ function LimitSettings({
 							</Field>
 							<Field>
 								<div className={styles.labelRow}>
-									<FieldLabel htmlFor={`${id}-heavy`}>Slots for heavy programs</FieldLabel>
+									<FieldLabel htmlFor={`${id}-heavy`}>{t("Slots for heavy programs")}</FieldLabel>
 									<HeavyHelp />
 								</div>
 								<Input
@@ -1077,13 +1057,13 @@ function LimitSettings({
 									max={4}
 									required
 									disabled={input.heavyAuto}
-									placeholder={input.heavyAuto ? "By load" : undefined}
+									placeholder={input.heavyAuto ? t("By load") : undefined}
 									value={input.heavyAuto ? "" : input.maxHeavy || ""}
 									onChange={event => onChange({maxHeavy: Number(event.target.value)})}
 								/>
 							</Field>
 							<Field>
-								<FieldLabel htmlFor={`${id}-minutes`}>Heavy program time, min</FieldLabel>
+								<FieldLabel htmlFor={`${id}-minutes`}>{t("Heavy program time, min")}</FieldLabel>
 								<Input
 									id={`${id}-minutes`}
 									type="number"
@@ -1102,13 +1082,11 @@ function LimitSettings({
 									checked={input.heavyAuto}
 									onCheckedChange={heavyAuto => onChange({heavyAuto})}
 								/>
-								Adjust the slots to the computer load
+								{t("Adjust the slots to the computer load")}
 							</label>
 							{input.heavyAuto ? (
 								<p className={app.muted}>
-									The app sets the number of slots by the processor and memory of the computer. If other programs use
-									them or the graphics card for more than half a minute, there are fewer slots, but always at least one. Once the
-									load has been low for two minutes, the slots come back. Programs that are already running do not stop.
+									{t("The app sets the number of slots by the processor and memory of the computer. If other programs use them or the graphics card for more than half a minute, there are fewer slots, but always at least one. Once the load has been low for two minutes, the slots come back. Programs that are already running do not stop.")}
 								</p>
 							) : null}
 						</div>
@@ -1119,25 +1097,24 @@ function LimitSettings({
 									checked={input.memoryGuard}
 									onCheckedChange={memoryGuard => onChange({memoryGuard})}
 								/>
-								Keep some memory free
+								{t("Keep some memory free")}
 							</label>
 							{input.memoryGuard ? (
 								<p className={app.muted}>
-									The app keeps an eighth of the computer’s memory free: while there is less, new runs and heavy
-									programs wait. Those that are already running do not stop.
+									{t("The app keeps an eighth of the computer’s memory free: while there is less, new runs and heavy programs wait. Those that are already running do not stop.")}
 								</p>
 							) : null}
 						</div>
 						<div className={styles.optional}>
 							<Limit
-								label="Issues per project, at most"
+								label={t("Issues per project, at most")}
 								value={input.maxPerProject}
 								max={10}
 								initial={1}
 								onChange={maxPerProject => onChange({maxPerProject})}
 							/>
 							<Limit
-								label="Runs per day, at most"
+								label={t("Runs per day, at most")}
 								value={input.maxRunsPerDay}
 								max={500}
 								initial={20}
@@ -1159,38 +1136,28 @@ function HeavyHelp() {
 				openOnHover
 				delay={150}
 				className={styles.help}
-				aria-label="What heavy programs are"
+				aria-label={t("What heavy programs are")}
 			>
 				<CircleHelpIcon aria-hidden="true" strokeWidth={1.5} />
 			</PopoverTrigger>
 			<PopoverContent side="top" align="start" className={styles.helpCard}>
 				<PopoverHeader>
-					<PopoverTitle>Heavy programs</PopoverTitle>
+					<PopoverTitle>{t("Heavy programs")}</PopoverTitle>
 				</PopoverHeader>
 				<p>
-					Anything that loads the processor, memory or graphics card for minutes or longer: building a game
-					or an app, exports, rendering, Blender, an engine without a window, long tests. The agent decides
-					whether a program is heavy and runs it through the Domovoi queue.
+					{t("Anything that loads the processor, memory or graphics card for minutes or longer: building a game or an app, exports, rendering, Blender, an engine without a window, long tests. The agent decides whether a program is heavy and runs it through the Domovoi queue.")}
 				</p>
 				<p>
-					This sets how many slots for them one computer has. A slot is about 4 cores and 6 GB of
-					memory. An agent takes one or more: for example, one for Blender, two for the first full build
-					in Unreal Engine. If there are not enough slots, the program and its agent wait.
+					{t("This sets how many slots for them one computer has. A slot is about 4 cores and 6 GB of memory. An agent takes one or more: for example, one for Blender, two for the first full build in Unreal Engine. If there are not enough slots, the program and its agent wait.")}
 				</p>
 				<p>
-					An agent that waits for a slot still counts towards “Issues at once”. Only light issues, which need no
-					such programs, start past those that wait, at most three at once.
+					{t("An agent that waits for a slot still counts towards “Issues at once”. Only light issues, which need no such programs, start past those that wait, at most three at once.")}
 				</p>
 				<p>
-					When grooming the backlog, an agent decides whether an issue needs such programs. If the issue was not
-					groomed, the agent checks this before it starts. It marks an issue that does not need them as light: such an
-					issue never waits for a slot. If the issue turns out to be heavier, the agent
-					returns it to the queue as a regular one.
+					{t("When grooming the backlog, an agent decides whether an issue needs such programs. If the issue was not groomed, the agent checks this before it starts. It marks an issue that does not need them as light: such an issue never waits for a slot. If the issue turns out to be heavier, the agent returns it to the queue as a regular one.")}
 				</p>
 				<p>
-					An agent runs a measurement or an export of a whole game on its own: until it ends, no other heavy
-					program starts, even if there is more than one slot. Domovoi stops a program that runs longer than
-					the set time.
+					{t("An agent runs a measurement or an export of a whole game on its own: until it ends, no other heavy program starts, even if there is more than one slot. Domovoi stops a program that runs longer than the set time.")}
 				</p>
 			</PopoverContent>
 		</Popover>

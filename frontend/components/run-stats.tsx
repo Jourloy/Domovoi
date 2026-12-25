@@ -7,16 +7,17 @@ import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@jourloy/00/ui/table";
 import {ToggleGroup, ToggleGroupItem} from "@jourloy/00/ui/toggle-group";
 import type {RunGroup} from "@/lib/api";
+import {perLanguage, rich, t} from "@/lib/language";
 import {formatDuration, formatTokens, periods, successShare, type Period} from "@/lib/runs";
 import styles from "./app.module.css";
 import own from "./admin.module.css";
 
-const number = new Intl.NumberFormat("en-US");
+const number = perLanguage(locale => new Intl.NumberFormat(locale));
 
 export function PeriodPicker({value, onChange}: {value: Period; onChange: (period: Period) => void}) {
 	return (
 		<ToggleGroup<Period>
-			aria-label="Period"
+			aria-label={t("Period")}
 			variant="outline"
 			value={[value]}
 			onValueChange={([period]) => period && onChange(period)}
@@ -52,20 +53,17 @@ export function useLoaded<T>(load: () => Promise<T>) {
 export function Failed({retry}: {retry: () => void}) {
 	return (
 		<p className={styles.muted}>
-			Could not load the statistics.{" "}
-			<Button variant="link" size="sm" onClick={retry}>
-				Try again
-			</Button>
+			{rich("Could not load the statistics. <button>Try again</button>", {button: text => <Button variant="link" size="sm" onClick={retry}>{text}</Button>})}
 		</p>
 	);
 }
 
 export function RunTotals({total}: {total: RunGroup}) {
 	const metrics = [
-		{label: "Runs", value: number.format(total.runs)},
-		{label: "Tokens", value: formatTokens(total.tokens), note: number.format(total.tokens)},
-		{label: "Succeeded", value: successShare(total), note: `${number.format(total.succeeded)} of ${number.format(total.runs)}`},
-		{label: "Average", value: total.runs ? formatDuration(total.avgMs) : "—", note: "per run"},
+		{label: t("Runs"), value: number().format(total.runs)},
+		{label: t("Tokens"), value: formatTokens(total.tokens), note: number().format(total.tokens)},
+		{label: t("Succeeded"), value: successShare(total), note: t("{value} of {value2}", {value: number().format(total.succeeded), value2: number().format(total.runs)})},
+		{label: t("Average"), value: total.runs ? formatDuration(total.avgMs) : "—", note: t("per run")},
 	];
 	return (
 		<dl className={own.metrics}>
@@ -90,18 +88,18 @@ export function RunTable({title, rows, name}: {title: string; rows: RunGroup[]; 
 				<TableHeader>
 					<TableRow>
 						<TableHead />
-						<TableHead numeric>Runs</TableHead>
-						<TableHead numeric>Tokens</TableHead>
-						<TableHead numeric>Succeeded</TableHead>
-						<TableHead numeric>Average</TableHead>
+						<TableHead numeric>{t("Runs")}</TableHead>
+						<TableHead numeric>{t("Tokens")}</TableHead>
+						<TableHead numeric>{t("Succeeded")}</TableHead>
+						<TableHead numeric>{t("Average")}</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>
 					{rows.map(row => (
 						<TableRow key={row.id ?? ""}>
 							<TableCell className={own.name}>{name(row)}</TableCell>
-							<TableCell numeric>{number.format(row.runs)}</TableCell>
-							<TableCell numeric title={number.format(row.tokens)}>
+							<TableCell numeric>{number().format(row.runs)}</TableCell>
+							<TableCell numeric title={number().format(row.tokens)}>
 								{formatTokens(row.tokens)}
 							</TableCell>
 							<TableCell numeric>{successShare(row)}</TableCell>
@@ -118,7 +116,7 @@ export function NoRuns({children}: {children: ReactNode}) {
 	return (
 		<Empty>
 			<EmptyHeader>
-				<EmptyTitle>No runs in this period</EmptyTitle>
+				<EmptyTitle>{t("No runs in this period")}</EmptyTitle>
 				<EmptyDescription>{children}</EmptyDescription>
 			</EmptyHeader>
 		</Empty>

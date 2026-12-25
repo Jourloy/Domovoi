@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {ChevronDownIcon, ChevronUpIcon} from "lucide-react";
 import {useEffect, useState, type FormEvent} from "react";
 import {Button} from "@jourloy/00/ui/button";
@@ -9,6 +8,7 @@ import {Input} from "@jourloy/00/ui/input";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@jourloy/00/ui/table";
 import {toast} from "@jourloy/00/ui/toast";
+import {Link} from "@/components/navigation";
 import {api, errorText, type Analytics, type StatSource, type YoutubeChannel} from "@/lib/api";
 import {
 	additions,
@@ -24,15 +24,16 @@ import {
 	type Release,
 } from "@/lib/analytics";
 import {formatDateTime, formatDay} from "@/lib/format";
+import {rich, t} from "@/lib/language";
 import {platformNames} from "@/lib/videos";
 import {useIssuesChanged} from "./create-issue";
-import {format, inDays, isOld, signed, VideoPerformance} from "./video-performance";
+import {format, isOld, signed, VideoPerformance} from "./video-performance";
 import {useWorkspace} from "./workspace";
 import {channelLabel} from "./youtube-channels";
 import app from "./app.module.css";
 import styles from "./video-analytics.module.css";
 
-const trafficNames = ["Visits", "Tracked", "Wishlists", "Purchases"];
+const trafficNames = () => [t("Visits"), t("Tracked"), t("Wishlists"), t("Purchases")];
 
 export function VideoAnalytics({projectId, identifier, identifiers}: {projectId: string; identifier?: string; identifiers?: Set<string>}) {
 	const ws = useWorkspace();
@@ -64,7 +65,7 @@ export function VideoAnalytics({projectId, identifier, identifiers}: {projectId:
 				setError("");
 			})
 			.catch(cause => {
-				if (active) setError(errorText(cause, "Could not load the statistics."));
+				if (active) setError(errorText(cause, t("Could not load the statistics.")));
 			});
 		return () => {
 			active = false;
@@ -75,14 +76,14 @@ export function VideoAnalytics({projectId, identifier, identifiers}: {projectId:
 			<div role="alert">
 				{error}{" "}
 				<Button variant="outline" onClick={refresh}>
-					Try again
+					{t("Try again")}
 				</Button>
 			</div>
 		);
 	if (!data)
 		return (
 			<p className={app.muted} role="status">
-				Loading statistics…
+				{t("Loading statistics…")}
 			</p>
 		);
 	const posts = identifiers ? data.posts.filter(post => identifiers.has(post.identifier)) : data.posts;
@@ -105,11 +106,11 @@ export function VideoAnalytics({projectId, identifier, identifiers}: {projectId:
 		<>
 			{!identifier && languages.length > 1 ? (
 				<NativeSelect
-					aria-label="Language"
+					aria-label={t("Language")}
 					value={shownLanguage}
 					onChange={event => setLanguage(event.target.value)}
 				>
-					<NativeSelectOption value="">All languages</NativeSelectOption>
+					<NativeSelectOption value="">{t("All languages")}</NativeSelectOption>
 					{languages.map(key => (
 						<NativeSelectOption key={key} value={key}>
 							{languageName(key)}
@@ -118,13 +119,13 @@ export function VideoAnalytics({projectId, identifier, identifiers}: {projectId:
 				</NativeSelect>
 			) : null}
 			<NativeSelect
-				aria-label="Period"
+				aria-label={t("Period")}
 				value={days}
 				onChange={event => setDays(Number(event.target.value))}
 			>
 				{[3, 7, 30].map(n => (
 					<NativeSelectOption key={n} value={n}>
-						First {inDays(n)}
+						{t("First {n} day|First {n} days", {n})}
 					</NativeSelectOption>
 				))}
 			</NativeSelect>
@@ -154,13 +155,13 @@ export function VideoAnalytics({projectId, identifier, identifiers}: {projectId:
 	) : null;
 	if (identifier)
 		return (
-			<section className={styles.stack} aria-label="Video analytics">
+			<section className={styles.stack} aria-label={t("Video analytics")}>
 				<div className={styles.controls}>{filters}</div>
 				{performance}
 			</section>
 		);
 	return (
-		<section className={styles.stack} aria-label="Analytics of videos">
+		<section className={styles.stack} aria-label={t("Analytics of videos")}>
 			<div className={styles.controls}>
 				{steam ? (
 					<>
@@ -169,14 +170,14 @@ export function VideoAnalytics({projectId, identifier, identifiers}: {projectId:
 							aria-pressed={!report}
 							onClick={() => setUtm(false)}
 						>
-							Results
+							{t("Results")}
 						</Button>
 						<Button
 							variant={report ? "default" : "outline"}
 							aria-pressed={Boolean(report)}
 							onClick={() => setUtm(true)}
 						>
-							Steam links
+							{t("Steam links")}
 						</Button>
 					</>
 				) : null}
@@ -192,7 +193,7 @@ export function VideoAnalytics({projectId, identifier, identifiers}: {projectId:
 				/>
 			) : !selected ? (
 				<p className={app.muted}>
-					{identifiers ? "No publications in this format yet." : "Statistics will appear here after videos are released."}
+					{identifiers ? t("No publications in this format yet.") : t("Statistics will appear here after videos are released.")}
 				</p>
 			) : (
 				<div className={styles.columns}>
@@ -211,7 +212,7 @@ export function VideoAnalytics({projectId, identifier, identifiers}: {projectId:
 									{selected.name}
 								</h2>
 								<p className={app.muted}>
-									Released {formatDay(selected.day)} ·{" "}
+									{t("Released {day} ·", {day: formatDay(selected.day)})}{" "}
 									<Link href={`/w/${ws.slug}/video/${selected.identifier}`}>
 										{selected.identifier}
 									</Link>
@@ -221,8 +222,8 @@ export function VideoAnalytics({projectId, identifier, identifiers}: {projectId:
 								<Button
 									variant="outline"
 									size="icon"
-									aria-label="Newer video"
-									title="Newer video"
+									aria-label={t("Newer video")}
+									title={t("Newer video")}
 									disabled={index === 0}
 									onClick={() => setFocus(shown[index - 1].identifier)}
 								>
@@ -231,8 +232,8 @@ export function VideoAnalytics({projectId, identifier, identifiers}: {projectId:
 								<Button
 									variant="outline"
 									size="icon"
-									aria-label="Older video"
-									title="Older video"
+									aria-label={t("Older video")}
+									title={t("Older video")}
 									disabled={index === shown.length - 1}
 									onClick={() => setFocus(shown[index + 1].identifier)}
 								>
@@ -278,7 +279,7 @@ function ReleaseList({
 	const most = Math.max(1, ...items.map(item => item.views?.totals[0] ?? 0));
 	const dates = [...new Set(items.map(item => item.day))];
 	return (
-		<nav className={styles.list} aria-label="Videos by release date">
+		<nav className={styles.list} aria-label={t("Videos by release date")}>
 			{dates.map(day => (
 				<section key={day} aria-labelledby={"release-" + day}>
 					<h3 id={"release-" + day} className={styles.day}>
@@ -313,18 +314,17 @@ function ReleaseList({
 											<span className={styles.releaseNumbers}>
 												<span>
 													{views === undefined
-														? "No views"
-														: "Views: " + format(views)}
+														? t("No views")
+														: t("Views: {format}", {format: format(views)})}
 													{item.views && item.views.known < days
-														? " · in " + inDays(item.views.known)
+														? t(" · in {n} day| · in {n} days", {n: item.views.known})
 														: ""}
 												</span>
 												{item.change.length ? (
 													<span>
-														Wishlists:{" "}
-														{signed(
+														{t("Wishlists: {signed}", {signed: signed(
 															item.change.after! - item.change.before!
-														)}
+														)})}
 													</span>
 												) : null}
 											</span>
@@ -369,10 +369,10 @@ function SteamReport({
 				start: String(data.get("start")),
 				end: String(data.get("end")),
 			});
-			toast.add({title: "Links in the report: " + matched});
+			toast.add({title: t("Links in the report: {matched}", {matched})});
 			refresh();
 		} catch (cause) {
-			setError(errorText(cause, "Could not read the report."));
+			setError(errorText(cause, t("Could not read the report.")));
 		} finally {
 			setBusy(false);
 		}
@@ -380,7 +380,7 @@ function SteamReport({
 	const traffic = groupTraffic(report?.rows ?? [], group);
 	const profiles = [
 		...channels.map(c => ({
-			name: "YouTube · " + channelLabel(c),
+			name: t("YouTube · {channelLabel}", {channelLabel: channelLabel(c)}),
 			platform: "youtube" as const,
 			id: c.id,
 		})),
@@ -402,21 +402,21 @@ function SteamReport({
 							{formatDay(report.start)} — {formatDay(report.end)}
 						</h2>
 						<NativeSelect
-							aria-label="Compare sources"
+							aria-label={t("Compare sources")}
 							value={group}
 							onChange={event => setGroup(event.target.value as Group)}
 						>
-							<NativeSelectOption value="platform">By platform</NativeSelectOption>
-							<NativeSelectOption value="channel">By channel</NativeSelectOption>
-							<NativeSelectOption value="post">By publication</NativeSelectOption>
+							<NativeSelectOption value="platform">{t("By platform")}</NativeSelectOption>
+							<NativeSelectOption value="channel">{t("By channel")}</NativeSelectOption>
+							<NativeSelectOption value="post">{t("By publication")}</NativeSelectOption>
 						</NativeSelect>
 					</div>
 					<div className={styles.table}>
-						<Table aria-label="Visits from Steam links">
+						<Table aria-label={t("Visits from Steam links")}>
 							<TableHeader>
 								<TableRow>
-									<TableHead>Source</TableHead>
-									{trafficNames.map(name => (
+									<TableHead>{t("Source")}</TableHead>
+									{trafficNames().map(name => (
 										<TableHead numeric key={name}>
 											{name}
 										</TableHead>
@@ -429,7 +429,7 @@ function SteamReport({
 										<TableCell>{item.name}</TableCell>
 										{[item.visits, item.tracked, item.wishlists, item.purchases].map(
 											(n, j) => (
-												<TableCell numeric key={j} data-label={trafficNames[j]}>
+												<TableCell numeric key={j} data-label={trafficNames()[j]}>
 													{format(n)}
 												</TableCell>
 											)
@@ -440,38 +440,31 @@ function SteamReport({
 						</Table>
 					</div>
 					<p className={app.muted}>
-						Steam UTM Analytics · uploaded {formatDateTime(report.importedAt)}. Steam
-						counts actions within 72 hours of a tracked visit. Profile links
-						count only toward the totals of channels and platforms.
+						{t("Steam UTM Analytics · uploaded {dateTime}. Steam counts actions within 72 hours of a tracked visit. Profile links count only toward the totals of channels and platforms.", {dateTime: formatDateTime(report.importedAt)})}
 					</p>
 				</>
 			) : null}
 			{ws.isOwner ? (
 				<form className={styles.stack} onSubmit={submit}>
-					<h2 className={app.h2}>Import from Steamworks</h2>
+					<h2 className={app.h2}>{t("Import from Steamworks")}</h2>
 					<p className={app.muted}>
-						Download the CSV broken down by tags from{" "}
-						<a
+						{rich("Download the CSV broken down by tags from <a>UTM Analytics</a>. Enter the dates of the export. A new report replaces the previous one. The table includes only Domovoi links for this game.", {a: text => <a
 							href="https://partner.steamgames.com/doc/marketing/utm_analytics"
 							target="_blank"
 							rel="noreferrer"
-						>
-							UTM Analytics
-						</a>
-						. Enter the dates of the export. A new report replaces the previous one. The table includes only
-						Domovoi links for this game.
+						>{text}</a>})}
 					</p>
 					<div className={styles.controls}>
 						<Field>
-							<FieldLabel htmlFor="utm-from">From</FieldLabel>
+							<FieldLabel htmlFor="utm-from">{t("From")}</FieldLabel>
 							<Input id="utm-from" name="start" type="date" required />
 						</Field>
 						<Field>
-							<FieldLabel htmlFor="utm-to">To</FieldLabel>
+							<FieldLabel htmlFor="utm-to">{t("To")}</FieldLabel>
 							<Input id="utm-to" name="end" type="date" required />
 						</Field>
 						<Field>
-							<FieldLabel htmlFor="utm-file">Steam report</FieldLabel>
+							<FieldLabel htmlFor="utm-file">{t("Steam report")}</FieldLabel>
 							<Input
 								id="utm-file"
 								name="csv"
@@ -481,16 +474,16 @@ function SteamReport({
 							/>
 						</Field>
 						<Button type="submit" disabled={busy}>
-							Import
+							{t("Import")}
 						</Button>
 					</div>
 					{error ? <p role="alert">{error}</p> : null}
 				</form>
 			) : null}
-			<h2 className={app.h2}>Profile link</h2>
+			<h2 className={app.h2}>{t("Profile link")}</h2>
 			<div className={styles.controls}>
 				<NativeSelect
-					aria-label="Profile"
+					aria-label={t("Profile")}
 					value={target.id + target.platform}
 					onChange={event => setProfile(event.target.value)}
 				>
@@ -505,24 +498,23 @@ function SteamReport({
 					onClick={() =>
 						void navigator.clipboard
 							.writeText(link)
-							.then(() => toast.add({title: "Link copied"}))
+							.then(() => toast.add({title: t("Link copied")}))
 							.catch(() =>
-								toast.add({type: "error", title: "Copy the link from the field manually."})
+								toast.add({type: "error", title: t("Copy the link from the field manually.")})
 							)
 					}
 				>
-					Copy link
+					{t("Copy link")}
 				</Button>
 			</div>
 			<Input
-				aria-label="Link to the game page"
+				aria-label={t("Link to the game page")}
 				readOnly
 				value={link}
 				onFocus={event => event.target.select()}
 			/>
 			<p className={app.muted}>
-				Put this link in the profile. For a particular video, copy the link from its
-				page.
+				{t("Put this link in the profile. For a particular video, copy the link from its page.")}
 			</p>
 		</div>
 	);

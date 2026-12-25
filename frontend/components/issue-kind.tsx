@@ -1,6 +1,7 @@
 import {AtmosphereIcon} from "@jourloy/00/components/AtmosphereIcon";
 import type {GoalProgress, IssueKind} from "@/lib/api";
 import {labelGrids} from "@/lib/labels";
+import {t} from "@/lib/language";
 import {cells} from "./label";
 import styles from "./issues.module.css";
 
@@ -64,12 +65,12 @@ const feather = [
 /** An issue that needs no heavy program, so agents take it while others wait for a slot. */
 export function LightMark() {
 	return (
-		<span className={styles.light} title="Needs no heavy programs: an agent can take this issue while others wait for a slot">
+		<span className={styles.light} title={t("Needs no heavy programs: an agent can take this issue while others wait for a slot")}>
 			<svg width="16" height="16" viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true">
 				<path fill="currentColor" opacity="0.25" d={cells(feather, "+")} />
 				<path fill="currentColor" d={cells(feather, "#")} />
 			</svg>
-			Light
+			{t("Light")}
 		</span>
 	);
 }
@@ -80,7 +81,7 @@ export function GoalSteps({progress}: {progress?: GoalProgress | null}) {
 	return (
 		<span className={styles.steps}>
 			<span className={styles.track} aria-hidden="true"><span style={{width: `${100 * done / total}%`}} /></span>
-			Steps · {done} of {total}
+			{t("Steps · {done} of {total}", {done, total})}
 		</span>
 	);
 }

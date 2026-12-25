@@ -3,6 +3,7 @@
 // for the agents' keys (the same shape as OAuth for native apps with PKCE).
 const http = require('http');
 const { createHash, randomBytes } = require('crypto');
+const { t } = require('./ui/language');
 
 const CLOUD = 'https://domovoi.jourloy.com';
 const TIMEOUT = 15 * 60 * 1000; // a new owner may have to register and make a workspace first
@@ -17,10 +18,10 @@ function serverOrigin(text) {
   try {
     url = new URL(/^[a-z]+:\/\//i.test(typed) ? typed : `https://${typed}`);
   } catch {
-    throw new Error('Enter the address of the server, such as domovoi.example.com');
+    throw new Error(t('Enter the address of the server, such as domovoi.example.com'));
   }
   const here = url.hostname === 'localhost' || url.hostname.endsWith('.localhost') || url.hostname === '127.0.0.1';
-  if (url.protocol !== 'https:' && !(here && url.protocol === 'http:')) throw new Error('The server needs an https address: the keys of your agents go through it');
+  if (url.protocol !== 'https:' && !(here && url.protocol === 'http:')) throw new Error(t('The server needs an https address: the keys of your agents go through it'));
   return url.origin;
 }
 
@@ -28,7 +29,7 @@ function serverOrigin(text) {
 async function reach(site) {
   const answer = await fetch(`${site}/api/v1/me`, { signal: AbortSignal.timeout(10_000) }).catch(() => null);
   const json = await answer?.json().catch(() => null);
-  if (json?.code !== 'unauthorized') throw new Error(`Domovoi does not answer at ${site}. Check the address and that the server is running`);
+  if (json?.code !== 'unauthorized') throw new Error(t('Domovoi does not answer at {site}. Check the address and that the server is running', { site }));
 }
 
 // site: the Domovoi site's origin; names: the agents to connect; computer: what the site is told of this one; open(url) shows the page in the browser.
@@ -43,11 +44,11 @@ async function signIn(site, names, computer, open) {
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1');
     if (req.method !== 'GET' || url.pathname !== '/callback' || url.searchParams.get('state') !== state) return res.writeHead(404).end();
-    const say = (text) => res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }).end(`${text} You can close this tab.`);
+    const say = (text) => res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }).end(`${text} ${t('You can close this tab.')}`);
     const code = url.searchParams.get('code');
     if (!code) {
-      say('Domovoi was not connected.');
-      return settle.reject(new Error('Sign-in was cancelled in the browser'));
+      say(t('Domovoi was not connected.'));
+      return settle.reject(new Error(t('Sign-in was cancelled in the browser')));
     }
     try {
       const answer = await fetch(`${site}/api/v1/connections/exchange`, {
@@ -56,17 +57,17 @@ async function signIn(site, names, computer, open) {
         body: JSON.stringify({ verifier, computer }),
       });
       const json = await answer.json().catch(() => null);
-      if (!answer.ok) throw new Error(json?.message ?? `Domovoi answered ${answer.status}`);
+      if (!answer.ok) throw new Error(json?.message ?? t('Domovoi answered {status}', { status: answer.status }));
       res.writeHead(302, { Location: `${site}/connect?done=1` }).end();
       settle.resolve(json);
     } catch (e) {
-      say('Domovoi could not be connected: see its window.');
+      say(t('Domovoi could not be connected: see its window.'));
       settle.reject(e);
     }
   });
-  const cancel = () => settle.reject(new Error('Sign-in was cancelled'));
+  const cancel = () => settle.reject(new Error(t('Sign-in was cancelled')));
   cancelCurrent = cancel;
-  const timer = setTimeout(() => settle.reject(new Error('Nobody confirmed the sign-in in the browser. Try again')), TIMEOUT);
+  const timer = setTimeout(() => settle.reject(new Error(t('Nobody confirmed the sign-in in the browser. Try again'))), TIMEOUT);
   try {
     await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
     const query = new URLSearchParams({ port: server.address().port, state, challenge: createHash('sha256').update(verifier).digest('hex') });

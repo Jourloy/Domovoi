@@ -1,26 +1,28 @@
+import {t} from "./language";
+
 /*
  * Where contacts are written to. The API stores the names and knows the same list: Domovoi/backend/src/contacts.rs.
  */
 
 export const channelNames = {
-	email: "Email",
+	get email() { return t("Email"); },
 	telegram: "Telegram",
 	whatsapp: "WhatsApp",
 	vk: "VK",
 	instagram: "Instagram",
 	facebook: "Facebook",
 	x: "X",
-	bluesky: "Bluesky",
+	get bluesky() { return t("Bluesky"); },
 	linkedin: "LinkedIn",
 	youtube: "YouTube",
 	tiktok: "TikTok",
-	twitch: "Twitch",
+	get twitch() { return t("Twitch"); },
 	discord: "Discord",
 	reddit: "Reddit",
 	steam: "Steam",
 	github: "GitHub",
-	phone: "Phone",
-	website: "Website",
+	get phone() { return t("Phone"); },
+	get website() { return t("Website"); },
 };
 export type Channel = keyof typeof channelNames;
 export const channelOrder = Object.keys(channelNames) as Channel[];

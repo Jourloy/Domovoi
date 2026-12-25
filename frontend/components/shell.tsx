@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import {usePathname} from "next/navigation";
 import {
 	ActivityIcon,
 	ArchiveIcon,
@@ -61,9 +59,11 @@ import {
 	useSidebar,
 } from "@jourloy/00/ui/sidebar";
 import {toast} from "@jourloy/00/ui/toast";
+import {Link, usePathname} from "@/components/navigation";
 import {api, errorText, followChanges, type Project} from "@/lib/api";
 import {isReady} from "@/lib/builds";
-import {PRODUCT_NAME, count} from "@/lib/format";
+import {PRODUCT_NAME} from "@/lib/format";
+import {t} from "@/lib/language";
 import {projectChannels} from "@/lib/posts";
 import {menuOrder, showProjectSections} from "@/lib/routes";
 import {CreateIssueProvider, announceIssuesChanged, useIssuesChanged} from "./create-issue";
@@ -102,7 +102,7 @@ function Menu() {
 	const {me, signOut} = useSession();
 	const ws = useWorkspace();
 	const {isMobile, setOpenMobile, open, toggleSidebar} = useSidebar();
-	const signOutLabel = `Sign out · ${me.user.name}`;
+	const signOutLabel = t("Sign out · {name}", {name: me.user.name});
 	const [downloading, setDownloading] = useState(false);
 	const base = `/w/${ws.slug}`;
 	const close = () => {
@@ -116,7 +116,7 @@ function Menu() {
 	const pin = (id: string, value: boolean) =>
 		ws.pinProject(id, value).catch(cause =>
 			toast.add({
-				title: errorText(cause, `Could not ${value ? "pin" : "unpin"} the project. Try again.`),
+				title: errorText(cause, value ? t("Could not pin the project. Try again.") : t("Could not unpin the project. Try again.")),
 				type: "error",
 			})
 		);
@@ -124,24 +124,24 @@ function Menu() {
 	const projects = menuOrder(ws.projects.filter(isActiveProject), pinned);
 
 	const main = [
-		{href: `${base}/my`, label: "My issues", icon: InboxIcon, isActive: active(`${base}/my`)},
-		{href: `${base}/issues`, label: "Issues", icon: ListTodoIcon, isActive: active(`${base}/issues`)},
-		{href: `${base}/now`, label: "Now", icon: ActivityIcon, isActive: active(`${base}/now`)},
-		{href: `${base}/recurring`, label: "Recurring", icon: RepeatIcon, isActive: active(`${base}/recurring`)},
-		{href: `${base}/analysis`, label: "Analysis", icon: SearchCheckIcon, isActive: active(`${base}/analysis`)},
-		{href: `${base}/measurements`, label: "Measurements", icon: GaugeIcon, isActive: active(`${base}/measurements`)},
-		{href: `${base}/projects`, label: "Projects", icon: FolderKanbanIcon, isActive: active(`${base}/projects`) && !ws.pageProject},
-		{href: `${base}/archive`, label: "Archive", icon: ArchiveIcon, isActive: active(`${base}/archive`)},
+		{href: `${base}/my`, label: t("My issues"), icon: InboxIcon, isActive: active(`${base}/my`)},
+		{href: `${base}/issues`, label: t("Issues"), icon: ListTodoIcon, isActive: active(`${base}/issues`)},
+		{href: `${base}/now`, label: t("Now"), icon: ActivityIcon, isActive: active(`${base}/now`)},
+		{href: `${base}/recurring`, label: t("Recurring"), icon: RepeatIcon, isActive: active(`${base}/recurring`)},
+		{href: `${base}/analysis`, label: t("Analysis"), icon: SearchCheckIcon, isActive: active(`${base}/analysis`)},
+		{href: `${base}/measurements`, label: t("Measurements"), icon: GaugeIcon, isActive: active(`${base}/measurements`)},
+		{href: `${base}/projects`, label: t("Projects"), icon: FolderKanbanIcon, isActive: active(`${base}/projects`) && !ws.pageProject},
+		{href: `${base}/archive`, label: t("Archive"), icon: ArchiveIcon, isActive: active(`${base}/archive`)},
 	];
 	const sections = [
-		{path: "videos", label: "Videos", icon: ClapperboardIcon, detail: "video"},
-		{path: "posts", label: "Posts", icon: SendIcon, telegram: true},
-		{path: "references", label: "References", icon: ImageIcon, detail: "reference"},
-		{path: "models", label: "3D models", icon: BoxIcon, detail: "model"},
-		{path: "test-builds", label: "Test builds", icon: HammerIcon, builds: true},
-		{path: "shipments", label: "Releases", icon: RocketIcon, ships: true},
-		{path: "contacts", label: "Contacts", icon: ContactRoundIcon},
-		{path: "conversations", label: "Conversations", icon: MessagesSquareIcon},
+		{path: "videos", label: t("Videos"), icon: ClapperboardIcon, detail: "video"},
+		{path: "posts", label: t("Posts"), icon: SendIcon, telegram: true},
+		{path: "references", label: t("References"), icon: ImageIcon, detail: "reference"},
+		{path: "models", label: t("3D models"), icon: BoxIcon, detail: "model"},
+		{path: "test-builds", label: t("Test builds"), icon: HammerIcon, builds: true},
+		{path: "shipments", label: t("Releases"), icon: RocketIcon, ships: true},
+		{path: "contacts", label: t("Contacts"), icon: ContactRoundIcon},
+		{path: "conversations", label: t("Conversations"), icon: MessagesSquareIcon},
 	];
 
 	// The sidebar hides nested lists in icon mode. Keep the sections reachable as icons with tooltips.
@@ -153,19 +153,19 @@ function Menu() {
 		const selected = ws.pageProject?.id === project.id && showProjectSections(project);
 		const ready = isReady(project, ws.viewer.id);
 		const waits = waiting.projects[project.id] ?? 0;
-		const waitsLabel = `Waiting for you: ${count(waits, ["issue", "issues"])}`;
+		const waitsLabel = t("Waiting for you: {n} issue|Waiting for you: {n} issues", {n: waits});
 		const done = waiting.done?.[project.id] ?? 0;
-		const doneLabel = `Done, not seen: ${count(done, ["issue", "issues"])}`;
-		const tooltip = [project.name, ready && "ready", waits > 0 && waitsLabel, done > 0 && doneLabel].filter(Boolean).join(" · ");
+		const doneLabel = t("Done, not seen: {n} issue|Done, not seen: {n} issues", {n: done});
+		const tooltip = [project.name, ready && t("ready"), waits > 0 && waitsLabel, done > 0 && doneLabel].filter(Boolean).join(" · ");
 		const isPinned = pinned.includes(project.id);
-		const pinLabel = `${isPinned ? "Unpin" : "Pin"} project “${project.name}”`;
+		const pinLabel = isPinned ? t("Unpin project “{name}”", {name: project.name}) : t("Pin project “{name}”", {name: project.name});
 		return (
 			<SidebarMenuItem key={project.id} className={compact ? undefined : styles.menuProject}>
 				<SidebarMenuButton size="sm" tooltip={tooltip} isActive={active(href)} render={<Link href={href} onClick={close} />}>
 					<LabelMark color={project.color} icon={project.icon} place="menu" />
 					<span className={styles.menuText}>{project.name}</span>
 					{ready ? (
-						<span className={styles.menuReady} role="img" aria-label="Project is ready" title="Project is ready">
+						<span className={styles.menuReady} role="img" aria-label={t("Project is ready")} title={t("Project is ready")}>
 							<CheckIcon aria-hidden="true" strokeWidth={2.5} />
 						</span>
 					) : null}
@@ -230,7 +230,7 @@ function Menu() {
 							<DropdownMenu>
 								<DropdownMenuTrigger
 									render={<SidebarMenuButton size="lg" tooltip={ws.workspace.name} className={styles.menuWorkspace} />}
-									aria-label={`Workspace menu, “${ws.workspace.name}”`}
+									aria-label={t("Workspace menu, “{name}”", {name: ws.workspace.name})}
 								>
 									<ProductMark size={16} />
 									<span className={styles.menuText}>{ws.workspace.name}</span>
@@ -238,7 +238,7 @@ function Menu() {
 								</DropdownMenuTrigger>
 								<DropdownMenuContent>
 									<DropdownMenuGroup>
-										<DropdownMenuLabel>Workspaces</DropdownMenuLabel>
+										<DropdownMenuLabel>{t("Workspaces")}</DropdownMenuLabel>
 										{me.workspaces.map(item => (
 											<DropdownMenuLinkItem
 												key={item.id}
@@ -251,12 +251,12 @@ function Menu() {
 									</DropdownMenuGroup>
 									<DropdownMenuSeparator />
 									<DropdownMenuLinkItem render={<Link href="/onboarding?new=1" onClick={close} />}>
-										Create workspace
+										{t("Create workspace")}
 									</DropdownMenuLinkItem>
 									{isMobile ? null : (
 										<DropdownMenuItem onClick={toggleSidebar} aria-keyshortcuts="Control+B Meta+B">
 											<PanelLeftIcon aria-hidden="true" strokeWidth={1.5} />
-											{open ? "Collapse menu" : "Expand menu"}
+											{open ? t("Collapse menu") : t("Expand menu")}
 										</DropdownMenuItem>
 									)}
 								</DropdownMenuContent>
@@ -265,7 +265,7 @@ function Menu() {
 					</SidebarMenu>
 				</SidebarHeader>
 				<SidebarContent>
-					<nav aria-label="Workspace sections">
+					<nav aria-label={t("Workspace sections")}>
 						<SidebarGroup>
 							<SidebarGroupContent>
 								<SidebarMenu>
@@ -288,7 +288,7 @@ function Menu() {
 						</SidebarGroup>
 						{projects.length === 0 ? null : (
 							<SidebarGroup>
-								<SidebarGroupLabel className={styles.menuLabel}>Active projects</SidebarGroupLabel>
+								<SidebarGroupLabel className={styles.menuLabel}>{t("Active projects")}</SidebarGroupLabel>
 								<SidebarGroupContent>
 									<SidebarMenu>{projects.map(projectItem)}</SidebarMenu>
 								</SidebarGroupContent>
@@ -301,9 +301,9 @@ function Menu() {
 						<SidebarMenuItem>
 							<SidebarMenuButton
 								size="sm"
-								tooltip="Settings"
-								aria-label="Settings"
-								title={compact ? undefined : "Settings"}
+								tooltip={t("Settings")}
+								aria-label={t("Settings")}
+								title={compact ? undefined : t("Settings")}
 								isActive={active(`${base}/settings`) || active(`${base}/stats`)}
 								render={<Link href={`${base}/settings`} onClick={close} />}
 							>
@@ -313,9 +313,9 @@ function Menu() {
 						<SidebarMenuItem>
 							<SidebarMenuButton
 								size="sm"
-								tooltip="Download the app"
-								aria-label="Download the app"
-								title={compact ? undefined : "Download the app"}
+								tooltip={t("Download the app")}
+								aria-label={t("Download the app")}
+								title={compact ? undefined : t("Download the app")}
 								onClick={() => {
 									close();
 									setDownloading(true);
@@ -337,7 +337,7 @@ function Menu() {
 						</SidebarMenuItem>
 					</SidebarMenu>
 				</SidebarFooter>
-				<SidebarRail aria-label="Toggle sidebar" title="Toggle sidebar" />
+				<SidebarRail aria-label={t("Toggle sidebar")} title={t("Toggle sidebar")} />
 			</Sidebar>
 			{/* Outside the menu: on phones the menu is a sheet that closes and unmounts before the dialog opens. */}
 			<DownloadDialog open={downloading} onClose={() => setDownloading(false)} />
@@ -374,10 +374,10 @@ export function AppShell({children}: {children: ReactNode}) {
 				<SidebarInset className={styles.inset} render={<div />}>
 					<PixelBackdrop />
 					<header className={styles.bar}>
-						<SidebarTrigger aria-label="Toggle sidebar" />
+						<SidebarTrigger aria-label={t("Toggle sidebar")} />
 						<span className={styles.mobileBrand}>
 							<ProductMark size={24} />
-							{PRODUCT_NAME}
+							Domovoi
 						</span>
 					</header>
 					<ServerUpdateNotice />

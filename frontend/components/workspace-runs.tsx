@@ -2,6 +2,7 @@
 
 import {useCallback, useState} from "react";
 import {api} from "@/lib/api";
+import {t} from "@/lib/language";
 import {periodStart, runKindNames, type Period} from "@/lib/runs";
 import {UserAvatar} from "./icons";
 import {IssueCharts} from "./issue-charts";
@@ -25,20 +26,20 @@ export function WorkspaceRunsPage() {
 	if (!ws.isOwner) {
 		return (
 			<>
-				<PageHeader title="Statistics" />
-				<p className={styles.muted}>Only workspace owners can see agent statistics.</p>
+				<PageHeader title={t("Statistics")} />
+				<p className={styles.muted}>{t("Only workspace owners can see agent statistics.")}</p>
 			</>
 		);
 	}
 	return (
 		<>
 			<PageHeader
-				title="Statistics"
-				description="Agent runs in the desktop app: how many there were, how many tokens they used and how often they succeeded."
+				title={t("Statistics")}
+				description={t("Agent runs in the desktop app: how many there were, how many tokens they used and how often they succeeded.")}
 			/>
 			<RunActivity />
 			<div className={activity.totals}>
-				<h2 className={styles.h3}>Totals for the period</h2>
+				<h2 className={styles.h3}>{t("Totals for the period")}</h2>
 				<PeriodPicker value={period} onChange={setPeriod} />
 			</div>
 			{data === null ? (
@@ -46,16 +47,16 @@ export function WorkspaceRunsPage() {
 			) : data === "failed" ? (
 				<Failed retry={retry} />
 			) : data.total.runs === 0 ? (
-				<NoRuns>Runs will appear here once an agent finishes an issue in the desktop app.</NoRuns>
+				<NoRuns>{t("Runs will appear here once an agent finishes an issue in the desktop app.")}</NoRuns>
 			) : (
 				<>
 					<RunTotals total={data.total} />
 					<TokenMap cells={data.map ?? []} />
 					<IssueCharts period={period} />
 					<ModelComparison stats={data} period={period} />
-					<RunTable title="By project" rows={data.projects} name={row => row.name ?? "No project"} />
+					<RunTable title={t("By project")} rows={data.projects} name={row => row.name ?? t("No project")} />
 					<RunTable
-						title="By agent"
+						title={t("By agent")}
 						rows={data.agents}
 						name={row => (
 							<span className={own.who}>
@@ -64,7 +65,7 @@ export function WorkspaceRunsPage() {
 							</span>
 						)}
 					/>
-					<RunTable title="By kind of work" rows={data.kinds} name={row => runKindNames[row.id ?? ""] ?? row.id} />
+					<RunTable title={t("By kind of work")} rows={data.kinds} name={row => runKindNames[row.id ?? ""] ?? row.id} />
 				</>
 			)}
 		</>

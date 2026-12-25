@@ -3,9 +3,11 @@ const { contextBridge, ipcRenderer } = require('electron');
 const call = (channel) => (...args) => ipcRenderer.invoke(channel, ...args);
 const on = (channel) => (cb) => ipcRenderer.on(channel, (_, payload) => cb(payload));
 
+contextBridge.exposeInMainWorld('language', ipcRenderer.sendSync('language')); // before the page draws anything
 contextBridge.exposeInMainWorld('domovoi', {
   snapshot: call('snapshot'),
   setTheme: call('set-theme'),
+  setLanguage: call('set-language'),
   runs: call('runs'),
   log: call('log'),
   machine: call('machine'),

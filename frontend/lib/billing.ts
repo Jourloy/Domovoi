@@ -1,10 +1,12 @@
+import {perLanguage, t} from "./language";
+
 /* Plans and their payment, "Plans and payment" in docs/api.md of the Domovoi repository. */
 
 export type PlanId = "free" | "pro" | "studio";
 export const billingPeriods = {
-	1: {label: "1 month", days: 30, price: "price"},
-	6: {label: "6 months", days: 180, price: "sixMonthPrice"},
-	12: {label: "1 year", days: 365, price: "yearPrice"},
+	1: {get label() { return t("1 month"); }, days: 30, price: "price"},
+	6: {get label() { return t("6 months"); }, days: 180, price: "sixMonthPrice"},
+	12: {get label() { return t("1 year"); }, days: 365, price: "yearPrice"},
 } as const;
 export type BillingInterval = keyof typeof billingPeriods;
 
@@ -48,11 +50,11 @@ export type Checkout = {
 	workspace: string;
 };
 
-const number = new Intl.NumberFormat("en-US", {maximumFractionDigits: 2});
+const number = perLanguage(locale => new Intl.NumberFormat(locale, {maximumFractionDigits: 2}));
 
 export const planPrice = (price: number, currency: "USD" | "RUB" = "USD") =>
-	currency === "RUB" ? `${number.format(price)}\u00a0₽` : `$${number.format(price)}`;
-export const gigabytes = (bytes: number) => `${number.format(bytes / 1_000_000_000)}\u00a0GB`;
+	currency === "RUB" ? `${number().format(price)}\u00a0₽` : `$${number().format(price)}`;
+export const gigabytes = (bytes: number) => t("{value}\u00a0GB", {value: number().format(bytes / 1_000_000_000)});
 
 /** The plans larger than the person's: only these can be bought. */
 export function largerPlans({plans, plan}: Billing): Plan[] {

@@ -1,4 +1,6 @@
 import type {Platform, Publication, StatPoint, StatSource, Traffic, YoutubeDay} from "./api";
+import {perLanguage} from "./language";
+import {languageCodes as siteLanguages} from "./language/list";
 import {shiftDay, type Metric} from "./stats";
 import {platformNames} from "./videos";
 
@@ -55,7 +57,7 @@ const words = new Map([
 export const languageCodes = "en ru es pt de fr it zh ja ko pl tr uk cs nl sv da fi no hu ro bg el ar th vi id".split(" ");
 for (const code of languageCodes) {
 	words.set(code, code);
-	for (const locale of ["en", "ru", code]) {
+	for (const locale of [...siteLanguages, code]) {
 		words.set(new Intl.DisplayNames([locale], {type: "language"}).of(code)!.toLowerCase(), code);
 	}
 }
@@ -73,9 +75,9 @@ export function languageKey(text: string): string {
 	);
 }
 
-const english = new Intl.DisplayNames(["en"], {type: "language"});
+const names = perLanguage(locale => new Intl.DisplayNames([locale], {type: "language"}));
 export function languageName(key: string): string {
-	const name = words.get(key) === key ? english.of(key)! : key;
+	const name = words.get(key) === key ? names().of(key)! : key;
 	return name.charAt(0).toUpperCase() + name.slice(1);
 }
 

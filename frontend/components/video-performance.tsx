@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {ChevronDownIcon} from "lucide-react";
 import {useEffect, useState} from "react";
 import {
@@ -19,6 +18,7 @@ import {ChartContainer, ChartTooltip, ChartTooltipContent} from "@jourloy/00/ui/
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/ui/collapsible";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@jourloy/00/ui/table";
+import {Link} from "@/components/navigation";
 import {api, type Analytics, type StatSource, type YoutubeChannel} from "@/lib/api";
 import {
 	additions,
@@ -34,25 +34,26 @@ import {
 	type Released,
 } from "@/lib/analytics";
 import {count, formatDateTime, formatDay, gamePlatformNames} from "@/lib/format";
+import {inside, locale, rich, t} from "@/lib/language";
 import {formatTick, formatValue, platformMetrics, shiftDay, type Metric} from "@/lib/stats";
 import {platformNames} from "@/lib/videos";
 import {useWorkspace} from "./workspace";
 import app from "./app.module.css";
 import styles from "./video-analytics.module.css";
 
-export const format = (n: number | null | undefined) => n?.toLocaleString("en-US") ?? "—";
+export const format = (n: number | null | undefined) => n?.toLocaleString(locale()) ?? "—";
 export const signed = (value: number, text: (value: number) => string = format) =>
 	(value > 0 ? "+" : value < 0 ? "−" : "") + text(Math.abs(value));
 export const inDays = (days: number) => count(days, ["day", "days"]);
 
 const youtubeMetrics: Metric[] = [
-	"Views",
-	"Likes",
-	"Comments",
-	"Shares",
-	"Minutes watched",
-	"New subscribers",
-].map((name, index) => ({id: String(index), name, kind: "sum"}));
+	{id: "0", kind: "sum", get name() { return t("Views"); }},
+	{id: "1", kind: "sum", get name() { return t("Likes"); }},
+	{id: "2", kind: "sum", get name() { return t("Comments"); }},
+	{id: "3", kind: "sum", get name() { return t("Shares"); }},
+	{id: "4", kind: "sum", get name() { return t("Minutes watched"); }},
+	{id: "5", kind: "sum", get name() { return t("New subscribers"); }},
+];
 const wishlist = platformMetrics.steam.find(metric => metric.id === "wishlist_adds")!;
 
 /** The API gives the last 90 days of the game; an earlier release needs the history around its day. */
@@ -99,10 +100,10 @@ function pointsOf(source: StatSource, metric: Metric, day: string, days: number)
 /** Why a publication has no numbers of YouTube; nothing when it has them. */
 function reason(post: Released, channels: YoutubeChannel[]) {
 	if (post.metrics?.length) return null;
-	if (post.platform !== "youtube") return "statistics are not collected";
-	if (!post.channelId) return "the video is not linked to a channel";
-	if (channels.find(channel => channel.id === post.channelId)?.mine) return "no data yet";
-	return "only the channel owner sees the statistics";
+	if (post.platform !== "youtube") return t("statistics are not collected");
+	if (!post.channelId) return t("the video is not linked to a channel");
+	if (channels.find(channel => channel.id === post.channelId)?.mine) return t("no data yet");
+	return t("only the channel owner sees the statistics");
 }
 
 /** One video: how its languages did, then its views and the numbers of the game on the same days. */
@@ -169,7 +170,7 @@ export function VideoPerformance({
 					{
 						key: "",
 						language: "",
-						name: "All languages",
+						name: t("All languages"),
 						day: release.day,
 						posts: release.posts,
 						total: true,
@@ -182,15 +183,15 @@ export function VideoPerformance({
 	return (
 		<>
 			<div className={styles.table}>
-				<Table aria-label={"Metrics by language: " + release.name}>
+				<Table aria-label={t("Metrics by language: {name}", {name: release.name})}>
 					<TableHeader>
 						<TableRow>
-							<TableHead>Language and channel</TableHead>
-							<TableHead numeric>Views</TableHead>
-							<TableHead numeric>Likes</TableHead>
-							<TableHead numeric>Subscribed</TableHead>
-							{steam ? <TableHead numeric>Wishlists: before → since release</TableHead> : null}
-							{utm ? <TableHead numeric>From the link</TableHead> : null}
+							<TableHead>{t("Language and channel")}</TableHead>
+							<TableHead numeric>{t("Views")}</TableHead>
+							<TableHead numeric>{t("Likes")}</TableHead>
+							<TableHead numeric>{t("Subscribed")}</TableHead>
+							{steam ? <TableHead numeric>{t("Wishlists: before → since release")}</TableHead> : null}
+							{utm ? <TableHead numeric>{t("From the link")}</TableHead> : null}
 						</TableRow>
 					</TableHeader>
 					<TableBody>
@@ -264,14 +265,14 @@ export function VideoPerformance({
 											key={index}
 											numeric
 											data-label={
-												["Views", "Likes", "", "", "", "Subscribed"][index]
+												[t("Views"), t("Likes"), "", "", "", t("Subscribed")][index]
 											}
 										>
 											{format(views?.totals[index])}
 										</TableCell>
 									))}
 									{steam ? (
-										<TableCell numeric data-label="Wishlists: before → since release">
+										<TableCell numeric data-label={t("Wishlists: before → since release")}>
 											{change?.length ? (
 												<Change before={change.before!} after={change.after!} />
 											) : (
@@ -280,7 +281,7 @@ export function VideoPerformance({
 										</TableCell>
 									) : null}
 									{utm ? (
-										<TableCell numeric data-label="From the link">
+										<TableCell numeric data-label={t("From the link")}>
 											{format(linked(row.posts))}
 										</TableCell>
 									) : null}
@@ -289,17 +290,17 @@ export function VideoPerformance({
 						})}
 						{rest ? (
 							<TableRow>
-								<TableCell className={app.muted}>Other Steam languages</TableCell>
-								{["Views", "Likes", "Subscribed"].map(name => (
+								<TableCell className={app.muted}>{t("Other Steam languages")}</TableCell>
+								{[t("Views"), t("Likes"), t("Subscribed")].map(name => (
 									<TableCell key={name} numeric data-label={name}>
 										—
 									</TableCell>
 								))}
-								<TableCell numeric data-label="Wishlists: before → since release">
+								<TableCell numeric data-label={t("Wishlists: before → since release")}>
 									<Change before={rest.before} after={rest.after} />
 								</TableCell>
 								{utm ? (
-									<TableCell numeric data-label="From the link">
+									<TableCell numeric data-label={t("From the link")}>
 										—
 									</TableCell>
 								) : null}
@@ -323,49 +324,36 @@ export function VideoPerformance({
 			<Collapsible>
 				<CollapsibleTrigger className={styles.more}>
 					<ChevronDownIcon aria-hidden="true" size={16} strokeWidth={1.5} />
-					How the metrics are counted
+					{t("How the metrics are counted")}
 				</CollapsibleTrigger>
 				<CollapsibleContent className={styles.stack}>
 					<p className={app.muted}>
-						Views, likes, and subscribers cover the first {inDays(days)}, and the release day counts as
-						the first one. YouTube data arrives two to three days late and its days follow
-						Pacific Time, while Steam and Roblox use UTC.
+						{t("Views, likes, and subscribers cover the first {n} day, and the release day counts as the first one. YouTube data arrives two to three days late and its days follow Pacific Time, while Steam and Roblox use UTC.|Views, likes, and subscribers cover the first {n} days, and the release day counts as the first one. YouTube data arrives two to three days late and its days follow Pacific Time, while Steam and Roblox use UTC.", {n: days})}
 					</p>
 					{steam ? (
 						<p className={app.muted}>
-							Steam counts wishlist additions by the language the player chose in Steam.
-							A language row compares only those players, and the “All languages” row compares everyone. If
-							a video was released in one language, the list also shows the change for that language.
-							These numbers do not show where a player came from.
-							{onSelect
-								? " For videos older than two months, the change is shown only here and not in the list."
-								: null}
+							{t("Steam counts wishlist additions by the language the player chose in Steam. A language row compares only those players, and the “All languages” row compares everyone. If a video was released in one language, the list also shows the change for that language. These numbers do not show where a player came from.{part}", {part: onSelect
+								? t(" For videos older than two months, the change is shown only here and not in the list.")
+								: null})}
 						</p>
 					) : null}
 					{utm ? (
 						<p className={app.muted}>
-							“From the link” is wishlist additions after a visit through the link in the video.
-							Steam report period: {formatDay(utm.start)} — {formatDay(utm.end)}
+							{t("“From the link” is wishlist additions after a visit through the link in the video. Steam report period: {day} — {day2}", {day: formatDay(utm.start), day2: formatDay(utm.end)})}
 						</p>
 					) : steam ? (
 						<p className={app.muted}>
-							To see additions from the link in the video, upload a Steam report in{" "}
-							<Link href={`/w/${ws.slug}/videos?project=${projectId}`}>
-								Videos → Analytics → Steam links
-							</Link>
-							.
+							{rich("To see additions from the link in the video, upload a Steam report in <a>Videos → Analytics → Steam links</a>.", {a: text => <Link href={`/w/${ws.slug}/videos?project=${projectId}`}>{text}</Link>})}
 						</p>
 					) : null}
 					{posts.some(post => post.refreshedAt) ? (
 						<p className={app.muted}>
-							YouTube updated{" "}
-							{formatDateTime(
+							{t("YouTube updated {dateTime}.", {dateTime: formatDateTime(
 								posts
 									.flatMap(post => post.refreshedAt ?? [])
 									.sort()
 									.at(-1)!
-							)}
-							.
+							)})}
 						</p>
 					) : null}
 				</CollapsibleContent>
@@ -458,7 +446,7 @@ function Days({
 	const youtube = youtubeMetrics[index];
 	const game = target && {
 		...target.metric,
-		name: target.metric.kind === "total" ? target.metric.name + ", change" : target.metric.name,
+		name: target.metric.kind === "total" ? t("{name}, change", {name: target.metric.name}) : target.metric.name,
 	};
 	const gameDays = change?.series.map(point => ({day: point.date, value: point.value})) ?? [];
 
@@ -468,21 +456,21 @@ function Days({
 				<section className={styles.block} aria-label="YouTube">
 					<div className={styles.blockHead}>
 						<NativeSelect
-							aria-label="YouTube metric"
+							aria-label={t("YouTube metric")}
 							value={index}
 							onChange={event => setIndex(Number(event.target.value))}
 						>
 							{youtubeMetrics.map((metric, i) => (
 								<NativeSelectOption key={metric.id} value={i}>
-									YouTube · {metric.name}
+									{`YouTube · ${metric.name}`}
 								</NativeSelectOption>
 							))}
 						</NativeSelect>
 						<p className={styles.figure}>
 							<strong>{format(total.totals[index])}</strong>{" "}
 							{total.known < days
-								? `in ${inDays(total.known)}, no data for the other days yet`
-								: `in the first ${inDays(days)}`}
+								? t("in {n} day, no data for the other days yet|in {n} days, no data for the other days yet", {n: total.known})
+								: t("in the first {n} day|in the first {n} days", {n: days})}
 						</p>
 					</div>
 					<DayChart
@@ -495,15 +483,14 @@ function Days({
 				</section>
 			) : (
 				<p className={app.muted}>
-					Views are available only for YouTube videos linked to a connected channel on
-					the video page.
+					{t("Views are available only for YouTube videos linked to a connected channel on the video page.")}
 				</p>
 			)}
 			{target && change && game ? (
 				<section className={styles.block} aria-label={gamePlatformNames[target.source.platform]}>
 					<div className={styles.blockHead}>
 						<NativeSelect
-							aria-label="Game metric"
+							aria-label={t("Game metric")}
 							value={target.id}
 							onChange={event => setChoice(event.target.value)}
 						>
@@ -515,19 +502,19 @@ function Days({
 						</NativeSelect>
 						<p className={styles.figure}>
 							{byPlayers
-								? `Players with Steam in ${languageName(language)}`
+								? t("Players with Steam in {languageName}", {languageName: languageName(language)})
 								: language && target.metric === wishlist
-									? "All players: no breakdown by language yet"
+									? t("All players: no breakdown by language yet")
 									: language
-										? "All players: this metric has no breakdown by language"
-										: "All players"}
+										? t("All players: this metric has no breakdown by language")
+										: t("All players")}
 						</p>
 					</div>
 					<dl className={styles.comparison} aria-live="polite">
 						<div>
 							<dt>
 								<i className={styles.before} aria-hidden="true" />
-								Before release
+								{t("Before release")}
 							</dt>
 							<dd>{change.length ? value(change.before!) : "—"}</dd>
 							<dd className={styles.note}>
@@ -536,19 +523,19 @@ function Days({
 						</div>
 						<div>
 							<dt>
-								<i className={styles.after} aria-hidden="true" />Since release
+								<i className={styles.after} aria-hidden="true" />{t("Since release")}
 							</dt>
 							<dd>{change.length ? value(change.after!) : "—"}</dd>
 							<dd className={styles.note}>{range(day, shiftDay(day, length - 1))}</dd>
 						</div>
 						<div>
-							<dt>Difference</dt>
+							<dt>{t("Difference")}</dt>
 							<dd>{delta === null ? "—" : signed(delta, value)}</dd>
 							<dd className={styles.note}>
 								{delta !== null && change.before! > 0
 									? signed(Math.round((delta / change.before!) * 100)) + "%"
 									: target.metric.kind === "day"
-										? "on average per day"
+										? t("on average per day")
 										: " "}
 							</dd>
 						</div>
@@ -556,8 +543,8 @@ function Days({
 					{change.length < days ? (
 						<p className={app.muted}>
 							{change.length
-								? `There is no data for all ${inDays(days)}, so ${inDays(change.length)} before the release are compared with as many since it.`
-								: "Not enough data to compare yet: at least one day before the release and the release day are needed."}
+								? t("There is no data for all {inDays}, so {inDays2} before the release are compared with as many since it.", {inDays: inDays(days), inDays2: inDays(change.length)})
+								: t("Not enough data to compare yet: at least one day before the release and the release day are needed.")}
 						</p>
 					) : null}
 					<DayChart
@@ -571,15 +558,14 @@ function Days({
 			) : (
 				<p className={app.muted}>
 					{failed ? (
-						"Could not load the history of the game. Refresh the page."
+						t("Could not load the history of the game. Refresh the page.")
 					) : sources === null ? (
-						"Loading the history of the game…"
+						t("Loading the history of the game…")
 					) : sources.length ? (
-						"No game data for these days."
+						t("No game data for these days.")
 					) : (
 						<>
-							To compare the video with Steam or Roblox, connect the game on the{" "}
-							<Link href={`/w/${slug}/projects/${projectId}`}>project page</Link>.
+							{rich("To compare the video with Steam or Roblox, connect the game on the <a>project page</a>.", {a: text => <Link href={`/w/${slug}/projects/${projectId}`}>{text}</Link>})}
 						</>
 					)}
 				</p>
@@ -587,11 +573,7 @@ function Days({
 			{near.length ? (
 				<div className={styles.near}>
 					<p className={app.muted}>
-						{byPlayers
-							? "Other videos in this language came out on the same days"
-							: "Other videos came out on the same days"}
-						{" "}and could have affected the metrics of the game too. Their release days are marked on the charts with
-						a dashed line.
+						{byPlayers ? t("Other videos in this language came out on the same days and could have affected the metrics of the game too. Their release days are marked on the charts with a dashed line.") : t("Other videos came out on the same days and could have affected the metrics of the game too. Their release days are marked on the charts with a dashed line.")}
 					</p>
 					<ul className={app.rows}>
 						{near.map(release => (
@@ -619,13 +601,13 @@ function Days({
 			<Collapsible>
 				<CollapsibleTrigger className={styles.more}>
 					<ChevronDownIcon aria-hidden="true" size={16} strokeWidth={1.5} />
-					Values by day
+					{t("Values by day")}
 				</CollapsibleTrigger>
 				<CollapsibleContent>
-					<Table aria-label="Values by day">
+					<Table aria-label={t("Values by day")}>
 						<TableHeader>
 							<TableRow>
-								<TableHead>Day</TableHead>
+								<TableHead>{t("Day")}</TableHead>
 								{total ? <TableHead numeric>{youtube.name}</TableHead> : null}
 								{game ? <TableHead numeric>{game.name}</TableHead> : null}
 							</TableRow>
@@ -635,7 +617,7 @@ function Days({
 								<TableRow key={date}>
 									<TableCell>
 										{formatDay(date)}
-										{date === day ? " · release" : ""}
+										{date === day ? t(" · release") : ""}
 									</TableCell>
 									{total ? (
 										<TableCell numeric>{format(views.get(date))}</TableCell>
@@ -680,7 +662,7 @@ function DayChart({
 			<Plot
 				accessibilityLayer
 				syncId="video-days"
-				aria-label={`${source}: ${metric.name.toLowerCase()} by day before and after the release`}
+				aria-label={t("{source}: {name} by day before and after the release", {source, name: inside(metric.name)})}
 				data={points}
 				margin={{top: 20, right: 8, left: 0, bottom: 0}}
 			>
@@ -710,14 +692,14 @@ function DayChart({
 					position="start"
 					stroke="var(--a00-signature)"
 					strokeWidth={2}
-					label={{value: "Release", position: "top", fontSize: 12, fill: "var(--a00-ink)"}}
+					label={{value: t("Release##date"), position: "top", fontSize: 12, fill: "var(--a00-ink)"}}
 				/>
 				<ChartTooltip
 					content={
 						<ChartTooltipContent
 							hideIndicator
 							labelFormatter={(day: unknown) =>
-								formatDay(String(day)) + (day === release ? " · release" : "")
+								formatDay(String(day)) + (day === release ? t(" · release") : "")
 							}
 							formatter={(value: unknown) =>
 								`${metric.name}: ${formatValue(metric, Number(value))}`

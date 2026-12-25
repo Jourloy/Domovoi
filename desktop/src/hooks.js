@@ -5,6 +5,7 @@ const os = require('os');
 const path = require('path');
 const { randomUUID } = require('crypto');
 const { workload } = require('./builds');
+const { t } = require('./ui/language');
 
 const quote = (s) => "'" + s.replaceAll("'", "'\\''") + "'";
 const powershell = (s) => "& '" + s.replaceAll("'", "''") + "'";
@@ -35,17 +36,17 @@ function configure(agent, bin, enabled, file = configFile(agent)) {
   try {
     config = JSON.parse((original ?? '{}').replace(/^\uFEFF/, ''));
   } catch {
-    throw new Error(`Invalid JSON in ${file}. Fix it before connecting.`);
+    throw new Error(t('Invalid JSON in {file}. Fix it before connecting.', { file }));
   }
   const object = (v) => v && typeof v === 'object' && !Array.isArray(v);
   const key = agent === 'antigravity' ? group : 'hooks';
   const section = config?.[key] === undefined ? {} : config[key];
   const list = section?.PreToolUse === undefined ? [] : section.PreToolUse;
-  if (!object(config) || !object(section) || !Array.isArray(list)) throw new Error(`Check the hook format in ${file}.`);
+  if (!object(config) || !object(section) || !Array.isArray(list)) throw new Error(t('Check the hook format in {file}.', { file }));
   const entry = definition(agent, bin);
   const own = (e) => e?.matcher === entry.matcher && e.hooks?.length === 1 && e.hooks[0]?.command === entry.hooks[0].command;
   const installed = list.some(own);
-  if (key === group && Object.hasOwn(config, key) && !installed) throw new Error(`The group "${group}" is already in use in ${file}.`);
+  if (key === group && Object.hasOwn(config, key) && !installed) throw new Error(t('The group "{group}" is already in use in {file}.', { group, file }));
   if (enabled === undefined || installed === enabled) return { file, installed };
   if (enabled) section.PreToolUse = [...list, entry];
   else {
@@ -58,7 +59,7 @@ function configure(agent, bin, enabled, file = configFile(agent)) {
   const temp = `${file}.${randomUUID()}.tmp`;
   try {
     fs.writeFileSync(temp, JSON.stringify(config, null, 2) + '\n', { flag: 'wx', mode: fs.statSync(file, { throwIfNoEntry: false })?.mode ?? 0o600 });
-    if (read() !== original) throw new Error('The settings changed. Try again.');
+    if (read() !== original) throw new Error(t('The settings changed. Try again.'));
     fs.renameSync(temp, file);
   } finally {
     fs.rmSync(temp, { force: true });

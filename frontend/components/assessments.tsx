@@ -1,16 +1,17 @@
 "use client";
 
-import Link from "next/link";
 import {useCallback, useEffect, useId, useState} from "react";
 import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@jourloy/00/ui/table";
 import {Tooltip, TooltipContent, TooltipTrigger} from "@jourloy/00/ui/tooltip";
+import {Link} from "@/components/navigation";
 import {api, type Assessment} from "@/lib/api";
 import {change, comparable, radarPoint, radarPolygon} from "@/lib/assessments";
 import {formatDate} from "@/lib/format";
 import {scoreSummary} from "@/lib/issues";
+import {rich, t} from "@/lib/language";
 import {useIssuesChanged} from "./create-issue";
 import {useWorkspace} from "./workspace";
 import app from "./app.module.css";
@@ -33,7 +34,7 @@ export function ProjectAssessments({projectId}: {projectId: string}) {
 	useIssuesChanged(load);
 	if (!list.length) return null;
 	return (
-		<AtmosphereWindow title="Project evaluation" bodyClassName={runs.body}>
+		<AtmosphereWindow title={t("Project evaluation")} bodyClassName={runs.body}>
 			<Radar now={list[0]} earlier={list.slice(1)} />
 		</AtmosphereWindow>
 	);
@@ -54,13 +55,12 @@ function Radar({now, earlier}: {now: Assessment; earlier: Assessment[]}) {
 				<line x1="0" x2="28" y1="6" y2="6" />
 			</svg>
 			<span>
-				{name},{" "}
-				{item.identifier ? (
-					<Link href={`/w/${slug}/issue/${item.identifier}`}>{formatDate(item.createdAt)}</Link>
-				) : (
-					formatDate(item.createdAt)
-				)}
-				: average {average(item)}
+				{rich("{name}, <date>{day}</date>: average {average}", {
+					name,
+					day: formatDate(item.createdAt),
+					date: text => (item.identifier ? <Link href={`/w/${slug}/issue/${item.identifier}`}>{text}</Link> : text),
+					average: average(item),
+				})}
 			</span>
 		</li>
 	);
@@ -104,14 +104,14 @@ function Radar({now, earlier}: {now: Assessment; earlier: Assessment[]}) {
 												}}
 											>
 												<b>{index + 1}</b>
-												<span>{name}</span>
+												<span>{t(name)}</span>
 											</span>
 											<TooltipTrigger
 												payload={index}
 												delay={0}
 												className={styles.point}
 												style={{left: `${x}%`, top: `${y}%`}}
-												render={<span role="img" aria-label={`${name}: ${score} out of 10`} />}
+												render={<span role="img" aria-label={t("{name}: {score} out of 10", {name: t(name), score})} />}
 											/>
 										</div>
 									);
@@ -119,8 +119,7 @@ function Radar({now, earlier}: {now: Assessment; earlier: Assessment[]}) {
 								<TooltipContent>
 									{payload === undefined ? null : (
 										<>
-											{now.scores[payload].name}: {now.scores[payload].score} out of 10
-											{before ? `, was ${before.scores[payload].score}` : ""}
+											{before ? t("{name}: {score} out of 10, was {score2}", {name: t(now.scores[payload].name), score: now.scores[payload].score, score2: before.scores[payload].score}) : t("{name}: {score} out of 10", {name: t(now.scores[payload].name), score: now.scores[payload].score})}
 										</>
 									)}
 								</TooltipContent>
@@ -131,34 +130,34 @@ function Radar({now, earlier}: {now: Assessment; earlier: Assessment[]}) {
 			</div>
 			<div className={styles.side}>
 				<ul className={styles.legend}>
-					{line(now, "Latest evaluation")}
-					{before ? line(before, "Previous", true) : null}
+					{line(now, t("Latest evaluation"))}
+					{before ? line(before, t("Previous"), true) : null}
 				</ul>
 				{earlier.length > 1 ? (
 					<Field className={styles.pick}>
-						<FieldLabel htmlFor={id}>Compare with</FieldLabel>
+						<FieldLabel htmlFor={id}>{t("Compare with")}</FieldLabel>
 						<NativeSelect id={id} value={before.id} onChange={event => setPicked(event.target.value)}>
 							{earlier.map(item => (
 								<NativeSelectOption key={item.id} value={item.id}>
-									{formatDate(item.createdAt)}, average {average(item)}
+									{t("{date}, average {average}", {date: formatDate(item.createdAt), average: average(item)})}
 								</NativeSelectOption>
 							))}
 						</NativeSelect>
 					</Field>
 				) : null}
-				<Table aria-label="Scores by criterion">
+				<Table aria-label={t("Scores by criterion")}>
 					<TableHeader>
 						<TableRow>
-							<TableHead>Criterion</TableHead>
-							<TableHead numeric>Score</TableHead>
-							{before ? <TableHead numeric>Change</TableHead> : null}
+							<TableHead>{t("Criterion")}</TableHead>
+							<TableHead numeric>{t("Score")}</TableHead>
+							{before ? <TableHead numeric>{t("Change")}</TableHead> : null}
 						</TableRow>
 					</TableHeader>
 					<TableBody>
 						{now.scores.map(({name, score}, index) => (
 							<TableRow key={name}>
 								<TableCell className={styles.name}>
-									<span className={styles.number}>{index + 1}</span> {name}
+									<span className={styles.number}>{index + 1}</span> {t(name)}
 								</TableCell>
 								<TableCell numeric>{score}</TableCell>
 								{before ? <TableCell numeric>{change(score, before.scores[index].score)}</TableCell> : null}
@@ -168,7 +167,7 @@ function Radar({now, earlier}: {now: Assessment; earlier: Assessment[]}) {
 				</Table>
 				{before ? null : (
 					<p className={app.muted}>
-						To compare results, start a new evaluation and leave its description empty: the criteria will be the same.
+						{t("To compare results, start a new evaluation and leave its description empty: the criteria will be the same.")}
 					</p>
 				)}
 			</div>

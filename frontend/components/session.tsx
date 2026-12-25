@@ -1,12 +1,14 @@
 "use client";
 
-import {usePathname, useRouter} from "next/navigation";
 import {createContext, useCallback, useContext, useEffect, useState, type ReactNode} from "react";
 import {Button} from "@jourloy/00/ui/button";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
 import {LoadingScreen} from "@jourloy/00/ui/loading-screen";
+import {usePathname, useRouter} from "@/components/navigation";
 import {ApiError, api, refreshSession, type Me} from "@/lib/api";
 import {PRODUCT_NAME} from "@/lib/format";
+import {t} from "@/lib/language";
+import {withoutLanguage} from "@/lib/language/list";
 import styles from "./app.module.css";
 
 type SessionValue = {
@@ -50,7 +52,7 @@ export function Session({children}: {children: ReactNode}) {
 			setState(await api.me());
 		} catch (cause) {
 			if (cause instanceof ApiError && [400, 401, 403].includes(cause.status)) {
-				router.replace(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+				router.replace(`/login?next=${encodeURIComponent(withoutLanguage(window.location.pathname) + window.location.search)}`);
 			} else {
 				setState("failed");
 			}
@@ -68,17 +70,17 @@ export function Session({children}: {children: ReactNode}) {
 		if (unfinished && pathname.startsWith("/w/")) router.replace("/onboarding");
 	}, [state, pathname, router]);
 
-	if (state === "loading") return <LoadingScreen name={PRODUCT_NAME} word="Loading" title="Loading" description="Checking your session." />;
+	if (state === "loading") return <LoadingScreen name={PRODUCT_NAME} word={t("Loading")} title={t("Loading")} description={t("Checking your session.")} />;
 	if (state === "failed") {
 		return (
 			<main className={styles.center}>
 				<Empty>
 					<EmptyHeader>
-						<EmptyTitle>Could not open {PRODUCT_NAME}</EmptyTitle>
-						<EmptyDescription>The service did not respond. Your data has not changed.</EmptyDescription>
+						<EmptyTitle>{t("Could not open Domovoi")}</EmptyTitle>
+						<EmptyDescription>{t("The service did not respond. Your data has not changed.")}</EmptyDescription>
 					</EmptyHeader>
 					<EmptyContent>
-						<Button onClick={() => void load()}>Try again</Button>
+						<Button onClick={() => void load()}>{t("Try again")}</Button>
 					</EmptyContent>
 				</Empty>
 			</main>

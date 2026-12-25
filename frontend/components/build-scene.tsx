@@ -4,6 +4,7 @@ import {useEffect, useRef, useState, type ReactNode} from "react";
 import {useAtmosphereMotion} from "@jourloy/00/components";
 import type {User} from "@/lib/api";
 import type {BuildActivity} from "@/lib/builds";
+import {t} from "@/lib/language";
 import {agentMark, AgentMark} from "./agent-mark";
 import type {createBuild} from "./build-world";
 import {useWorkspace} from "./workspace";
@@ -14,7 +15,7 @@ export function BuildScene({activity, assignee, fallback}: {activity: BuildActiv
 	const {stage, agentId, text} = activity;
 	const name = agentId && (agentId === assignee?.id ? assignee.name : ws.member(agentId)?.name);
 	const mark = agentMark(name ?? "");
-	const caption = agentId ? `${name || "Agent"} ${text}` : text;
+	const caption = agentId ? `${name || t("Agent")} ${text}` : text;
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const world = useRef<ReturnType<typeof createBuild>>(null);
 	const motion = useAtmosphereMotion();

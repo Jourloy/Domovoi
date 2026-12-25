@@ -1,3 +1,5 @@
+import {perLanguage, t} from "./language";
+
 /** The page "Now": what the computers with the tray app are doing this very moment (`backend/src/live.rs`). */
 
 /** `id` is DOM-12, DOM-12#2 for a part of a 3D model, or the report's id for an analysis. */
@@ -57,18 +59,18 @@ export type Asked = LiveCommand & {computer: string; at: number};
 const PATIENCE_MS = 30_000;
 
 export const queueStates: Record<QueueState, {label: string; tone: "success" | "warning" | "outline"}> = {
-	next: {label: "Next", tone: "success"},
-	waits: {label: "Queued", tone: "outline"},
-	paused: {label: "Paused", tone: "warning"},
-	no_folder: {label: "No folder", tone: "warning"},
-	blocked: {label: "Blocked", tone: "outline"},
-	agent_limit: {label: "Agent limit", tone: "warning"},
-	daily_limit: {label: "Daily limit", tone: "warning"},
-	project_limit: {label: "Project limit", tone: "warning"},
-	memory: {label: "Low memory", tone: "warning"},
-	elsewhere: {label: "On another computer", tone: "outline"},
-	home: {label: "Waits for its computer", tone: "outline"},
-	unfit: {label: "Needs another computer", tone: "outline"},
+	next: {get label() { return t("Next##in the queue"); }, tone: "success"},
+	waits: {get label() { return t("Queued"); }, tone: "outline"},
+	paused: {get label() { return t("Paused"); }, tone: "warning"},
+	no_folder: {get label() { return t("No folder"); }, tone: "warning"},
+	blocked: {get label() { return t("Blocked"); }, tone: "outline"},
+	agent_limit: {get label() { return t("Agent limit"); }, tone: "warning"},
+	daily_limit: {get label() { return t("Daily limit"); }, tone: "warning"},
+	project_limit: {get label() { return t("Project limit"); }, tone: "warning"},
+	memory: {get label() { return t("Low memory"); }, tone: "warning"},
+	elsewhere: {get label() { return t("On another computer"); }, tone: "outline"},
+	home: {get label() { return t("Waits for its computer"); }, tone: "outline"},
+	unfit: {get label() { return t("Needs another computer"); }, tone: "outline"},
 };
 
 /** Of what several computers say of one issue the first in this list counts: any of them may take it. */
@@ -128,8 +130,8 @@ export function sortAsked(asked: Asked[], told: Told[], now = Date.now()): {wait
 	};
 }
 
-const gigabytes = new Intl.NumberFormat("en-US", {maximumFractionDigits: 1});
-export const formatGigabytes = (bytes: number) => gigabytes.format(bytes / 1024 ** 3);
+const gigabytes = perLanguage(locale => new Intl.NumberFormat(locale, {maximumFractionDigits: 1}));
+export const formatGigabytes = (bytes: number) => gigabytes().format(bytes / 1024 ** 3);
 
 /** How many slots the running programs take. */
 export const takenSlots = ({slots, running}: Live["heavy"]) =>

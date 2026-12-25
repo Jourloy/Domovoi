@@ -18,26 +18,27 @@ import {
 } from "./analyses";
 import type {Attachment} from "./api";
 import {formatDateTime, gamePlatformNames, projectStateNames, projectTypeNames} from "./format";
+import {inside, locale, t} from "./language";
 import {engineNames, frameworkNames, languageNames} from "./stack";
 
 export const decisions = {
-	keep: "Keep it as it is",
-	change: "Make the change",
-	test: "Test first",
+	get keep() { return t("Keep it as it is"); },
+	get change() { return t("Make the change"); },
+	get test() { return t("Test first"); },
 };
 export const verdicts = {
-	collision: "Name already in use",
-	similar: "Similar names exist",
-	clear: "No matches found",
-	unknown: "Not enough data",
-	sparse: "Few direct competitors",
-	moderate: "Moderate competition",
-	crowded: "High competition",
+	get collision() { return t("Name already in use"); },
+	get similar() { return t("Similar names exist"); },
+	get clear() { return t("No matches found"); },
+	get unknown() { return t("Not enough data"); },
+	get sparse() { return t("Few direct competitors"); },
+	get moderate() { return t("Moderate competition"); },
+	get crowded() { return t("High competition"); },
 };
 export const registration = {
-	registered: "Taken",
-	missing: "No record",
-	unknown: "Could not check",
+	get registered() { return t("Taken"); },
+	get missing() { return t("No record"); },
+	get unknown() { return t("Could not check"); },
 };
 
 const sentences = new Intl.Segmenter("en", {granularity: "sentence"});
@@ -77,14 +78,14 @@ export function gamePeaks(competitors: AnalysisReport["market"]["competitors"]) 
 export function matchAxes({audience, need, offer, price}: Match, type: AnalysisBrief["type"]) {
 	const game = type === "game";
 	return [
-		{label: "Audience", level: audience},
-		{label: game ? "Genre" : "Need", level: need},
-		{label: game ? "Mechanics" : "Solution", level: offer},
-		{label: "Price", level: price},
+		{label: t("Audience"), level: audience},
+		{label: game ? t("Genre") : t("Need"), level: need},
+		{label: game ? t("Mechanics") : t("Solution"), level: offer},
+		{label: t("Price"), level: price},
 	].map(({label, level}) => ({
 		label,
 		level,
-		text: level === null ? "Unknown" : ["Different", "Partial", "Same"][level],
+		text: level === null ? t("Unknown") : [t("Different"), t("Partial"), t("Same")][level],
 	}));
 }
 
@@ -97,7 +98,7 @@ export function closeness(match?: Match) {
 
 export function closenessName(value: number | null) {
 	if (value === null) return null;
-	return value >= 0.7 ? "Close competitor" : value >= 0.4 ? "Partly similar" : "Distant alternative";
+	return value >= 0.7 ? t("Close competitor") : value >= 0.4 ? t("Partly similar") : t("Distant alternative");
 }
 
 /** The closest to the idea come first; those without a rating keep their order at the end. */
@@ -108,16 +109,16 @@ export function rankCompetitors<T extends {match?: Match}>(competitors: T[]) {
 }
 
 const inputNames = {
-	price: "the price",
-	unitCost: "the cost per unit",
-	fixedCosts: "the fixed costs",
-	sales: "the sales volume",
+	get price() { return t("the price"); },
+	get unitCost() { return t("the cost per unit"); },
+	get fixedCosts() { return t("the fixed costs"); },
+	get sales() { return t("the sales volume"); },
 };
 
 export function assumedNote({assumed}: SalesModel) {
 	if (!assumed?.length) return null;
-	const names = new Intl.ListFormat("en").format(assumed.map(key => inputNames[key]));
-	return `This is a rough estimate. No exact data was found, so the agent assumed ${names}.`;
+	const names = new Intl.ListFormat(locale()).format(assumed.map(key => inputNames[key]));
+	return t("This is a rough estimate. No exact data was found, so the agent assumed {names}.", {names});
 }
 
 export type Chart = {
@@ -150,7 +151,7 @@ export function activityChart({competitors}: MarketReport["landscape"]) {
 	if (!group || group.rows.length < 2) return null;
 	return {
 		title: group.title,
-		note: `${group.note} · ${group.rows.length > 5 ? "Top 5 of " + group.rows.length : group.rows.length + " of " + competitors.length}`,
+		note: `${group.note} · ${group.rows.length > 5 ? t("Top 5 of {length}", {length: group.rows.length}) : t("{length} of {length2}", {length: group.rows.length, length2: competitors.length})}`,
 		rows: group.rows.sort((a, b) => b.value - a.value).slice(0, 5),
 	};
 }
@@ -179,7 +180,7 @@ export function estimate({price, unitCost, fixedCosts, sales}: SalesModel) {
 		const revenue = volume * unit;
 		const expenses = fixed + volume * cost;
 		return {
-			label: ["Cautious", "Base", "High"][i],
+			label: [t("Cautious"), t("Base"), t("High")][i],
 			volume,
 			revenue: revenue / 100,
 			expenses: expenses / 100,
@@ -191,22 +192,22 @@ export function estimate({price, unitCost, fixedCosts, sales}: SalesModel) {
 }
 
 export function threshold(breakEven: number | null) {
-	if (breakEven === null) return "At this price sales will not make a profit.";
-	if (breakEven === 0) return "Profitable from the first sale.";
-	return `Sales to break even: ${breakEven.toLocaleString("en-US")}.`;
+	if (breakEven === null) return t("At this price sales will not make a profit.");
+	if (breakEven === 0) return t("Profitable from the first sale.");
+	return t("Sales to break even: {breakEven}.", {breakEven: breakEven.toLocaleString(locale())});
 }
 
 function financialSections(model?: Economics) {
 	if (!model) return [];
-	const title = "## Revenue and profit in the first 12 months";
+	const title = `## ${t("Revenue and profit in the first 12 months")}`;
 	if ("missing" in model) return [title, model.missing];
 	const {scenarios, breakEven} = estimate(model);
 	return [
 		title,
-		`**${model.offer}** · ${model.currency} · Unit of sale: ${model.unit}`,
-		`Price: ${model.price}. Cost per unit: ${model.unitCost}. Fixed costs including launch: ${model.fixedCosts}.`,
+		t("**{offer}** · {currency} · Unit of sale: {unit}", {offer: model.offer, currency: model.currency, unit: model.unit}),
+		t("Price: {price}. Cost per unit: {unitCost}. Fixed costs including launch: {fixedCosts}.", {price: model.price, unitCost: model.unitCost, fixedCosts: model.fixedCosts}),
 		[
-			"| Scenario | Sales | Revenue | Costs | Profit before tax |",
+			t("| Scenario | Sales | Revenue | Costs | Profit before tax |"),
 			"| --- | ---: | ---: | ---: | ---: |",
 			...scenarios.map(
 				s => `| ${s.label} | ${s.volume} | ${s.revenue} | ${s.expenses} | ${s.profit} |`
@@ -214,7 +215,7 @@ function financialSections(model?: Economics) {
 		].join("\n"),
 		threshold(breakEven),
 		assumedNote(model),
-		"### Assumptions and sources of the estimate",
+		`### ${t("Assumptions and sources of the estimate")}`,
 		model.assumptions,
 		...findings(model.sources),
 	];
@@ -222,39 +223,39 @@ function financialSections(model?: Economics) {
 
 function decisionSections({context, comparison, conclusion}: DecisionReport) {
 	return [
-		"## Recommendation",
+		`## ${t("Recommendation")}`,
 		`**${decisions[conclusion.verdict]}**`,
 		conclusion.recommendation,
-		"### What speaks against it",
+		`### ${t("What speaks against it")}`,
 		conclusion.counterargument,
-		"### Confidence in the conclusion",
+		`### ${t("Confidence in the conclusion")}`,
 		conclusion.confidence,
 		`## ${decisionSteps.comparison}`,
-		"### How it is now",
+		`### ${t("How it is now")}`,
 		context.baseline,
-		"### What matters",
+		`### ${t("What matters")}`,
 		context.goal,
 		...[comparison.current, comparison.proposed].flatMap((option, i) => [
 			`### ${i === 0 ? decisions.keep : decisions.change}`,
-			`**Pros** — ${option.benefit}`,
-			`**Cons** — ${option.drawback}`,
-			`**Costs and risks** — ${option.cost}`,
+			t("**Pros** — {benefit}", {benefit: option.benefit}),
+			t("**Cons** — {drawback}", {drawback: option.drawback}),
+			t("**Costs and risks** — {cost}", {cost: option.cost}),
 		]),
 		...comparison.impact.flatMap(row => [
 			`### ${row.audience}`,
-			`**Now** — ${row.current}`,
-			`**After the change** — ${row.proposed}`,
+			t("**Now** — {current}", {current: row.current}),
+			t("**After the change** — {proposed}", {proposed: row.proposed}),
 		]),
-		"## How to test the decision",
+		`## ${t("How to test the decision")}`,
 		conclusion.experiment,
-		"### When to change",
+		`### ${t("When to change")}`,
 		conclusion.adoptIf,
-		"### When to stop",
+		`### ${t("When to stop")}`,
 		conclusion.stopIf,
-		"## What the conclusion is based on",
+		`## ${t("What the conclusion is based on")}`,
 		...findings(context.evidence),
-		!context.evidence.length && "No confirmed examples from public sources.",
-		"### Assumptions and limits",
+		!context.evidence.length && t("No confirmed examples from public sources."),
+		`### ${t("Assumptions and limits")}`,
 		context.assumptions,
 	];
 }
@@ -264,22 +265,22 @@ function preferenceSections(data: MarketReport["preferences"], type: AnalysisBri
 	return [
 		`## ${marketSteps.preferences}`,
 		method,
-		`### What ${markets[type].audience} value`,
-		`Reviews in the sample: ${reviews.length}. One review can praise several qualities.`,
+		`### ${t("What {audience} value", {audience: markets[type].audience})}`,
+		t("Reviews in the sample: {length}. One review can praise several qualities.", {length: reviews.length}),
 		...preferencesByPopularity(data).map(
 			({label, hits, share}) =>
-				`- ${label} — ${hits.length} of ${reviews.length} (${Math.round(share * 100)}%)`
+				t("- {label} — {length} of {length2} ({share}%)", {label, length: hits.length, length2: reviews.length, share: Math.round(share * 100)})
 		),
 		...reviews.flatMap(({product, url, detail, likes}) => [
 			`#### ${link(product, url)}`,
 			detail,
 			likes.length
-				? `**What they praise** — ${likes.map(index => axes[index - 1]).join(", ")}`
-				: "No praise for these qualities.",
+				? t("**What they praise** — {likes}", {likes: likes.map(index => axes[index - 1]).join(", ")})
+				: t("No praise for these qualities."),
 		]),
-		"### What problems remain",
+		`### ${t("What problems remain")}`,
 		...findings(pains),
-		!pains.length && "No recurring problems were confirmed in this sample.",
+		!pains.length && t("No recurring problems were confirmed in this sample."),
 	];
 }
 
@@ -291,11 +292,11 @@ function researchSections(report: AnalysisReport | MarketReport, type: AnalysisB
 	const strategy = study ? report.opportunities : report.strategy;
 	const profile = profiles[type];
 	return [
-		"## Recommendation",
+		`## ${t("Recommendation")}`,
 		strategy.recommendation,
-		"### Confidence in the conclusions",
+		`### ${t("Confidence in the conclusions")}`,
 		strategy.confidence,
-		"### First step",
+		`### ${t("First step")}`,
 		strategy.firstStep,
 		...financialSections(strategy.economics),
 		...(naming
@@ -309,9 +310,9 @@ function researchSections(report: AnalysisReport | MarketReport, type: AnalysisB
 							`- ${link(domain, url)} — ${registration[status]} (${checkedAt})`
 					),
 					naming.domains.length &&
-						"No record in the registry does not guarantee that the domain can be bought. Check it with a registrar first.",
+						t("No record in the registry does not guarantee that the domain can be bought. Check it with a registrar first."),
 					...findings(naming.checks),
-					"### What to do about the name",
+					`### ${t("What to do about the name")}`,
 					naming.alternatives,
 				]
 			: []),
@@ -320,57 +321,54 @@ function researchSections(report: AnalysisReport | MarketReport, type: AnalysisB
 		market.summary,
 		...(coverage
 			? [
-					"### Research coverage",
-					`Examined ${coverage.examined}` +
-						(coverage.total === null
-							? ". The full size of the market is unknown."
-							: ` of ${coverage.total}`),
+					`### ${t("Research coverage")}`,
+					coverage.total === null ? t("Examined {examined}. The full size of the market is unknown.", {examined: coverage.examined}) : t("Examined {examined} of {total}", {examined: coverage.examined, total: coverage.total}),
 					coverage.scope,
-					coverage.url && link("Source of the sample", coverage.url),
+					coverage.url && link(t("Source of the sample"), coverage.url),
 				]
 			: []),
-		"### Who it is for",
+		`### ${t("Who it is for")}`,
 		market.audience,
-		"### What is known about demand",
+		`### ${t("What is known about demand")}`,
 		market.demand,
 		...findings(market.signals),
-		`### ${study ? "Comparing the offers" : profile.comparison}`,
-		!market.competitors.length && "No confirmed alternatives to compare.",
+		`### ${study ? t("Comparing the offers") : profile.comparison}`,
+		!market.competitors.length && t("No confirmed alternatives to compare."),
 		...market.competitors.flatMap((item, i) => {
 			const activity = study ? report.landscape.competitors[i].activity : null;
 			return [
 				`#### ${link(item.name, item.url)}`,
 				item.price,
-				`**${study ? "Segment and offer" : "In common"}** — ${item.overlap}`,
+				`**${study ? t("Segment and offer") : t("In common")}** — ${item.overlap}`,
 				study &&
 					(activity
 						? `**${activity.metric}** — ${activity.value} · ${link(activity.period, activity.url)}`
-						: "Activity data is not available."),
-				`**${study ? "Observation" : profile.signal}** — ${item.signal}`,
-				`**Limitations** — ${item.weakness}`,
+						: t("Activity data is not available.")),
+				`**${study ? t("Observation") : profile.signal}** — ${item.signal}`,
+				t("**Limitations** — {weakness}", {weakness: item.weakness}),
 				...(item.match
 					? [
-							`**Closeness to the idea** — ${matchAxes(item.match, type)
-								.map(axis => `${axis.label}: ${axis.text.toLowerCase()}`)
-								.join(", ")}`,
-							`**In common with the idea** — ${item.match.same}`,
-							`**How the idea differs** — ${item.match.difference}`,
+							t("**Closeness to the idea** — {matchAxes}", {matchAxes: matchAxes(item.match, type)
+								.map(axis => `${axis.label}: ${inside(axis.text)}`)
+								.join(", ")}),
+							t("**In common with the idea** — {same}", {same: item.match.same}),
+							t("**How the idea differs** — {difference}", {difference: item.match.difference}),
 						]
 					: []),
 			];
 		}),
-		"### Limitations of the research",
+		`### ${t("Limitations of the research")}`,
 		market.limits,
-		"### What the audience is missing",
+		`### ${t("What the audience is missing")}`,
 		market.gap,
 		...(study ? preferenceSections(report.preferences, type) : []),
 		`## ${study ? marketSteps.opportunities : steps.strategy}`,
 		...strategy.directions.flatMap(item => [
 			`### ${item.title}`,
 			item.change,
-			`**${study ? "Why it is easier to start here" : "How to stand out"}** — ${item.reason}`,
-			`**Costs and risks** — ${item.risk}`,
-			`**How to test** — ${item.test}`,
+			`**${study ? t("Why it is easier to start here") : t("How to stand out")}** — ${item.reason}`,
+			t("**Costs and risks** — {risk}", {risk: item.risk}),
+			t("**How to test** — {test}", {test: item.test}),
 		]),
 	];
 }
@@ -385,14 +383,14 @@ export function reportTitle(brief: AnalysisBrief) {
 
 function inputs(brief: AnalysisBrief) {
 	if (brief.mode === "market")
-		return ["## Research parameters", brief.topic, brief.platform || "Various platforms"];
+		return [`## ${t("Research parameters")}`, brief.topic, brief.platform || t("Various platforms")];
 	if (brief.mode === "decision") {
 		const {project} = brief;
 		return [
-			"## Initial data",
-			"### Proposal",
+			`## ${t("Initial data")}`,
+			`### ${t("Proposal")}`,
 			brief.change,
-			`**Project** — ${project.name}`,
+			t("**Project** — {name}", {name: project.name}),
 			project.description,
 			[
 				projectStateNames[project.state],
@@ -403,14 +401,14 @@ function inputs(brief: AnalysisBrief) {
 			]
 				.filter(Boolean)
 				.join(" · "),
-			brief.current && `**How it is now** — ${brief.current}`,
+			brief.current && t("**How it is now** — {current}", {current: brief.current}),
 		];
 	}
 	return [
-		"## Original idea",
+		`## ${t("Original idea")}`,
 		brief.idea,
-		brief.domain && `**Domain base** — ${brief.domain}`,
-		brief.source?.context && `**Niche from the market analysis** — ${brief.source.context.direction.title}`,
+		brief.domain && t("**Domain base** — {domain}", {domain: brief.domain}),
+		brief.source?.context && t("**Niche from the market analysis** — {title}", {title: brief.source.context.direction.title}),
 	];
 }
 
@@ -426,14 +424,14 @@ export function reportMarkdown({brief, report, date, attachments}: ResultData) {
 	return (
 		[
 			`# ${reportTitle(brief)}`,
-			`${brief.mode ? modes[brief.mode] : "Idea analysis"} · ${projectTypeNames[brief.type]} · ${date}`,
+			`${brief.mode ? modes[brief.mode] : t("Idea analysis")} · ${projectTypeNames[brief.type]} · ${date}`,
 			...(highlights
-				? ["## In short", highlights.takeaway, highlights.nextStep, highlights.confidence]
+				? [`## ${t("In short")}`, highlights.takeaway, highlights.nextStep, highlights.confidence]
 				: []),
 			...sections,
 			...inputs(brief),
-			brief.focus && `**What to consider** — ${brief.focus}`,
-			attachments?.length && "### Attachments",
+			brief.focus && t("**What to consider** — {focus}", {focus: brief.focus}),
+			attachments?.length && `### ${t("Attachments")}`,
 			...(attachments ?? []).map(file => `- ${file.fileName}`),
 		]
 			.filter(Boolean)

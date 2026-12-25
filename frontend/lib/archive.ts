@@ -2,6 +2,7 @@ import type {AnalysisSummary} from "./analyses";
 import type {IssueKind} from "./api";
 import type {LabelLook} from "./labels";
 import {count, formatDate} from "./format";
+import {t} from "./language";
 
 /** In days: when closed issues and finished reports go to the archive, and how long everything stays there. */
 export type ArchiveTerms = {archiveAfter: number; deleteAfter: number};
@@ -36,4 +37,4 @@ export const days = (value: number) => count(value, ["day", "days"]);
 
 /** The API deletes once an hour, and a report that is still read stays longer than its date. */
 export const deletionText = (deletesAt: string, now = Date.now()) =>
-	Date.parse(deletesAt) > now ? `Will be deleted ${formatDate(deletesAt)}` : "Will be deleted soon";
+	Date.parse(deletesAt) > now ? t("Will be deleted {date}", {date: formatDate(deletesAt)}) : t("Will be deleted soon");

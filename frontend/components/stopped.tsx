@@ -1,13 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import {RotateCcwIcon} from "lucide-react";
 import {useCallback, useEffect, useState} from "react";
 import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
 import {Button} from "@jourloy/00/ui/button";
 import {toast} from "@jourloy/00/ui/toast";
+import {Link} from "@/components/navigation";
 import {api, errorText, type StoppedIssue} from "@/lib/api";
 import {ago, formatDateTime} from "@/lib/format";
+import {t} from "@/lib/language";
 import {jobHref, stopReason} from "@/lib/live";
 import {announceIssuesChanged, useIssuesChanged} from "./create-issue";
 import {UserAvatar} from "./icons";
@@ -32,7 +33,7 @@ export function StoppedAgents() {
 		try {
 			await api.retryStopped(ws.slug, ids);
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not start the agents again."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not start the agents again.")), type: "error"});
 		}
 		await load();
 		setRetrying(list => list.filter(id => !ids.includes(id)));
@@ -43,9 +44,9 @@ export function StoppedAgents() {
 	const left = issues.filter(issue => !retrying.includes(issue.id)).map(issue => issue.id);
 	return (
 		<AtmosphereWindow
-			title="Stopped agents"
+			title={t("Stopped agents")}
 			titleAside={String(issues.length)}
-			footer={<p>Fix the cause first, then retry: each agent goes on from where it stopped.</p>}
+			footer={<p>{t("Fix the cause first, then retry: each agent goes on from where it stopped.")}</p>}
 			actions={
 				issues.length > 1 ? (
 					<Button
@@ -55,7 +56,7 @@ export function StoppedAgents() {
 						onClick={() => void retry(left)}
 					>
 						<RotateCcwIcon aria-hidden="true" strokeWidth={1.5} />
-						{left.length ? "Retry all" : "Retrying"}
+						{left.length ? t("Retry all") : t("Retrying")}
 					</Button>
 				) : null
 			}
@@ -85,13 +86,13 @@ export function StoppedAgents() {
 									variant="outline"
 									size="sm"
 									className={styles.action}
-									aria-label={`Retry ${issue.identifier}`}
+									aria-label={t("Retry {identifier}", {identifier: issue.identifier})}
 									disabled={busy}
 									aria-busy={busy || undefined}
 									onClick={() => void retry([issue.id])}
 								>
 									<RotateCcwIcon aria-hidden="true" strokeWidth={1.5} />
-									{busy ? "Retrying" : "Retry"}
+									{busy ? t("Retrying") : t("Retry")}
 								</Button>
 							</div>
 						</li>

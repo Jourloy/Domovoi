@@ -4,8 +4,6 @@
  * A project that agents create is set up on a page of its own, one step at a time: the idea, what it is made with, the stages and
  * their agents. The last step plays the plan while the project is created (`project-launch.tsx`).
  */
-import Link from "next/link";
-import {useRouter} from "next/navigation";
 import {ArrowLeftIcon, ArrowRightIcon} from "lucide-react";
 import {useEffect, useId, useRef, useState, type FormEvent, type ReactNode} from "react";
 import {AtmosphereIcon} from "@jourloy/00/components/AtmosphereIcon";
@@ -17,6 +15,7 @@ import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {Switch} from "@jourloy/00/ui/switch";
 import {Textarea} from "@jourloy/00/ui/textarea";
+import {Link, useRouter} from "@/components/navigation";
 import type {ProjectDraft} from "@/lib/analyses";
 import {
 	api,
@@ -43,6 +42,7 @@ import {
 	projectTypeOrder,
 } from "@/lib/format";
 import {defaultProjectLook, type LabelLook} from "@/lib/labels";
+import {rich, t} from "@/lib/language";
 import {canDraw} from "@/lib/models";
 import {
 	engineNames,
@@ -65,30 +65,30 @@ import styles from "./project-wizard.module.css";
 
 const steps = [
 	{
-		name: "Idea",
-		title: "Describe the idea",
-		lead: "Agents start with the name and the description. Describe what you want to get and attach files if they help.",
+		get name() { return t("Idea"); },
+		get title() { return t("Describe the idea"); },
+		get lead() { return t("Agents start with the name and the description. Describe what you want to get and attach files if they help."); },
 	},
 	{
-		name: "Basics",
-		title: "Project type and scope",
-		lead: "Choose the project type and the scope of work. You can leave the technologies to the agent.",
+		get name() { return t("Basics"); },
+		get title() { return t("Project type and scope"); },
+		get lead() { return t("Choose the project type and the scope of work. You can leave the technologies to the agent."); },
 	},
 	{
-		name: "Agents",
-		title: "Stages and agents",
-		lead: "Turn on the stages you need and assign agents. The assignee does the build and the demo.",
+		get name() { return t("Agents"); },
+		get title() { return t("Stages and agents"); },
+		get lead() { return t("Turn on the stages you need and assign agents. The assignee does the build and the demo."); },
 	},
-	{name: "Launch"},
+	{get name() { return t("Launch"); }},
 ] as const;
 
 type Step = 0 | 1 | 2 | 3;
 
 const typeDetails: Record<ProjectType, string> = {
-	game: "Engine, languages, and platforms",
-	app: "Framework and languages",
-	site: "Framework and languages",
-	other: "For example, a script or a utility",
+	get game() { return t("Engine, languages, and platforms"); },
+	get app() { return t("Framework and languages"); },
+	get site() { return t("Framework and languages"); },
+	get other() { return t("For example, a script or a utility"); },
 };
 
 const entries = <T extends string>(names: Record<T, string>, order = Object.keys(names) as T[]) =>
@@ -244,18 +244,18 @@ function ReportStage({draft}: {draft: ProjectDraft}) {
 		<StageCard
 			place={1}
 			stage="analysis"
-			title={draft.marketId ? "Finished reports" : "Finished report"}
+			title={draft.marketId ? t("Finished reports") : t("Finished report")}
 			text={
 				draft.marketId
-					? "Agents will read both reports in full and use the findings in the plan and during development. No new market analysis is needed."
-					: "Agents will read the idea report in full and use it during development. No new market analysis is needed."
+					? t("Agents will read both reports in full and use the findings in the plan and during development. No new market analysis is needed.")
+					: t("Agents will read the idea report in full and use it during development. No new market analysis is needed.")
 			}
 		>
 			<div className={app.chips}>
 				{draft.marketId ? (
-					<Link href={`${reports}/${draft.marketId}`} target="_blank">Market analysis</Link>
+					<Link href={`${reports}/${draft.marketId}`} target="_blank">{t("Market analysis")}</Link>
 				) : null}
-				<Link href={`${reports}/${draft.analysisId}`} target="_blank">Idea analysis</Link>
+				<Link href={`${reports}/${draft.analysisId}`} target="_blank">{t("Idea analysis")}</Link>
 			</div>
 		</StageCard>
 	);
@@ -293,8 +293,8 @@ function Preview({
 	return (
 		<AtmosphereWindow
 			as="div"
-			title="New project"
-			titleAside={`step ${step + 1} of 3`}
+			title={t("New project")}
+			titleAside={t("step {step} of 3", {step: step + 1})}
 			className={styles.preview}
 			footer={count(stages.length, ["stage", "stages"])}
 		>
@@ -302,7 +302,7 @@ function Preview({
 				<div className={styles.previewName}>
 					<LabelMark {...look} place="title" />
 					<span className={name.trim() ? undefined : styles.placeholder}>
-						{name.trim() || "Untitled"}
+						{name.trim() || t("Untitled")}
 					</span>
 				</div>
 				<p
@@ -312,7 +312,7 @@ function Preview({
 							: `${styles.previewText} ${styles.placeholder}`
 					}
 				>
-					{description.trim() || "The description will appear here"}
+					{description.trim() || t("The description will appear here")}
 				</p>
 				{stack.length ? (
 					<div className={styles.badges}>
@@ -323,7 +323,7 @@ function Preview({
 						))}
 					</div>
 				) : null}
-				<ol className={styles.previewStages} aria-label="Stages">
+				<ol className={styles.previewStages} aria-label={t("Stages")}>
 					{stages.map(({stage, by}, place) => (
 						<li key={stage}>
 							<span className={styles.previewIndex}>
@@ -336,7 +336,7 @@ function Preview({
 										<UserAvatar key={id} user={member(id) ?? null} size="sm" />
 									))
 								) : (
-									<span className={styles.you}>you</span>
+									<span className={styles.you}>{t("you")}</span>
 								)}
 							</span>
 						</li>
@@ -479,22 +479,22 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 	/** What keeps the step from being done, in words. */
 	const trouble = (at: Step): string | null => {
 		if (at === 0) {
-			if (!name.trim()) return "Enter a project name.";
-			if (!description.trim()) return "Describe what you want to get.";
-			if (drafts.uploading) return "Wait for the files to upload.";
+			if (!name.trim()) return t("Enter a project name.");
+			if (!description.trim()) return t("Describe what you want to get.");
+			if (drafts.uploading) return t("Wait for the files to upload.");
 			return drafts.trouble;
 		}
 		if (at === 1) {
-			if (!type) return "Choose a project type.";
-			if (!size) return "Choose the scope of work.";
-			return setup.scope ? null : "Describe the scope of work.";
+			if (!type) return t("Choose a project type.");
+			if (!size) return t("Choose the scope of work.");
+			return setup.scope ? null : t("Describe the scope of work.");
 		}
-		if (!automation?.automation || !builderId) return "Turn on at least one agent in the settings.";
+		if (!automation?.automation || !builderId) return t("Turn on at least one agent in the settings.");
 		if (team && (!setup.workers.length || setup.workers.length > 6))
-			return "Choose one to six assignees.";
+			return t("Choose one to six assignees.");
 		if (allowModels && !setup.modelArtistId)
-			return "Turn on Codex or Antigravity for 3D references.";
-		if (!referencesOn && own.uploading) return "Wait for the files to upload.";
+			return t("Turn on Codex or Antigravity for 3D references.");
+		if (!referencesOn && own.uploading) return t("Wait for the files to upload.");
 		return referencesOn ? null : own.trouble;
 	};
 
@@ -519,7 +519,7 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 		} catch (cause) {
 			setLaunch({
 				state: "failed",
-				error: errorText(cause, "Could not create the project. Try again."),
+				error: errorText(cause, t("Could not create the project. Try again.")),
 			});
 		}
 	};
@@ -554,8 +554,8 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 				error={launch.error}
 				note={
 					ws.isOwner
-						? "Choose the project folder in the Domovoi app, and the agents will start working."
-						: "The workspace owner has to turn the project on in the agent settings and choose its folder in the app."
+						? t("Choose the project folder in the Domovoi app, and the agents will start working.")
+						: t("The workspace owner has to turn the project on in the agent settings and choose its folder in the app.")
 				}
 				onOpen={() => launch.id && router.push(`/w/${ws.slug}/projects/${launch.id}`)}
 				onBack={() => {
@@ -573,19 +573,19 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 	const ready = automation?.automation && agents.length > 0;
 	const action =
 		step < 2
-			? "Next"
+			? t("Next")
 			: setup.analystId
-				? "Start market analysis"
+				? t("Start market analysis")
 				: setup.artistId
-					? "Request references"
-					: "Create project";
+					? t("Request references")
+					: t("Create project");
 
 	return (
 		<div className={styles.wizard}>
-			<nav className={styles.steps} aria-label="Project creation steps">
+			<nav className={styles.steps} aria-label={t("Project creation steps")}>
 				<Link href={from ? `/w/${ws.slug}/analysis/${from}` : `/w/${ws.slug}/projects`} className={styles.back}>
 					<ArrowLeftIcon aria-hidden="true" size={16} strokeWidth={1.5} />
-					{from ? "Back to report" : "Projects"}
+					{from ? t("Back to report") : t("Projects")}
 				</Link>
 				<ol>
 					{steps.map((item, place) => (
@@ -600,7 +600,7 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 										{String(place + 1).padStart(2, "0")}
 									</span>
 									{item.name}
-									<span className={app.srOnly}> — done, go back</span>
+									<span className={app.srOnly}> {t("— done, go back")}</span>
 								</button>
 							) : (
 								<span>
@@ -644,12 +644,12 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 							<>
 								<div className={styles.nameRow}>
 									<LabelLookPicker
-										label="Project color and icon"
+										label={t("Project color and icon")}
 										value={look}
 										onChange={change => setLook(value => ({...value, ...change}))}
 									/>
 									<Field>
-										<FieldLabel htmlFor={nameId}>Name</FieldLabel>
+										<FieldLabel htmlFor={nameId}>{t("Name##of a thing")}</FieldLabel>
 										<Input
 											id={nameId}
 											value={name}
@@ -660,14 +660,14 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 									</Field>
 								</div>
 								<Field>
-									<FieldLabel htmlFor={descriptionId}>What do you want to get?</FieldLabel>
+									<FieldLabel htmlFor={descriptionId}>{t("What do you want to get?")}</FieldLabel>
 									<Textarea
 										id={descriptionId}
 										value={description}
 										className={drafts.dropping ? draft.dropping : styles.brief}
 										rows={8}
 										maxLength={10000}
-										placeholder="For example, a game about a garden. The player plants trees and gathers the harvest."
+										placeholder={t("For example, a game about a garden. The player plants trees and gathers the harvest.")}
 										onChange={event => setDescription(event.target.value)}
 									/>
 									<DraftFiles drafts={drafts} />
@@ -679,7 +679,7 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 							<>
 								<Choices
 									look="tile"
-									label="Project type"
+									label={t("Project type")}
 									options={projectTypeOrder.map(value => ({
 										value,
 										label: projectTypeNames[value],
@@ -695,7 +695,7 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 								{type ? (
 									<Choices
 										look="tile"
-										label="Scope of work"
+										label={t("Scope of work")}
 										options={buildScopes[type]}
 										isChosen={value => value === size}
 										onPick={setSize}
@@ -704,7 +704,7 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 								{size === "custom" ? (
 									<Field>
 										<FieldLabel htmlFor={scopeId}>
-											What should be ready?
+											{t("What should be ready?")}
 										</FieldLabel>
 										<Textarea
 											id={scopeId}
@@ -717,9 +717,9 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 								) : null}
 								{game ? (
 									<Choices
-										label="Engine"
+										label={t("Engine")}
 										options={[
-											{value: null, label: "Not chosen"},
+											{value: null, label: t("Not chosen")},
 											...entries(engineNames),
 										]}
 										isChosen={value => value === engine}
@@ -728,9 +728,9 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 								) : null}
 								{software ? (
 									<Choices
-										label="Framework"
+										label={t("Framework")}
 										options={[
-											{value: null, label: "Not chosen"},
+											{value: null, label: t("Not chosen")},
 											...entries(frameworkNames),
 										]}
 										isChosen={value => value === framework}
@@ -740,7 +740,7 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 								{type ? (
 									<Choices
 										multiple
-										label="Languages"
+										label={t("Languages")}
 										options={entries(languageNames)}
 										isChosen={value => languages.includes(value)}
 										onPick={value =>
@@ -755,7 +755,7 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 								{game ? (
 									<Choices
 										multiple
-										label="Platforms"
+										label={t("Platforms")}
 										options={entries(gamePlatformNames, gamePlatformOrder)}
 										isChosen={value => platforms.includes(value)}
 										onPick={value =>
@@ -775,36 +775,36 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 								<>
 									<Choices
 										look="tile"
-										label="Who creates the project"
+										label={t("Who creates the project")}
 										options={[
 											{
 												value: "solo",
-												label: "One agent",
-												detail: "One assignee builds the whole project",
+												label: t("One agent"),
+												detail: t("One assignee builds the whole project"),
 											},
 											{
 												value: "team",
-												label: "Orchestrator and team",
-												detail: "The orchestrator splits the work between subagents",
+												label: t("Orchestrator and team"),
+												detail: t("The orchestrator splits the work between subagents"),
 											},
 										]}
 										isChosen={value => (value === "team") === team}
 										onPick={value => setTeam(value === "team")}
 									/>
-									<ol className={styles.rail} aria-label="Stages">
+									<ol className={styles.rail} aria-label={t("Stages")}>
 										{initial ? (
 											<ReportStage draft={initial} />
 										) : (
 											<StageCard
 												place={1}
 												stage="analysis"
-												title="Market analysis"
-												text="The analyst compares similar projects and suggests how to stand out."
+												title={t("Market analysis")}
+												text={t("The analyst compares similar projects and suggests how to stand out.")}
 												on={analysis}
 												onToggle={setAnalysis}
 											>
 												<AgentChoice
-													label="Analyst"
+													label={t("Analyst")}
 													agents={agents}
 													value={setup.analystId}
 													onChange={setAnalyst}
@@ -812,25 +812,20 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 											</StageCard>
 										)}
 										{setup.analystId ? (
-											<Checkpoint text="You discuss the findings and choose a direction" />
+											<Checkpoint text={t("You discuss the findings and choose a direction")} />
 										) : null}
 										<StageCard
 											place={2}
 											stage="references"
-											title="References"
+											title={t("References")}
 											text={
 												!referencesOn && own.files.length ? (
-													`Agents will work from your references: ${count(own.files.length, ["file", "files"])}.`
+													t("Agents will work from your references: {n} file.|Agents will work from your references: {n} files.", {n: own.files.length})
 												) : artists.length ? (
-													"The artist draws how the project will look. The build starts when you accept the references."
+													t("The artist draws how the project will look. The build starts when you accept the references.")
 												) : (
 													<>
-														Codex and Antigravity draw references. Turn on
-														one of them in the{" "}
-														<Link href={`/w/${ws.slug}/settings?tab=agents`}>
-															agent settings
-														</Link>
-														.
+														{rich("Codex and Antigravity draw references. Turn on one of them in the <a>agent settings</a>.", {a: text => <Link href={`/w/${ws.slug}/settings?tab=agents`}>{text}</Link>})}
 													</>
 												)
 											}
@@ -852,35 +847,35 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 														size="sm"
 														onClick={() => setAsking("switch")}
 													>
-														{own.files.length ? "Change files" : "Upload your own"}
+														{own.files.length ? t("Change files") : t("Upload your own")}
 													</Button>
 												</div>
 											}
 										>
 											<AgentChoice
-												label="Artist"
+												label={t("Artist")}
 												agents={artists}
 												value={setup.artistId}
 												onChange={setArtist}
 											/>
 										</StageCard>
 										{referencesOn ? (
-											<Checkpoint text="You review and accept the references" />
+											<Checkpoint text={t("You review and accept the references")} />
 										) : null}
 										<StageCard
 											place={3}
 											stage="building"
-											title={planning ? "Plan and build" : "Build"}
+											title={planning ? t("Plan and build") : t("Build")}
 											text={
 												team
-													? "The orchestrator makes a plan and hands out tasks. One assignee may get several tasks, and subagents take turns in a shared folder."
+													? t("The orchestrator makes a plan and hands out tasks. One assignee may get several tasks, and subagents take turns in a shared folder.")
 													: planning
-														? "The assignee makes a plan and does each task in a separate session, then puts the whole project together."
-														: "The assignee builds the project and records a demo."
+														? t("The assignee makes a plan and does each task in a separate session, then puts the whole project together.")
+														: t("The assignee builds the project and records a demo.")
 											}
 										>
 											<AgentChoice
-												label={team ? "Orchestrator" : "Assignee"}
+												label={team ? t("Orchestrator") : t("Assignee")}
 												agents={agents}
 												value={builderId}
 												onChange={setBuilder}
@@ -888,7 +883,7 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 											{team ? (
 												<Choices
 													multiple
-													label="Assignees"
+													label={t("Assignees")}
 													options={agents.map(agent => ({
 														value: agent.id,
 														label: <AgentName agent={agent} />,
@@ -905,7 +900,7 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 											) : null}
 											{planning ? (
 												<Choices
-													label="Maximum tasks"
+													label={t("Maximum tasks")}
 													options={[1, 2, 3, 4, 5, 6].map(value => ({
 														value,
 														label: String(value),
@@ -918,23 +913,23 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 										<StageCard
 											place={4}
 											stage="assets"
-											title="3D models"
+											title={t("3D models")}
 											text={
 												artists.length
-													? "The artist prepares references, and the modeler saves the model in the project. The assignee can create models without this stage too."
-													: "Codex and Antigravity draw 3D references. The assignee can create models without this stage too."
+													? t("The artist prepares references, and the modeler saves the model in the project. The assignee can create models without this stage too.")
+													: t("Codex and Antigravity draw 3D references. The assignee can create models without this stage too.")
 											}
 											on={allowModels}
 											onToggle={artists.length ? setAllowModels : undefined}
 										>
 											<AgentChoice
-												label="Who draws 3D references"
+												label={t("Who draws 3D references")}
 												agents={artists}
 												value={setup.modelArtistId}
 												onChange={setModelArtist}
 											/>
 											<AgentChoice
-												label="Who creates 3D models"
+												label={t("Who creates 3D models")}
 												agents={agents}
 												value={setup.modelerId}
 												onChange={setModeler}
@@ -943,17 +938,17 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 										<StageCard
 											place={5}
 											stage="review"
-											title="Build evaluation"
+											title={t("Build evaluation")}
 											text={
 												automation.criteria
-													? `${automation.criteria.build.map(item => item.name).join(" · ")}. A separate agent checks each criterion, and the demo needs every score to be above 8 of 10.`
-													: "A separate agent checks each criterion, and the demo needs every score to be above 8 of 10."
+													? t("{build}. A separate agent checks each criterion, and the demo needs every score to be above 8 of 10.", {build: automation.criteria.build.map(item => t(item.name)).join(" · ")})
+													: t("A separate agent checks each criterion, and the demo needs every score to be above 8 of 10.")
 											}
 											on={reviewOn}
 											onToggle={setReview}
 										>
 											<AgentChoice
-												label="Evaluator"
+												label={t("Evaluator")}
 												agents={agents}
 												value={setup.reviewerId}
 												onChange={setReviewer}
@@ -962,18 +957,18 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 										<StageCard
 											place={6}
 											stage="demo"
-											title="Demo"
-											text={`${team ? "The orchestrator" : "The assignee"} shows the finished project in screenshots and a video.`}
+											title={t("Demo")}
+											text={team ? t("The orchestrator shows the finished project in screenshots and a video.") : t("The assignee shows the finished project in screenshots and a video.")}
 										/>
 									</ol>
 								</>
 							) : (
 								<p className={app.muted}>
 									{!automation
-										? "Loading the agent settings…"
-										: "Connect the Domovoi app and turn on at least one agent."}{" "}
+										? t("Loading the agent settings…")
+										: t("Connect the Domovoi app and turn on at least one agent.")}{" "}
 									<Link href={`/w/${ws.slug}/settings?tab=agents`}>
-										Agent settings
+										{t("Agent settings")}
 									</Link>
 								</p>
 							)
@@ -989,11 +984,11 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 								onClick={() => go((step - 1) as Step)}
 							>
 								<ArrowLeftIcon aria-hidden="true" strokeWidth={1.5} />
-								Back
+								{t("Back")}
 							</Button>
 						) : null}
 						<Button type="submit" disabled={Boolean(leaving) || (step === 2 && !ready)}>
-							{step === 0 && drafts.uploading ? "Uploading files" : action}
+							{step === 0 && drafts.uploading ? t("Uploading files") : action}
 							{step < 2 ? <ArrowRightIcon aria-hidden="true" strokeWidth={1.5} /> : null}
 						</Button>
 					</footer>
@@ -1003,7 +998,7 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 					<NoArtistDialog
 						drafts={own}
 						artists={artists}
-						action={asking === "create" ? "Create project with files" : "Use files"}
+						action={asking === "create" ? t("Create project with files") : t("Use files")}
 						onArtist={id => {
 							setArtist(id);
 							setReferences(true);
@@ -1023,7 +1018,7 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 					/>
 				) : null}
 
-				<aside className={styles.aside} aria-label="What you will get">
+				<aside className={styles.aside} aria-label={t("What you will get")}>
 					<Preview
 						step={step}
 						look={look}

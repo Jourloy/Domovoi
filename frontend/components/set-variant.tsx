@@ -1,13 +1,14 @@
 "use client";
 
-import {useRouter} from "next/navigation";
 import {useId, useState, type FormEvent} from "react";
 import {Button} from "@jourloy/00/ui/button";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger} from "@jourloy/00/ui/dialog";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {Textarea} from "@jourloy/00/ui/textarea";
+import {useRouter} from "@/components/navigation";
 import {api, errorText, type Model} from "@/lib/api";
+import {t} from "@/lib/language";
 import {announceIssuesChanged} from "./create-issue";
 import {DraftFiles, useDraftFiles} from "./draft-files";
 import {useWorkspace} from "./workspace";
@@ -19,8 +20,8 @@ export function SetVariant({model}: {model: Model}) {
 	const [open, setOpen] = useState(false);
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger render={<Button size="sm" />}>Create variant</DialogTrigger>
-			<DialogContent closeLabel="Close" className={app.createDialog}>
+			<DialogTrigger render={<Button size="sm" />}>{t("Create variant")}</DialogTrigger>
+			<DialogContent closeLabel={t("Close")} className={app.createDialog}>
 				<VariantForm model={model} onClose={() => setOpen(false)} />
 			</DialogContent>
 		</Dialog>
@@ -31,7 +32,7 @@ function VariantForm({model, onClose}: {model: Model; onClose: () => void}) {
 	const ws = useWorkspace();
 	const router = useRouter();
 	const id = useId();
-	const [title, setTitle] = useState(`${model.title.slice(0, 240)} — variant`);
+	const [title, setTitle] = useState(t("{title} — variant", {title: model.title.slice(0, 240)}));
 	const [description, setDescription] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -39,7 +40,7 @@ function VariantForm({model, onClose}: {model: Model; onClose: () => void}) {
 
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
-		const trouble = drafts.trouble ?? (!title.trim() ? "Enter a title." : !description.trim() ? "Describe the variant." : null);
+		const trouble = drafts.trouble ?? (!title.trim() ? t("Enter a title.") : !description.trim() ? t("Describe the variant.") : null);
 		setError(trouble);
 		if (trouble || drafts.uploading) return;
 		setBusy(true);
@@ -48,7 +49,7 @@ function VariantForm({model, onClose}: {model: Model; onClose: () => void}) {
 			announceIssuesChanged();
 			router.push(`/w/${ws.slug}/model/${variant.model.identifier}`);
 		} catch (cause) {
-			setError(errorText(cause, "Could not create the variant. Try again."));
+			setError(errorText(cause, t("Could not create the variant. Try again.")));
 			setBusy(false);
 		}
 	};
@@ -56,18 +57,17 @@ function VariantForm({model, onClose}: {model: Model; onClose: () => void}) {
 	return (
 		<form ref={drafts.zone} className={app.createForm} noValidate onPaste={drafts.onPaste} onSubmit={submit}>
 			<DialogHeader>
-				<DialogTitle>Set variant</DialogTitle>
+				<DialogTitle>{t("Set variant")}</DialogTitle>
 				<DialogDescription>
-					The agent draws a new shared reference. Once you accept it, work starts over on every model of the set in the new look.
-					The original set does not change.
+					{t("The agent draws a new shared reference. Once you accept it, work starts over on every model of the set in the new look. The original set does not change.")}
 				</DialogDescription>
 			</DialogHeader>
 			<Field>
-				<FieldLabel htmlFor={`${id}-title`}>Title</FieldLabel>
+				<FieldLabel htmlFor={`${id}-title`}>{t("Title")}</FieldLabel>
 				<Input id={`${id}-title`} value={title} maxLength={255} disabled={busy} onChange={event => setTitle(event.target.value)} />
 			</Field>
 			<Field>
-				<FieldLabel htmlFor={id}>What the variant should look like</FieldLabel>
+				<FieldLabel htmlFor={id}>{t("What the variant should look like")}</FieldLabel>
 				<Textarea
 					ref={drafts.field}
 					autoFocus
@@ -75,7 +75,7 @@ function VariantForm({model, onClose}: {model: Model; onClose: () => void}) {
 					className={drafts.dropping ? draft.dropping : undefined}
 					value={description}
 					rows={6}
-					placeholder="For example, the same items in winter: snow on top, frost on metal, cold colors. You can attach images."
+					placeholder={t("For example, the same items in winter: snow on top, frost on metal, cold colors. You can attach images.")}
 					disabled={busy}
 					onChange={event => setDescription(event.target.value)}
 				/>
@@ -84,10 +84,10 @@ function VariantForm({model, onClose}: {model: Model; onClose: () => void}) {
 			{error ? <FieldError>{error}</FieldError> : null}
 			<DialogFooter>
 				<Button type="button" variant="outline" onClick={onClose}>
-					Cancel
+					{t("Cancel")}
 				</Button>
 				<Button type="submit" disabled={busy || drafts.uploading} aria-busy={busy || undefined}>
-					{drafts.uploading ? "Uploading files" : "Send to references"}
+					{drafts.uploading ? t("Uploading files") : t("Send to references")}
 				</Button>
 			</DialogFooter>
 		</form>

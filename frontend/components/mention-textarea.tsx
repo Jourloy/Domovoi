@@ -3,6 +3,7 @@
 import {useId, useState, type KeyboardEvent, type RefObject} from "react";
 import {flushSync} from "react-dom";
 import {Textarea, type TextareaProps} from "@jourloy/00/ui/textarea";
+import {t} from "@/lib/language";
 import {mentionAt} from "@/lib/mentions";
 import {UserAvatar} from "./icons";
 import {useWorkspace} from "./workspace";
@@ -81,7 +82,7 @@ export function MentionTextarea({
 				onKeyDown={onKey}
 			/>
 			{agents.length ? (
-				<ul id={listId} role="listbox" aria-label="Agents" className={styles.list}>
+				<ul id={listId} role="listbox" aria-label={t("Agents")} className={styles.list}>
 					{agents.map((agent, index) => (
 						<li
 							key={agent.id}

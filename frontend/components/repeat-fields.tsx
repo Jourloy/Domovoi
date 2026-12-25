@@ -5,14 +5,15 @@ import {DatePickerInput, parsePickerDate, toIsoDate} from "@jourloy/00/ui/date-p
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {ToggleGroup, ToggleGroupItem} from "@jourloy/00/ui/toggle-group";
+import {locale, t} from "@/lib/language";
 import {missesMonths, weekdayNames, type RepeatUnit, type Schedule} from "@/lib/recurrences";
 import {parseTypedDate} from "./pickers";
 import styles from "./recurrences.module.css";
 
 const everyNames: Record<RepeatUnit, string> = {
-	day: "Interval in days",
-	week: "Interval in weeks",
-	month: "Interval in months",
+	get day() { return t("Interval in days"); },
+	get week() { return t("Interval in weeks"); },
+	get month() { return t("Interval in months"); },
 };
 
 /** How often a recurring issue comes and from which day; the unit is chosen among the properties of the issue. */
@@ -20,7 +21,7 @@ export function RepeatFields({value, onChange}: {value: Schedule; onChange: (sch
 	const id = useId();
 	return (
 		<fieldset className={styles.repeat}>
-			<legend className={styles.legend}>Schedule</legend>
+			<legend className={styles.legend}>{t("Schedule")}</legend>
 			<div className={styles.pair}>
 				<Field>
 					<FieldLabel htmlFor={`${id}-every`}>{everyNames[value.unit]}</FieldLabel>
@@ -35,27 +36,27 @@ export function RepeatFields({value, onChange}: {value: Schedule; onChange: (sch
 					/>
 				</Field>
 				<Field>
-					<FieldLabel htmlFor={`${id}-start`}>Starting on</FieldLabel>
+					<FieldLabel htmlFor={`${id}-start`}>{t("Starting on")}</FieldLabel>
 					<DatePickerInput
-						locale={{code: "en-US"}}
+						locale={{code: locale()}}
 						formatDate={toIsoDate}
 						parseDate={parseTypedDate}
-						placeholder="YYYY-MM-DD"
-						buttonLabel="Choose a date"
-						popupLabel="Choose a date"
+						placeholder={t("YYYY-MM-DD")}
+						buttonLabel={t("Choose a date")}
+						popupLabel={t("Choose a date")}
 						id={`${id}-start`}
 						value={parsePickerDate(value.startsOn)}
 						aria-invalid={!value.startsOn || undefined}
 						onValueChange={day => onChange({...value, startsOn: day ? toIsoDate(day) : ""})}
 						onInvalidText={() => onChange({...value, startsOn: ""})}
 					/>
-					{value.startsOn ? null : <FieldError>Enter the date as YYYY-MM-DD.</FieldError>}
+					{value.startsOn ? null : <FieldError>{t("Enter the date as YYYY-MM-DD.")}</FieldError>}
 				</Field>
 			</div>
 			{value.unit === "week" ? (
 				<ToggleGroup
 					multiple
-					aria-label="Days of the week"
+					aria-label={t("Days of the week")}
 					variant="outline"
 					size="sm"
 					className={styles.weekdays}
@@ -70,9 +71,7 @@ export function RepeatFields({value, onChange}: {value: Schedule; onChange: (sch
 				</ToggleGroup>
 			) : null}
 			<p className={styles.hint}>
-				{value.unit === "month" ? "The day of the month comes from the start date. " : null}
-				{missesMonths(value) ? "If a month has no such day, the issue appears on its last day. " : null}
-				A new issue appears at the start of the day (time zone {value.timeZone}). While the previous one is open, no new one is created.
+				{t("{part}{part2}A new issue appears at the start of the day (time zone {timeZone}). While the previous one is open, no new one is created.", {part: value.unit === "month" ? t("The day of the month comes from the start date. ") : null, part2: missesMonths(value) ? t("If a month has no such day, the issue appears on its last day. ") : null, timeZone: value.timeZone})}
 			</p>
 		</fieldset>
 	);

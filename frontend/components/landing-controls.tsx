@@ -5,6 +5,7 @@ import {useEffect, useRef, useState, type CSSProperties, type ReactNode, type Re
 import {ExpandIcon, PauseIcon, PlayIcon} from "lucide-react";
 import {setAtmosphereMotionPaused, useAtmosphereMotion} from "@jourloy/00/components";
 import {atmosphereDropGroupProps, atmosphereDropProps} from "@jourloy/00/components/AtmosphereMerge";
+import {t} from "@/lib/language";
 import styles from "./landing.module.css";
 import sections from "./landing-sections.module.css";
 
@@ -18,7 +19,7 @@ export function MotionToggle() {
 	);
 	if (motion === "off") return null;
 	const paused = motion === "paused";
-	const label = paused ? "Resume animations" : "Pause animations";
+	const label = paused ? t("Resume animations") : t("Pause animations");
 	const Icon = paused ? PlayIcon : PauseIcon;
 	return (
 		<button
@@ -36,34 +37,34 @@ export function MotionToggle() {
 
 const screens = [
 	{
-		name: "Overview",
+		get name() { return t("Overview"); },
 		file: "overview",
-		alt: "Computer load, a Blender render in a heavy slot, two agents at work and three issues in the queue.",
-		detail: "Follow runs as they happen. Pause the queue or move an urgent issue to the front.",
+		get alt() { return t("Computer load, a Blender render in a heavy slot, two agents at work and three issues in the queue."); },
+		get detail() { return t("Follow runs as they happen. Pause the queue or move an urgent issue to the front."); },
 	},
 	{
-		name: "History",
+		get name() { return t("History"); },
 		file: "history",
-		alt: "A list of recent runs with their agents, kinds of work, results, tokens and duration.",
-		detail: "See which runs finished and which failed. Open a run to read its log.",
+		get alt() { return t("A list of recent runs with their agents, kinds of work, results, tokens and duration."); },
+		get detail() { return t("See which runs finished and which failed. Open a run to read its log."); },
 	},
 	{
-		name: "Projects",
+		get name() { return t("Projects"); },
 		file: "projects",
-		alt: "Projects of the workspace with the folder of each one on this computer.",
-		detail: "Point each project at its folder. A project can also belong to another computer.",
+		get alt() { return t("Projects of the workspace with the folder of each one on this computer."); },
+		get detail() { return t("Point each project at its folder. A project can also belong to another computer."); },
 	},
 	{
-		name: "Agents",
+		get name() { return t("Agents"); },
 		file: "agents",
-		alt: "Cards of Claude and Codex with their model, permission mode and path to the command-line tool.",
-		detail: "Check which agents are ready, what they run with and where Domovoi found them.",
+		get alt() { return t("Cards of Claude and Codex with their model, permission mode and path to the command-line tool."); },
+		get detail() { return t("Check which agents are ready, what they run with and where Domovoi found them."); },
 	},
 	{
-		name: "Settings",
+		get name() { return t("Settings"); },
 		file: "settings",
-		alt: "Settings of the MCP server, the appearance and the sounds.",
-		detail: "Switch the MCP server, choose a theme and decide when Domovoi makes a sound.",
+		get alt() { return t("Settings of the MCP server, the appearance and the sounds."); },
+		get detail() { return t("Switch the MCP server, choose a theme and decide when Domovoi makes a sound."); },
 	},
 ] as const;
 
@@ -73,7 +74,7 @@ export function DesktopPreview() {
 	return (
 		<>
 			<div {...atmosphereDropGroupProps(34)}>
-				<div role="group" aria-label="Desktop preview" className={`${styles.pick} ${sections.tabs}`}>
+				<div role="group" aria-label={t("Desktop preview")} className={`${styles.pick} ${sections.tabs}`}>
 					{screens.map((item, index) => (
 						<button
 							key={item.name}
@@ -94,7 +95,7 @@ export function DesktopPreview() {
 							target="_blank"
 							rel="noopener"
 							data-preview={theme}
-							aria-label={`Open full-size ${screen.name} screenshot in a new tab`}
+							aria-label={t("Open full-size {name} screenshot in a new tab", {name: screen.name})}
 						>
 							<Image src={src} alt={screen.alt} width={2480} height={1760} unoptimized />
 							<ExpandIcon size={18} aria-hidden="true" />

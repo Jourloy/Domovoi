@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {ChevronDownIcon} from "lucide-react";
 import {Fragment, useCallback} from "react";
 import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
@@ -8,8 +7,8 @@ import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/u
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@jourloy/00/ui/table";
 import {Tooltip, TooltipContent, TooltipTrigger} from "@jourloy/00/ui/tooltip";
+import {Link} from "@/components/navigation";
 import {api, type WorkedIssue} from "@/lib/api";
-import {count} from "@/lib/format";
 import {
 	averages,
 	band,
@@ -21,6 +20,7 @@ import {
 	type Scored,
 } from "@/lib/issue-charts";
 import {scoreText} from "@/lib/issues";
+import {inside, t} from "@/lib/language";
 import {formatDuration, formatTokens, periodStart, type Period} from "@/lib/runs";
 import {UserAvatar} from "./icons";
 import {Failed, useLoaded} from "./run-stats";
@@ -29,7 +29,6 @@ import app from "./app.module.css";
 import runs from "./run-activity.module.css";
 import styles from "./issue-charts.module.css";
 
-const issuesText = (value: number) => count(value, ["issue", "issues"]);
 const share = (part: number, whole: number) => `${Math.round((part / whole) * 100)}%`;
 const outcomeOf = (issue: WorkedIssue) => outcomes.find(({id}) => id === issue.outcome)?.one;
 
@@ -51,21 +50,21 @@ export function IssueCharts({period}: {period: Period}) {
 
 	return (
 		<>
-			<AtmosphereWindow title="Issue path" bodyClassName={runs.body}>
+			<AtmosphereWindow title={t("Issue path")} bodyClassName={runs.body}>
 				{state ??
 					(issues.length ? (
 						<Path issues={issues} />
 					) : (
-						<p className={app.muted}>Agents did not work on regular issues in this period.</p>
+						<p className={app.muted}>{t("Agents did not work on regular issues in this period.")}</p>
 					))}
 			</AtmosphereWindow>
-			<AtmosphereWindow title="Cost of quality" bodyClassName={runs.body}>
+			<AtmosphereWindow title={t("Cost of quality")} bodyClassName={runs.body}>
 				{state ??
 					(scored(issues).length ? (
 						<Price issues={scored(issues)} hidden={issues.length - scored(issues).length} />
 					) : (
 						<p className={app.muted}>
-							No issues with a score in this period. A score appears when the issue path has an evaluation step.
+							{t("No issues with a score in this period. A score appears when the issue path has an evaluation step.")}
 						</p>
 					))}
 			</AtmosphereWindow>
@@ -78,15 +77,13 @@ function Path({issues}: {issues: WorkedIssue[]}) {
 	const number = (id: string) => flow.outcomes.find(outcome => outcome.id === id)?.count ?? 0;
 	const closed = number("accepted") + number("returned");
 	const about = ({agent, outcome, count: value}: Flowing) =>
-		`${agent.name}, ${outcome.name.toLowerCase()}: ${issuesText(value)}, ${share(value, agent.count)} of the agent's issues`;
+		t("{name}, {name2}: {n} issue, {share} of the agent's issues|{name}, {name2}: {n} issues, {share} of the agent's issues", {n: value, name: agent.name, name2: inside(outcome.name), share: share(value, agent.count)});
 	const order = outcomes.map(({id}) => id);
 
 	return (
 		<>
 			<p className={app.muted}>
-				{issuesText(issues.length)}, {closed} closed
-				{closed ? `, ${number("accepted")} of them without a return (${share(number("accepted"), closed)})` : ""}.
-				A return is when the evaluation sent an issue back for changes or someone moved it back after a successful run. Deleted issues are not counted.
+				{closed ? t("{n} issue, {closed} closed, {number} of them without a return ({share}). A return is when the evaluation sent an issue back for changes or someone moved it back after a successful run. Deleted issues are not counted.|{n} issues, {closed} closed, {number} of them without a return ({share}). A return is when the evaluation sent an issue back for changes or someone moved it back after a successful run. Deleted issues are not counted.", {n: issues.length, closed, number: number("accepted"), share: share(number("accepted"), closed)}) : t("{n} issue, {closed} closed. A return is when the evaluation sent an issue back for changes or someone moved it back after a successful run. Deleted issues are not counted.|{n} issues, {closed} closed. A return is when the evaluation sent an issue back for changes or someone moved it back after a successful run. Deleted issues are not counted.", {n: issues.length, closed})}
 			</p>
 			<div className={styles.scroller}>
 				<div className={styles.flow} style={{height: flow.height}}>
@@ -146,7 +143,7 @@ function Path({issues}: {issues: WorkedIssue[]}) {
 			</div>
 			<IssueList
 				issues={issues.toSorted((a, b) => order.indexOf(a.outcome) - order.indexOf(b.outcome))}
-				label="Issues by outcome"
+				label={t("Issues by outcome")}
 			/>
 		</>
 	);
@@ -185,21 +182,19 @@ function Price({issues, hidden}: {issues: Scored[]; hidden: number}) {
 		...new Set([...members.filter(({kind}) => kind === "app"), ...agents].map(({id}) => id)),
 	];
 	const about = (issue: Scored) =>
-		`${issue.agent}, score ${scoreText(issue.score)}, ${formatTokens(issue.tokens)}\u00a0tokens`;
+		t("{agent}, score {scoreText}, {tokens}\u00a0tokens", {agent: issue.agent, scoreText: scoreText(issue.score), tokens: formatTokens(issue.tokens)});
 
 	return (
 		<>
 			<p className={app.muted}>
-				Each dot is an issue: the score of its last evaluation and the tokens for all the work on it, rework included. The further left and
-				up a dot is, the better the value.{hidden ? ` Without a score or token data: ${issuesText(hidden)}.` : ""}
+				{hidden ? t("Each dot is an issue: the score of its last evaluation and the tokens for all the work on it, rework included. The further left and up a dot is, the better the value. Without a score or token data: {n} issue.|Each dot is an issue: the score of its last evaluation and the tokens for all the work on it, rework included. The further left and up a dot is, the better the value. Without a score or token data: {n} issues.", {n: hidden}) : t("Each dot is an issue: the score of its last evaluation and the tokens for all the work on it, rework included. The further left and up a dot is, the better the value.")}
 			</p>
 			<ul className={styles.legend}>
 				{agents.map(agent => (
 					<li key={agent.id}>
 						<Shape index={known.indexOf(agent.id)} />
 						<span>
-							<b>{agent.name}</b>: average score {scoreText(agent.score)} and {formatTokens(agent.tokens)}
-							&nbsp;tokens, {issuesText(agent.count)}
+							<b>{agent.name}</b>{t(": average score {scoreText} and {tokens}\u00a0tokens, {n} issue|: average score {scoreText} and {tokens}\u00a0tokens, {n} issues", {n: agent.count, scoreText: scoreText(agent.score), tokens: formatTokens(agent.tokens)})}
 						</span>
 					</li>
 				))}
@@ -261,10 +256,9 @@ function Price({issues, hidden}: {issues: Scored[]; hidden: number}) {
 				</div>
 			</div>
 			<p className={app.muted}>
-				The vertical axis is the score, the horizontal one is tokens per issue. The token scale is logarithmic, so that expensive issues
-				do not squeeze the rest against the edge.
+				{t("The vertical axis is the score, the horizontal one is tokens per issue. The token scale is logarithmic, so that expensive issues do not squeeze the rest against the edge.")}
 			</p>
-			<IssueList issues={issues.toSorted((a, b) => b.score - a.score)} label="Issues by score" />
+			<IssueList issues={issues.toSorted((a, b) => b.score - a.score)} label={t("Issues by score")} />
 		</>
 	);
 }
@@ -275,18 +269,18 @@ function IssueList({issues, label}: {issues: WorkedIssue[]; label: string}) {
 		<Collapsible>
 			<CollapsibleTrigger className={runs.more}>
 				<ChevronDownIcon aria-hidden="true" size={16} strokeWidth={1.5} />
-				Issues as a table
+				{t("Issues as a table")}
 			</CollapsibleTrigger>
 			<CollapsibleContent>
 				<Table aria-label={label} className={runs.list}>
 					<TableHeader>
 						<TableRow>
-							<TableHead>Issue</TableHead>
-							<TableHead>Agent</TableHead>
-							<TableHead>Outcome</TableHead>
-							<TableHead numeric>Score</TableHead>
-							<TableHead numeric>Tokens</TableHead>
-							<TableHead numeric>Time</TableHead>
+							<TableHead>{t("Issue")}</TableHead>
+							<TableHead>{t("Agent")}</TableHead>
+							<TableHead>{t("Outcome")}</TableHead>
+							<TableHead numeric>{t("Score")}</TableHead>
+							<TableHead numeric>{t("Tokens")}</TableHead>
+							<TableHead numeric>{t("Time")}</TableHead>
 						</TableRow>
 					</TableHeader>
 					<TableBody>

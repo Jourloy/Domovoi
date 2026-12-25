@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {ChevronDownIcon} from "lucide-react";
 import {useEffect, useMemo, useState, type CSSProperties, type PointerEvent} from "react";
 import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
@@ -8,7 +7,9 @@ import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/u
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@jourloy/00/ui/table";
 import {Tooltip, TooltipContent, TooltipTrigger} from "@jourloy/00/ui/tooltip";
+import {Link} from "@/components/navigation";
 import {api, type PulsePoint} from "@/lib/api";
+import {perLanguage, t} from "@/lib/language";
 import {programName} from "@/lib/live";
 import {
 	programRows,
@@ -29,7 +30,7 @@ import styles from "./pulse.module.css";
 
 /** The app sends the points by five minutes. */
 const REFRESH_MS = 5 * 60_000;
-const clock = new Intl.DateTimeFormat("en-US", {hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
+const clock = perLanguage(locale => new Intl.DateTimeFormat(locale, {hour: "2-digit", minute: "2-digit", hourCycle: "h23"}));
 const percent = (value: number) => `${Math.round(value)}%`;
 
 /** The load of the computer over the last day and the heavy programs agents had open. */
@@ -53,17 +54,16 @@ export function Pulse({computer}: {computer: string}) {
 	}, [slug, computer]);
 
 	return (
-		<AtmosphereWindow title="Load over a day" bodyClassName={runs.body}>
+		<AtmosphereWindow title={t("Load over a day")} bodyClassName={runs.body}>
 			{state === null ? (
 				<Skeleton className={styles.skeleton} />
 			) : state === "failed" ? (
-				<p className={app.muted}>Could not load the data. Refresh the page to try again.</p>
+				<p className={app.muted}>{t("Could not load the data. Refresh the page to try again.")}</p>
 			) : state.points.length ? (
 				<Day points={state.points} now={state.now} />
 			) : (
 				<p className={app.muted}>
-					No records for the last day. The chart will appear a few minutes after the new version of the Domovoi app starts on
-					the computer.
+					{t("No records for the last day. The chart will appear a few minutes after the new version of the Domovoi app starts on the computer.")}
 				</p>
 			)}
 		</AtmosphereWindow>
@@ -98,12 +98,12 @@ function Day({points, now}: {points: PulsePoint[]; now: Date}) {
 		return known.reduce((sum, value) => sum + value, 0) / known.length;
 	};
 	const reading = step
-		? `${clock.format(step.from)}. ${
+		? `${clock().format(step.from)}. ${
 				shown.some(({id}) => step[id] !== null)
 					? shown.map(({id, name}) => `${name} ${percent(step[id] ?? 0)}`).join(", ")
-					: "The app was not running"
+					: t("The app was not running")
 			}`
-		: `Average over the day. ${shown.map(({id, name}) => `${name} ${percent(average(id))}`).join(", ")}`;
+		: t("Average over the day. {shown}", {shown: shown.map(({id, name}) => `${name} ${percent(average(id))}`).join(", ")});
 
 	return (
 		<>
@@ -118,7 +118,7 @@ function Day({points, now}: {points: PulsePoint[]; now: Date}) {
 								<div
 									className={styles.plot}
 									role="img"
-									aria-label={`${name}: ${percent(average(id))} on average over the day`}
+									aria-label={t("{name}: {percent} on average over the day", {name, percent: percent(average(id))})}
 									onPointerMove={onMove}
 									onPointerLeave={() => setPicked(null)}
 								>
@@ -167,15 +167,12 @@ function Day({points, now}: {points: PulsePoint[]; now: Date}) {
 				</div>
 			</div>
 			<p className={app.muted}>
-				Each strip runs from 0 to 100%.{" "}
-				{programs.length
-					? "Below you can see when agents ran heavy programs."
-					: "Agents ran no heavy programs over the day."}
+				{programs.length ? t("Each strip runs from 0 to 100%. Below you can see when agents ran heavy programs.") : t("Each strip runs from 0 to 100%. Agents ran no heavy programs over the day.")}
 			</p>
 			<Collapsible>
 				<CollapsibleTrigger className={runs.more}>
 					<ChevronDownIcon aria-hidden="true" size={16} strokeWidth={1.5} />
-					Load by hour
+					{t("Load by hour")}
 				</CollapsibleTrigger>
 				<CollapsibleContent>
 					<Hours hours={pulseHours(points)} metrics={shown} />
@@ -186,7 +183,7 @@ function Day({points, now}: {points: PulsePoint[]; now: Date}) {
 }
 
 const aboutBar = (bar: ProgramBar) =>
-	`${bar.job}, ${clock.format(bar.from)}–${clock.format(bar.to)} (${formatDuration(bar.to - bar.from)})`;
+	`${bar.job}, ${clock().format(bar.from)}–${clock().format(bar.to)} (${formatDuration(bar.to - bar.from)})`;
 
 function ProgramTime({bar}: {bar: ProgramBar}) {
 	const {slug} = useWorkspace();
@@ -208,27 +205,27 @@ function ProgramTime({bar}: {bar: ProgramBar}) {
 
 function Hours({hours, metrics}: {hours: PulseHour[]; metrics: typeof pulseMetrics}) {
 	return (
-		<Table aria-label="Load by hour: average and peak">
+		<Table aria-label={t("Load by hour: average and peak")}>
 			<TableHeader>
 				<TableRow>
-					<TableHead>Hour</TableHead>
+					<TableHead>{t("Hour")}</TableHead>
 					{metrics.map(({id, name}) => (
 						<TableHead key={id} numeric>
 							{name}
 						</TableHead>
 					))}
-					<TableHead>Heavy programs</TableHead>
+					<TableHead>{t("Heavy programs")}</TableHead>
 				</TableRow>
 			</TableHeader>
 			<TableBody>
 				{hours.map(hour => (
 					<TableRow key={hour.from}>
-						<TableCell>{clock.format(hour.from)}</TableCell>
+						<TableCell>{clock().format(hour.from)}</TableCell>
 						{metrics.map(({id}) => {
 							const value = hour[id];
 							return (
 								<TableCell key={id} numeric>
-									{value ? `${percent(value.average)}, up to ${percent(value.peak)}` : "—"}
+									{value ? t("{percent}, up to {percent2}", {percent: percent(value.average), percent2: percent(value.peak)}) : "—"}
 								</TableCell>
 							);
 						})}

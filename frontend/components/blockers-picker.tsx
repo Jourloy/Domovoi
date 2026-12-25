@@ -8,6 +8,7 @@ import {Input} from "@jourloy/00/ui/input";
 import {Popover, PopoverContent, PopoverTrigger} from "@jourloy/00/ui/popover";
 import {api, type IssueBrief} from "@/lib/api";
 import {startedStep} from "@/lib/format";
+import {t} from "@/lib/language";
 import {StatusIcon} from "./icons";
 import {useWorkspace} from "./workspace";
 import styles from "./pickers.module.css";
@@ -28,17 +29,17 @@ export function BlockersPicker({
 	projectId: string | null;
 	layout?: "row" | "chip";
 }) {
-	const text = value.length ? value.map(item => item.identifier).join(", ") : "None";
+	const text = value.length ? value.map(item => item.identifier).join(", ") : t("None");
 	return (
 		<Popover>
 			<PopoverTrigger
 				render={<Button variant={layout === "chip" ? "outline" : "ghost"} size="sm" className={styles[layout]} />}
-				aria-label={`Waits for issue: ${text}`}
+				aria-label={t("Waits for issue: {text}", {text})}
 			>
 				<HourglassIcon aria-hidden="true" size={16} strokeWidth={1.5} />
-				<span className={styles.text}>{layout === "row" ? text : value.length ? `Waits for ${text}` : "Waits for nothing"}</span>
+				<span className={styles.text}>{layout === "row" ? text : value.length ? t("Waits for {text}", {text}) : t("Waits for nothing")}</span>
 			</PopoverTrigger>
-			<PopoverContent aria-label="Issues this one waits for" className={styles.popover}>
+			<PopoverContent aria-label={t("Issues this one waits for")} className={styles.popover}>
 				<BlockerOptions value={value} onChange={onChange} issue={issue} projectId={projectId} />
 			</PopoverContent>
 		</Popover>
@@ -81,8 +82,8 @@ function BlockerOptions({value, onChange, issue, projectId}: Omit<Parameters<typ
 	return (
 		<>
 			<Input
-				aria-label="Find an issue"
-				placeholder="Number or title"
+				aria-label={t("Find an issue")}
+				placeholder={t("Number or title")}
 				value={query}
 				onChange={event => setQuery(event.target.value)}
 			/>
@@ -104,11 +105,11 @@ function BlockerOptions({value, onChange, issue, projectId}: Omit<Parameters<typ
 				))}
 			</ul>
 			{found === "failed" ? (
-				<p className={styles.hint}>Could not load issues. Change the search to try again.</p>
+				<p className={styles.hint}>{t("Could not load issues. Change the search to try again.")}</p>
 			) : Array.isArray(found) && !others.length && (q || !value.length) ? (
-				<p className={styles.hint}>{q ? "No such issues." : "No other open issues. Find a closed one by its number or title."}</p>
+				<p className={styles.hint}>{q ? t("No such issues.") : t("No other open issues. Find a closed one by its number or title.")}</p>
 			) : null}
-			<p className={styles.hint}>Agents take the issue once every selected one is done or canceled.</p>
+			<p className={styles.hint}>{t("Agents take the issue once every selected one is done or canceled.")}</p>
 		</>
 	);
 }

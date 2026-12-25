@@ -1,17 +1,18 @@
 import type {Comment, EvaluationReport, Issue, IssueKind, IssuePatch, Priority, ReviewRule} from "./api";
+import {t} from "./language";
 
 export const issueNames: Record<IssueKind, string> = {
-	task: "Issue",
-	goal: "Goal",
-	evaluation: "Project evaluation",
-	measurement: "Project measurement",
-	video: "Video",
-	model: "3D model",
-	animation: "Animation",
-	set: "Asset set",
-	asset: "Asset",
-	reference: "Reference",
-	post: "Post",
+	get task() { return t("Issue"); },
+	get goal() { return t("Goal"); },
+	get evaluation() { return t("Project evaluation"); },
+	get measurement() { return t("Project measurement"); },
+	get video() { return t("Video"); },
+	get model() { return t("3D model"); },
+	get animation() { return t("Animation"); },
+	get set() { return t("Asset set"); },
+	get asset() { return t("Asset"); },
+	get reference() { return t("Reference"); },
+	get post() { return t("Post"); },
 };
 
 // Older servers only mark videos, models and project assessments.
@@ -77,12 +78,12 @@ export function issueGroups(issues: Issue[]) {
 }
 
 export const reportNames: Record<EvaluationReport["kind"], string> = {
-	project: "Project evaluation",
-	video: "Brief evaluation",
-	video_check: "Video analysis",
-	model: "3D model evaluation",
-	build: "Build evaluation",
-	review: "Issue evaluation",
+	get project() { return t("Project evaluation"); },
+	get video() { return t("Brief evaluation"); },
+	get video_check() { return t("Video analysis"); },
+	get model() { return t("3D model evaluation"); },
+	get build() { return t("Build evaluation"); },
+	get review() { return t("Issue evaluation"); },
 };
 
 /** The headings of evaluation comments from the time they were in Russian and had no \`report\`. */

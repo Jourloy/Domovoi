@@ -5,6 +5,7 @@ import {Button, buttonVariants} from "@jourloy/00/ui/button";
 import {Switch} from "@jourloy/00/ui/switch";
 import {toast} from "@jourloy/00/ui/toast";
 import {ApiError, api, errorText, type TelegramSettings as Settings} from "@/lib/api";
+import {t} from "@/lib/language";
 import styles from "./app.module.css";
 
 const CHECK_MS = 3000;
@@ -36,7 +37,7 @@ export function TelegramSettings() {
 		if (!link) return;
 		if (connected) {
 			setLink(null);
-			toast.add({title: "Telegram connected"});
+			toast.add({title: t("Telegram connected")});
 			return;
 		}
 		const timer = setInterval(() => void api.telegram().then(setSettings, () => undefined), CHECK_MS);
@@ -69,19 +70,19 @@ export function TelegramSettings() {
 				tab?.close();
 				throw cause;
 			}
-		}, "Could not get a link to the bot.");
+		}, t("Could not get a link to the bot."));
 	};
 
 	if (failed) {
 		return (
 			<section className={styles.form} aria-labelledby={id}>
 				<h3 id={id} className={styles.h3}>
-					Telegram notifications
+					{t("Telegram notifications")}
 				</h3>
-				<p className={styles.muted}>Could not load the setting.</p>
+				<p className={styles.muted}>{t("Could not load the setting.")}</p>
 				<div>
 					<Button variant="outline" onClick={() => void load()}>
-						Try again
+						{t("Try again")}
 					</Button>
 				</div>
 			</section>
@@ -91,12 +92,10 @@ export function TelegramSettings() {
 	return (
 		<section className={styles.form} aria-labelledby={id}>
 			<h3 id={id} className={styles.h3}>
-				Telegram notifications
+				{t("Telegram notifications")}
 			</h3>
 			<p className={styles.muted}>
-				The bot writes to you when your decision is needed: to answer an agent or review a video, a 3D model, or a project.
-				The message has the issue number and title. When agents finish your project, you get a link to
-				the issue with the result. If a project has scheduled measurements, the bot also tells you when metrics get worse.
+				{t("The bot writes to you when your decision is needed: to answer an agent or review a video, a 3D model, or a project. The message has the issue number and title. When agents finish your project, you get a link to the issue with the result. If a project has scheduled measurements, the bot also tells you when metrics get worse.")}
 			</p>
 			{connected ? (
 				<>
@@ -106,13 +105,13 @@ export function TelegramSettings() {
 							checked={settings.enabled}
 							disabled={busy}
 							onCheckedChange={enabled =>
-								void act(async () => setSettings(await api.setTelegram(enabled)), "Could not save the setting.")
+								void act(async () => setSettings(await api.setTelegram(enabled)), t("Could not save the setting."))
 							}
 						/>
-						<label htmlFor={`${id}-on`}>Send notifications</label>
+						<label htmlFor={`${id}-on`}>{t("Send notifications")}</label>
 					</div>
 					<div className={styles.rowMain}>
-						<span className={styles.muted}>{settings.account ? `Connected: ${settings.account}` : "Telegram connected"}</span>
+						<span className={styles.muted}>{settings.account ? t("Connected: {account}", {account: settings.account}) : t("Telegram connected")}</span>
 						<Button
 							variant="outline"
 							size="sm"
@@ -121,29 +120,29 @@ export function TelegramSettings() {
 								void act(async () => {
 									await api.disconnectTelegram();
 									await load();
-								}, "Could not disconnect Telegram.")
+								}, t("Could not disconnect Telegram."))
 							}
 						>
-							Disconnect
+							{t("Disconnect")}
 						</Button>
 					</div>
 				</>
 			) : link ? (
 				<>
-					<p role="status">Press Start in the bot. The link works for 15 minutes.</p>
+					<p role="status">{t("Press Start in the bot. The link works for 15 minutes.")}</p>
 					<div className={styles.chips}>
 						<a className={buttonVariants({variant: "outline"})} href={link} target="_blank" rel="noreferrer">
-							Open bot
+							{t("Open bot")}
 						</a>
 						<Button variant="ghost" onClick={() => setLink(null)}>
-							Cancel
+							{t("Cancel")}
 						</Button>
 					</div>
 				</>
 			) : (
 				<div>
 					<Button variant="outline" disabled={busy} aria-busy={busy || undefined} onClick={connect}>
-						Connect Telegram
+						{t("Connect Telegram")}
 					</Button>
 				</div>
 			)}

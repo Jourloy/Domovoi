@@ -1,4 +1,4 @@
-import {count} from "./format";
+import {perLanguage, t} from "./language";
 
 export type RepeatUnit = "day" | "week" | "month";
 /** When a recurring issue comes: intervals are counted from `startsOn`, and months take its number. */
@@ -15,16 +15,16 @@ export type Schedule = {
 
 /** Monday first, as the API counts them. */
 export const weekdayNames = [
-	{short: "Mon", name: "Monday", on: "Mondays"},
-	{short: "Tue", name: "Tuesday", on: "Tuesdays"},
-	{short: "Wed", name: "Wednesday", on: "Wednesdays"},
-	{short: "Thu", name: "Thursday", on: "Thursdays"},
-	{short: "Fri", name: "Friday", on: "Fridays"},
-	{short: "Sat", name: "Saturday", on: "Saturdays"},
-	{short: "Sun", name: "Sunday", on: "Sundays"},
+	{get short() { return t("Mon"); }, get name() { return t("Monday"); }, get on() { return t("Mondays"); }},
+	{get short() { return t("Tue"); }, get name() { return t("Tuesday"); }, get on() { return t("Tuesdays"); }},
+	{get short() { return t("Wed"); }, get name() { return t("Wednesday"); }, get on() { return t("Wednesdays"); }},
+	{get short() { return t("Thu"); }, get name() { return t("Thursday"); }, get on() { return t("Thursdays"); }},
+	{get short() { return t("Fri"); }, get name() { return t("Friday"); }, get on() { return t("Fridays"); }},
+	{get short() { return t("Sat"); }, get name() { return t("Saturday"); }, get on() { return t("Saturdays"); }},
+	{get short() { return t("Sun"); }, get name() { return t("Sunday"); }, get on() { return t("Sundays"); }},
 ];
 
-const list = new Intl.ListFormat("en-US");
+const list = perLanguage(locale => new Intl.ListFormat(locale));
 const ordinals = new Intl.PluralRules("en-US", {type: "ordinal"});
 const endings: Partial<Record<Intl.LDMLPluralRule, string>> = {one: "st", two: "nd", few: "rd"};
 
@@ -47,13 +47,14 @@ export const missesMonths = ({unit, startsOn}: Schedule) => unit === "month" && 
 
 /** "Every week on Mondays", "Every 3 days", "Every month on the 15th". */
 export function scheduleText({unit, every, weekdays, startsOn}: Schedule): string {
-	if (unit === "day") return every === 1 ? "Every day" : `Every ${count(every, ["day", "days"])}`;
+	if (unit === "day") return every === 1 ? t("Every day") : t("Every {n} day|Every {n} days", {n: every});
 	if (unit === "month") {
-		const months = every === 1 ? "Every month" : `Every ${count(every, ["month", "months"])}`;
+		const months = every === 1 ? t("Every month") : t("Every {n} month|Every {n} months", {n: every});
 		const day = dayNumber(startsOn);
-		return `${months} on the ${day}${endings[ordinals.select(day)] ?? "th"}`;
+		// Only English writes the number with an ending: "the 15th". Other languages leave {ending} out.
+		return t("{months} on the {day}{ending}", {months, day, ending: endings[ordinals.select(day)] ?? "th"});
 	}
-	const weeks = every === 1 ? "Every week" : `Every ${count(every, ["week", "weeks"])}`;
-	const days = weekdays.join() === "1,2,3,4,5" ? "weekdays" : list.format(weekdays.map(day => weekdayNames[day - 1].on));
-	return `${weeks} on ${days}`;
+	const weeks = every === 1 ? t("Every week") : t("Every {n} week|Every {n} weeks", {n: every});
+	const days = weekdays.join() === "1,2,3,4,5" ? t("weekdays") : list().format(weekdays.map(day => weekdayNames[day - 1].on));
+	return t("{weeks} on {days}", {weeks, days});
 }

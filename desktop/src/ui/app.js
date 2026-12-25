@@ -1,14 +1,22 @@
 const $ = (s) => document.querySelector(s);
 const api = window.domovoi;
-const KIND = { check: 'load check', work: 'work', groom: 'grooming', comment: 'comment', council: 'council', summary: 'council summary', video: 'video', model: '3D model', build: 'project', evaluation: 'evaluation', analysis: 'analysis', measure: 'measurement' };
+
+// The language is chosen before the page loads and does not change while it is open: main.js loads it anew then.
+speak(window.language.code, window.language.texts);
+document.documentElement.lang = window.language.code;
+document.querySelectorAll('[data-t]').forEach((el) => (el.innerHTML = t(el.innerHTML)));
+for (const name of ['aria-label', 'placeholder']) document.querySelectorAll(`[${name}]`).forEach((el) => el.setAttribute(name, t(el.getAttribute(name))));
+
+const KIND = { check: t('load check'), work: t('work'), groom: t('grooming'), comment: t('comment'), council: t('council'), summary: t('council summary'), video: t('video'), model: t('3D model'), build: t('project'), evaluation: t('evaluation'), analysis: t('analysis'), measure: t('measurement') };
 let snap = null;
 let runs = [];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const tokens = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n ?? 0));
-const minutes = (ms) => (ms < 60000 ? `${Math.max(1, Math.round(ms / 1000))} s` : `${Math.round(ms / 60000)} min`);
-const when = (ts) => new Date(ts).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const soon = (ts) => (new Date(ts).toDateString() === new Date().toDateString() ? new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : when(ts));
+const tenths = (n) => n.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const tokens = (n) => (n >= 1e6 ? t('{number}M', { number: tenths(n / 1e6) }) : n >= 1e3 ? t('{number}k', { number: Math.round(n / 1e3) }) : String(n ?? 0));
+const minutes = (ms) => (ms < 60000 ? t('{number} s', { number: Math.max(1, Math.round(ms / 1000)) }) : t('{number} min', { number: Math.round(ms / 60000) }));
+const when = (ts) => new Date(ts).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const soon = (ts) => (new Date(ts).toDateString() === new Date().toDateString() ? new Date(ts).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : when(ts));
 const agentName = (id) => snap?.agents[id]?.name ?? id;
 const agentLabel = (id, size) => agentMark(id, size) + esc(agentName(id));
 
@@ -35,9 +43,14 @@ theme.addEventListener('change', async () => {
     await api.setTheme(theme.value);
   } catch (e) {
     theme.value = (await api.snapshot()).settings.theme;
-    notice(e.message, true);
+    notice(errText(e), true);
   }
 });
+
+// Everything is drawn anew in the other language; the main process and the tray have it already.
+const languages = $('#language');
+for (const [code, { name }] of Object.entries(LANGUAGES)) languages.add(new Option(name, code));
+languages.addEventListener('change', () => api.setLanguage(languages.value).then(() => location.reload()));
 
 // The visual pause is local to this window and independent of the agent queue.
 const motion = $('#motion');
@@ -57,13 +70,13 @@ function runRow(r) {
   return `<button class="run-row" data-agent="${esc(r.agent)}" data-issue="${esc(r.issue)}">
     <strong>${esc(r.issue)}</strong><span class="title">${esc(r.title)}</span>
     <span>${agentLabel(r.agent)}</span><span class="kind hide-narrow">${esc(KIND[r.kind] ?? r.kind)}</span>
-    <span class="badge" data-tone="${r.ok ? 'success' : 'danger'}">${r.ok ? 'done' : 'failed'}</span>
-    <span class="num hide-narrow">${tokens(r.tokens)} tokens · ${minutes(r.ended - r.started)}</span></button>`;
+    <span class="badge" data-tone="${r.ok ? 'success' : 'danger'}">${r.ok ? t('done') : t('failed')}</span>
+    <span class="num hide-narrow">${t('{tokens} tokens', { tokens: tokens(r.tokens) })} · ${minutes(r.ended - r.started)}</span></button>`;
 }
 
 function renderRuns() {
-  $('#all-runs').innerHTML = runs.length ? [...runs].reverse().map(runRow).join('') : empty('History is empty', 'Every agent run will be listed here.');
-  $('#history-count').textContent = `${runs.length} ${runs.length === 1 ? 'run' : 'runs'}`;
+  $('#all-runs').innerHTML = runs.length ? [...runs].reverse().map(runRow).join('') : empty(t('History is empty'), t('Every agent run will be listed here.'));
+  $('#history-count').textContent = t('{n} run|{n} runs', { n: runs.length });
 }
 
 const empty = (title, text) => `<div class="empty-state"><h3>${title}</h3><p>${text}</p></div>`;
@@ -72,10 +85,10 @@ const empty = (title, text) => `<div class="empty-state"><h3>${title}</h3><p>${t
 function missing() {
   const s = snap.settings;
   const projects = Object.values(s.projects);
-  if (!s.account) return { text: 'it needs you to sign in.' };
-  if (!Object.values(snap.agents).some((a) => a.installed)) return { text: 'it needs the CLI of at least one agent.' };
-  if (!projects.some((p) => p.enabled)) return { text: projects.some((p) => p.elsewhere) ? 'give this computer a project on the site.' : 'turn on a project on the site.', site: true };
-  if (!Object.values(snap.agents).some((a) => a.ready)) return { text: 'turn on an agent whose CLI is here.', site: true };
+  if (!s.account) return { text: t('it needs you to sign in.') };
+  if (!Object.values(snap.agents).some((a) => a.installed)) return { text: t('it needs the CLI of at least one agent.') };
+  if (!projects.some((p) => p.enabled)) return { text: projects.some((p) => p.elsewhere) ? t('give this computer a project on the site.') : t('turn on a project on the site.'), site: true };
+  if (!Object.values(snap.agents).some((a) => a.ready)) return { text: t('turn on an agent whose CLI is here.'), site: true };
   return null;
 }
 
@@ -84,42 +97,42 @@ function renderStatus() {
   const r = snap.runner;
   const lack = missing();
   const [text, tone] = lack
-    ? ['Needs setup', 'warning']
+    ? [t('Needs setup'), 'warning']
     : r.error
-      ? ['Check failed', 'warning']
+      ? [t('Check failed'), 'warning']
       : r.shipping
-        ? [`Releasing ${r.shipping.project}`, 'success']
+        ? [t('Releasing {project}', { project: r.shipping.project }), 'success']
         : r.testing
-          ? [`Building ${r.testing.project}`, 'success']
+          ? [t('Building {project}', { project: r.testing.project }), 'success']
           : s.paused
-            ? [s.pausedHere ? 'Paused' : 'Paused on the site', 'warning']
+            ? [s.pausedHere ? t('Paused') : t('Paused on the site'), 'warning']
             : r.running.length
-              ? [`Working: ${r.running.length}`, 'success']
-              : ['Waiting for issues', 'success'];
+              ? [t('Working: {count}', { count: r.running.length }), 'success']
+              : [t('Waiting for issues'), 'success'];
   $('#sidebar-status').textContent = text;
   $('#sidebar-status').dataset.tone = tone;
   // An agent whose subscription limit is used up; when nobody says when it resets, the agent only tries again then.
-  const away = Object.entries(r.limits).map(([id, { until, known }]) => `${snap.agents[id].name} ${known ? 'is back' : 'tries again'} at ${soon(until)}`);
-  $('#sidebar-detail').textContent = r.error || [`Runs today: ${r.runsToday}${s.limitRunsPerDay ? ` of ${s.maxRunsPerDay}` : ''}`, ...away].join(' · ');
-  $('#version').textContent = `Domovoi ${snap.version}${snap.mock ? ' · mock data' : ''}${snap.updateReady ? ' · update ready' : ''}`;
+  const away = Object.entries(r.limits).map(([id, { until, known }]) => known ? t('{agent} is back at {time}', { agent: snap.agents[id].name, time: soon(until) }) : t('{agent} tries again at {time}', { agent: snap.agents[id].name, time: soon(until) }));
+  $('#sidebar-detail').textContent = t(r.error) || [s.limitRunsPerDay ? t('Runs today: {runs} of {limit}', { runs: r.runsToday, limit: s.maxRunsPerDay }) : t('Runs today: {runs}', { runs: r.runsToday }), ...away].join(' · ');
+  $('#version').textContent = [`Domovoi ${snap.version}`, snap.mock && t('mock data'), snap.updateReady && t('update ready')].filter(Boolean).join(' · ');
   $('#dev-card').hidden = $('#setup-mock').hidden = !snap.dev;
   $('#mock-switch').checked = $('#setup-mock-switch').checked = snap.mock;
-  $('#pause').textContent = s.pausedHere ? 'Resume' : 'Pause';
+  $('#pause').textContent = s.pausedHere ? t('Resume') : t('Pause');
   $('#setup-banner').hidden = !lack;
   $('#setup-missing').textContent = lack?.text ?? '';
-  $('#open-setup').textContent = lack?.site ? 'Settings on the site ↗' : 'Set up';
+  $('#open-setup').textContent = lack?.site ? t('Settings on the site ↗') : t('Set up');
   document.querySelectorAll('[data-site-settings]').forEach((b) => (b.hidden = !snap.settingsUrl));
   // With automatic updates on, a downloaded one stops the agents from taking new issues until it is installed.
   const busy = r.running.length > 0 || Boolean(r.shipping);
   const alone = snap.ownServer ? snap.updateWanted : s.autoUpdate;
-  const next = !busy ? (alone ? 'Restarting.' : '') : alone ? 'New issues wait: the app restarts once the agents working now finish.' : 'Restart it once the agents working now finish.';
+  const next = !busy ? (alone ? t('Restarting.') : '') : alone ? t('New issues wait: the app restarts once the agents working now finish.') : t('Restart it once the agents working now finish.');
   // On a server of the owner's own the app is offered the version of the server and downloads it only when told to.
   const offered = !snap.updateReady && snap.updateOffered;
   $('#update-banner').hidden = !snap.updateReady && !offered;
   $('#update-text').textContent = offered
-    ? `Your server runs Domovoi ${offered}, this app is ${snap.version}. ${snap.updateWanted ? 'Downloading.' : 'Update the app?'}`
-    : `Domovoi ${snap.updateVersion} is downloaded. ${next}`.trim();
-  $('#install-update').textContent = offered ? 'Update' : 'Restart now';
+    ? `${t('Your server runs Domovoi {offered}, this app is {version}.', { offered, version: snap.version })} ${snap.updateWanted ? t('Downloading.') : t('Update the app?')}`
+    : `${t('Domovoi {version} is downloaded.', { version: snap.updateVersion })} ${next}`.trim();
+  $('#install-update').textContent = offered ? t('Update') : t('Restart now');
   $('#install-update').hidden = offered ? snap.updateWanted : alone || busy;
 }
 
@@ -133,12 +146,12 @@ function renderRunning() {
         .map(
           (j) => `<section class="live${openLogs.has(j.id) ? ' open' : ''}${j.heavy === 'waits' ? ' waiting' : ''}" data-issue="${esc(j.id)}" aria-label="${esc(j.id)}">
           <div class="live-head"><span class="signal-dot" aria-hidden="true"></span><code>${esc(j.id)}</code><span class="title">${esc(j.title)}</span></div>
-          <div class="live-meta">${agentLabel(j.agent)} · ${esc(KIND[j.kind] ?? j.kind)}${j.light && j.kind !== 'check' ? ' · light' : ''}${j.heavy === 'waits' ? ' · waits for a heavy slot' : ''}</div>
-          <div class="live-actions"><button class="text-button" data-log aria-expanded="${openLogs.has(j.id)}">${openLogs.has(j.id) ? 'Hide log' : 'Show log'}</button><button class="text-button" data-url="${esc(j.url)}">Domovoi ↗</button>${j.wrapUp && !j.stopped ? `<button class="button secondary small" data-wrap-up="${esc(j.id)}"${j.wrapUp === 'asked' ? ' disabled' : ''}>${j.wrapUp === 'asked' ? 'Wrapping up' : 'Wrap up'}</button>` : ''}<button class="button secondary small" data-stop="${esc(j.id)}">Stop</button></div>
+          <div class="live-meta">${agentLabel(j.agent)} · ${esc(KIND[j.kind] ?? j.kind)}${j.light && j.kind !== 'check' ? ` · ${t('light')}` : ''}${j.heavy === 'waits' ? ` · ${t('waits for a heavy slot')}` : ''}</div>
+          <div class="live-actions"><button class="text-button" data-log aria-expanded="${openLogs.has(j.id)}">${openLogs.has(j.id) ? t('Hide log') : t('Show log')}</button><button class="text-button" data-url="${esc(j.url)}">Domovoi ↗</button>${j.wrapUp && !j.stopped ? `<button class="button secondary small" data-wrap-up="${esc(j.id)}"${j.wrapUp === 'asked' ? ' disabled' : ''}>${j.wrapUp === 'asked' ? t('Wrapping up') : t('Wrap up')}</button>` : ''}<button class="button secondary small" data-stop="${esc(j.id)}">${t('Stop')}</button></div>
           <pre${openLogs.has(j.id) ? '' : ' hidden'}>${esc(j.lines.join('\n'))}</pre></section>`,
         )
         .join('')
-    : empty('Nobody is working right now', 'An agent takes an issue as soon as one waits for it on the site.');
+    : empty(t('Nobody is working right now'), t('An agent takes an issue as soon as one waits for it on the site.'));
   document.querySelectorAll('.live pre').forEach((p) => (p.scrollTop = p.scrollHeight));
 }
 
@@ -149,10 +162,10 @@ function renderBuilds() {
   const card = (b, meta, actions) => `<section class="live" aria-label="${esc(b.project)}, ${esc(b.name)}">
           <div class="live-head"><span class="title">${esc(b.project)} · ${esc(b.name)}</span><code>${esc(b.issues.join(', '))}</code></div>
           <div class="live-meta wraps">${esc(meta)}</div><div class="live-actions">${actions}</div></section>`;
-  const way = (b) => b.note || (b.placing ? 'Unpacking' : b.received ? `${gb(b.received)} of ${gb(b.size)} from ${b.from}` : b.online ? `Waiting for ${b.from}` : `${b.from} is offline: the build comes when it is back`);
+  const way = (b) => t(b.note) || (b.placing ? t('Unpacking') : b.received ? t('{received} of {size} from {computer}', { received: gb(b.received), size: gb(b.size), computer: b.from }) : b.online ? t('Waiting for {computer}', { computer: b.from }) : t('{computer} is offline: the build comes when it is back', { computer: b.from }));
   $('#builds').innerHTML =
     coming.map((b) => card(b, way(b), '')).join('') +
-    builds.map((b) => card(b, `${b.commit.slice(0, 7)} · ${soon(b.at)}`, `<button class="button primary small" data-open-build="${esc(b.id)}">Open</button><button class="text-button" data-show-build="${esc(b.id)}">Show folder</button>`)).join('');
+    builds.map((b) => card(b, `${b.commit.slice(0, 7)} · ${soon(b.at)}`, `<button class="button primary small" data-open-build="${esc(b.id)}">${t('Open')}</button><button class="text-button" data-show-build="${esc(b.id)}">${t('Show folder')}</button>`)).join('');
 }
 
 function toggleLog(card) {
@@ -160,7 +173,7 @@ function toggleLog(card) {
   if (open) openLogs.add(card.dataset.issue);
   else openLogs.delete(card.dataset.issue);
   const button = card.querySelector('[data-log]');
-  button.textContent = open ? 'Hide log' : 'Show log';
+  button.textContent = open ? t('Hide log') : t('Show log');
   button.setAttribute('aria-expanded', open);
   const pre = card.querySelector('pre');
   pre.hidden = !open;
@@ -171,18 +184,21 @@ function toggleLog(card) {
 
 const HISTORY = 30; // readings kept, two seconds apart: a minute
 const readings = { cpu: [], gpu: [], memory: [] };
-const gb = (bytes) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+const gb = (bytes) => t('{size} GB', { size: tenths(bytes / 1024 ** 3) });
+// Programs that Domovoi itself names (heavy.js, copies.js).
+const PROGRAM = { Build: t('Build'), 'Heavy program': t('Heavy program') };
+const programName = (program) => PROGRAM[program] ?? program.replace(/\.exe$/i, '');
 
 // A row of cells, the first `on` of them filled. Attributes of SVG: the page CSP forbids inline styles.
 const cells = (count, on) => `<svg class="limit" viewBox="0 0 ${count * 4 - 1} 6" preserveAspectRatio="none" shape-rendering="crispEdges" aria-hidden="true">${Array.from({ length: count }, (_, i) => `<rect${i < on ? '' : ' class="off"'} x="${i * 4}" width="3" height="6"/>`).join('')}</svg>`;
 
 function slotCell(places, entry, count) {
-  const number = entry?.exclusive && count > 1 ? 'all slots' : `slot${places.length > 1 ? 's' : ''} ${places.map((p) => p + 1).join(', ')}`;
-  if (!entry) return `<div class="slot free">${programIcon('free')}<div class="slot-text"><span class="slot-number">${number}</span><strong>Free</strong></div></div>`;
+  const number = entry?.exclusive && count > 1 ? t('all slots') : places.length > 1 ? t('slots {numbers}', { numbers: places.map((p) => p + 1).join(', ') }) : t('slot {number}', { number: places[0] + 1 });
+  if (!entry) return `<div class="slot free">${programIcon('free')}<div class="slot-text"><span class="slot-number">${number}</span><strong>${t('Free')}</strong></div></div>`;
   const job = snap.runner.running.find((j) => j.id === entry.run);
   const passed = Math.floor((Date.now() - entry.started) / 60000);
-  const time = passed < 1 ? 'just started' : entry.limit ? `${passed} of ${entry.limit} min` : `${passed} min`;
-  return `<div class="slot${entry.exclusive ? ' all' : ''}">${programIcon(programKind(entry.program))}<div class="slot-text"><span class="slot-number">${number}</span><strong>${esc(entry.program.replace(/\.exe$/i, ''))}</strong>
+  const time = passed < 1 ? t('just started') : entry.limit ? t('{passed} of {limit} min', { passed, limit: entry.limit }) : t('{number} min', { number: passed });
+  return `<div class="slot${entry.exclusive ? ' all' : ''}">${programIcon(programKind(entry.program))}<div class="slot-text"><span class="slot-number">${number}</span><strong>${esc(programName(entry.program))}</strong>
     <span class="slot-issue" title="${esc(job?.title ?? entry.folder)}"><code>${esc(entry.run)}</code> ${esc(job?.title ?? entry.folder)}</span>
     <span class="slot-who">${job ? `${agentLabel(job.agent)} · ` : ''}${time}</span>${entry.limit ? cells(24, Math.ceil((passed / entry.limit) * 24)) : ''}</div></div>`;
 }
@@ -191,7 +207,6 @@ function setHtml(el, html) {
   if (el.drawn !== html) el.innerHTML = el.drawn = html; // drawn only when it changed, so the icons do not start over
 }
 
-const SHORT_OF = { memory: 'memory', cpu: 'processor', gpu: 'graphics card' };
 function renderSlots({ slots, most, shortOf, lowMemory, running, waiting }) {
   const taken = running.flatMap((e) => e.places);
   // There may be fewer slots by now than running programs hold.
@@ -200,11 +215,16 @@ function renderSlots({ slots, most, shortOf, lowMemory, running, waiting }) {
   const shown = [...running.map((e) => [e.places, e]), ...free.map((i) => [[i]])].sort(([a], [b]) => a[0] - b[0]);
   $('#slots').dataset.count = shown.length;
   setHtml($('#slots'), shown.map(([places, e]) => slotCell(places, e, count)).join(''));
-  $('#slots-busy').textContent = !free.length ? (count > 1 ? 'all busy' : 'busy') : running.length ? `${free.length} of ${count} free` : count > 1 ? 'all free' : 'free';
+  $('#slots-busy').textContent = !free.length ? (count > 1 ? t('all busy') : t('busy')) : running.length ? t('{free} of {count} free', { free: free.length, count }) : count > 1 ? t('all free') : t('free');
   $('#slots-auto').hidden = !shortOf && !lowMemory;
-  $('#slots-auto').textContent = [shortOf && `${slots} of ${most} slots now: other programs load the ${SHORT_OF[shortOf]}.`, lowMemory && 'The next program waits for free memory.'].filter(Boolean).join(' ');
+  const short = {
+    memory: t('{slots} of {most} slots now: other programs load the memory.', { slots, most }),
+    cpu: t('{slots} of {most} slots now: other programs load the processor.', { slots, most }),
+    gpu: t('{slots} of {most} slots now: other programs load the graphics card.', { slots, most }),
+  };
+  $('#slots-auto').textContent = [short[shortOf], lowMemory && t('The next program waits for free memory.')].filter(Boolean).join(' ');
   $('#slots-waiting').hidden = !waiting.length;
-  setHtml($('#slots-waiting'), `<span>Waiting in line</span><ol>${waiting.map((e) => `<li><code>${esc(e.run)}</code> ${esc(e.program.replace(/\.exe$/i, ''))}${e.folder ? ` · ${esc(e.folder)}` : ''}${e.conflict ? ', another build in this checkout' : slots > 1 ? (e.exclusive ? ', needs all slots' : e.slots > 1 ? `, needs ${e.slots} slots` : '') : ''}</li>`).join('')}</ol>`);
+  setHtml($('#slots-waiting'), `<span>${t('Waiting in line')}</span><ol>${waiting.map((e) => `<li><code>${esc(e.run)}</code> ${esc(programName(e.program))}${e.folder ? ` · ${esc(e.folder)}` : ''}${e.conflict ? t(', another build in this checkout') : slots > 1 ? (e.exclusive ? t(', needs all slots') : e.slots > 1 ? t(', needs {n} slot|, needs {n} slots', { n: e.slots }) : '') : ''}</li>`).join('')}</ol>`);
 }
 
 function loadTile(name, key, detail) {
@@ -215,16 +235,16 @@ function loadTile(name, key, detail) {
     return `<rect class="off" x="${i * 4}" width="3" height="20"/>${height ? `<rect x="${i * 4}" y="${20 - height}" width="3" height="${height}"/>` : ''}`;
   });
   return `<div class="load-tile"><span class="load-name">${name}</span><strong>${list.at(-1)}%</strong><span class="load-detail">${detail}</span>
-    <svg class="load-history" viewBox="0 0 ${HISTORY * 4 - 1} 20" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="${name} over the last minute">${bars.join('')}</svg></div>`;
+    <svg class="load-history" viewBox="0 0 ${HISTORY * 4 - 1} 20" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="${t('{name} over the last minute', { name })}">${bars.join('')}</svg></div>`;
 }
 
 function renderLoad({ cpu, gpu, memory }) {
   const percent = { cpu: cpu.percent, gpu: gpu?.percent, memory: Math.round((memory.used / memory.total) * 100) };
   for (const [key, value] of Object.entries(percent)) if (value !== undefined) readings[key] = [...readings[key], value].slice(-HISTORY);
   $('#load').innerHTML = [
-    loadTile('CPU', 'cpu', `${cpu.cores} cores`),
-    gpu && loadTile('GPU', 'gpu', gpu.memory === null ? '' : `${gb(gpu.memory)} of memory`),
-    loadTile('RAM', 'memory', `${(memory.used / 1024 ** 3).toFixed(1)} of ${Math.round(memory.total / 1024 ** 3)} GB${memory.swap ? `, swap ${gb(memory.swap)}` : ''}`),
+    loadTile(t('CPU'), 'cpu', t('{n} core|{n} cores', { n: cpu.cores })),
+    gpu && loadTile(t('GPU'), 'gpu', gpu.memory === null ? '' : t('{size} of memory', { size: gb(gpu.memory) })),
+    loadTile(t('RAM'), 'memory', t('{used} of {total} GB', { used: tenths(memory.used / 1024 ** 3), total: Math.round(memory.total / 1024 ** 3) }) + (memory.swap ? t(', swap {size}', { size: gb(memory.swap) }) : '')),
   ].filter(Boolean).join('');
 }
 
@@ -247,19 +267,19 @@ let queueHtml = '';
 let dragged = null; // the row being dragged; the queue is not drawn again meanwhile
 
 // What an issue waits for, as the runner worked it out.
-const QUEUE_STATE = { next: ['next', 'success'], home: ['', ''], unfit: ['', ''], no_folder: ['no folder', 'warning'], paused: ['paused', 'warning'], blocked: ['', ''], agent_limit: ['limit', 'warning'], daily_limit: ['daily limit', 'warning'], project_limit: ['project limit', 'warning'], memory: ['low memory', 'warning'], waits: ['waits', ''] };
+const QUEUE_STATE = { next: [t('next'), 'success'], home: ['', ''], unfit: ['', ''], no_folder: [t('no folder'), 'warning'], paused: [t('paused'), 'warning'], blocked: ['', ''], agent_limit: [t('limit'), 'warning'], daily_limit: [t('daily limit'), 'warning'], project_limit: [t('project limit'), 'warning'], memory: [t('low memory'), 'warning'], waits: [t('waits'), ''] };
 function renderQueue() {
   if (dragged) return;
   const s = snap.settings;
   const rows = snap.runner.queue.map((j, i) => {
     const [label, tone] = QUEUE_STATE[j.state];
-    const text = j.state === 'blocked' ? `after ${esc(j.blockedBy.join(', '))}` : j.state === 'home' ? `waits for ${esc(j.home)}` : j.state === 'unfit' ? `needs ${esc(j.lacks)}` : label;
+    const text = j.state === 'blocked' ? t('after {issues}', { issues: esc(j.blockedBy.join(', ')) }) : j.state === 'home' ? t('waits for {computer}', { computer: esc(j.home) }) : j.state === 'unfit' ? t('needs {what}', { what: esc(j.lacks) }) : label;
     return `<div class="queue-row" draggable="true" tabindex="0" data-id="${esc(j.id)}" aria-label="${i + 1}. ${esc(j.id)} ${esc(j.title)}">
       <svg class="grip" width="10" height="16" viewBox="0 0 5 8" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h1v1H0zM3 0h1v1H3zM0 3h1v1H0zM3 3h1v1H3zM0 6h1v1H0zM3 6h1v1H3z"/></svg><span class="num" aria-hidden="true">${i + 1}</span><strong>${esc(j.id)}</strong><span class="title">${esc(j.title)}</span>
-      <span class="title hide-narrow">${esc(j.project)}</span><span class="title">${agentLabel(j.agent)}<span class="hide-narrow"> · ${esc(KIND[j.kind] ?? j.kind)}${j.light && j.kind !== 'check' ? ' · light' : ''}</span></span>
-      <span class="badge" data-tone="${tone}">${text}</span>${j.noFolder ? `<button class="text-button" data-folder="${esc(s.projects[j.project]?.id ?? '')}">Set folder</button>` : j.lacks ? '' : `<button class="text-button" data-start="${esc(j.id)}">Start now</button>`}</div>`;
+      <span class="title hide-narrow">${esc(j.project)}</span><span class="title">${agentLabel(j.agent)}<span class="hide-narrow"> · ${esc(KIND[j.kind] ?? j.kind)}${j.light && j.kind !== 'check' ? ` · ${t('light')}` : ''}</span></span>
+      <span class="badge" data-tone="${tone}">${text}</span>${j.noFolder ? `<button class="text-button" data-folder="${esc(s.projects[j.project]?.id ?? '')}">${t('Set folder')}</button>` : j.lacks ? '' : `<button class="text-button" data-start="${esc(j.id)}">${t('Start now')}</button>`}</div>`;
   });
-  const html = rows.length ? rows.join('') : empty('The queue is empty', 'Issues waiting for an agent show up here, in the order they will be taken.');
+  const html = rows.length ? rows.join('') : empty(t('The queue is empty'), t('Issues waiting for an agent show up here, in the order they will be taken.'));
   if (html === queueHtml) return;
   const focused = document.activeElement?.closest?.('.queue-row')?.dataset.id;
   $('#queue').innerHTML = queueHtml = html;
@@ -270,7 +290,7 @@ function renderQueue() {
 // How to move rows: with the mouse, or with the arrows once a row is selected.
 function queueHint() {
   const row = document.activeElement;
-  $('#queue-hint').textContent = row.matches('.queue-row') ? `↑ ↓ move ${row.dataset.id}` : snap.runner.queue.length > 1 ? 'drag to reorder' : '';
+  $('#queue-hint').textContent = row.matches('.queue-row') ? t('↑ ↓ move {issue}', { issue: row.dataset.id }) : snap.runner.queue.length > 1 ? t('drag to reorder') : '';
 }
 
 function saveQueueOrder() {
@@ -328,13 +348,13 @@ function renderForms() {
   drawnSettings = JSON.stringify([s, snap.agents, snap.mcpError, snap.mcpRunning]);
   const projects = Object.entries(s.projects).sort(([a, x], [b, y]) => y.enabled - x.enabled || a.localeCompare(b));
   // What the site says of a project here; one given to another computer is off here, whatever it is there.
-  const state = (p) => (p.elsewhere ? `on ${p.elsewhere}` : !p.enabled ? 'off' : p.folder ? 'on' : needsFolder(p) ? 'no folder' : 'home folder');
+  const state = (p) => (p.elsewhere ? t('on {computer}', { computer: p.elsewhere }) : !p.enabled ? t('off') : p.folder ? t('on') : needsFolder(p) ? t('no folder') : t('home folder'));
   $('#project-list').innerHTML = projects.length
     ? projects
         .map(([name, p]) => `<div class="project-row" data-project="${esc(p.id)}"><span class="badge" data-tone="${!p.enabled ? '' : p.folder ? 'success' : 'warning'}" title="${esc(state(p))}">${esc(state(p))}</span>
-          <strong>${esc(name)}</strong><input value="${esc(p.folder)}" placeholder="${needsFolder(p) ? 'Agents wait for a folder' : 'Home folder'}" aria-label="Folder of ${esc(name)}"><button class="button secondary small" data-pick>Choose…</button>${p.elsewhere && p.folder ? copyForm(name, p) : ''}</div>`)
+          <strong>${esc(name)}</strong><input value="${esc(p.folder)}" placeholder="${needsFolder(p) ? t('Agents wait for a folder') : t('Home folder')}" aria-label="${t('Folder of {project}', { project: esc(name) })}"><button class="button secondary small" data-pick>${t('Choose…')}</button>${p.elsewhere && p.folder ? copyForm(name, p) : ''}</div>`)
         .join('')
-    : `<p>${s.account ? 'No projects: create one on the site.' : 'Sign in to Domovoi in <a href="#settings">Settings</a> to see its projects.'}</p>`;
+    : `<p>${s.account ? t('No projects: create one on the site.') : t('Sign in to Domovoi in <a href="#settings">Settings</a> to see its projects.')}</p>`;
   renderCopies();
   $('#agent-cards').innerHTML = Object.keys(snap.agents).map(agentCard).join('');
   renderAccount();
@@ -350,45 +370,46 @@ function renderForms() {
 function copyForm(name, p) {
   const copy = snap.settings.copies[p.id];
   return `<div class="copy" data-copy="${esc(p.id)}">
-    <div class="setting-row"><div><label for="copy-${esc(p.id)}">Keep this copy up to date</label><p>When agents on ${esc(p.elsewhere)} push their work, it comes to this folder too. Your own changes are never overwritten.</p></div><input type="checkbox" id="copy-${esc(p.id)}" class="switch"${copy?.on ? ' checked' : ''}></div>
-    ${copy?.on ? `<label for="build-${esc(p.id)}">Build command</label><input id="build-${esc(p.id)}" data-build value="${esc(copy.build)}" placeholder="Nothing is built" spellcheck="false">
-    <div class="copy-foot"><p class="copy-status" role="status"></p><div class="actions"><button type="button" class="text-button" data-copy-log aria-label="Build log of ${esc(name)}">Build log</button><button type="button" class="button secondary small" data-copy-now aria-label="Update ${esc(name)} now">Update now</button></div></div>` : ''}</div>`;
+    <div class="setting-row"><div><label for="copy-${esc(p.id)}">${t('Keep this copy up to date')}</label><p>${t('When agents on {computer} push their work, it comes to this folder too. Your own changes are never overwritten.', { computer: esc(p.elsewhere) })}</p></div><input type="checkbox" id="copy-${esc(p.id)}" class="switch"${copy?.on ? ' checked' : ''}></div>
+    ${copy?.on ? `<label for="build-${esc(p.id)}">${t('Build command')}</label><input id="build-${esc(p.id)}" data-build value="${esc(copy.build)}" placeholder="${t('Nothing is built')}" spellcheck="false">
+    <div class="copy-foot"><p class="copy-status" role="status"></p><div class="actions"><button type="button" class="text-button" data-copy-log aria-label="${t('Build log of {project}', { project: esc(name) })}">${t('Build log')}</button><button type="button" class="button secondary small" data-copy-now aria-label="${t('Update {project} now', { project: esc(name) })}">${t('Update now')}</button></div></div>` : ''}</div>`;
 }
 
-const COPY_STATE = { checking: 'Checking', current: 'Up to date', updating: 'Updating', building: 'Building', waiting: 'Waiting', stopped: 'The build was stopped', broken: 'Not built', failed: 'Not updated', offline: 'Could not ask the server' };
+const COPY_STATE = { checking: t('Checking'), current: t('Up to date'), updating: t('Updating'), building: t('Building'), waiting: t('Waiting'), stopped: t('The build was stopped'), broken: t('Not built'), failed: t('Not updated'), offline: t('Could not ask the server') };
 
 function renderCopies() {
   document.querySelectorAll('.copy').forEach((el) => {
     const status = el.querySelector('.copy-status');
     if (!status) return;
     const c = snap.runner.copies[el.dataset.copy];
-    status.textContent = c ? [COPY_STATE[c.state], c.text, c.commit].filter(Boolean).join(' · ') : 'Not checked yet';
+    status.textContent = c ? [COPY_STATE[c.state], c.text, c.commit].filter(Boolean).join(' · ') : t('Not checked yet');
     status.dataset.tone = !c ? '' : c.state === 'current' ? 'success' : ['broken', 'failed'].includes(c.state) ? 'danger' : '';
     el.querySelector('[data-copy-now]').disabled = ['checking', 'updating', 'building'].includes(c?.state);
   });
 }
 
 // Enabled, yet not signed in or missing its CLI: it takes no issues.
+const EFFORT = { low: t('low reasoning'), medium: t('medium reasoning'), high: t('high reasoning'), xhigh: t('very high reasoning'), max: t('maximum reasoning') };
 const agentProblem = (id) => snap.settings.agents[id].enabled && !snap.agents[id].ready;
 
 function agentCard(id) {
   const meta = snap.agents[id];
   const a = snap.settings.agents[id];
-  const how = [a.model || 'default model', a.effort && `${a.effort} reasoning`, meta.modes[a.mode]].filter(Boolean).join(' · ');
+  const how = [a.model || t('default model'), a.effort && (EFFORT[a.effort] ?? a.effort), t(meta.modes[a.mode] ?? '')].filter(Boolean).join(' · ');
   const text = !a.hasKey
-    ? 'Not connected to the site: sign in with the browser in <a href="#settings">Settings</a>.'
+    ? t('Not connected to the site: sign in with the browser in <a href="#settings">Settings</a>.')
     : a.enabled
-      ? a.workStatus ? `Takes issues from “${esc(a.workStatus)}”: ${esc(how)}.` : `Works where the task path on the site sends it: ${esc(how)}.`
-      : 'Turned off on the site.';
+      ? a.workStatus ? t('Takes issues from “{status}”: {how}.', { status: esc(a.workStatus), how: esc(how) }) : t('Works where the task path on the site sends it: {how}.', { how: esc(how) })
+      : t('Turned off on the site.');
   // Mock agents have nothing to connect to.
   const own = !a.hasKey || snap.mock
     ? ''
-    : `<p class="agent-mcp">${!snap.settings.mcp.on ? `Your own ${esc(meta.name)} sessions cannot reach Domovoi: the MCP server is off in <a href="#settings">Settings</a>.` : snap.mcpError ? `Your own ${esc(meta.name)} sessions cannot reach Domovoi: ${esc(snap.mcpError)}.` : `To give your own ${esc(meta.name)} sessions the same tools and name, run this once: <code>${esc(meta.connect)}</code> <button type="button" class="text-button" data-copy="${esc(meta.connect)}">Copy</button>`}</p>`;
-  return `<article class="card agent-card ${agentProblem(id) ? 'problem' : ''}" data-agent="${id}"><div class="card-title"><h2>${agentLabel(id, 32)}</h2><span class="badge" data-tone="${meta.ready ? 'success' : a.enabled ? 'warning' : ''}">${meta.ready ? 'ready' : a.enabled ? 'not set up' : 'off'}</span></div>
-      <p>${text}${meta.installed ? '' : ` Its CLI was not found at ${esc(a.bin || meta.defaultBin)}.`}</p>
-      <label for="${id}-bin">CLI path</label><input id="${id}-bin" value="${esc(a.bin)}" placeholder="${esc(meta.defaultBin)}">
+    : `<p class="agent-mcp">${!snap.settings.mcp.on ? t('Your own {agent} sessions cannot reach Domovoi: the MCP server is off in <a href="#settings">Settings</a>.', { agent: esc(meta.name) }) : snap.mcpError ? t('Your own {agent} sessions cannot reach Domovoi: {error}.', { agent: esc(meta.name), error: esc(snap.mcpError) }) : `${t('To give your own {agent} sessions the same tools and name, run this once:', { agent: esc(meta.name) })} <code>${esc(meta.connect)}</code> <button type="button" class="text-button" data-copy="${esc(meta.connect)}">${t('Copy')}</button>`}</p>`;
+  return `<article class="card agent-card ${agentProblem(id) ? 'problem' : ''}" data-agent="${id}"><div class="card-title"><h2>${agentLabel(id, 32)}</h2><span class="badge" data-tone="${meta.ready ? 'success' : a.enabled ? 'warning' : ''}">${meta.ready ? t('ready') : a.enabled ? t('not set up') : t('off')}</span></div>
+      <p>${text}${meta.installed ? '' : ` ${t('Its CLI was not found at {path}.', { path: esc(a.bin || meta.defaultBin) })}`}</p>
+      <label for="${id}-bin">${t('CLI path')}</label><input id="${id}-bin" value="${esc(a.bin)}" placeholder="${esc(meta.defaultBin)}">
       ${own}
-      <div class="check-row"><span class="agent-saved" role="status"></span><button type="button" class="button primary small" data-save="${id}" disabled>Save</button></div></article>`;
+      <div class="check-row"><span class="agent-saved" role="status"></span><button type="button" class="button primary small" data-save="${id}" disabled>${t('Save')}</button></div></article>`;
 }
 
 // ---------- account ----------
@@ -412,17 +433,17 @@ async function signIn(server) {
 function renderAccount() {
   const { account, agents } = snap.settings;
   const connected = Object.keys(agents).filter((id) => agents[id].hasKey).map(agentName);
-  const who = account && `Signed in as ${account.user.name} to ${account.workspace.name}. Agents: ${connected.join(', ')}.${snap.settings.computer ? ` This computer is “${snap.settings.computer}” there.` : ''}`;
-  const waiting = signingIn ? 'Confirm the sign-in in your browser…' : '';
+  const who = account && [t('Signed in as {name} to {workspace}. Agents: {agents}.', { name: account.user.name, workspace: account.workspace.name, agents: connected.join(', ') }), snap.settings.computer && t('This computer is “{computer}” there.', { computer: snap.settings.computer })].filter(Boolean).join(' ');
+  const waiting = signingIn ? t('Confirm the sign-in in your browser…') : '';
   $('#account-out').hidden = Boolean(account);
   $('#account-in').hidden = !account;
-  $('#account-in').textContent = who ? `${who} After installing another agent's CLI, sign in again to add it.` : '';
+  $('#account-in').textContent = who ? `${who} ${t("After installing another agent's CLI, sign in again to add it.")}` : '';
   for (const id of ['account', 'setup']) $(`#${id}-server`).disabled = signingIn;
   $('#account-status').textContent = waiting;
   $('#sign-out').hidden = !account || signingIn;
   $('#cancel-sign-in').hidden = $('#setup-cancel-sign-in').hidden = !signingIn;
   $('#sign-in').disabled = signingIn;
-  $('#sign-in').textContent = account ? 'Sign in again' : 'Sign in with browser';
+  $('#sign-in').textContent = account ? t('Sign in again') : t('Sign in with browser');
   $('#setup-account').textContent = waiting || who || '';
 }
 
@@ -440,7 +461,7 @@ $('#sign-in').addEventListener('click', async () => {
   notice(''); // what the previous try said
   try {
     await signIn($('#account-server').value);
-    notice('Signed in');
+    notice(t('Signed in'));
   } catch (e) {
     return notice(errText(e), true);
   }
@@ -459,13 +480,13 @@ async function save(patch, savedEl) {
   try {
     snap = await api.saveSettings(patch);
     if (savedEl) {
-      savedEl.textContent = 'Saved';
+      savedEl.textContent = t('Saved');
       setTimeout(() => (savedEl.textContent = ''), 2500);
     }
     renderStatus();
     return true;
   } catch (e) {
-    notice(e.message, true);
+    notice(errText(e), true);
     return false;
   }
 }
@@ -504,8 +525,8 @@ $('#project-list').addEventListener('click', async (e) => {
   if (e.target.matches('[data-copy-now]')) api.updateCopy(id);
   if (e.target.matches('[data-copy-log]')) {
     $('#log-title').textContent = Object.entries(snap.settings.projects).find(([, p]) => p.id === id)[0];
-    $('#log-meta').textContent = 'the last build on this computer';
-    $('#log-body').textContent = (await api.copyLog(id)) || 'Nothing has been built here yet.';
+    $('#log-meta').textContent = t('the last build on this computer');
+    $('#log-body').textContent = (await api.copyLog(id)) || t('Nothing has been built here yet.');
     $('#log-dialog').showModal();
   }
 });
@@ -515,13 +536,13 @@ $('#agent-cards').addEventListener('input', (e) => {
   card.querySelector('[data-save]').disabled = e.target.value.trim() === snap.settings.agents[card.dataset.agent].bin;
 });
 $('#agent-cards').addEventListener('click', async (e) => {
-  if (e.target.dataset.copy) return navigator.clipboard.writeText(e.target.dataset.copy).then(() => notice('Copied'));
+  if (e.target.dataset.copy) return navigator.clipboard.writeText(e.target.dataset.copy).then(() => notice(t('Copied')));
   const id = e.target.dataset.save;
   if (!id) return;
   if (!(await save({ agents: { [id]: { bin: $(`#${id}-bin`).value.trim() } } }))) return;
   e.target.closest('.agent-card').outerHTML = agentCard(id);
   const saved = document.querySelector(`.agent-card[data-agent="${id}"] .agent-saved`);
-  saved.textContent = 'Saved';
+  saved.textContent = t('Saved');
   setTimeout(() => (saved.textContent = ''), 2500);
 });
 
@@ -537,15 +558,16 @@ async function localAgents(agent, enabled) {
   try {
     const { agents, bin, error } = await api.localAgents(agent, enabled);
     $('#local-agents').innerHTML = Object.entries(agents).map(([id, state]) => {
-      const hint = id === 'codex' ? 'Review the hook in Codex Settings → Hooks.' : 'Open a new session to load the hook.';
-      const text = state.error || (state.installed ? `Hook installed. ${hint}` : state.file);
+      const hint = id === 'codex' ? t('Review the hook in Codex Settings → Hooks.') : t('Open a new session to load the hook.');
+      const text = state.error || (state.installed ? `${t('Hook installed.')} ${hint}` : state.file);
       return `<div class="setting-row"><div><b>${agentLabel(id)}${id === 'claude' ? ' Code' : ''}</b><p title="${esc(state.file)}">${esc(text)}</p></div>
-        <button type="button" class="button secondary small" data-local="${id}" data-install="${!state.installed}" ${state.error || (error && !state.installed) ? 'disabled' : ''}>${state.installed ? 'Disconnect' : 'Connect'}</button></div>`;
+        <button type="button" class="button secondary small" data-local="${id}" data-install="${!state.installed}" ${state.error || (error && !state.installed) ? 'disabled' : ''}>${state.installed ? t('Disconnect') : t('Connect')}</button></div>`;
     }).join('');
     const launcher = bin.endsWith('.cmd') ? `& '${bin.replaceAll("'", "''")}'` : `'${bin.replaceAll("'", "'\\''")}'`;
-    $('#local-status').innerHTML = error ? esc(error) : `For custom builds, run <code>${esc(launcher)} heavy --build -- PROGRAM ARGS</code> in ${bin.endsWith('.cmd') ? 'PowerShell' : 'your shell'}.`;
+    const command = `<code>${esc(launcher)} heavy --build -- PROGRAM ARGS</code>`;
+    $('#local-status').innerHTML = error ? esc(error) : bin.endsWith('.cmd') ? t('For custom builds, run {command} in PowerShell.', { command }) : t('For custom builds, run {command} in your shell.', { command });
   } catch (e) {
-    notice(e.message, true);
+    notice(errText(e), true);
   }
 }
 
@@ -581,10 +603,10 @@ function renderMcp() {
   $('#mcp-on').checked = on;
   $('#mcp-port').value = port;
   $('#mcp-form button').disabled = true;
-  const state = !on ? ['off', ''] : snap.mcpError ? ['not running', 'danger'] : snap.mcpRunning ? ['running', 'success'] : ['starting', 'warning'];
+  const state = !on ? [t('off'), ''] : snap.mcpError ? [t('not running'), 'danger'] : snap.mcpRunning ? [t('running'), 'success'] : [t('starting'), 'warning'];
   $('#mcp-badge').textContent = state[0];
   $('#mcp-badge').dataset.tone = state[1];
-  $('#mcp-status').textContent = !on ? 'Off: your own sessions cannot reach Domovoi.' : snap.mcpError ? `${snap.mcpError}. Choose another port.` : `Listens at http://127.0.0.1:${port}/<agent>.`;
+  $('#mcp-status').textContent = !on ? t('Off: your own sessions cannot reach Domovoi.') : snap.mcpError ? `${snap.mcpError}. ${t('Choose another port.')}` : t('Listens at {address}.', { address: `http://127.0.0.1:${port}/<agent>` });
   $('#mcp-prompts').innerHTML = Object.keys(snap.agents).map((id) => `<button type="button" class="button secondary small" data-mcp-prompt="${id}" ${on ? '' : 'disabled'}>${esc(snap.agents[id].name)}</button>`).join('');
 }
 
@@ -600,13 +622,13 @@ $('#mcp-form').addEventListener('submit', async (e) => {
 });
 $('#mcp-prompts').addEventListener('click', (e) => {
   const id = e.target.dataset.mcpPrompt;
-  if (id) navigator.clipboard.writeText(mcpPrompt(id)).then(() => notice(`Prompt for ${snap.agents[id].name} copied`));
+  if (id) navigator.clipboard.writeText(mcpPrompt(id)).then(() => notice(t('Prompt for {agent} copied', { agent: snap.agents[id].name })));
 });
 
 $('#check-updates').addEventListener('click', async () => {
   const version = await api.checkUpdates();
-  if (snap.ownServer) return notice(version ? `Domovoi ${version} is ready for this app: see the top of the window` : 'Your server has no newer version for this app');
-  notice(version && version !== snap.version ? `Found version ${version}, downloading` : 'You have the latest version');
+  if (snap.ownServer) return notice(version ? t('Domovoi {version} is ready for this app: see the top of the window', { version }) : t('Your server has no newer version for this app'));
+  notice(version && version !== snap.version ? t('Found version {version}, downloading', { version }) : t('You have the latest version'));
 });
 
 $('#install-update').addEventListener('click', () => api.installUpdate().catch((e) => notice(errText(e), true)));
@@ -630,9 +652,9 @@ document.addEventListener('click', async (e) => {
   if (!row) return;
   const r = [...runs].reverse().find((x) => x.issue === row.dataset.issue && x.agent === row.dataset.agent);
   $('#log-title').textContent = `${r.issue} · ${r.title}`;
-  $('#log-meta').innerHTML = `${agentLabel(r.agent)} · all runs on this issue · <a href="#" data-url="${esc(r.url)}">open in Domovoi ↗</a>`;
+  $('#log-meta').innerHTML = `${agentLabel(r.agent)} · ${t('all runs on this issue')} · <a href="#" data-url="${esc(r.url)}">${t('open in Domovoi ↗')}</a>`;
   const lines = await api.log(r.agent, r.issue);
-  $('#log-body').textContent = lines.join('\n') || 'The log is empty.';
+  $('#log-body').textContent = lines.join('\n') || t('The log is empty.');
   $('#log-dialog').showModal();
 });
 $('#log-meta').addEventListener('click', (e) => {
@@ -738,11 +760,11 @@ for (const event of ['resize', 'blur', 'hashchange']) addEventListener(event, ()
 // Shown on start while something is missing on this computer: an agent's CLI, signing in, the folders of projects.
 
 const SETUP = ['welcome', 'agent', 'app', 'projects', 'done'];
-const SETUP_NAMES = { agent: 'Agent', app: 'Sign in', projects: 'Folders' };
+const SETUP_NAMES = { agent: t('Agent'), app: t('Sign in'), projects: t('Folders') };
 let setupAt = 0;
 let setupAgent = 'claude';
 
-const errText = (e) => e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+const errText = (e) => t(e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
 
 function setupError(text) {
   $('#setup-error').textContent = text;
@@ -753,13 +775,13 @@ function renderSetupAgent() {
   const meta = snap.agents[setupAgent];
   const a = snap.settings.agents[setupAgent];
   $('#setup-agents').innerHTML = Object.entries(snap.agents)
-    .map(([id, m]) => `<label><input type="radio" name="setup-agent" value="${id}" ${id === setupAgent ? 'checked' : ''}>${agentLabel(id)}<span class="badge" data-tone="${m.installed ? 'success' : 'warning'}">${m.installed ? 'found' : 'not found'}</span></label>`)
+    .map(([id, m]) => `<label><input type="radio" name="setup-agent" value="${id}" ${id === setupAgent ? 'checked' : ''}>${agentLabel(id)}<span class="badge" data-tone="${m.installed ? 'success' : 'warning'}">${m.installed ? t('found') : t('not found')}</span></label>`)
     .join('');
   $('#setup-bin').value = a.bin;
   $('#setup-bin').placeholder = meta.defaultBin;
   $('#setup-bin-hint').textContent = meta.installed
-    ? `Found at ${a.bin || meta.defaultBin}.`
-    : `Not found at ${a.bin || meta.defaultBin}. Install the ${meta.name} CLI and press Next, or give the path to it.`;
+    ? t('Found at {path}.', { path: a.bin || meta.defaultBin })
+    : t('Not found at {path}. Install the {agent} CLI and press Next, or give the path to it.', { path: a.bin || meta.defaultBin, agent: meta.name });
 }
 
 // What each step shows on entry, and what it saves before moving on (a throw keeps the step open).
@@ -771,15 +793,15 @@ const SETUP_ENTER = {
     $('#setup-projects').innerHTML = projects.length
       ? projects
           .map(([name, p]) => `<div class="setup-project" data-project="${esc(p.id)}"><strong>${esc(name)}</strong>
-            <input value="${esc(p.folder)}" placeholder="Project folder" aria-label="Folder of ${esc(name)}"><button type="button" class="button secondary small" data-pick>Choose…</button></div>`)
+            <input value="${esc(p.folder)}" placeholder="${t('Project folder')}" aria-label="${t('Folder of {project}', { project: esc(name) })}"><button type="button" class="button secondary small" data-pick>${t('Choose…')}</button></div>`)
           .join('')
-      : '<p>This computer has no projects yet. Create one on the site or give it one there, then choose its folder on the Projects page.</p>';
+      : `<p>${t('This computer has no projects yet. Create one on the site or give it one there, then choose its folder on the Projects page.')}</p>`;
   },
   done() {
     const lack = missing();
     $('#setup-summary').textContent = lack
-      ? `One thing is left: ${lack.text}`
-      : 'Agents take issues from the projects that are turned on. Move an issue to an agent\'s status on the site and it is picked up within seconds.';
+      ? t('One thing is left: {what}', { what: lack.text })
+      : t("Agents take issues from the projects that are turned on. Move an issue to an agent's status on the site and it is picked up within seconds.");
   },
 };
 
@@ -787,7 +809,7 @@ const SETUP_LEAVE = {
   async agent() {
     snap = await api.saveSettings({ agents: { [setupAgent]: { bin: $('#setup-bin').value.trim() } } });
     renderSetupAgent();
-    if (!snap.agents[setupAgent].installed) throw new Error(`Domovoi needs the ${snap.agents[setupAgent].name} CLI to go on.`);
+    if (!snap.agents[setupAgent].installed) throw new Error(t('Domovoi needs the {agent} CLI to go on.', { agent: snap.agents[setupAgent].name }));
   },
   async app() {
     setupError('');
@@ -795,7 +817,7 @@ const SETUP_LEAVE = {
   },
   async projects() {
     const rows = [...document.querySelectorAll('.setup-project')];
-    if (!(await saveFolders(rows))) throw new Error('The folders were not saved');
+    if (!(await saveFolders(rows))) throw new Error(t('The folders were not saved'));
   },
 };
 
@@ -821,7 +843,7 @@ function showSetup(i) {
 function setupNextLabel() {
   const step = SETUP[setupAt];
   const signInNext = step === 'app' && !snap.settings.agents[setupAgent].hasKey;
-  $('#setup-next').textContent = signInNext ? 'Sign in with browser' : ({ welcome: 'Start', done: 'Show me around' }[step] ?? 'Next');
+  $('#setup-next').textContent = signInNext ? t('Sign in with browser') : ({ welcome: t('Start'), done: t('Show me around') }[step] ?? t('Next'));
 }
 
 function openSetup() {
@@ -860,16 +882,16 @@ $('#setup').addEventListener('click', (e) => {
 
 // The tour points at each part of the window in turn; steps whose target is hidden (narrow window) are skipped.
 const TOUR = [
-  ['.sidebar-bottom', 'Status', 'Whether Domovoi is working, waiting or needs attention, and how many runs it has made today out of the daily limit. The tray menu shows the same.'],
-  ['[aria-labelledby=w-load]', 'Load', 'How loaded the processor, graphics and memory of this computer have been over the last minute.'],
-  ['[aria-labelledby=w-heavy]', 'Heavy slots', 'Game engines, Blender and builds share these slots. One program can take several slots. Builds in the same checkout wait for each other even when a slot is free. Connect your own sessions in Settings → Local agents to share this queue.'],
-  ['[aria-labelledby=w-running]', 'Working now', 'Each issue an agent is on right now. Show log unfolds its live log, Stop ends the run, Domovoi ↗ opens the issue.'],
-  ['[aria-labelledby=w-queue]', 'Queue', 'Issues waiting for an agent, in the order they will be taken. Computers that share a project take them from one queue: an issue leaves it as soon as one of them starts. Drag a row to change the order, or click it and press ↑ or ↓. Start now takes an issue at once, past the pause and the limits. A project that agents create waits until you choose its folder.'],
-  ['#pause', 'Pause', 'This computer takes no new issues while paused; runs already started finish, and your other computers go on. The tray menu has it too. On the site you can pause all computers, one project, one kind of work or one issue.'],
-  ['.sidebar nav a[href="#history"]', 'History', 'Every run there was, done or failed. Click one to read its full log.'],
-  ['.sidebar nav a[href="#projects"]', 'Projects', 'Where each project is on this computer, and whether agents work in it.'],
-  ['.sidebar nav a[href="#agents"]', 'Agents', 'Which agents are ready here and where their CLIs are. How they work is set on the site.'],
-  ['.sidebar nav a[href="#settings"]', 'Settings', 'Account, updates, theme, animations and sounds. The tour can be shown again from here.'],
+  ['.sidebar-bottom', t('Status'), t('Whether Domovoi is working, waiting or needs attention, and how many runs it has made today out of the daily limit. The tray menu shows the same.')],
+  ['[aria-labelledby=w-load]', t('Load'), t('How loaded the processor, graphics and memory of this computer have been over the last minute.')],
+  ['[aria-labelledby=w-heavy]', t('Heavy slots'), t('Game engines, Blender and builds share these slots. One program can take several slots. Builds in the same checkout wait for each other even when a slot is free. Connect your own sessions in Settings → Local agents to share this queue.')],
+  ['[aria-labelledby=w-running]', t('Working now'), t('Each issue an agent is on right now. Show log unfolds its live log, Stop ends the run, Domovoi ↗ opens the issue.')],
+  ['[aria-labelledby=w-queue]', t('Queue'), t('Issues waiting for an agent, in the order they will be taken. Computers that share a project take them from one queue: an issue leaves it as soon as one of them starts. Drag a row to change the order, or click it and press ↑ or ↓. Start now takes an issue at once, past the pause and the limits. A project that agents create waits until you choose its folder.')],
+  ['#pause', t('Pause'), t('This computer takes no new issues while paused; runs already started finish, and your other computers go on. The tray menu has it too. On the site you can pause all computers, one project, one kind of work or one issue.')],
+  ['.sidebar nav a[href="#history"]', t('History'), t('Every run there was, done or failed. Click one to read its full log.')],
+  ['.sidebar nav a[href="#projects"]', t('Projects'), t('Where each project is on this computer, and whether agents work in it.')],
+  ['.sidebar nav a[href="#agents"]', t('Agents'), t('Which agents are ready here and where their CLIs are. How they work is set on the site.')],
+  ['.sidebar nav a[href="#settings"]', t('Settings'), t('Account, updates, theme, animations and sounds. The tour can be shown again from here.')],
 ];
 let tourSteps = [];
 let tourAt = 0;
@@ -893,7 +915,7 @@ function showTour(i) {
   $('#tour-title').textContent = title;
   $('#tour-text').textContent = text;
   $('[data-tour=back]').hidden = i === 0;
-  $('[data-tour=next]').textContent = i === tourSteps.length - 1 ? 'Done' : 'Next';
+  $('[data-tour=next]').textContent = i === tourSteps.length - 1 ? t('Done') : t('Next');
   placeTour();
   $('[data-tour=next]').focus();
 }
@@ -1085,6 +1107,7 @@ api.onRun((r) => {
   });
   snap = await api.snapshot();
   theme.value = snap.settings.theme;
+  languages.value = snap.settings.language;
   fillServer();
   runs = await api.runs();
   window.addEventListener('hashchange', route);

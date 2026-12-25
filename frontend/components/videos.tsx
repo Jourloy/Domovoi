@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import {useRouter} from "next/navigation";
 import {ChartColumnIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, ListIcon, PlusIcon, SlidersHorizontalIcon} from "lucide-react";
 import {useCallback, useEffect, useId, useState, type DragEvent, type FormEvent} from "react";
 import {Button} from "@jourloy/00/ui/button";
@@ -13,8 +11,11 @@ import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
+import {Link, useRouter} from "@/components/navigation";
 import {api, errorText, type Video, type VideoFormat, type VideoWorkflow} from "@/lib/api";
 import {count, formatDateTime} from "@/lib/format";
+import {inside, perLanguage, rich, t} from "@/lib/language";
+import {weekdayNames} from "@/lib/recurrences";
 import {
 	awaitingYoutube,
 	calendarDates,
@@ -107,7 +108,7 @@ export function VideosPage({projectId}: {projectId: string}) {
 			announceIssuesChanged();
 		} catch (cause) {
 			put(video.publishAt);
-			toast.add({title: errorText(cause, "Could not move the video."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not move the video.")), type: "error"});
 		}
 	};
 
@@ -117,27 +118,27 @@ export function VideosPage({projectId}: {projectId: string}) {
 	const setup = ws.isHuman ? (
 		<Button variant={workflow ? "outline" : "default"} onClick={() => setEditing(true)}>
 			<SlidersHorizontalIcon aria-hidden="true" strokeWidth={1.5} />
-			Set up stages
+			{t("Set up stages")}
 		</Button>
 	) : null;
 
 	return (
 		<>
 			<PageHeader
-				title="Videos"
-				description="From idea to publication. Agents write briefs and edit, you review and accept."
+				title={t("Videos")}
+				description={t("From idea to publication. Agents write briefs and edit, you review and accept.")}
 				actions={
 					<>
 						{ws.isOwner ? (
 							<Button variant="outline" nativeButton={false} render={<Link href={`/w/${ws.slug}/settings?tab=channels&project=${projectId}`} />}>
-								YouTube channels
+								{t("YouTube channels")}
 							</Button>
 						) : null}
 						{workflow ? setup : null}
 						{workflow ? (
 							<Button onClick={() => setCreating(true)}>
 								<PlusIcon aria-hidden="true" strokeWidth={1.5} />
-								New video
+								{t("New video")}
 							</Button>
 						) : null}
 					</>
@@ -147,15 +148,15 @@ export function VideosPage({projectId}: {projectId: string}) {
 				failed ? (
 					<Empty>
 						<EmptyHeader>
-							<EmptyTitle>Could not load the videos</EmptyTitle>
-							<EmptyDescription>The service did not respond. The videos have not changed.</EmptyDescription>
+							<EmptyTitle>{t("Could not load the videos")}</EmptyTitle>
+							<EmptyDescription>{t("The service did not respond. The videos have not changed.")}</EmptyDescription>
 						</EmptyHeader>
 						<EmptyContent>
-							<Button onClick={() => void load()}>Try again</Button>
+							<Button onClick={() => void load()}>{t("Try again")}</Button>
 						</EmptyContent>
 					</Empty>
 				) : (
-					<div className={issues.skeleton} aria-busy="true" aria-label="Loading videos">
+					<div className={issues.skeleton} aria-busy="true" aria-label={t("Loading videos")}>
 						{[0, 1, 2, 3].map(row => (
 							<Skeleton key={row} className={issues.skeletonRow} />
 						))}
@@ -164,25 +165,24 @@ export function VideosPage({projectId}: {projectId: string}) {
 			) : !workflow ? (
 				<Empty>
 					<EmptyHeader>
-						<EmptyTitle>Video stages are not set up yet</EmptyTitle>
+						<EmptyTitle>{t("Video stages are not set up yet")}</EmptyTitle>
 						<EmptyDescription>
-							Choose the stages of work on a video and who is responsible for them.
-							{ws.isOwner ? " To sync with YouTube, connect a channel." : null}
+							{t("Choose the stages of work on a video and who is responsible for them.{part}", {part: ws.isOwner ? t(" To sync with YouTube, connect a channel.") : null})}
 						</EmptyDescription>
 					</EmptyHeader>
 					<EmptyContent>{setup}</EmptyContent>
 				</Empty>
 			) : (
-				<section className={issues.view} aria-label="Videos">
+				<section className={issues.view} aria-label={t("Videos")}>
 					<div className={issues.toolbar}>
-						<div className={issues.toolbar} role="group" aria-label="View">
+						<div className={issues.toolbar} role="group" aria-label={t("View")}>
 							<Button
 								variant={view === "list" ? "default" : "outline"}
 								aria-pressed={view === "list"}
 								onClick={() => choose("list")}
 							>
 								<ListIcon aria-hidden="true" strokeWidth={1.5} />
-								List
+								{t("List")}
 							</Button>
 							<Button
 								variant={view === "calendar" ? "default" : "outline"}
@@ -190,7 +190,7 @@ export function VideosPage({projectId}: {projectId: string}) {
 								onClick={() => choose("calendar")}
 							>
 								<CalendarIcon aria-hidden="true" strokeWidth={1.5} />
-								Calendar
+								{t("Calendar")}
 							</Button>
 							<Button
 								variant={view === "analytics" ? "default" : "outline"}
@@ -198,11 +198,11 @@ export function VideosPage({projectId}: {projectId: string}) {
 								onClick={() => choose("analytics")}
 							>
 								<ChartColumnIcon aria-hidden="true" strokeWidth={1.5} />
-								Analytics
+								{t("Analytics")}
 							</Button>
 						</div>
-						<NativeSelect aria-label="Video format" value={format} onChange={event => setFormat(event.target.value as VideoFormat | "")}>
-							<NativeSelectOption value="">All formats · {visible.length}</NativeSelectOption>
+						<NativeSelect aria-label={t("Video format")} value={format} onChange={event => setFormat(event.target.value as VideoFormat | "")}>
+							<NativeSelectOption value="">{t("All formats · {length}", {length: visible.length})}</NativeSelectOption>
 							{Object.entries(videoFormats).map(([key, name]) => (
 								<NativeSelectOption key={key} value={key}>
 									{name} · {visible.filter(video => video.format === key).length}
@@ -212,8 +212,7 @@ export function VideosPage({projectId}: {projectId: string}) {
 					</div>
 					{view !== "analytics" && visible.length < all.length ? (
 						<p className={app.muted}>
-							YouTube archive · {count(all.length - visible.length, ["video", "videos"])}.{" "}
-							<Button size="sm" variant="link" onClick={() => choose("analytics")}>Open analytics</Button>
+							{rich("YouTube archive · {n} video. <button>Open analytics</button>|YouTube archive · {n} videos. <button>Open analytics</button>", {n: all.length - visible.length, button: text => <Button size="sm" variant="link" onClick={() => choose("analytics")}>{text}</Button>})}
 						</p>
 					) : null}
 					{view === "analytics" ? (
@@ -221,15 +220,15 @@ export function VideosPage({projectId}: {projectId: string}) {
 					) : view === "calendar" ? (
 						<PublicationCalendar videos={videos} onMove={move} />
 					) : !videos.length && format ? (
-						<p className={app.muted} role="status">The project has no videos in this format yet.</p>
+						<p className={app.muted} role="status">{t("The project has no videos in this format yet.")}</p>
 					) : videos.length === 0 ? (
 						<Empty>
 							<EmptyHeader>
-								<EmptyTitle>{all.length ? "No videos in progress" : "No videos yet"}</EmptyTitle>
-								<EmptyDescription>Write down an idea, and it will go through every stage up to publication.</EmptyDescription>
+								<EmptyTitle>{all.length ? t("No videos in progress") : t("No videos yet")}</EmptyTitle>
+								<EmptyDescription>{t("Write down an idea, and it will go through every stage up to publication.")}</EmptyDescription>
 							</EmptyHeader>
 							<EmptyContent>
-								<Button onClick={() => setCreating(true)}>Create video</Button>
+								<Button onClick={() => setCreating(true)}>{t("Create video")}</Button>
 							</EmptyContent>
 						</Empty>
 					) : (
@@ -262,9 +261,9 @@ function VideoList({videos}: {videos: Video[]}) {
 	const unscheduled = videos.filter(video => video.imported && !scheduledOnYoutube(video));
 	const grouped = new Set([...mine, ...planned, ...unscheduled]);
 	const groups = [
-		{key: "waiting", name: "Waiting for you", videos: mine},
-		{key: "scheduled", name: "Scheduled on YouTube", videos: planned},
-		{key: "unscheduled", name: "On YouTube, no release date", videos: unscheduled},
+		{key: "waiting", name: t("Waiting for you"), videos: mine},
+		{key: "scheduled", name: t("Scheduled on YouTube"), videos: planned},
+		{key: "unscheduled", name: t("On YouTube, no release date"), videos: unscheduled},
 		...stageOrder.map(stage => {
 			const items = videos.filter(video => video.stage === stage && !grouped.has(video));
 			if (stage === "published") {
@@ -307,10 +306,10 @@ function VideoList({videos}: {videos: Video[]}) {
 											{date ? (
 												<time dateTime={date} className={isLate(video) ? issues.dueLate : issues.due}>
 													{formatDateTime(date)}
-													{isLate(video) ? " · overdue" : ""}
+													{isLate(video) ? t(" · overdue") : ""}
 												</time>
 											) : (
-												<span className={issues.due}>No date</span>
+												<span className={issues.due}>{t("No date")}</span>
 											)}
 											<UserAvatar user={video.stage === "idea" ? video.creator : video.assignee} size="sm" />
 										</span>
@@ -325,12 +324,11 @@ function VideoList({videos}: {videos: Video[]}) {
 	);
 }
 
-const monthName = new Intl.DateTimeFormat("en-US", {month: "long", year: "numeric"});
-const dayName = new Intl.DateTimeFormat("en-US", {weekday: "short", day: "numeric", month: "long"});
-const time = new Intl.DateTimeFormat("en-US", {hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
+const monthName = perLanguage(locale => new Intl.DateTimeFormat(locale, {month: "long", year: "numeric"}));
+const dayName = perLanguage(locale => new Intl.DateTimeFormat(locale, {weekday: "short", day: "numeric", month: "long"}));
+const time = perLanguage(locale => new Intl.DateTimeFormat(locale, {hour: "2-digit", minute: "2-digit", hourCycle: "h23"}));
 /** Its own type: a dragged link carries its address as plain text. */
 const DRAG_TYPE = "application/x-domovoi-video";
-const weekDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /** A month of publications: a video is dragged to another day and keeps its time. Its page changes both. */
 function PublicationCalendar({videos, onMove}: {videos: Video[]; onMove: (video: Video, day: string) => Promise<void>}) {
@@ -362,14 +360,14 @@ function PublicationCalendar({videos, onMove}: {videos: Video[]; onMove: (video:
 	return (
 		<div className={styles.calendar}>
 			<div className={styles.calendarBar}>
-				<Button variant="outline" size="icon" aria-label="Previous month" onClick={() => turn(-1)}>
+				<Button variant="outline" size="icon" aria-label={t("Previous month")} onClick={() => turn(-1)}>
 					<ChevronLeftIcon aria-hidden="true" strokeWidth={1.5} />
 				</Button>
-				<Button variant="outline" size="icon" aria-label="Next month" onClick={() => turn(1)}>
+				<Button variant="outline" size="icon" aria-label={t("Next month")} onClick={() => turn(1)}>
 					<ChevronRightIcon aria-hidden="true" strokeWidth={1.5} />
 				</Button>
 				<h2 className={styles.month} aria-live="polite">
-					{monthName.format(month)}
+					{monthName().format(month)}
 				</h2>
 				<Button
 					variant="ghost"
@@ -378,11 +376,11 @@ function PublicationCalendar({videos, onMove}: {videos: Video[]; onMove: (video:
 						setMonth(new Date(now.getFullYear(), now.getMonth(), 1));
 					}}
 				>
-					Today
+					{t("Today")}
 				</Button>
 			</div>
 			<div className={styles.weekDays} aria-hidden="true">
-				{weekDays.map(day => (
+				{weekdayNames.map(({short: day}) => (
 					<span key={day}>{day}</span>
 				))}
 			</div>
@@ -411,7 +409,7 @@ function PublicationCalendar({videos, onMove}: {videos: Video[]; onMove: (video:
 						>
 							<time dateTime={day} className={styles.dayNumber}>
 								<span className={styles.dayShort}>{date.getDate()}</span>
-								<span className={styles.dayLong}>{dayName.format(date)}</span>
+								<span className={styles.dayLong}>{dayName().format(date)}</span>
 							</time>
 							{list.map(({video, date}) => (
 								<CalendarVideo key={video.id + date} video={video} date={date} />
@@ -420,13 +418,13 @@ function PublicationCalendar({videos, onMove}: {videos: Video[]; onMove: (video:
 					);
 				})}
 			</ol>
-			{byDay.size === 0 ? <p className={app.muted}>No video has a release date yet.</p> : null}
+			{byDay.size === 0 ? <p className={app.muted}>{t("No video has a release date yet.")}</p> : null}
 			{undated.length ? (
 				<section className={styles.undated} aria-labelledby="undated-title">
 					<h2 id="undated-title" className={issues.groupName}>
-						No date
+						{t("No date")}
 					</h2>
-					<p className={app.muted}>Drag a video to a day in the calendar, or set the date on its page.</p>
+					<p className={app.muted}>{t("Drag a video to a day in the calendar, or set the date on its page.")}</p>
 					<div className={styles.undatedList}>
 						{undated.map(video => (
 							<CalendarVideo key={video.id} video={video} />
@@ -455,11 +453,11 @@ function CalendarVideo({video, date}: {video: Video; date?: string}) {
 		>
 			<span className={styles.eventTitle}>{video.title}</span>
 			<span className={styles.eventMeta}>
-				{date ? `${time.format(new Date(date))} · ` : ""}
+				{date ? `${time().format(new Date(date))} · ` : ""}
 				{videoFormats[video.format]}
 			</span>
 			<span className={styles.eventStage}>
-				{scheduled ? "Scheduled on YouTube" : late ? `Overdue · ${stageNames[video.stage].toLowerCase()}` : stageNames[video.stage]}
+				{scheduled ? t("Scheduled on YouTube") : late ? t("Overdue · {stage}", {stage: inside(stageNames[video.stage])}) : stageNames[video.stage]}
 			</span>
 		</Link>
 	);
@@ -487,7 +485,7 @@ function NewVideoDialog({
 	/** Straight to the brief when the idea is complete; otherwise it stays with its author. */
 	const create = async (start: boolean) => {
 		if (!title.trim()) {
-			setError("Enter the video title.");
+			setError(t("Enter the video title."));
 			return;
 		}
 		setBusy(true);
@@ -502,20 +500,20 @@ function NewVideoDialog({
 			});
 			if (start) {
 				await api.submitVideo(ws.slug, video.identifier).catch(() => {
-					toast.add({title: "The video is created but was not sent for a brief. Send it from the video page.", type: "error"});
+					toast.add({title: t("The video is created but was not sent for a brief. Send it from the video page."), type: "error"});
 				});
 			}
 			announceIssuesChanged();
 			router.push(`/w/${ws.slug}/video/${video.identifier}`);
 		} catch (cause) {
-			setError(errorText(cause, "Could not create the video. Try again."));
+			setError(errorText(cause, t("Could not create the video. Try again.")));
 			setBusy(false);
 		}
 	};
 
 	return (
 		<Dialog open onOpenChange={next => (next ? null : onClose())}>
-			<DialogContent closeLabel="Close" className={app.createDialog}>
+			<DialogContent closeLabel={t("Close")} className={app.createDialog}>
 				<form
 					className={app.createForm}
 					noValidate
@@ -525,15 +523,15 @@ function NewVideoDialog({
 					}}
 				>
 					<DialogHeader>
-						<DialogTitle>New video</DialogTitle>
-						<DialogDescription>A brief is written from the idea. Send it for a brief now, or work on the idea first.</DialogDescription>
+						<DialogTitle>{t("New video")}</DialogTitle>
+						<DialogDescription>{t("A brief is written from the idea. Send it for a brief now, or work on the idea first.")}</DialogDescription>
 					</DialogHeader>
 					<Field>
-						<FieldLabel htmlFor={`${id}-title`}>Title</FieldLabel>
+						<FieldLabel htmlFor={`${id}-title`}>{t("Title")}</FieldLabel>
 						<Input id={`${id}-title`} value={title} maxLength={255} autoFocus onChange={event => setTitle(event.target.value)} />
 					</Field>
 					<Field>
-						<FieldLabel htmlFor={`${id}-format`}>Format</FieldLabel>
+						<FieldLabel htmlFor={`${id}-format`}>{t("Format")}</FieldLabel>
 						<NativeSelect id={`${id}-format`} value={format ?? "video"} onChange={event => setFormat(event.target.value as VideoFormat)}>
 							{Object.entries(videoFormats).map(([key, name]) => (
 								<NativeSelectOption key={key} value={key}>{name}</NativeSelectOption>
@@ -541,17 +539,17 @@ function NewVideoDialog({
 						</NativeSelect>
 					</Field>
 					<Field>
-						<FieldLabel htmlFor={`${id}-idea`}>Idea</FieldLabel>
+						<FieldLabel htmlFor={`${id}-idea`}>{t("Idea")}</FieldLabel>
 						<Textarea
 							id={`${id}-idea`}
 							value={idea}
 							rows={6}
-							placeholder="What to show and why. Markdown works."
+							placeholder={t("What to show and why. Markdown works.")}
 							onChange={event => setIdea(event.target.value)}
 						/>
 					</Field>
 					<Field>
-						<FieldLabel htmlFor={`${id}-date`}>Release date, if known</FieldLabel>
+						<FieldLabel htmlFor={`${id}-date`}>{t("Release date, if known")}</FieldLabel>
 						<Input
 							id={`${id}-date`}
 							type="datetime-local"
@@ -562,10 +560,10 @@ function NewVideoDialog({
 					{error ? <FieldError>{error}</FieldError> : null}
 					<DialogFooter>
 						<Button type="button" variant="outline" disabled={busy} onClick={() => void create(false)}>
-							Save idea
+							{t("Save idea")}
 						</Button>
 						<Button type="submit" disabled={busy} aria-busy={busy || undefined}>
-							Send for brief
+							{t("Send for brief")}
 						</Button>
 					</DialogFooter>
 				</form>

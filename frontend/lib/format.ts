@@ -1,24 +1,25 @@
 /* Wording and formatting shared by the screens. */
 import type {GamePlatform, Priority, ProjectState, ProjectType, Status, StatusType} from "./api";
+import {perLanguage, t} from "./language";
 
 export const PRODUCT_NAME = "Domovoi";
 
 export const priorityNames: Record<Priority, string> = {
-	0: "No priority",
-	1: "Urgent",
-	2: "High",
-	3: "Medium",
-	4: "Low",
+	get 0() { return t("No priority"); },
+	get 1() { return t("Urgent"); },
+	get 2() { return t("High"); },
+	get 3() { return t("Medium"); },
+	get 4() { return t("Low"); },
 };
 /** Menu order: urgent first, "No priority" last, as in the list sort. */
 export const priorityOrder: Priority[] = [1, 2, 3, 4, 0];
 
 export const statusTypeNames: Record<StatusType, string> = {
-	backlog: "Backlog",
-	unstarted: "Not started",
-	started: "In progress",
-	completed: "Done",
-	canceled: "Canceled",
+	get backlog() { return t("Backlog"); },
+	get unstarted() { return t("Not started"); },
+	get started() { return t("In progress"); },
+	get completed() { return t("Done"); },
+	get canceled() { return t("Canceled"); },
 };
 export const statusTypeOrder: StatusType[] = ["backlog", "unstarted", "started", "completed", "canceled"];
 
@@ -48,15 +49,15 @@ export function listOrder<T extends {type: StatusType}>(statuses: T[]): T[] {
 }
 
 export const projectStateNames: Record<ProjectState, string> = {
-	planned: "Planned",
-	started: "In progress",
-	paused: "Paused",
-	completed: "Completed",
-	canceled: "Canceled",
+	get planned() { return t("Planned"); },
+	get started() { return t("In progress"); },
+	get paused() { return t("Paused"); },
+	get completed() { return t("Completed"); },
+	get canceled() { return t("Canceled"); },
 };
 export const projectStateOrder: ProjectState[] = ["planned", "started", "paused", "completed", "canceled"];
 
-export const projectTypeNames: Record<ProjectType, string> = {game: "Game", app: "App", site: "Site", other: "Other"};
+export const projectTypeNames: Record<ProjectType, string> = {get game() { return t("Game"); }, get app() { return t("App"); }, get site() { return t("Site"); }, get other() { return t("Other"); }};
 export const projectTypeOrder: ProjectType[] = ["game", "app", "site", "other"];
 
 export const gamePlatformNames: Record<GamePlatform, string> = {
@@ -70,51 +71,51 @@ export const gamePlatformNames: Record<GamePlatform, string> = {
 	nintendo: "Nintendo",
 	app_store: "App Store",
 	google_play: "Google Play",
-	browser: "Browser",
+	get browser() { return t("Browser"); },
 };
 /** The same order as in the API (`backend/src/projects.rs`). */
 export const gamePlatformOrder = Object.keys(gamePlatformNames) as GamePlatform[];
 
 /** "1 issue, 2 issues": forms for one and for the rest. */
 export function count(value: number, [one, other]: [string, string]): string {
-	return `${new Intl.NumberFormat("en-US").format(value)}\u00a0${value === 1 ? one : other}`;
+	return t(`{n} ${one}|{n} ${other}`, {n: value});
 }
 
-const dateFormat = new Intl.DateTimeFormat("en-US", {day: "numeric", month: "short", year: "numeric"});
-const shortDate = new Intl.DateTimeFormat("en-US", {day: "numeric", month: "short"});
-const dateTime = new Intl.DateTimeFormat("en-US", {
+const dateFormat = perLanguage(locale => new Intl.DateTimeFormat(locale, {day: "numeric", month: "short", year: "numeric"}));
+const shortDate = perLanguage(locale => new Intl.DateTimeFormat(locale, {day: "numeric", month: "short"}));
+const dateTime = perLanguage(locale => new Intl.DateTimeFormat(locale, {
 	day: "numeric",
 	month: "short",
 	hour: "2-digit",
 	minute: "2-digit", hourCycle: "h23",
-});
-const relative = new Intl.RelativeTimeFormat("en-US", {numeric: "auto"});
+}));
+const relative = perLanguage(locale => new Intl.RelativeTimeFormat(locale, {numeric: "auto"}));
 
 /** A calendar date (`YYYY-MM-DD`): the year only when it is not the current one. */
 export function formatDay(day: string, now = new Date()): string {
 	const [y, m, d] = day.split("-").map(Number);
 	const date = new Date(y, m - 1, d);
-	return (y === now.getFullYear() ? shortDate : dateFormat).format(date);
+	return (y === now.getFullYear() ? shortDate() : dateFormat()).format(date);
 }
 
 export function formatDateTime(iso: string): string {
-	return dateTime.format(new Date(iso));
+	return dateTime().format(new Date(iso));
 }
 
 /** The calendar date of a moment, with the year. */
 export function formatDate(iso: string): string {
-	return dateFormat.format(new Date(iso));
+	return dateFormat().format(new Date(iso));
 }
 
 /** "just now", "5 minutes ago", "yesterday", then a date. */
 export function ago(iso: string, now = Date.now()): string {
 	const seconds = Math.round((new Date(iso).getTime() - now) / 1000);
 	const abs = Math.abs(seconds);
-	if (abs < 45) return "just now";
-	if (abs < 3600) return relative.format(Math.round(seconds / 60), "minute");
-	if (abs < 86_400) return relative.format(Math.round(seconds / 3600), "hour");
-	if (abs < 7 * 86_400) return relative.format(Math.round(seconds / 86_400), "day");
-	return dateFormat.format(new Date(iso));
+	if (abs < 45) return t("just now");
+	if (abs < 3600) return relative().format(Math.round(seconds / 60), "minute");
+	if (abs < 86_400) return relative().format(Math.round(seconds / 3600), "hour");
+	if (abs < 7 * 86_400) return relative().format(Math.round(seconds / 86_400), "day");
+	return dateFormat().format(new Date(iso));
 }
 
 /** Today in the local time zone as `YYYY-MM-DD`. */
@@ -125,8 +126,8 @@ export function today(now = new Date()): string {
 
 /** "12 KB", "3.4 MB". */
 export function fileSize(bytes: number): string {
-	const [value, unit] = bytes < 1_000_000 ? [Math.max(1, Math.round(bytes / 1000)), "KB"] : [bytes / 1_000_000, "MB"];
-	return `${new Intl.NumberFormat("en-US", {maximumFractionDigits: 1}).format(value)}\u00a0${unit}`;
+	if (bytes < 1_000_000) return t("{size}\u00a0KB", {size: Math.max(1, Math.round(bytes / 1000))});
+	return t("{size}\u00a0MB", {size: Math.round(bytes / 100_000) / 10});
 }
 
 export function initials(name: string): string {

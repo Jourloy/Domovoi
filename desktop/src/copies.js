@@ -7,6 +7,7 @@ const path = require('path');
 const { setTimeout: sleep } = require('timers/promises');
 const { buildKey } = require('./builds');
 const store = require('./store');
+const { t } = require('./ui/language');
 
 const EVERY_MS = 60_000; // the site tells of every change there, the server is not asked more often than this
 const GIT_MS = 30 * 60_000; // a game may bring gigabytes
@@ -99,7 +100,7 @@ class Copies {
     const git = (...args) => run('git', args, { cwd: p.folder, timeout: GIT_MS, env: { ...process.env, LC_ALL: 'C', GIT_TERMINAL_PROMPT: '0' } });
     const saved = this.saved(p.id);
     const upstream = await git('rev-parse', '--abbrev-ref', '@{upstream}').catch(() => {
-      throw new Error('The folder is not on a branch that follows one on a server');
+      throw new Error(t('The folder is not on a branch that follows one on a server'));
     });
     try {
       await git('fetch', '--quiet');
@@ -107,15 +108,15 @@ class Copies {
       return this.set(p, 'offline', e.message);
     }
     const [ahead, behind] = (await git('rev-list', '--left-right', '--count', 'HEAD...@{upstream}')).split(/\s+/).map(Number);
-    if (ahead && behind) throw new Error(`This copy and ${upstream} went different ways: ${ahead} commits are only here, ${behind} only there. Join them by hand`);
+    if (ahead && behind) throw new Error(t('This copy and {upstream} went different ways: commits only here {ahead}, only there {behind}. Join them by hand', { upstream, ahead, behind }));
     const head = async (rev) => (await git('log', '-1', '--format=%h %s', rev)).slice(0, 200);
     let commit = await git('rev-parse', 'HEAD');
     // Commits the owner has not pushed yet are not built for them.
     const built = () => ahead || !p.build || saved.built === commit;
     if (!behind && built()) return this.set(p, 'current', '', await head('HEAD'));
-    if (!behind && saved.failed === commit) return this.set(p, 'broken', 'The build failed', await head('HEAD'));
+    if (!behind && saved.failed === commit) return this.set(p, 'broken', t('The build failed'), await head('HEAD'));
 
-    const wait = (await this.editorOpen()) ? 'Unreal Editor is open' : this.runner.measuring() ? 'A measurement is going on' : this.runner.holds() ? 'Domovoi is about to restart' : '';
+    const wait = (await this.editorOpen()) ? t('Unreal Editor is open') : this.runner.measuring() ? t('A measurement is going on') : this.runner.holds() ? t('Domovoi is about to restart') : '';
     if (wait) return this.set(p, 'waiting', wait, await head('@{upstream}'));
     // Take the lock before a fast-forward so another build won't see its inputs change.
     const { heavy } = this.runner;
@@ -127,16 +128,16 @@ class Copies {
       if (p.build && !ahead) {
         this.building = { id: p.id, run: job };
         while (!heavy.take(job, { token, program: 'Build', build }).granted) {
-          this.set(p, 'waiting', 'Waiting for a build slot');
+          this.set(p, 'waiting', t('Waiting for a build slot'));
           await sleep(2000);
           if (this.building.stopped) return this.set(p, 'stopped');
-          if (this.runner.holds() || this.runner.measuring() || (await this.editorOpen())) return this.set(p, 'waiting', 'The project is busy');
+          if (this.runner.holds() || this.runner.measuring() || (await this.editorOpen())) return this.set(p, 'waiting', t('The project is busy'));
         }
         heavy.find(job, token).limit = null;
         beat = setInterval(() => heavy.beat(job, token), 5000);
-        if (this.status[p.id]?.state === 'waiting' && (await git('rev-parse', 'HEAD')) !== commit) return this.set(p, 'waiting', 'The checkout changed');
+        if (this.status[p.id]?.state === 'waiting' && (await git('rev-parse', 'HEAD')) !== commit) return this.set(p, 'waiting', t('The checkout changed'));
         if (this.building.stopped) return this.set(p, 'stopped');
-      } else if (heavy.conflict({ build })) return this.set(p, 'waiting', 'Another build is using this checkout');
+      } else if (heavy.conflict({ build })) return this.set(p, 'waiting', t('Another build is using this checkout'));
       if (behind) {
         this.set(p, 'updating', '', await head('@{upstream}'));
         await git('merge', '--ff-only', '--quiet', '@{upstream}');
@@ -150,7 +151,7 @@ class Copies {
       if (code === null) return this.set(p, 'stopped', '', name); // by quitting or turning it off: the next check builds it
       saved[code ? 'failed' : 'built'] = commit;
       this.runner.save();
-      if (code) this.set(p, 'broken', 'The build failed', name);
+      if (code) this.set(p, 'broken', t('The build failed'), name);
       else this.set(p, 'current', '', name);
     } finally {
       clearInterval(beat);

@@ -3,6 +3,7 @@ import {ChevronDownIcon, ExternalLinkIcon} from "lucide-react";
 import {AtmosphereIcon} from "@jourloy/00/components/AtmosphereIcon";
 import {profiles, type AnalysisBrief, type AnalysisReport} from "@/lib/analyses";
 import {closenessName, excerpt, matchAxes, rankCompetitors} from "@/lib/analysis-report";
+import {t} from "@/lib/language";
 import app from "./app.module.css";
 import styles from "./analysis-competitors.module.css";
 
@@ -25,21 +26,21 @@ export function Competitors({
 		<section aria-labelledby={id} className={styles.competitors} data-rated={!!axes}>
 			<h2 id={id} className={app.h3}>
 				<AtmosphereIcon name="analytics" size={32} />
-				{study ? "Who is already on the market" : axes ? "How close the competitors are" : "Competitors"}
+				{study ? t("Who is already on the market") : axes ? t("How close the competitors are") : t("Competitors")}
 			</h2>
-			{!items.length && <p>No confirmed competitors to compare with.</p>}
+			{!items.length && <p>{t("No confirmed competitors to compare with.")}</p>}
 			{rated.length > 0 && (
 				<p className={app.muted}>
-					Close to your idea: {near} of {items.length}. The most similar come first.
+					{t("Close to your idea: {near} of {length}. The most similar come first.", {near, length: items.length})}
 				</p>
 			)}
 			{axes && (
 				<div className={styles.head} aria-hidden="true">
-					<span>Competitor</span>
+					<span>{t("Competitor")}</span>
 					{matchAxes(axes, type).map(({label}) => (
 						<span key={label}>{label}</span>
 					))}
-					<span>How your idea differs</span>
+					<span>{t("How your idea differs")}</span>
 				</div>
 			)}
 			{ranked.map(({item, close}, i) => {
@@ -63,18 +64,18 @@ export function Competitors({
 									</span>
 								))}
 							<span className={styles.difference}>
-								{match && <span className={styles.axis}>How your idea differs: </span>}
+								{match && <span className={styles.axis}>{t("How your idea differs:")} </span>}
 								{match ? match.difference : excerpt(overlap)}
 							</span>
 							<ChevronDownIcon size={18} aria-hidden="true" />
 						</summary>
 						<div className={styles.more}>
 							<div>
-								<strong>{study ? "Segment and offer" : "What you share"}</strong>
+								<strong>{study ? t("Segment and offer") : t("What you share")}</strong>
 								<p>{match ? match.same : excerpt(overlap, 2)}</p>
 							</div>
 							<div>
-								<strong>Weak spot</strong>
+								<strong>{t("Weak spot")}</strong>
 								<p>{excerpt(weakness, 2)}</p>
 							</div>
 							<div>
@@ -82,7 +83,7 @@ export function Competitors({
 								<p>{excerpt(signal, 2)}</p>
 							</div>
 							<a href={url} target="_blank" rel="noopener noreferrer nofollow">
-								Open source <ExternalLinkIcon size={13} aria-hidden="true" />
+								{t("Open source")}{" "}<ExternalLinkIcon size={13} aria-hidden="true" />
 								<span className={app.srOnly}> — {name}</span>
 							</a>
 						</div>

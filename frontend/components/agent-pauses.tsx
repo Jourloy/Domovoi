@@ -18,34 +18,35 @@ import {Input} from "@jourloy/00/ui/input";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@jourloy/00/ui/select";
 import {toast} from "@jourloy/00/ui/toast";
 import {api, errorText, type Pause, type PauseInput, type PauseWork} from "@/lib/api";
+import {perLanguage, rich, t} from "@/lib/language";
 import {announceIssuesChanged} from "./create-issue";
 import {useWorkspace} from "./workspace";
 import styles from "./agent-pauses.module.css";
 
 const workNames: Record<PauseWork, string> = {
-	issues: "Regular issues",
-	assets: "Assets",
-	models: "3D models outside sets, and references",
-	videos: "Videos",
-	builds: "Project builds",
-	analyses: "Analyses",
+	get issues() { return t("Regular issues"); },
+	get assets() { return t("Assets"); },
+	get models() { return t("3D models outside sets, and references"); },
+	get videos() { return t("Videos"); },
+	get builds() { return t("Project builds"); },
+	get analyses() { return t("Analyses"); },
 };
 
 type Target = "all" | "project" | "work" | "issue";
 const targets: {value: Target; label: string}[] = [
-	{value: "all", label: "All agent work"},
-	{value: "project", label: "Project"},
-	{value: "work", label: "Type of work"},
-	{value: "issue", label: "Issue"},
+	{value: "all", get label() { return t("All agent work"); }},
+	{value: "project", get label() { return t("Project"); }},
+	{value: "work", get label() { return t("Type of work"); }},
+	{value: "issue", get label() { return t("Issue"); }},
 ];
 
 type Term = "none" | "30m" | "1h" | "3h" | "morning";
 const terms: {value: Term; label: string}[] = [
-	{value: "none", label: "Until I resume"},
-	{value: "30m", label: "30 minutes"},
-	{value: "1h", label: "1 hour"},
-	{value: "3h", label: "3 hours"},
-	{value: "morning", label: "Until 9 AM"},
+	{value: "none", get label() { return t("Until I resume"); }},
+	{value: "30m", get label() { return t("30 minutes"); }},
+	{value: "1h", get label() { return t("1 hour"); }},
+	{value: "3h", get label() { return t("3 hours"); }},
+	{value: "morning", get label() { return t("Until 9 AM"); }},
 ];
 
 /** When a pause of this term ends, counted from now. */
@@ -61,26 +62,29 @@ function untilOf(term: Term, now = new Date()): string | null {
 	return new Date(now.getTime() + minutes * 60_000).toISOString();
 }
 
-const time = new Intl.DateTimeFormat("en-US", {hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
-const dayAndTime = new Intl.DateTimeFormat("en-US", {
+const time = perLanguage(locale => new Intl.DateTimeFormat(locale, {hour: "2-digit", minute: "2-digit", hourCycle: "h23"}));
+const dayAndTime = perLanguage(locale => new Intl.DateTimeFormat(locale, {
 	day: "numeric",
 	month: "short",
 	hour: "2-digit",
 	minute: "2-digit", hourCycle: "h23",
-});
+}));
 
 function untilText(until: string | null): string {
-	if (!until) return "no end time";
+	if (!until) return t("no end time");
 	const end = new Date(until);
-	return `until ${(end.toDateString() === new Date().toDateString() ? time : dayAndTime).format(end)}`;
+	return t("until {time}", {time: (end.toDateString() === new Date().toDateString() ? time() : dayAndTime()).format(end)});
 }
 
 /** What the pause covers, in words. */
 export function pauseTarget(pause: Pause, projectName: (id: string) => string | undefined): string {
 	if (pause.issue) return `${pause.issue.identifier} · ${pause.issue.title}`;
-	if (pause.projectId) return `Project “${projectName(pause.projectId) ?? "deleted"}”`;
+	if (pause.projectId) {
+		const name = projectName(pause.projectId);
+		return name === undefined ? t("Deleted project") : t("Project “{name}”", {name});
+	}
 	if (pause.work) return workNames[pause.work];
-	return "All agent work";
+	return t("All agent work");
 }
 
 /** The pauses in force, each with a way to resume the work. */
@@ -96,7 +100,7 @@ export function PauseList({pauses, onChange}: {pauses: Pause[]; onChange: () => 
 			announceIssuesChanged();
 			await onChange();
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not resume the work."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not resume the work.")), type: "error"});
 		} finally {
 			setBusy(null);
 		}
@@ -104,15 +108,15 @@ export function PauseList({pauses, onChange}: {pauses: Pause[]; onChange: () => 
 
 	if (!pauses.length) return null;
 	return (
-		<ul className={styles.list} aria-label="Pauses">
+		<ul className={styles.list} aria-label={t("Pauses")}>
 			{pauses.map(pause => (
 				<li key={pause.id} className={styles.row}>
-					<Badge variant="warning">Paused</Badge>
+					<Badge variant="warning">{t("Paused")}</Badge>
 					<div className={styles.what}>
 						<strong>{pauseTarget(pause, projectName)}</strong>
 						<span className={styles.muted}>
 							{untilText(pause.until)} ·{" "}
-							{pause.stop ? "runs in progress were stopped" : "runs in progress will finish"}
+							{pause.stop ? t("runs in progress were stopped") : t("runs in progress will finish")}
 						</span>
 					</div>
 					<Button
@@ -123,7 +127,7 @@ export function PauseList({pauses, onChange}: {pauses: Pause[]; onChange: () => 
 						onClick={() => void resume(pause)}
 					>
 						<PlayIcon aria-hidden="true" strokeWidth={1.5} />
-						Resume
+						{t("Resume")}
 					</Button>
 				</li>
 			))}
@@ -138,7 +142,7 @@ export function PauseButton({issue, onPaused}: {issue?: string; onPaused?: () =>
 		<>
 			<Button variant="outline" size="sm" onClick={() => setOpen(true)}>
 				<PauseIcon aria-hidden="true" strokeWidth={1.5} />
-				Pause agents
+				{t("Pause agents")}
 			</Button>
 			<PauseDialog open={open} issue={issue} onClose={() => setOpen(false)} onPaused={onPaused} />
 		</>
@@ -187,7 +191,7 @@ export function PauseDialog({
 			await onPaused?.();
 			onClose();
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not pause the agents."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not pause the agents.")), type: "error"});
 		} finally {
 			setBusy(false);
 		}
@@ -195,18 +199,17 @@ export function PauseDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={next => (next ? null : onClose())}>
-			<DialogContent closeLabel="Close">
+			<DialogContent closeLabel={t("Close")}>
 				<DialogHeader>
-					<DialogTitle>{issue ? `Pause agents on ${issue}` : "Pause agents"}</DialogTitle>
+					<DialogTitle>{issue ? t("Pause agents on {issue}", {issue}) : t("Pause agents")}</DialogTitle>
 					<DialogDescription>
-						Agents do not pick up paused work, but you can still start it by hand from the queue in
-						the app.
+						{t("Agents do not pick up paused work, but you can still start it by hand from the queue in the app.")}
 					</DialogDescription>
 				</DialogHeader>
 				<form id={`${id}-form`} className={styles.form} onSubmit={submit}>
 					{issue ? null : (
 						<Field>
-							<FieldLabel htmlFor={`${id}-target`}>What to pause</FieldLabel>
+							<FieldLabel htmlFor={`${id}-target`}>{t("What to pause")}</FieldLabel>
 							<Select
 								items={targets}
 								value={target}
@@ -227,7 +230,7 @@ export function PauseDialog({
 					)}
 					{target === "project" ? (
 						<Field>
-							<FieldLabel htmlFor={`${id}-project`}>Project</FieldLabel>
+							<FieldLabel htmlFor={`${id}-project`}>{t("Project")}</FieldLabel>
 							<Select
 								items={projects}
 								value={projectId}
@@ -248,7 +251,7 @@ export function PauseDialog({
 					) : null}
 					{target === "work" ? (
 						<Field>
-							<FieldLabel htmlFor={`${id}-work`}>Type of work</FieldLabel>
+							<FieldLabel htmlFor={`${id}-work`}>{t("Type of work")}</FieldLabel>
 							<Select
 								items={works}
 								value={work}
@@ -269,18 +272,18 @@ export function PauseDialog({
 					) : null}
 					{target === "issue" && !issue ? (
 						<Field>
-							<FieldLabel htmlFor={`${id}-issue`}>Issue number</FieldLabel>
+							<FieldLabel htmlFor={`${id}-issue`}>{t("Issue number")}</FieldLabel>
 							<Input
 								id={`${id}-issue`}
 								value={identifier}
-								placeholder="DOM-12"
+								placeholder={t("DOM-12")}
 								required
 								onChange={event => setIdentifier(event.target.value)}
 							/>
 						</Field>
 					) : null}
 					<Field>
-						<FieldLabel htmlFor={`${id}-term`}>Duration</FieldLabel>
+						<FieldLabel htmlFor={`${id}-term`}>{t("Duration")}</FieldLabel>
 						<Select
 							items={terms}
 							value={term}
@@ -301,18 +304,13 @@ export function PauseDialog({
 					<label className={styles.check} htmlFor={`${id}-stop`}>
 						<Checkbox id={`${id}-stop`} checked={stop} onCheckedChange={setStop} />
 						<span>
-							Stop runs in progress
-							<span className={styles.muted}>
-								{" "}
-								— the agent and its programs close right away; after the pause it continues in the
-								same session
-							</span>
+							{rich("Stop runs in progress<span> — the agent and its programs close right away; after the pause it continues in the same session</span>", {span: text => <span className={styles.muted}>{text}</span>})}
 						</span>
 					</label>
 				</form>
 				<DialogFooter>
 					<Button type="button" variant="outline" onClick={onClose}>
-						Cancel
+						{t("Cancel")}
 					</Button>
 					<Button
 						type="submit"
@@ -320,7 +318,7 @@ export function PauseDialog({
 						disabled={busy || (target === "project" && !projectId)}
 						aria-busy={busy || undefined}
 					>
-						Pause
+						{t("Pause")}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

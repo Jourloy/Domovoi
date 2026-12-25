@@ -12,6 +12,7 @@ import {
 	AlertDialogTitle,
 	AlertDialogTrigger,
 } from "@jourloy/00/ui/alert-dialog";
+import {t} from "@/lib/language";
 
 /** A destructive action behind a question that names its consequences (00.md §10.6). */
 export function Confirm({
@@ -41,7 +42,7 @@ export function Confirm({
 					<AlertDialogDescription>{description}</AlertDialogDescription>
 				</AlertDialogHeader>
 				<AlertDialogFooter>
-					<AlertDialogCancel>Cancel</AlertDialogCancel>
+					<AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
 					<AlertDialogAction variant="destructive" onClick={onConfirm}>
 						{action}
 					</AlertDialogAction>

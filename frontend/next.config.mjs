@@ -18,7 +18,7 @@ export default {
 	async headers() {
 		return [
 			{source: "/:path*", headers: security},
-			...["/w/:path*", "/admin", "/login", "/onboarding", "/connect", "/invite/:path*", "/tripo/:path*", "/meshy/:path*", "/auth/:path*", "/api/:path*"].map(source => ({
+			...["/:language/w/:path*", "/:language/admin", "/:language/login", "/:language/onboarding", "/:language/connect", "/:language/invite/:path*", "/:language/tripo/:path*", "/:language/meshy/:path*", "/auth/:path*", "/api/:path*"].map(source => ({
 				source,
 				headers: [{key: "Cache-Control", value: "no-store"}],
 			})),

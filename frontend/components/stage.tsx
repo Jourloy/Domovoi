@@ -1,16 +1,17 @@
 "use client";
 
 /* What the stages of videos and 3D models have in common: the way through them, and what a project sets up for each. */
-import Link from "next/link";
 import {ChevronDownIcon, DownloadIcon, FileIcon, PaperclipIcon, XIcon} from "lucide-react";
 import {useEffect, useRef, useState} from "react";
 import {Button} from "@jourloy/00/ui/button";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/ui/collapsible";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
+import {Link} from "@/components/navigation";
 import {api, errorText, type StageFile, type User} from "@/lib/api";
 import {agentTrouble} from "@/lib/automation";
 import {count, fileSize} from "@/lib/format";
+import {rich, t} from "@/lib/language";
 import {useAutomation} from "./automation";
 import {useWorkspace} from "./workspace";
 import app from "./app.module.css";
@@ -27,7 +28,7 @@ export function StageBar({label, steps, current}: {label: string; steps: string[
 					aria-current={place === current ? "step" : undefined}
 				>
 					{name}
-					{place < current ? <span className={app.srOnly}> — done</span> : null}
+					{place < current ? <span className={app.srOnly}> {t("— done")}</span> : null}
 				</li>
 			))}
 		</ol>
@@ -35,9 +36,9 @@ export function StageBar({label, steps, current}: {label: string; steps: string[
 }
 
 const setupSections = {
-	videos: {name: "Videos", button: "Set up stages"},
-	models: {name: "3D models", button: "Set up stages"},
-	references: {name: "References", button: "Set up agent"},
+	videos: {get name() { return t("Videos"); }, get button() { return t("Set up stages"); }},
+	models: {get name() { return t("3D models"); }, get button() { return t("Set up stages"); }},
+	references: {get name() { return t("References"); }, get button() { return t("Set up agent"); }},
 };
 
 /** What the project says about the stage, and why its agent would not start. */
@@ -72,7 +73,7 @@ export function StageNotes({
 		<>
 			{instructions ? <p className={`${styles.stepText} ${styles.instructions}`}>{instructions}</p> : null}
 			{files.length ? (
-				<ul className={styles.files} aria-label="Stage files">
+				<ul className={styles.files} aria-label={t("Stage files")}>
 					{files.map(file => (
 						<li key={file.id}>
 							<DownloadIcon aria-hidden="true" size={16} strokeWidth={1.5} />
@@ -83,20 +84,16 @@ export function StageNotes({
 			) : null}
 			{setupSection ? (
 				<p className={styles.stepText}>
-					Nobody is responsible for this stage. Open{" "}
-					<Link href={`/w/${ws.slug}/${setupSection}?project=${projectId}`}>
-						“{setupSections[setupSection].name}”
-					</Link>{" "}
-					and click “{setupSections[setupSection].button}”.
+					{rich("Nobody is responsible for this stage. Open <a>“{name}”</a> and click “{button}”.", {a: text => <Link href={`/w/${ws.slug}/${setupSection}?project=${projectId}`}>{text}</Link>, name: setupSections[setupSection].name, button: setupSections[setupSection].button})}
 				</p>
 			) : null}
 			{trouble ? (
 				<p className={styles.stepText}>
-					<strong>The agent will not start yet.</strong> {trouble}
+					<strong>{t("The agent will not start yet.")}</strong> {trouble}
 					{ws.isOwner ? (
 						<>
 							{" "}
-							<Link href={`/w/${ws.slug}/settings?tab=agents`}>Agent settings</Link>
+							<Link href={`/w/${ws.slug}/settings?tab=agents`}>{t("Agent settings")}</Link>
 						</>
 					) : null}
 				</p>
@@ -104,7 +101,7 @@ export function StageNotes({
 			{onReplace && ws.isHuman ? (
 				<div>
 					<Button variant="outline" size="sm" onClick={onReplace}>
-						Replace agent
+						{t("Replace agent")}
 					</Button>
 				</div>
 			) : null}
@@ -148,7 +145,7 @@ export function useStageUploads<Stage extends string>(projectId: string, onSaved
 			onSaved(stage, (await api.uploadStageFile(ws.slug, projectId, file, sent, signal)).file);
 		} catch (cause) {
 			if (signal.aborted) return;
-			toast.add({title: `${file.name}: ${errorText(cause, "could not upload the file. Try again.")}`, type: "error"});
+			toast.add({title: `${file.name}: ${errorText(cause, t("could not upload the file. Try again."))}`, type: "error"});
 		}
 		setUploads(current => current.filter(item => item.key !== key));
 	};
@@ -180,12 +177,12 @@ export function StageSetup({
 		<Collapsible>
 			<CollapsibleTrigger className={styles.stageMore}>
 				<ChevronDownIcon aria-hidden="true" size={16} strokeWidth={1.5} />
-				<span>{filled.length ? filled.join(" · ") : "Add instructions or files"}</span>
+				<span>{filled.length ? filled.join(" · ") : t("Add instructions or files")}</span>
 			</CollapsibleTrigger>
 			<CollapsibleContent>
 				<div className={styles.stageBody}>
 					<Textarea
-						aria-label={`Instructions for the “${name}” stage`}
+						aria-label={t("Instructions for the “{name}” stage", {name})}
 						value={instructions}
 						rows={3}
 						placeholder={hint}
@@ -201,7 +198,7 @@ export function StageSetup({
 										type="button"
 										variant="ghost"
 										size="icon-sm"
-										aria-label={`Remove file ${file.fileName}`}
+										aria-label={t("Remove file {fileName}", {fileName: file.fileName})}
 										onClick={() => onChange({files: files.filter(item => item.id !== file.id)})}
 									>
 										<XIcon aria-hidden="true" strokeWidth={1.5} />
@@ -231,7 +228,7 @@ export function StageSetup({
 					/>
 					<Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()}>
 						<PaperclipIcon aria-hidden="true" strokeWidth={1.5} />
-						Attach files
+						{t("Attach files")}
 					</Button>
 				</div>
 			</CollapsibleContent>

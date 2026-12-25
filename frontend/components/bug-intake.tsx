@@ -16,21 +16,14 @@ import {Spinner} from "@jourloy/00/ui/spinner";
 import {toast} from "@jourloy/00/ui/toast";
 import {api, errorText, type BugIntake, type Project} from "@/lib/api";
 import {formatDate} from "@/lib/format";
+import {t} from "@/lib/language";
 import {Confirm} from "./confirm";
 import {LabelsPicker, StatusPicker} from "./pickers";
 import {useWorkspace} from "./workspace";
 import app from "./app.module.css";
 import styles from "./bug-intake.module.css";
 
-const example = (link: string) => `POST ${link}
-Content-Type: application/json
-
-{
-  "title": "The character falls through the floor",
-  "description": "Level 2, after a jump by the wall.",
-  "details": {"version": "1.4.0", "platform": "Windows"},
-  "screenshots": ["data:image/png;base64,…"]
-}`;
+const example = (link: string) => t("POST {link}\nContent-Type: application/json\n\n{\n  \"title\": \"The character falls through the floor\",\n  \"description\": \"Level 2, after a jump by the wall.\",\n  \"details\": {\"version\": \"1.4.0\", \"platform\": \"Windows\"},\n  \"screenshots\": [\"data:image/png;base64,…\"]\n}", {link});
 
 function failed(cause: unknown, fallback: string) {
 	toast.add({title: errorText(cause, fallback), type: "error"});
@@ -39,10 +32,10 @@ function failed(cause: unknown, fallback: string) {
 async function copy(text: string) {
 	try {
 		await navigator.clipboard.writeText(text);
-		toast.add({title: "Link copied"});
+		toast.add({title: t("Link copied")});
 	} catch {
 		toast.add({
-			title: "Could not copy. Select the link and copy it manually.",
+			title: t("Could not copy. Select the link and copy it manually."),
 			type: "error",
 		});
 	}
@@ -60,7 +53,7 @@ export function BugIntakeDialog({project, onClose}: {project: Project; onClose: 
 		api.bugIntake(ws.slug, project.id).then(
 			({intake}) => alive && setIntake(intake),
 			cause => {
-				failed(cause, "Could not open bug intake. Try again.");
+				failed(cause, t("Could not open bug intake. Try again."));
 				onClose();
 			}
 		);
@@ -76,7 +69,7 @@ export function BugIntakeDialog({project, onClose}: {project: Project; onClose: 
 			setIntake(opened.intake);
 			setLink(`${window.location.origin}/api/v1/intake/${opened.token}`);
 		} catch (cause) {
-			failed(cause, "Could not issue a link. Try again.");
+			failed(cause, t("Could not issue a link. Try again."));
 		} finally {
 			setBusy(false);
 		}
@@ -85,7 +78,7 @@ export function BugIntakeDialog({project, onClose}: {project: Project; onClose: 
 		try {
 			setIntake((await api.saveBugIntake(ws.slug, project.id, input)).intake);
 		} catch (cause) {
-			failed(cause, "Could not save. Try again.");
+			failed(cause, t("Could not save. Try again."));
 		}
 	};
 	const close = async () => {
@@ -94,7 +87,7 @@ export function BugIntakeDialog({project, onClose}: {project: Project; onClose: 
 			setIntake(null);
 			setLink(null);
 		} catch (cause) {
-			failed(cause, "Could not turn off bug intake. Try again.");
+			failed(cause, t("Could not turn off bug intake. Try again."));
 		}
 	};
 
@@ -103,28 +96,26 @@ export function BugIntakeDialog({project, onClose}: {project: Project; onClose: 
 		: null;
 	return (
 		<Dialog open onOpenChange={next => (next ? null : onClose())}>
-			<DialogContent className={app.createDialog} closeLabel="Close">
+			<DialogContent className={app.createDialog} closeLabel={t("Close")}>
 				<DialogHeader>
-					<DialogTitle>Bug intake</DialogTitle>
+					<DialogTitle>{t("Bug intake")}</DialogTitle>
 					<DialogDescription>
-						The project's game or site sends bugs to a link, and they become issues in “
-						{project.name}”. The status and labels are chosen here: the app sends only
-						a description, its own fields, and screenshots.
+						{t("The project's game or site sends bugs to a link, and they become issues in “{name}”. The status and labels are chosen here: the app sends only a description, its own fields, and screenshots.", {name: project.name})}
 					</DialogDescription>
 				</DialogHeader>
 				{intake === undefined ? (
 					<div className={styles.loading}>
-						<Spinner aria-label="Loading" />
+						<Spinner aria-label={t("Loading")} />
 					</div>
 				) : intake === null || !status ? (
 					<p className={styles.note}>
-						Bug intake is off. Turn it on to get a link for the code of the game or site.
+						{t("Bug intake is off. Turn it on to get a link for the code of the game or site.")}
 					</p>
 				) : (
 					<div className={styles.body}>
 						<div className={styles.row}>
 							<Field>
-								<FieldLabel>Status of new bugs</FieldLabel>
+								<FieldLabel>{t("Status of new bugs")}</FieldLabel>
 								<StatusPicker
 									statuses={ws.statuses}
 									value={status}
@@ -133,7 +124,7 @@ export function BugIntakeDialog({project, onClose}: {project: Project; onClose: 
 								/>
 							</Field>
 							<Field>
-								<FieldLabel>Labels</FieldLabel>
+								<FieldLabel>{t("Labels")}</FieldLabel>
 								<LabelsPicker
 									labels={ws.labels}
 									value={ws.labels.filter(label => intake.labelIds.includes(label.id))}
@@ -148,28 +139,25 @@ export function BugIntakeDialog({project, onClose}: {project: Project; onClose: 
 							</Field>
 						</div>
 						<Field>
-							<FieldLabel>Link</FieldLabel>
+							<FieldLabel>{t("Link")}</FieldLabel>
 							{link ? (
 								<>
 									<code className={app.secret}>{link}</code>
 									<FieldDescription>
-										The link is shown once. Save it in the code of the game or site:
-										after this window closes, no one can see it again.
+										{t("The link is shown once. Save it in the code of the game or site: after this window closes, no one can see it again.")}
 									</FieldDescription>
 								</>
 							) : (
 								<FieldDescription>
-									Issued {formatDate(intake.issuedAt)}. If the link is lost,
-									issue a new one. The old one will stop working.
+									{t("Issued {date}. If the link is lost, issue a new one. The old one will stop working.", {date: formatDate(intake.issuedAt)})}
 								</FieldDescription>
 							)}
 						</Field>
 						<Field>
-							<FieldLabel>How to send a bug</FieldLabel>
+							<FieldLabel>{t("How to send a bug")}</FieldLabel>
 							<pre className={styles.example}>{example(link ?? "<link>")}</pre>
 							<FieldDescription>
-								Only the title field is required. Up to 3 screenshots in PNG, JPEG, or WebP,
-								5&nbsp;MB each. The project accepts up to 60 bugs an hour.
+								{t("Only the title field is required. Up to 3 screenshots in PNG, JPEG, or WebP, 5\u00a0MB each. The project accepts up to 60 bugs an hour.")}
 							</FieldDescription>
 						</Field>
 					</div>
@@ -179,30 +167,30 @@ export function BugIntakeDialog({project, onClose}: {project: Project; onClose: 
 						<Confirm
 							trigger={
 								<Button type="button" variant="ghost" className={styles.off}>
-									Turn off intake
+									{t("Turn off intake")}
 								</Button>
 							}
-							title="Turn off bug intake?"
-							description="The link will stop working. Bugs already received will stay as issues of the project."
-							action="Turn off"
+							title={t("Turn off bug intake?")}
+							description={t("The link will stop working. Bugs already received will stay as issues of the project.")}
+							action={t("Turn off")}
 							onConfirm={() => void close()}
 						/>
 					) : null}
 					{link ? (
 						<Button type="button" variant="outline" onClick={() => void copy(link)}>
 							<CopyIcon aria-hidden="true" strokeWidth={1.5} />
-							Copy link
+							{t("Copy link")}
 						</Button>
 					) : intake ? (
 						<Confirm
 							trigger={
 								<Button type="button" variant="outline" disabled={busy}>
-									Issue a new link
+									{t("Issue a new link")}
 								</Button>
 							}
-							title="Issue a new link?"
-							description="The old link will stop working: a game or site that uses it can no longer send bugs."
-							action="Issue"
+							title={t("Issue a new link?")}
+							description={t("The old link will stop working: a game or site that uses it can no longer send bugs.")}
+							action={t("Issue##a link")}
 							onConfirm={() => void issue()}
 						/>
 					) : intake === null ? (
@@ -212,10 +200,10 @@ export function BugIntakeDialog({project, onClose}: {project: Project; onClose: 
 							aria-busy={busy || undefined}
 							onClick={() => void issue()}
 						>
-							Turn on intake
+							{t("Turn on intake")}
 						</Button>
 					) : null}
-					{intake ? <Button onClick={onClose}>Done</Button> : null}
+					{intake ? <Button onClick={onClose}>{t("Done")}</Button> : null}
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>

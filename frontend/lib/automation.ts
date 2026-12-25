@@ -11,24 +11,25 @@ import type {
 	PathStep,
 } from "./api";
 import {count} from "./format";
+import {perLanguage, t} from "./language";
 
 /** Names of the permission modes the tray app reports; a mode of a newer version is shown as it is called there. */
 const modes: Record<string, string> = {
-	auto: "Auto",
-	acceptEdits: "File edits only",
-	"accept-edits": "File edits only",
-	approve: "Sandbox, leaving it is checked",
-	workspace: "Write in the project folder",
-	bypassPermissions: "No checks",
-	skip: "No checks",
-	full: "No sandbox, no checks",
+	get auto() { return t("Auto"); },
+	get acceptEdits() { return t("File edits only"); },
+	get "accept-edits"() { return t("File edits only"); },
+	get approve() { return t("Sandbox, leaving it is checked"); },
+	get workspace() { return t("Write in the project folder"); },
+	get bypassPermissions() { return t("No checks"); },
+	get skip() { return t("No checks"); },
+	get full() { return t("No sandbox, no checks"); },
 };
 const efforts: Record<string, string> = {
-	low: "Low",
-	medium: "Medium",
-	high: "High",
-	xhigh: "Very high",
-	max: "Maximum",
+	get low() { return t("Low"); },
+	get medium() { return t("Medium"); },
+	get high() { return t("High"); },
+	get xhigh() { return t("Very high"); },
+	get max() { return t("Maximum"); },
 };
 export const modeName = (mode: string) => modes[mode] ?? mode;
 export const effortName = (effort: string) => efforts[effort] ?? effort;
@@ -92,7 +93,7 @@ export function specsText({cpu, cores, memory, gpu}: ComputerSpecs): string {
 	return [
 		cpu,
 		cores && count(cores, ["core", "cores"]),
-		memory && `${Math.round(memory / 1024 ** 3)} GB of memory`,
+		memory && t("{memory} GB of memory", {memory: Math.round(memory / 1024 ** 3)}),
 		gpu !== cpu && gpu,
 	]
 		.filter(Boolean)
@@ -120,22 +121,22 @@ export function commonReport(computers: Computer[], agentId: string): AgentRepor
 
 /** What on the computer keeps the agent from working. */
 export function computerTrouble(computer: Computer | null, agentId: string): string | null {
-	if (!computer) return "The Domovoi app is not connected yet.";
-	if (!computer.online) return "The computer with the Domovoi app is offline.";
+	if (!computer) return t("The Domovoi app is not connected yet.");
+	if (!computer.online) return t("The computer with the Domovoi app is offline.");
 	const report = reportOf(computer, agentId);
-	if (!report) return "The agent is not connected to the app. Sign in there again to add the agent.";
+	if (!report) return t("The agent is not connected to the app. Sign in there again to add the agent.");
 	if (!report.installed)
-		return "The agent's program was not found on the computer. Install it or set its path in the app.";
+		return t("The agent's program was not found on the computer. Install it or set its path in the app.");
 	return null;
 }
 
-const time = new Intl.DateTimeFormat("en-US", {hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
-const dayAndTime = new Intl.DateTimeFormat("en-US", {
+const time = perLanguage(locale => new Intl.DateTimeFormat(locale, {hour: "2-digit", minute: "2-digit", hourCycle: "h23"}));
+const dayAndTime = perLanguage(locale => new Intl.DateTimeFormat(locale, {
 	day: "numeric",
 	month: "long",
 	hour: "2-digit",
 	minute: "2-digit", hourCycle: "h23",
-});
+}));
 
 /** The limit of the agent's subscription that keeps it from working now. */
 export function limitOf(computer: Computer | null, agentId: string): AgentLimit | null {
@@ -147,8 +148,8 @@ export function limitOf(computer: Computer | null, agentId: string): AgentLimit 
 export function backText({until, known}: AgentLimit): string {
 	const at = new Date(until);
 	const today = at.toDateString() === new Date().toDateString();
-	const when = today ? `at ${time.format(at)}` : `on ${dayAndTime.format(at)}`;
-	return known ? `will be back ${when}` : `will try again ${when}`;
+	const when = today ? t("at {time}", {time: time().format(at)}) : t("on {dayAndTime}", {dayAndTime: dayAndTime().format(at)});
+	return known ? t("will be back {when}", {when}) : t("will try again {when}", {when});
 }
 
 /** Why the agent would not take work of the project now, or null when it would. */
@@ -178,19 +179,19 @@ function troubleOn(
 ): string | null {
 	const {automation} = state;
 	// With several computers the reason is no use without the name of the one it is about.
-	const where = computer && computersOf(state).length > 1 ? `The project is on “${computer.name}”. ` : "";
+	const where = computer && computersOf(state).length > 1 ? t("The project is on “{name}”. ", {name: computer.name}) : "";
 	const trouble = computerTrouble(computer, agentId);
 	if (trouble) return where + trouble;
 	if (!automation?.agents.some(agent => agent.id === agentId && agent.enabled))
-		return "The agent is turned off in the settings.";
-	if (!automation.projects.includes(projectId)) return "The project is not open to agents in the settings.";
+		return t("The agent is turned off in the settings.");
+	if (!automation.projects.includes(projectId)) return t("The project is not open to agents in the settings.");
 	if (creating && !computer?.projects.includes(projectId))
-		return `${where}Choose the project folder in the Domovoi app: agents will create the project there.`;
-	if (automation.paused) return "Agents are paused.";
-	if (computer?.pausedAt) return `${where}The computer is paused.`;
-	if (automation.pauses?.some(pause => pause.projectId === projectId)) return "The project is paused.";
+		return t("{where}Choose the project folder in the Domovoi app: agents will create the project there.", {where});
+	if (automation.paused) return t("Agents are paused.");
+	if (computer?.pausedAt) return t("{where}The computer is paused.", {where});
+	if (automation.pauses?.some(pause => pause.projectId === projectId)) return t("The project is paused.");
 	const limit = limitOf(computer, agentId);
-	if (limit) return `The subscription limit is used up, the agent ${backText(limit)}.`;
+	if (limit) return t("The subscription limit is used up, the agent {backText}.", {backText: backText(limit)});
 	return null;
 }
 

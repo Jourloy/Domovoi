@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {useSearchParams} from "next/navigation";
 import {useCallback, useEffect, useId, useState} from "react";
 import {Button} from "@jourloy/00/ui/button";
@@ -10,8 +9,10 @@ import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {toast} from "@jourloy/00/ui/toast";
+import {Link} from "@/components/navigation";
 import {api, errorText, type ChannelList, type YoutubeChannel, type YoutubeSelection, type YoutubeUpload} from "@/lib/api";
-import {count, formatDateTime} from "@/lib/format";
+import {formatDateTime} from "@/lib/format";
+import {rich, t} from "@/lib/language";
 import {Confirm} from "./confirm";
 import {announceIssuesChanged, useIssuesChanged} from "./create-issue";
 import {useWorkspace} from "./workspace";
@@ -51,12 +52,12 @@ function ChannelProject({value, onChange, mode = false, disabled}: {
 	const id = useId();
 	return (
 		<Field>
-			<FieldLabel htmlFor={id}>{mode ? "Sync" : "Project"}</FieldLabel>
+			<FieldLabel htmlFor={id}>{mode ? t("Sync") : t("Project")}</FieldLabel>
 			<NativeSelect id={id} disabled={disabled} value={value} onChange={event => onChange(event.target.value)}>
-				{mode ? <NativeSelectOption value="">Choose videos by hand</NativeSelectOption> : null}
+				{mode ? <NativeSelectOption value="">{t("Choose videos by hand")}</NativeSelectOption> : null}
 				{ws.projects.map(project => (
 					<NativeSelectOption key={project.id} value={project.id}>
-						{mode ? `All videos · ${project.name}` : project.name}
+						{mode ? t("All videos · {name}", {name: project.name}) : project.name}
 					</NativeSelectOption>
 				))}
 			</NativeSelect>
@@ -79,21 +80,19 @@ export function YoutubeChannels() {
 			sessionStorage.setItem("domovoi:youtube:" + state, ws.slug);
 			window.location.assign(url);
 		} catch (cause) {
-			toast.add({type: "error", title: errorText(cause, "Could not open Google.")});
+			toast.add({type: "error", title: errorText(cause, t("Could not open Google."))});
 			setBusy(false);
 		}
 	};
 	return (
 		<section className={app.form}>
-			<h2 className={app.h2}>YouTube channels</h2>
+			<h2 className={app.h2}>{t("YouTube channels")}</h2>
 			<p className={app.muted}>
-				Connect a whole channel to one project, or choose videos for each project by hand.
-				Published videos go to analytics, scheduled ones to the calendar. Members see titles,
-				links and release dates. Only you see YouTube statistics. Domovoi has read-only access.
+				{t("Connect a whole channel to one project, or choose videos for each project by hand. Published videos go to analytics, scheduled ones to the calendar. Members see titles, links and release dates. Only you see YouTube statistics. Domovoi has read-only access.")}
 			</p>
 			{failed ? (
 				<Button variant="outline" onClick={() => void reload()}>
-					Load the channels again
+					{t("Load the channels again")}
 				</Button>
 			) : null}
 			{state?.configured ? (
@@ -101,14 +100,14 @@ export function YoutubeChannels() {
 					<div className={app.inline}>
 						<ChannelProject mode value={projectId} onChange={setProjectId} />
 						<Button disabled={busy} onClick={() => void start()}>
-							Connect channel
+							{t("Connect channel")}
 						</Button>
 					</div>
 				) : (
-					<p className={app.muted}>First, <Link href={`/w/${ws.slug}/projects`}>create a project</Link>.</p>
+					<p className={app.muted}>{rich("First, <a>create a project</a>.", {a: text => <Link href={`/w/${ws.slug}/projects`}>{text}</Link>})}</p>
 				)
 			) : state ? (
-				<p className={app.muted}>The YouTube connection is not set up on this server yet.</p>
+				<p className={app.muted}>{t("The YouTube connection is not set up on this server yet.")}</p>
 			) : null}
 			{state?.channels.map(channel => (
 				<Channel key={channel.id} channel={channel} reload={reload} />
@@ -132,7 +131,7 @@ function Channel({channel, reload}: {channel: YoutubeChannel; reload: () => Prom
 			await reload();
 			toast.add({title: message});
 		} catch (cause) {
-			toast.add({type: "error", title: errorText(cause, "Could not update the channel.")});
+			toast.add({type: "error", title: errorText(cause, t("Could not update the channel."))});
 		} finally {
 			setBusy(false);
 		}
@@ -148,12 +147,12 @@ function Channel({channel, reload}: {channel: YoutubeChannel; reload: () => Prom
 				{channel.name}
 			</a>
 			<p className={app.muted}>
-				{channel.error || (channel.collectedAt ? "Updated " + formatDateTime(channel.collectedAt) : "Loading videos…")}
+				{channel.error || (channel.collectedAt ? t("Updated {dateTime}", {dateTime: formatDateTime(channel.collectedAt)}) : t("Loading videos…"))}
 			</p>
 			{project ? (
-				<Link href={`/w/${slug}/videos?project=${project.id}`}>Videos of project “{project.name}”</Link>
+				<Link href={`/w/${slug}/videos?project=${project.id}`}>{t("Videos of project “{name}”", {name: project.name})}</Link>
 			) : (
-				<p className={app.muted}>Shared channel. You can add new videos to projects by hand.</p>
+				<p className={app.muted}>{t("Shared channel. You can add new videos to projects by hand.")}</p>
 			)}
 			{channel.mine ? (
 				<>
@@ -163,55 +162,53 @@ function Channel({channel, reload}: {channel: YoutubeChannel; reload: () => Prom
 							event.preventDefault();
 							void run(
 								() => api.youtubeEdit(slug, channel.id, language, projectChanged ? projectId || null : undefined),
-								"Channel settings saved"
+								t("Channel settings saved")
 							);
 						}}
 					>
 						<ChannelProject mode value={projectId} onChange={setProjectId} />
 						<Field>
-							<FieldLabel htmlFor={channel.id}>Channel language</FieldLabel>
+							<FieldLabel htmlFor={channel.id}>{t("Channel language")}</FieldLabel>
 							<Input
 								id={channel.id}
 								maxLength={40}
 								value={language}
 								onChange={event => setLanguage(event.target.value)}
-								placeholder="For example, English"
+								placeholder={t("For example, English")}
 							/>
 						</Field>
 						{projectChanged ? (
 							<p className={app.muted}>
-								Videos already added will stay in place. {projectId
-									? "All free videos from the archive and new uploads will go to the selected project."
-									: "After you save, you can remove extra videos and choose others."}
+								{projectId ? t("Videos already added will stay in place. All free videos from the archive and new uploads will go to the selected project.") : t("Videos already added will stay in place. After you save, you can remove extra videos and choose others.")}
 							</p>
 						) : null}
 						<Button type="submit" disabled={busy || (language.trim() === channel.language && !projectChanged)}>
-							Save
+							{t("Save")}
 						</Button>
 					</form>
 					{selecting ? <SelectUploads channel={channel} onClose={() => setSelecting(false)} /> : null}
 					<div className={app.rowMain} style={{flexWrap: "wrap", flex: "none"}}>
 						<Button size="sm" variant="outline" disabled={busy || projectChanged || !projects.length} onClick={() => setSelecting(true)}>
-							Choose videos
+							{t("Choose videos")}
 						</Button>
 						<Button
 							size="sm"
 							variant="outline"
 							disabled={busy}
-							onClick={() => void run(() => api.youtubeSync(slug, channel.id), "Updating the channel")}
+							onClick={() => void run(() => api.youtubeSync(slug, channel.id), t("Updating the channel"))}
 						>
-							Update
+							{t("Update")}
 						</Button>
 						<Confirm
 							trigger={
 								<Button size="sm" variant="ghost" disabled={busy}>
-									Disconnect
+									{t("Disconnect")}
 								</Button>
 							}
-							title={"Disconnect “" + channel.name + "”?"}
-							description="Domovoi will delete the key, the list of videos and the YouTube statistics. Links and publication marks in the videos will stay."
-							action="Disconnect"
-							onConfirm={() => void run(() => api.youtubeDisconnect(slug, channel.id), "Channel disconnected")}
+							title={t("Disconnect “{name}”?", {name: channel.name})}
+							description={t("Domovoi will delete the key, the list of videos and the YouTube statistics. Links and publication marks in the videos will stay.")}
+							action={t("Disconnect")}
+							onConfirm={() => void run(() => api.youtubeDisconnect(slug, channel.id), t("Channel disconnected"))}
 						/>
 					</div>
 				</>
@@ -226,11 +223,11 @@ function SelectUploads({channel, onClose}: {channel: YoutubeChannel; onClose: ()
 	const [projectId, setProjectId] = useState(channel.projectId ?? projects.find(item => item.id === requested)?.id ?? projects[0].id);
 	return (
 		<Dialog open onOpenChange={open => (open ? null : onClose())}>
-			<DialogContent closeLabel="Close" className={app.createDialog}>
+			<DialogContent closeLabel={t("Close")} className={app.createDialog}>
 				<DialogHeader>
-					<DialogTitle>Videos of the channel “{channel.name}”</DialogTitle>
+					<DialogTitle>{t("Videos of the channel “{name}”", {name: channel.name})}</DialogTitle>
 					<DialogDescription>
-						Select the videos you need or clear the ones you do not. Videos in progress and in other projects are hidden.
+						{t("Select the videos you need or clear the ones you do not. Videos in progress and in other projects are hidden.")}
 					</DialogDescription>
 				</DialogHeader>
 				<SelectionList key={projectId} channel={channel} projectId={projectId} onProject={setProjectId} onClose={onClose} />
@@ -261,7 +258,7 @@ function SelectionList({channel, projectId, onProject, onClose}: {
 				setUploads(result.uploads);
 				setError("");
 			},
-			cause => { if (active) setError(errorText(cause, "Could not load the videos.")); }
+			cause => { if (active) setError(errorText(cause, t("Could not load the videos."))); }
 		);
 		return () => { active = false; };
 	}, [slug, channel.id, projectId, channel.collectedAt, editing]);
@@ -284,10 +281,10 @@ function SelectionList({channel, projectId, onProject, onClose}: {
 		try {
 			await api.saveYoutubeSelection(slug, channel.id, {projectId, add, remove});
 			announceIssuesChanged();
-			toast.add({title: "Video list updated"});
+			toast.add({title: t("Video list updated")});
 			onClose();
 		} catch (cause) {
-			setError(errorText(cause, "Could not save the selection."));
+			setError(errorText(cause, t("Could not save the selection.")));
 			setBusy(false);
 		}
 	};
@@ -296,17 +293,17 @@ function SelectionList({channel, projectId, onProject, onClose}: {
 	return (
 		<div className={app.createForm}>
 			<ChannelProject value={projectId} onChange={onProject} disabled={editing} />
-			<Input type="search" aria-label="Search videos" placeholder="Video title or ID" value={query} onChange={event => setQuery(event.target.value)} />
+			<Input type="search" aria-label={t("Search videos")} placeholder={t("Video title or ID")} value={query} onChange={event => setQuery(event.target.value)} />
 			{error ? <p role="alert" className={styles.note}>{error}</p> : null}
 			{shown.length ? (
 				<>
 					<div className={styles.selectionHeader}>
 						<label className={styles.checkRow}>
 							<Checkbox checked={all} indeterminate={!all && shown.some(selected)} onCheckedChange={checked => toggle(shown, checked)} />
-							{search ? "All found" : "All videos"} · {shown.length}
+							{search ? t("All found") : t("All videos")} · {shown.length}
 						</label>
 						<span className={app.muted} role="status">
-							{editing ? `To add: ${add.length}, to remove: ${remove.length}` : `In the project: ${items.filter(selected).length}`}
+							{editing ? t("To add: {length}, to remove: {length2}", {length: add.length, length2: remove.length}) : t("In the project: {length}", {length: items.filter(selected).length})}
 						</span>
 					</div>
 					<ul className={`${app.rows} ${styles.selection}`}>
@@ -317,7 +314,7 @@ function SelectionList({channel, projectId, onProject, onClose}: {
 									<span className={`${app.rowName} ${styles.uploadTitle}`}>
 										{item.title}
 										<span className={app.muted}>
-											{item.publishedAt ? formatDateTime(item.publishedAt) : `Scheduled for ${formatDateTime(item.scheduledAt!)}`}
+											{item.publishedAt ? formatDateTime(item.publishedAt) : t("Scheduled for {dateTime}", {dateTime: formatDateTime(item.scheduledAt!)})}
 										</span>
 									</span>
 								</label>
@@ -326,20 +323,20 @@ function SelectionList({channel, projectId, onProject, onClose}: {
 					</ul>
 				</>
 			) : !error ? (
-				<p className={app.muted}>{!uploads ? "Loading videos…" : search ? "Nothing found." : "No videos available. Update the channel and try again."}</p>
+				<p className={app.muted}>{!uploads ? t("Loading videos…") : search ? t("Nothing found.") : t("No videos available. Update the channel and try again.")}</p>
 			) : null}
 			<DialogFooter>
-				<Button variant="outline" onClick={onClose}>Cancel</Button>
+				<Button variant="outline" onClick={onClose}>{t("Cancel")}</Button>
 				{remove.length ? (
 					<Confirm
-						trigger={<Button disabled={busy}>Save selection</Button>}
-						title={`Remove ${count(remove.length, ["video", "videos"])} from the project “${project?.name}”?`}
-						description="The discussions will be deleted. The videos will stay on YouTube and will not come back when the channel syncs. You can add them again by hand."
-						action="Save changes"
+						trigger={<Button disabled={busy}>{t("Save selection")}</Button>}
+						title={t("Remove {n} video from the project “{name}”?|Remove {n} videos from the project “{name}”?", {n: remove.length, name: project?.name})}
+						description={t("The discussions will be deleted. The videos will stay on YouTube and will not come back when the channel syncs. You can add them again by hand.")}
+						action={t("Save changes")}
 						onConfirm={() => void save()}
 					/>
 				) : (
-					<Button disabled={busy || !add.length} onClick={() => void save()}>Save selection</Button>
+					<Button disabled={busy || !add.length} onClick={() => void save()}>{t("Save selection")}</Button>
 				)}
 			</DialogFooter>
 		</div>
@@ -349,7 +346,7 @@ function SelectionList({channel, projectId, onProject, onClose}: {
 export function UploadChoice({
 	channelId,
 	onSelect,
-	action = "Link video",
+	action = t("Link video"),
 }: {
 	channelId: string;
 	onSelect: (youtubeId: string, title: string) => void;
@@ -374,10 +371,10 @@ export function UploadChoice({
 	return (
 		<div className={app.form}>
 			{failed ? (
-				<p role="alert">Could not load the videos.</p>
+				<p role="alert">{t("Could not load the videos.")}</p>
 			) : uploads?.length ? (
-				<NativeSelect aria-label="Video on the channel" value={selected} onChange={event => setSelected(event.target.value)}>
-					<NativeSelectOption value="">Choose a video on the channel</NativeSelectOption>
+				<NativeSelect aria-label={t("Video on the channel")} value={selected} onChange={event => setSelected(event.target.value)}>
+					<NativeSelectOption value="">{t("Choose a video on the channel")}</NativeSelectOption>
 					{uploads.map(upload => (
 						<NativeSelectOption key={upload.id} value={upload.id}>
 							{formatDateTime(upload.publishedAt)} · {upload.title}
@@ -385,7 +382,7 @@ export function UploadChoice({
 					))}
 				</NativeSelect>
 			) : (
-				<p className={app.muted}>{uploads ? "No videos available. Update the channel after publishing." : "Loading videos…"}</p>
+				<p className={app.muted}>{uploads ? t("No videos available. Update the channel after publishing.") : t("Loading videos…")}</p>
 			)}
 			<div className={app.rowActions}>
 				<Button
@@ -394,11 +391,11 @@ export function UploadChoice({
 					onClick={() =>
 						void api
 							.youtubeSync(slug, channelId)
-							.then(() => toast.add({title: "Updating the channel"}))
-							.catch(cause => toast.add({type: "error", title: errorText(cause, "Could not update the channel.")}))
+							.then(() => toast.add({title: t("Updating the channel")}))
+							.catch(cause => toast.add({type: "error", title: errorText(cause, t("Could not update the channel."))}))
 					}
 				>
-					Update channel
+					{t("Update channel")}
 				</Button>
 				<Button
 					size="sm"

@@ -5,6 +5,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'">
   <title>Domovoi</title>
   <link rel="stylesheet" href="style.css">
+  <script src="language.js" defer></script>
   <script src="marks.js" defer></script>
   <script src="programs.js" defer></script>
   <script src="app.js" defer></script>
@@ -26,7 +27,7 @@
       </svg>
       <div class="intro-text">
         <span class="intro-word"><span>d</span><span>o</span><span>m</span><span>o</span><span>v</span><span>o</span><span>i</span></span>
-        <span class="intro-tagline" id="intro-tagline">keeps the house while you are away</span>
+        <span class="intro-tagline" id="intro-tagline" data-t>keeps the house while you are away</span>
       </div>
     </div>
   </div>
@@ -34,82 +35,83 @@
     <aside class="sidebar" aria-label="Sections">
       <a href="#overview" class="brand"><img src="mark.svg" alt="" width="32" height="32"><span>domovoi</span></a>
       <nav>
-        <a href="#overview" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg>Overview</a>
-        <a href="#history"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2"/></svg>History</a>
-        <a href="#projects"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h7l2 3h11v13H2z"/></svg>Projects</a>
-        <a href="#agents"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8V4H8M4 8h16v12H4zM2 14h2M20 14h2M15 13v2M9 13v2"/></svg>Agents</a>
-        <a href="#settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>Settings</a>
+        <a href="#overview" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg><span data-t>Overview</span></a>
+        <a href="#history"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2"/></svg><span data-t>History</span></a>
+        <a href="#projects"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h7l2 3h11v13H2z"/></svg><span data-t>Projects</span></a>
+        <a href="#agents"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8V4H8M4 8h16v12H4zM2 14h2M20 14h2M15 13v2M9 13v2"/></svg><span data-t>Agents</span></a>
+        <a href="#settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg><span data-t>Settings</span></a>
       </nav>
-      <div class="sidebar-bottom"><span class="machine-indicator" id="sidebar-status">Starting</span><p id="sidebar-detail"></p><span id="version">Domovoi</span></div>
+      <div class="sidebar-bottom"><span class="machine-indicator" id="sidebar-status" data-t>Starting</span><p id="sidebar-detail"></p><span id="version">Domovoi</span></div>
     </aside>
     <div class="page-panel"><main>
       <div id="notice" class="notice" role="status" hidden></div>
-      <div id="setup-banner" class="notice setup-banner" hidden><span>Domovoi is not set up yet: <span id="setup-missing"></span></span><button class="button primary small" id="open-setup">Set up</button></div>
-      <div id="update-banner" class="notice update-banner" role="status" hidden><span id="update-text"></span><button class="button primary small" id="install-update">Restart now</button></div>
+      <div id="setup-banner" class="notice setup-banner" hidden><div data-t>Domovoi is not set up yet: <span id="setup-missing"></span></div><button class="button primary small" id="open-setup" data-t>Set up</button></div>
+      <div id="update-banner" class="notice update-banner" role="status" hidden><span id="update-text"></span><button class="button primary small" id="install-update" data-t>Restart now</button></div>
 
       <section id="overview" class="page" aria-label="Overview">
-        <div class="section-heading"><h1>This computer</h1><button class="button secondary small" id="pause">Pause</button></div>
-        <section class="window" aria-labelledby="w-load"><div class="window-bar"><span class="window-title" id="w-load">load</span></div><div id="load" class="load"></div></section>
-        <section class="window" aria-labelledby="w-heavy"><div class="window-bar"><span class="window-title" id="w-heavy">heavy slots</span><span class="window-aside" id="slots-busy"></span></div><div id="slots" class="slots"></div><p id="slots-auto" class="slots-auto" hidden></p><div id="slots-waiting" class="slots-waiting" hidden></div></section>
-        <section class="window" aria-labelledby="w-builds" id="builds-window" hidden><div class="window-bar"><span class="window-title" id="w-builds">builds to try</span></div><div id="builds" class="live-list"></div></section>
-        <section class="window" aria-labelledby="w-running"><div class="window-bar"><span class="window-title" id="w-running">working now</span></div><div id="running" class="live-list"></div></section>
-        <section class="window" aria-labelledby="w-queue"><div class="window-bar"><span class="window-title" id="w-queue">queue</span><span class="window-aside" id="queue-hint"></span></div><div id="queue" class="run-list"></div></section>
+        <div class="section-heading"><h1 data-t>This computer</h1><button class="button secondary small" id="pause" data-t>Pause</button></div>
+        <section class="window" aria-labelledby="w-load"><div class="window-bar"><span class="window-title" id="w-load" data-t>load</span></div><div id="load" class="load"></div></section>
+        <section class="window" aria-labelledby="w-heavy"><div class="window-bar"><span class="window-title" id="w-heavy" data-t>heavy slots</span><span class="window-aside" id="slots-busy"></span></div><div id="slots" class="slots"></div><p id="slots-auto" class="slots-auto" hidden></p><div id="slots-waiting" class="slots-waiting" hidden></div></section>
+        <section class="window" aria-labelledby="w-builds" id="builds-window" hidden><div class="window-bar"><span class="window-title" id="w-builds" data-t>builds to try</span></div><div id="builds" class="live-list"></div></section>
+        <section class="window" aria-labelledby="w-running"><div class="window-bar"><span class="window-title" id="w-running" data-t>working now</span></div><div id="running" class="live-list"></div></section>
+        <section class="window" aria-labelledby="w-queue"><div class="window-bar"><span class="window-title" id="w-queue" data-t>queue</span><span class="window-aside" id="queue-hint"></span></div><div id="queue" class="run-list"></div></section>
       </section>
 
       <section id="history" class="page" hidden>
-        <header class="page-heading"><div><h1>Everything <span>that was done</span></h1></div></header>
-        <section class="window" aria-labelledby="w-history"><div class="window-bar"><span class="window-title" id="w-history">history</span><span class="window-aside" id="history-count"></span></div><div id="all-runs" class="run-list"></div></section>
+        <header class="page-heading"><div><h1 data-t>Everything <span>that was done</span></h1></div></header>
+        <section class="window" aria-labelledby="w-history"><div class="window-bar"><span class="window-title" id="w-history" data-t>history</span><span class="window-aside" id="history-count"></span></div><div id="all-runs" class="run-list"></div></section>
       </section>
 
       <section id="projects" class="page" hidden>
-        <header class="page-heading"><div><h1>Where issues <span>come from</span></h1></div><button class="button secondary" data-site-settings>Settings on the site ↗</button></header>
-        <article class="card"><div id="project-list"><p>Loading…</p></div></article>
+        <header class="page-heading"><div><h1 data-t>Where issues <span>come from</span></h1></div><button class="button secondary" data-site-settings data-t>Settings on the site ↗</button></header>
+        <article class="card"><div id="project-list"><p data-t>Loading…</p></div></article>
       </section>
 
       <section id="agents" class="page" hidden>
-        <header class="page-heading"><div><h1>Who does <span>the work</span></h1></div><button class="button secondary" data-site-settings>Settings on the site ↗</button></header>
+        <header class="page-heading"><div><h1 data-t>Who does <span>the work</span></h1></div><button class="button secondary" data-site-settings data-t>Settings on the site ↗</button></header>
         <div id="agent-cards"></div>
       </section>
 
       <section id="settings" class="page" hidden>
-        <header class="page-heading"><div><h1>Life in <span>the background</span></h1></div><div><button class="button secondary" data-site-settings>Settings on the site ↗</button></div></header>
-        <article class="card" id="account-card"><h2>Account</h2>
-          <p id="account-out">You confirm the sign-in in your browser, on domovoi.jourloy.com or on your own server. Agents whose CLI is installed here are added to the workspace you choose there.</p>
+        <header class="page-heading"><div><h1 data-t>Life in <span>the background</span></h1></div><div><button class="button secondary" data-site-settings data-t>Settings on the site ↗</button></div></header>
+        <article class="card" id="account-card"><h2 data-t>Account</h2>
+          <p id="account-out" data-t>You confirm the sign-in in your browser, on domovoi.jourloy.com or on your own server. Agents whose CLI is installed here are added to the workspace you choose there.</p>
           <p id="account-in"></p>
-          <details class="own-server" id="account-own"><summary>Use your own server</summary><label for="account-server">Address of the server</label><input id="account-server" class="server-address" placeholder="domovoi.example.com" autocomplete="off" spellcheck="false"><p>Leave it empty to use domovoi.jourloy.com.</p></details>
-          <div class="form-footer"><span id="account-status" role="status"></span><div class="actions"><button type="button" class="button secondary" id="sign-out">Sign out</button><button type="button" class="button secondary" id="cancel-sign-in" hidden>Cancel</button><button type="button" class="button primary" id="sign-in">Sign in with browser</button></div></div></article>
+          <details class="own-server" id="account-own"><summary data-t>Use your own server</summary><label for="account-server" data-t>Address of the server</label><input id="account-server" class="server-address" placeholder="domovoi.example.com" autocomplete="off" spellcheck="false"><p data-t>Leave it empty to use domovoi.jourloy.com.</p></details>
+          <div class="form-footer"><span id="account-status" role="status"></span><div class="actions"><button type="button" class="button secondary" id="sign-out" data-t>Sign out</button><button type="button" class="button secondary" id="cancel-sign-in" hidden data-t>Cancel</button><button type="button" class="button primary" id="sign-in" data-t>Sign in with browser</button></div></div></article>
         <form id="settings-form" class="card">
-          <div class="setting-row"><div><label for="autostart">Start at sign-in</label><p>Domovoi starts minimised to the tray when you sign in.</p></div><input type="checkbox" id="autostart" class="switch"></div>
-          <div class="setting-row" id="auto-update-row"><div><label for="auto-update">Update automatically</label><p>A new version is installed when no agent is working.</p></div><input type="checkbox" id="auto-update" class="switch"></div>
-          <div class="setting-row" id="own-update-row" hidden><div><b>Updates</b><p>The app does not update by itself: when your server moves to a new version, the app offers you the same one.</p></div></div>
-          <div class="form-footer"><span id="settings-saved" role="status"></span><div class="actions"><button type="button" class="button secondary" id="show-tour">Show the tour</button><button type="button" class="button secondary" id="check-updates">Check for updates</button><button class="button primary" type="submit">Save</button></div></div>
+          <div class="setting-row"><div><label for="autostart" data-t>Start at sign-in</label><p data-t>Domovoi starts minimised to the tray when you sign in.</p></div><input type="checkbox" id="autostart" class="switch"></div>
+          <div class="setting-row" id="auto-update-row"><div><label for="auto-update" data-t>Update automatically</label><p data-t>A new version is installed when no agent is working.</p></div><input type="checkbox" id="auto-update" class="switch"></div>
+          <div class="setting-row" id="own-update-row" hidden><div><b data-t>Updates</b><p data-t>The app does not update by itself: when your server moves to a new version, the app offers you the same one.</p></div></div>
+          <div class="form-footer"><span id="settings-saved" role="status"></span><div class="actions"><button type="button" class="button secondary" id="show-tour" data-t>Show the tour</button><button type="button" class="button secondary" id="check-updates" data-t>Check for updates</button><button class="button primary" type="submit" data-t>Save</button></div></div>
         </form>
-        <article class="card" id="local-card" hidden><h2>Local agents</h2>
-          <p>Share heavy slots with your own sessions. Builds in the same checkout wait for each other. Connect adds a shell hook to your user settings. Keep Domovoi open and start a new session after changing hooks.</p>
+        <article class="card" id="local-card" hidden><h2 data-t>Local agents</h2>
+          <p data-t>Share heavy slots with your own sessions. Builds in the same checkout wait for each other. Connect adds a shell hook to your user settings. Keep Domovoi open and start a new session after changing hooks.</p>
           <div id="local-agents"></div>
           <p id="local-status" role="status"></p>
         </article>
-        <article class="card" id="mcp-card"><div class="card-title"><h2>MCP server</h2><span class="badge" id="mcp-badge"></span></div>
-          <p>Gives your own Claude Code, Codex and Antigravity sessions the same tools and name as Domovoi's agents. No key or token: it answers only programs on this computer, at 127.0.0.1, and turns web pages away.</p>
-          <div class="setting-row"><div><label for="mcp-on">MCP server</label><p id="mcp-status"></p></div><input type="checkbox" id="mcp-on" class="switch"></div>
-          <form class="setting-row" id="mcp-form"><div><label for="mcp-port">Port</label><p>13036 unless you change it. Sessions connected to the old port need the new address.</p></div><div class="actions mcp-port"><input type="number" id="mcp-port" min="1024" max="65535" step="1" required><button class="button primary small" type="submit" disabled>Save</button></div></form>
-          <div class="setting-row"><div><label>Prompt for an agent</label><p>Paste it into the agent's session: it adds Domovoi to its MCP config.</p></div><div class="actions" id="mcp-prompts"></div></div>
+        <article class="card" id="mcp-card"><div class="card-title"><h2 data-t>MCP server</h2><span class="badge" id="mcp-badge"></span></div>
+          <p data-t>Gives your own Claude Code, Codex and Antigravity sessions the same tools and name as Domovoi's agents. No key or token: it answers only programs on this computer, at 127.0.0.1, and turns web pages away.</p>
+          <div class="setting-row"><div><label for="mcp-on" data-t>MCP server</label><p id="mcp-status"></p></div><input type="checkbox" id="mcp-on" class="switch"></div>
+          <form class="setting-row" id="mcp-form"><div><label for="mcp-port" data-t>Port</label><p data-t>13036 unless you change it. Sessions connected to the old port need the new address.</p></div><div class="actions mcp-port"><input type="number" id="mcp-port" min="1024" max="65535" step="1" required><button class="button primary small" type="submit" disabled data-t>Save</button></div></form>
+          <div class="setting-row"><div><label data-t>Prompt for an agent</label><p data-t>Paste it into the agent's session: it adds Domovoi to its MCP config.</p></div><div class="actions" id="mcp-prompts"></div></div>
         </article>
-        <article class="card"><h2>Integrations</h2>
-          <div class="setting-row"><div><b>Order handlers</b><p>Programs that do the orders of your own services on this computer, each in a folder of its own. They run with all the rights of the app: put only what you trust there. The site says which one a project needs.</p></div><button type="button" class="button secondary small" id="open-integrations">Open folder</button></div>
+        <article class="card"><h2 data-t>Integrations</h2>
+          <div class="setting-row"><div><b data-t>Order handlers</b><p data-t>Programs that do the orders of your own services on this computer, each in a folder of its own. They run with all the rights of the app: put only what you trust there. The site says which one a project needs.</p></div><button type="button" class="button secondary small" id="open-integrations" data-t>Open folder</button></div>
         </article>
-        <article class="card" id="dev-card" hidden><h2>Development</h2>
-          <div class="setting-row"><div><label for="mock-switch">Use mock data</label><p>Dev build only. The Domovoi site and the agent CLIs are replaced with fakes: signing in opens no browser, mock agents take made-up issues. Projects still need a real folder, which mock agents don't touch. Mock settings and history are kept apart from the real ones. Domovoi restarts.</p></div><input type="checkbox" id="mock-switch" class="switch"></div></article>
-        <article class="card" id="appearance-settings"><div class="card-title"><h2>Appearance</h2></div>
-          <div class="setting-row"><div><label for="theme">Theme</label><p>System follows the light or dark mode of your computer.</p></div><select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
-          <div class="setting-row" id="motion-row"><div><label for="motion">Pause animations</label><p>Only in this window. Agents keep working.</p></div><input type="checkbox" id="motion" class="switch"></div>
+        <article class="card" id="dev-card" hidden><h2 data-t>Development</h2>
+          <div class="setting-row"><div><label for="mock-switch" data-t>Use mock data</label><p data-t>Dev build only. The Domovoi site and the agent CLIs are replaced with fakes: signing in opens no browser, mock agents take made-up issues. Projects still need a real folder, which mock agents don't touch. Mock settings and history are kept apart from the real ones. Domovoi restarts.</p></div><input type="checkbox" id="mock-switch" class="switch"></div></article>
+        <article class="card" id="appearance-settings"><div class="card-title"><h2 data-t>Appearance</h2></div>
+          <div class="setting-row"><div><label for="theme" data-t>Theme</label><p data-t>System follows the light or dark mode of your computer.</p></div><select id="theme"><option value="system" data-t>System</option><option value="light" data-t>Light</option><option value="dark" data-t>Dark</option></select></div>
+          <div class="setting-row"><div><label for="language" data-t>Language</label><p data-t>System follows the language of your computer. What agents write does not depend on it.</p></div><select id="language"><option value="system" data-t>System</option></select></div>
+          <div class="setting-row" id="motion-row"><div><label for="motion" data-t>Pause animations</label><p data-t>Only in this window. Agents keep working.</p></div><input type="checkbox" id="motion" class="switch"></div>
         </article>
-        <article class="card" id="sound-settings"><div class="card-title"><h2>Sounds</h2></div>
-          <div class="setting-row"><div><label for="sound-on">Sounds</label><p>All of Domovoi's sounds at once. Changes apply right away.</p></div><input type="checkbox" id="sound-on" class="switch"></div>
-          <div class="setting-row"><div><label for="sound-volume">Volume</label></div><input type="range" id="sound-volume" min="0" max="100" step="5"></div>
-          <div class="setting-row"><div><label for="sound-click">Clicks</label><p>A soft tap on buttons, links and switches.</p></div><input type="checkbox" id="sound-click" class="switch" data-sound="click"></div>
-          <div class="setting-row"><div><label for="sound-task">An agent takes an issue</label><p>A chime when a new run starts.</p></div><input type="checkbox" id="sound-task" class="switch" data-sound="task"></div>
-          <div class="setting-row"><div><label for="sound-intro">Intro</label><p>A short melody while the window opens.</p></div><input type="checkbox" id="sound-intro" class="switch" data-sound="intro"></div>
+        <article class="card" id="sound-settings"><div class="card-title"><h2 data-t>Sounds</h2></div>
+          <div class="setting-row"><div><label for="sound-on" data-t>Sounds</label><p data-t>All of Domovoi's sounds at once. Changes apply right away.</p></div><input type="checkbox" id="sound-on" class="switch"></div>
+          <div class="setting-row"><div><label for="sound-volume" data-t>Volume</label></div><input type="range" id="sound-volume" min="0" max="100" step="5"></div>
+          <div class="setting-row"><div><label for="sound-click" data-t>Clicks</label><p data-t>A soft tap on buttons, links and switches.</p></div><input type="checkbox" id="sound-click" class="switch" data-sound="click"></div>
+          <div class="setting-row"><div><label for="sound-task" data-t>An agent takes an issue</label><p data-t>A chime when a new run starts.</p></div><input type="checkbox" id="sound-task" class="switch" data-sound="task"></div>
+          <div class="setting-row"><div><label for="sound-intro" data-t>Intro</label><p data-t>A short melody while the window opens.</p></div><input type="checkbox" id="sound-intro" class="switch" data-sound="intro"></div>
         </article>
       </section>
     </main></div>
@@ -119,48 +121,48 @@
   <dialog id="setup" aria-labelledby="setup-title">
     <aside class="setup-aside">
       <div class="brand"><img src="mark.svg" alt="" width="32" height="32"><span>domovoi</span></div>
-      <ol class="setup-steps" id="setup-steps"><li>Agent</li><li>Sign in</li><li>Folders</li></ol>
-      <p>Set up the agents and their access on the site. Choose project folders on this computer.</p>
+      <ol class="setup-steps" id="setup-steps"><li data-t>Agent</li><li data-t>Sign in</li><li data-t>Folders</li></ol>
+      <p data-t>Set up the agents and their access on the site. Choose project folders on this computer.</p>
     </aside>
     <div class="setup-main"><div class="setup-body">
     <span class="setup-progress" id="setup-progress"></span>
     <section data-step="welcome">
-      <h2 id="setup-title">Let's set up Domovoi</h2>
-      <p>Domovoi takes issues from your workspace on domovoi.jourloy.com and hands them to a coding agent on this computer. The agent works in your project folder and reports back on the site. Three steps:</p>
+      <h2 id="setup-title" data-t>Let's set up Domovoi</h2>
+      <p data-t>Domovoi takes issues from your workspace on domovoi.jourloy.com and hands them to a coding agent on this computer. The agent works in your project folder and reports back on the site. Three steps:</p>
       <ol class="setup-list">
-        <li><strong>Agent.</strong> Which CLI does the work: Claude Code, Codex or Antigravity.</li>
-        <li><strong>Sign in.</strong> You confirm it in the browser, and the agent joins your workspace as its own member.</li>
-        <li><strong>Folders.</strong> Where your projects are on this computer.</li>
+        <li data-t><strong>Agent.</strong> Which CLI does the work: Claude Code, Codex or Antigravity.</li>
+        <li data-t><strong>Sign in.</strong> You confirm it in the browser, and the agent joins your workspace as its own member.</li>
+        <li data-t><strong>Folders.</strong> Where your projects are on this computer.</li>
       </ol>
-      <div class="setting-row setup-mock" id="setup-mock" hidden><div><label for="setup-mock-switch">Use mock data</label><p>Dev build only. The Domovoi site and the agent CLIs are replaced with fakes: signing in opens no browser, mock agents take made-up issues. Projects still need a real folder, which mock agents don't touch. Mock settings and history are kept apart from the real ones. Domovoi restarts.</p></div><input type="checkbox" id="setup-mock-switch" class="switch"></div>
+      <div class="setting-row setup-mock" id="setup-mock" hidden><div><label for="setup-mock-switch" data-t>Use mock data</label><p data-t>Dev build only. The Domovoi site and the agent CLIs are replaced with fakes: signing in opens no browser, mock agents take made-up issues. Projects still need a real folder, which mock agents don't touch. Mock settings and history are kept apart from the real ones. Domovoi restarts.</p></div><input type="checkbox" id="setup-mock-switch" class="switch"></div>
     </section>
     <section data-step="agent" hidden>
-      <h2>Who does the work</h2>
-      <p>Domovoi runs the agent's CLI in your project folder. You can add the other agents later, on the Agents page.</p>
-      <fieldset><legend>Agent</legend><div id="setup-agents" class="chips"></div></fieldset>
-      <label for="setup-bin">CLI path</label><input id="setup-bin" autocomplete="off">
+      <h2 data-t>Who does the work</h2>
+      <p data-t>Domovoi runs the agent's CLI in your project folder. You can add the other agents later, on the Agents page.</p>
+      <fieldset><legend data-t>Agent</legend><div id="setup-agents" class="chips"></div></fieldset>
+      <label for="setup-bin" data-t>CLI path</label><input id="setup-bin" autocomplete="off">
       <p class="setup-hint" id="setup-bin-hint"></p>
     </section>
     <section data-step="app" hidden>
-      <h2>Sign in to Domovoi</h2>
-      <p>Your browser opens domovoi.jourloy.com: sign in there, choose a workspace you own and confirm. The agent comments and moves issues as its own member of that workspace, so you always see who did what.</p>
-      <details class="own-server" id="setup-own"><summary>Use your own server</summary><label for="setup-server">Address of the server</label><input id="setup-server" class="server-address" placeholder="domovoi.example.com" autocomplete="off" spellcheck="false"><p>Leave it empty to use domovoi.jourloy.com.</p></details>
+      <h2 data-t>Sign in to Domovoi</h2>
+      <p data-t>Your browser opens domovoi.jourloy.com: sign in there, choose a workspace you own and confirm. The agent comments and moves issues as its own member of that workspace, so you always see who did what.</p>
+      <details class="own-server" id="setup-own"><summary data-t>Use your own server</summary><label for="setup-server" data-t>Address of the server</label><input id="setup-server" class="server-address" placeholder="domovoi.example.com" autocomplete="off" spellcheck="false"><p data-t>Leave it empty to use domovoi.jourloy.com.</p></details>
       <p class="setup-hint" id="setup-account" role="status"></p>
-      <button type="button" class="text-button" id="setup-cancel-sign-in" hidden>Cancel sign-in</button>
+      <button type="button" class="text-button" id="setup-cancel-sign-in" hidden data-t>Cancel sign-in</button>
     </section>
     <section data-step="projects" hidden>
-      <h2>Where your projects are</h2>
-      <p>Choose a folder for each project. Without one, its agents start in your home folder.</p>
+      <h2 data-t>Where your projects are</h2>
+      <p data-t>Choose a folder for each project. Without one, its agents start in your home folder.</p>
       <div id="setup-projects"></div>
     </section>
     <section data-step="done" hidden>
-      <h2>Domovoi is on duty</h2>
+      <h2 data-t>Domovoi is on duty</h2>
       <p id="setup-summary"></p>
-      <button type="button" class="button secondary" data-site-settings>Settings on the site ↗</button>
-      <p>Closing the window doesn't stop it: Domovoi keeps working from the tray. Next, a short tour of where everything is.</p>
+      <button type="button" class="button secondary" data-site-settings data-t>Settings on the site ↗</button>
+      <p data-t>Closing the window doesn't stop it: Domovoi keeps working from the tray. Next, a short tour of where everything is.</p>
     </section>
     <p class="setup-error" id="setup-error" role="alert" hidden></p>
-    <div class="setup-footer"><button type="button" class="text-button" id="setup-later">Set up later</button><div class="actions"><button type="button" class="button secondary" id="setup-back">Back</button><button type="button" class="button primary" id="setup-next">Next</button></div></div>
+    <div class="setup-footer"><button type="button" class="text-button" id="setup-later" data-t>Set up later</button><div class="actions"><button type="button" class="button secondary" id="setup-back" data-t>Back</button><button type="button" class="button primary" id="setup-next" data-t>Next</button></div></div>
     </div></div>
   </dialog>
 
@@ -168,7 +170,7 @@
     <div class="tour-spot" id="tour-spot"></div>
     <div class="tour-card" id="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title">
       <span class="setup-progress" id="tour-count"></span><h3 id="tour-title"></h3><p id="tour-text"></p>
-      <div class="setup-footer"><button type="button" class="text-button" data-tour="end">Skip</button><div class="actions"><button type="button" class="button secondary small" data-tour="back">Back</button><button type="button" class="button primary small" data-tour="next">Next</button></div></div>
+      <div class="setup-footer"><button type="button" class="text-button" data-tour="end" data-t>Skip</button><div class="actions"><button type="button" class="button secondary small" data-tour="back" data-t>Back</button><button type="button" class="button primary small" data-tour="next" data-t>Next</button></div></div>
     </div>
   </div>
 </body>

@@ -1,15 +1,16 @@
 "use client";
 
-import Link from "next/link";
-import {useRouter, useSearchParams} from "next/navigation";
+import {useSearchParams} from "next/navigation";
 import {useEffect, useId, useState, type FormEvent} from "react";
 import {Alert, AlertDescription, AlertTitle} from "@jourloy/00/ui/alert";
 import {Button} from "@jourloy/00/ui/button";
 import {Field, FieldDescription, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {Spinner} from "@jourloy/00/ui/spinner";
+import {Link, useRouter} from "@/components/navigation";
 import {ApiError, api, errorText} from "@/lib/api";
-import {ISSUE_KEY_PATTERN, PRODUCT_NAME, SLUG_PATTERN, formatDateTime, issueKeyFrom, slugify} from "@/lib/format";
+import {ISSUE_KEY_PATTERN, SLUG_PATTERN, formatDateTime, issueKeyFrom, slugify} from "@/lib/format";
+import {t} from "@/lib/language";
 import {ProductMark} from "./icons";
 import {useSession} from "./session";
 import styles from "./app.module.css";
@@ -26,7 +27,7 @@ export function NameForm({onDone}: {onDone: () => void}) {
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
 		if (!name.trim()) {
-			setError("Enter your name.");
+			setError(t("Enter your name."));
 			return;
 		}
 		setBusy(true);
@@ -36,7 +37,7 @@ export function NameForm({onDone}: {onDone: () => void}) {
 			await reloadMe();
 			onDone();
 		} catch (cause) {
-			setError(errorText(cause, "Could not save the name. Try again."));
+			setError(errorText(cause, t("Could not save the name. Try again.")));
 			setBusy(false);
 		}
 	};
@@ -44,7 +45,7 @@ export function NameForm({onDone}: {onDone: () => void}) {
 	return (
 		<form className={styles.form} onSubmit={submit} noValidate>
 			<Field data-invalid={error ? true : undefined}>
-				<FieldLabel htmlFor={id}>Name</FieldLabel>
+				<FieldLabel htmlFor={id}>{t("Name")}</FieldLabel>
 				<Input
 					id={id}
 					value={name}
@@ -54,11 +55,11 @@ export function NameForm({onDone}: {onDone: () => void}) {
 					aria-invalid={error ? true : undefined}
 					onChange={event => setName(event.target.value)}
 				/>
-				<FieldDescription>Workspace members see it in issues and comments.</FieldDescription>
+				<FieldDescription>{t("Workspace members see it in issues and comments.")}</FieldDescription>
 				{error ? <FieldError>{error}</FieldError> : null}
 			</Field>
 			<Button type="submit" disabled={busy} aria-busy={busy || undefined}>
-				Continue
+				{t("Continue")}
 			</Button>
 		</form>
 	);
@@ -81,9 +82,9 @@ export function WorkspaceForm({onCreated}: {onCreated: (slug: string) => void}) 
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
 		const next: typeof errors = {};
-		if (!name.trim()) next.name = "Enter the workspace name.";
-		if (!SLUG_PATTERN.test(address)) next.slug = "From 3 to 40 characters: Latin letters, digits and hyphens.";
-		if (!ISSUE_KEY_PATTERN.test(key)) next.key = "From 2 to 7 characters: capital Latin letters and digits, starting with a letter.";
+		if (!name.trim()) next.name = t("Enter the workspace name.");
+		if (!SLUG_PATTERN.test(address)) next.slug = t("From 3 to 40 characters: Latin letters, digits and hyphens.");
+		if (!ISSUE_KEY_PATTERN.test(key)) next.key = t("From 2 to 7 characters: capital Latin letters and digits, starting with a letter.");
 		setErrors(next);
 		if (Object.keys(next).length) return;
 		setBusy(true);
@@ -95,8 +96,8 @@ export function WorkspaceForm({onCreated}: {onCreated: (slug: string) => void}) 
 			setErrors({
 				form:
 					cause instanceof ApiError && cause.status === 409
-						? "This address is taken. Choose another one."
-						: errorText(cause, "Could not create the workspace. Try again."),
+						? t("This address is taken. Choose another one.")
+						: errorText(cause, t("Could not create the workspace. Try again.")),
 			});
 			setBusy(false);
 		}
@@ -105,19 +106,19 @@ export function WorkspaceForm({onCreated}: {onCreated: (slug: string) => void}) 
 	return (
 		<form className={styles.form} onSubmit={submit} noValidate>
 			<Field data-invalid={errors.name ? true : undefined}>
-				<FieldLabel htmlFor={ids.name}>Workspace name</FieldLabel>
+				<FieldLabel htmlFor={ids.name}>{t("Workspace name")}</FieldLabel>
 				<Input
 					id={ids.name}
 					value={name}
 					maxLength={80}
-					placeholder="For example, North Studio"
+					placeholder={t("For example, North Studio")}
 					aria-invalid={errors.name ? true : undefined}
 					onChange={event => setName(event.target.value)}
 				/>
 				{errors.name ? <FieldError>{errors.name}</FieldError> : null}
 			</Field>
 			<Field data-invalid={errors.slug ? true : undefined}>
-				<FieldLabel htmlFor={ids.slug}>Address</FieldLabel>
+				<FieldLabel htmlFor={ids.slug}>{t("Address")}</FieldLabel>
 				<Input
 					id={ids.slug}
 					value={address}
@@ -130,11 +131,11 @@ export function WorkspaceForm({onCreated}: {onCreated: (slug: string) => void}) 
 						setSlug(event.target.value.toLowerCase());
 					}}
 				/>
-				<FieldDescription>The workspace will open at /w/{address || "address"}.</FieldDescription>
+				<FieldDescription>{t("The workspace will open at /w/{address}.", {address: address || t("address")})}</FieldDescription>
 				{errors.slug ? <FieldError>{errors.slug}</FieldError> : null}
 			</Field>
 			<Field data-invalid={errors.key ? true : undefined}>
-				<FieldLabel htmlFor={ids.key}>Issue key</FieldLabel>
+				<FieldLabel htmlFor={ids.key}>{t("Issue key")}</FieldLabel>
 				<Input
 					id={ids.key}
 					value={key}
@@ -148,18 +149,18 @@ export function WorkspaceForm({onCreated}: {onCreated: (slug: string) => void}) 
 					}}
 				/>
 				<FieldDescription>
-					Issue numbers start with it: {key || "KEY"}-1, {key || "KEY"}-2. The key cannot be changed later.
+					{t("Issue numbers start with it: {key}-1, {key}-2. The key cannot be changed later.", {key: key || "KEY"})}
 				</FieldDescription>
 				{errors.key ? <FieldError>{errors.key}</FieldError> : null}
 			</Field>
 			{errors.form ? (
 				<Alert variant="destructive">
-					<AlertTitle>The workspace was not created</AlertTitle>
+					<AlertTitle>{t("The workspace was not created")}</AlertTitle>
 					<AlertDescription>{errors.form}</AlertDescription>
 				</Alert>
 			) : null}
 			<Button type="submit" disabled={busy} aria-busy={busy || undefined}>
-				Create workspace
+				{t("Create workspace")}
 			</Button>
 		</form>
 	);
@@ -180,29 +181,29 @@ export function OnboardingPage() {
 				{!named ? (
 					<>
 						<h1 id="onboarding-title" className={panel.title}>
-							What is your name?
+							{t("What is your name?")}
 						</h1>
 						<NameForm onDone={() => setNamed(true)} />
 					</>
 				) : creating ? (
 					<>
 						<h1 id="onboarding-title" className={panel.title}>
-							New workspace
+							{t("New workspace")}
 						</h1>
 						<p className={panel.lead}>
-							Projects and issues live in a workspace. You can invite members and agents after you create it.
+							{t("Projects and issues live in a workspace. You can invite members and agents after you create it.")}
 						</p>
 						<WorkspaceForm onCreated={slug => router.replace(`/w/${slug}`)} />
 						{me.workspaces.length ? (
 							<Button variant="ghost" nativeButton={false} render={<Link href="/onboarding" />}>
-								Back to my workspaces
+								{t("Back to my workspaces")}
 							</Button>
 						) : null}
 					</>
 				) : (
 					<>
 						<h1 id="onboarding-title" className={panel.title}>
-							Workspaces
+							{t("Workspaces")}
 						</h1>
 						<ul className={styles.rows}>
 							{me.workspaces.map(workspace => (
@@ -212,17 +213,17 @@ export function OnboardingPage() {
 											{workspace.name}
 										</Link>
 									</span>
-									<span className={styles.muted}>{workspace.role === "owner" ? "owner" : "member"}</span>
+									<span className={styles.muted}>{workspace.role === "owner" ? t("owner") : t("member")}</span>
 								</li>
 							))}
 						</ul>
 						<Button variant="outline" nativeButton={false} render={<Link href="/onboarding?new=1" />}>
-							Create workspace
+							{t("Create workspace")}
 						</Button>
 					</>
 				)}
 				<Button variant="ghost" onClick={() => void signOut()}>
-					Sign out of {PRODUCT_NAME}
+					{t("Sign out of Domovoi")}
 				</Button>
 			</section>
 		</main>
@@ -265,7 +266,7 @@ export function InvitePage({token}: {token: string}) {
 			await reloadMe();
 			router.replace(`/w/${workspace.slug}`);
 		} catch (cause) {
-			setError(errorText(cause, "Could not accept the invite. Try again."));
+			setError(errorText(cause, t("Could not accept the invite. Try again.")));
 			setBusy(false);
 		}
 	};
@@ -276,53 +277,53 @@ export function InvitePage({token}: {token: string}) {
 				<ProductMark size={48} />
 				{state.phase === "loading" ? (
 					<p className={panel.status} role="status">
-						<Spinner aria-hidden="true" /> Checking the invite
+						<Spinner aria-hidden="true" />{" "}{t("Checking the invite")}
 					</p>
 				) : state.phase !== "ready" ? (
 					<>
 						<h1 id="invite-title" className={panel.title}>
-							{state.phase === "missing" ? "The invite is not valid" : "Could not open the invite"}
+							{state.phase === "missing" ? t("The invite is not valid") : t("Could not open the invite")}
 						</h1>
 						<p className={panel.lead}>
 							{state.phase === "missing"
-								? "The link has expired or was revoked. Ask the workspace owner to send a new one."
-								: "The server did not respond. Refresh the page a little later."}
+								? t("The link has expired or was revoked. Ask the workspace owner to send a new one.")
+								: t("The server did not respond. Refresh the page a little later.")}
 						</p>
 						<Button variant="outline" nativeButton={false} render={<Link href="/onboarding" />}>
-							Back to my workspaces
+							{t("Back to my workspaces")}
 						</Button>
 					</>
 				) : !named ? (
 					<>
 						<h1 id="invite-title" className={panel.title}>
-							What is your name?
+							{t("What is your name?")}
 						</h1>
-						<p className={panel.lead}>Before you join “{state.workspace.name}”, enter the name its members will see.</p>
+						<p className={panel.lead}>{t("Before you join “{name}”, enter the name its members will see.", {name: state.workspace.name})}</p>
 						<NameForm onDone={() => setNamed(true)} />
 					</>
 				) : (
 					<>
 						<h1 id="invite-title" className={panel.title}>
-							Invite to “{state.workspace.name}”
+							{t("Invite to “{name}”", {name: state.workspace.name})}
 						</h1>
 						<p className={panel.lead}>
 							{member
-								? "You are already a member of this workspace."
-								: `You will join as ${me.user.name}. The link works until ${formatDateTime(state.expiresAt)}.`}
+								? t("You are already a member of this workspace.")
+								: t("You will join as {name}. The link works until {dateTime}.", {name: me.user.name, dateTime: formatDateTime(state.expiresAt)})}
 						</p>
 						{error ? (
 							<Alert variant="destructive">
-								<AlertTitle>The invite was not accepted</AlertTitle>
+								<AlertTitle>{t("The invite was not accepted")}</AlertTitle>
 								<AlertDescription>{error}</AlertDescription>
 							</Alert>
 						) : null}
 						{member ? (
 							<Button nativeButton={false} render={<Link href={`/w/${state.workspace.slug}`} />}>
-								Open workspace
+								{t("Open workspace")}
 							</Button>
 						) : (
 							<Button disabled={busy} aria-busy={busy || undefined} onClick={() => void accept()}>
-								Join
+								{t("Join")}
 							</Button>
 						)}
 					</>

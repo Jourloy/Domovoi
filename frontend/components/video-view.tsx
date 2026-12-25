@@ -1,8 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
-import {useRouter} from "next/navigation";
 import {CopyIcon, DownloadIcon, PencilIcon, Trash2Icon, UploadIcon} from "lucide-react";
 import {useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject} from "react";
 import {Button} from "@jourloy/00/ui/button";
@@ -15,6 +13,7 @@ import {Progress} from "@jourloy/00/ui/progress";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
+import {Link, useRouter} from "@/components/navigation";
 import {
 	ApiError,
 	api,
@@ -34,6 +33,7 @@ import {
 } from "@/lib/api";
 import {languageCodes, languageKey, languageName, steamLink} from "@/lib/analytics";
 import {ago, formatDateTime} from "@/lib/format";
+import {locale, rich, t} from "@/lib/language";
 import {
 	awaitingYoutube,
 	enabledStages,
@@ -123,7 +123,7 @@ export function VideoView({identifier}: {identifier: string}) {
 
 	if (state === "loading") {
 		return (
-			<div className={issueStyles.skeleton} aria-busy="true" aria-label="Loading the video">
+			<div className={issueStyles.skeleton} aria-busy="true" aria-label={t("Loading the video")}>
 				<Skeleton className={issueStyles.skeletonTitle} />
 				<Skeleton className={issueStyles.skeletonBody} />
 			</div>
@@ -133,15 +133,15 @@ export function VideoView({identifier}: {identifier: string}) {
 		return (
 			<Empty>
 				<EmptyHeader>
-					<EmptyTitle>{state === "missing" ? "Video not found" : "Could not load the video"}</EmptyTitle>
+					<EmptyTitle>{state === "missing" ? t("Video not found") : t("Could not load the video")}</EmptyTitle>
 					<EmptyDescription>
-						{state === "missing" ? "It was deleted, or the number is wrong." : "The server did not respond. The video has not changed."}
+						{state === "missing" ? t("It was deleted, or the number is wrong.") : t("The server did not respond. The video has not changed.")}
 					</EmptyDescription>
 				</EmptyHeader>
 				<EmptyContent>
-					{state === "failed" ? <Button onClick={() => void load()}>Try again</Button> : null}
+					{state === "failed" ? <Button onClick={() => void load()}>{t("Try again")}</Button> : null}
 					<Button variant="outline" nativeButton={false} render={<Link href={`/w/${ws.slug}/projects`} />}>
-						Go to projects
+						{t("Go to projects")}
 					</Button>
 				</EmptyContent>
 			</Empty>
@@ -153,12 +153,12 @@ export function VideoView({identifier}: {identifier: string}) {
 	const shown = video.versions.find(version => version.id === shownId) ?? newest;
 	const question = comments.find(comment => comment.id === video.questionId);
 	const patch = (change: VideoPatch) =>
-		run(() => api.updateVideo(ws.slug, video.identifier, change), "Could not change the video.");
+		run(() => api.updateVideo(ws.slug, video.identifier, change), t("Could not change the video."));
 
 	const openTimecode = (number: number, seconds: number) => {
 		const version = video.versions.find(item => item.number === number);
 		if (!version) {
-			toast.add({title: `The video has no version ${number}.`});
+			toast.add({title: t("The video has no version {number}.", {number})});
 			return;
 		}
 		player.current?.scrollIntoView({block: "center"});
@@ -171,10 +171,10 @@ export function VideoView({identifier}: {identifier: string}) {
 	const remove = async () => {
 		try {
 			await deleteIssue(ws.slug, video.identifier);
-			toast.add({title: `Video ${video.identifier} deleted`});
+			toast.add({title: t("Video {identifier} deleted", {identifier: video.identifier})});
 			router.replace(`/w/${ws.slug}/videos?project=${video.project.id}`);
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not delete the video."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not delete the video.")), type: "error"});
 		}
 	};
 
@@ -189,27 +189,27 @@ export function VideoView({identifier}: {identifier: string}) {
 		<TimecodeContext.Provider value={openTimecode}>
 			<div className={issueStyles.layout}>
 				<article className={issueStyles.main} aria-labelledby="issue-title">
-					<nav className={issueStyles.crumbs} aria-label="Path to the video">
-						<Link href={`/w/${ws.slug}/videos?project=${video.project.id}`}>Videos</Link>
+					<nav className={issueStyles.crumbs} aria-label={t("Path to the video")}>
+						<Link href={`/w/${ws.slug}/videos?project=${video.project.id}`}>{t("Videos")}</Link>
 						<span aria-hidden="true">/</span>
 						<IssueMark kind="video" />
 						<span>{videoFormats[video.format]} · {video.identifier}</span>
-						<a href="#properties" className={issueStyles.jump}>Properties</a>
+						<a href="#properties" className={issueStyles.jump}>{t("Properties")}</a>
 					</nav>
 					{question ? <Question question={question} identifier={video.identifier} /> : null}
-					<TitleEditor label="Video title" title={video.title} onSave={title => patch({title})} />
+					<TitleEditor label={t("Video title")} title={video.title} onSave={title => patch({title})} />
 					{source ? (
 						<p className={issueStyles.muted}>
 							{source.channel ?? "YouTube"} · {source.publishedAt
-								? `Published ${formatDateTime(source.publishedAt)}`
-								: source.scheduledAt ? `Scheduled for ${formatDateTime(source.scheduledAt)}` : "Release date unknown"}
-							{source.url ? <> · <a href={source.url} target="_blank" rel="noopener noreferrer">Open on YouTube</a></> : null}
+								? t("Published {dateTime}", {dateTime: formatDateTime(source.publishedAt)})
+								: source.scheduledAt ? t("Scheduled for {dateTime}", {dateTime: formatDateTime(source.scheduledAt)}) : t("Release date unknown")}
+							{source.url ? <> · <a href={source.url} target="_blank" rel="noopener noreferrer">{t("Open on YouTube")}</a></> : null}
 						</p>
 					) : (
 						<Stages stage={video.stage} enabled={workflow ? enabledStages(workflow.stages) : workStages} />
 					)}
 					{shown ? (
-						<section className={styles.player} aria-label="Watch the video">
+						<section className={styles.player} aria-label={t("Watch the video")}>
 							<Player
 								key={shown.id}
 								version={shown}
@@ -221,7 +221,7 @@ export function VideoView({identifier}: {identifier: string}) {
 							/>
 							<div className={styles.versions}>
 								{video.versions.length > 1 ? (
-									<div className={styles.versionButtons} role="group" aria-label="Version">
+									<div className={styles.versionButtons} role="group" aria-label={t("Version")}>
 										{video.versions.map(version => (
 											<Button
 												key={version.id}
@@ -229,16 +229,13 @@ export function VideoView({identifier}: {identifier: string}) {
 												aria-pressed={version.id === shown.id}
 												onClick={() => setShownId(version === newest ? null : version.id)}
 											>
-												Version {version.number}
-												{version.language ? `, ${languageName(version.language)}` : ""}
+												{version.language ? t("Version {number}, {languageName}", {number: version.number, languageName: languageName(version.language)}) : t("Version {number}", {number: version.number})}
 											</Button>
 										))}
 									</div>
 								) : null}
 								<p className={issueStyles.muted}>
-									Version {shown.number}
-									{shown.language ? `, ${languageName(shown.language)}` : ""}, {shown.author.name || "member"}, {ago(shown.createdAt)}
-									{shown.id === video.acceptedVersionId ? ". Accepted" : ""}
+									{shown.language ? shown.id === video.acceptedVersionId ? t("Version {number}, {languageName}, {name}, {ago}. Accepted", {number: shown.number, languageName: languageName(shown.language), name: shown.author.name || t("member"), ago: ago(shown.createdAt)}) : t("Version {number}, {languageName}, {name}, {ago}", {number: shown.number, languageName: languageName(shown.language), name: shown.author.name || t("member"), ago: ago(shown.createdAt)}) : shown.id === video.acceptedVersionId ? t("Version {number}, {name}, {ago}. Accepted", {number: shown.number, name: shown.author.name || t("member"), ago: ago(shown.createdAt)}) : t("Version {number}, {name}, {ago}", {number: shown.number, name: shown.author.name || t("member"), ago: ago(shown.createdAt)})}
 								</p>
 								<Download version={shown} />
 							</div>
@@ -251,25 +248,25 @@ export function VideoView({identifier}: {identifier: string}) {
 						<VideoAnalytics projectId={video.project.id} identifier={video.identifier} />
 					) : video.posts.some(post => post.publishedAt) ? (
 						<details className={issueStyles.section} onToggle={event => setAnalyticsOpen(event.currentTarget.open)}>
-							<summary className={issueStyles.h2}>Video analytics</summary>
+							<summary className={issueStyles.h2}>{t("Video analytics")}</summary>
 							{analyticsOpen ? <VideoAnalytics projectId={video.project.id} identifier={video.identifier} /> : null}
 						</details>
 					) : null}
 					{video.imported || video.stage === "idea" ? null : (
 						<section className={issueStyles.section} aria-labelledby="brief-title">
 							<h2 id="brief-title" className={issueStyles.h2}>
-								Brief
+								{t("Brief")}
 							</h2>
 							<TextEditor
 								identifier={video.identifier}
 								text={video.brief}
 								words={{
-									label: "Video brief",
-									empty: "No brief yet.",
-									add: "Write brief",
-									edit: "Edit brief",
-									save: "Save brief",
-									placeholder: "The first two seconds, the shots in order, what must be there and what must not. Markdown is supported.",
+									label: t("Video brief"),
+									empty: t("No brief yet."),
+									add: t("Write brief"),
+									edit: t("Edit brief"),
+									save: t("Save brief"),
+									placeholder: t("The first two seconds, the shots in order, what must be there and what must not. Markdown is supported."),
 								}}
 								onSave={brief => patch({brief})}
 							/>
@@ -279,48 +276,48 @@ export function VideoView({identifier}: {identifier: string}) {
 					{video.imported ? null : (
 						<section className={issueStyles.section} aria-labelledby="idea-title">
 							<h2 id="idea-title" className={issueStyles.h2}>
-								Idea
+								{t("Idea")}
 							</h2>
 							<TextEditor
 								identifier={video.identifier}
 								text={video.idea}
 								words={{
-									label: "Video idea",
-									empty: "The idea is not described yet.",
-									add: "Describe idea",
-									edit: "Edit idea",
-									save: "Save idea",
-									placeholder: "What to show and why. Markdown is supported.",
+									label: t("Video idea"),
+									empty: t("The idea is not described yet."),
+									add: t("Describe idea"),
+									edit: t("Edit idea"),
+									save: t("Save idea"),
+									placeholder: t("What to show and why. Markdown is supported."),
 								}}
 								onSave={idea => patch({idea})}
 							/>
 						</section>
 					)}
-					<Discussion issue={video} comments={comments} activity={activity} onChanged={load} created="video created" />
+					<Discussion issue={video} comments={comments} activity={activity} onChanged={load} created={t("video created")} />
 				</article>
 
-				<aside id="properties" className={issueStyles.side} aria-label="Video properties">
+				<aside id="properties" className={issueStyles.side} aria-label={t("Video properties")}>
 					<dl className={styles.props}>
-						<dt>Format</dt>
+						<dt>{t("Format")}</dt>
 						<dd>
-							<NativeSelect aria-label="Video format" value={video.format} onChange={event => void patch({format: event.target.value as VideoFormat})}>
+							<NativeSelect aria-label={t("Video format")} value={video.format} onChange={event => void patch({format: event.target.value as VideoFormat})}>
 								{Object.entries(videoFormats).map(([key, name]) => (
 									<NativeSelectOption key={key} value={key}>{name}</NativeSelectOption>
 								))}
 							</NativeSelect>
 						</dd>
-						<dt>{video.imported ? "Source" : "Stage"}</dt>
-						<dd>{video.imported ? "YouTube" : awaitingYoutube(video) ? "Scheduled on YouTube" : stageNames[video.stage]}</dd>
+						<dt>{video.imported ? t("Source") : t("Stage")}</dt>
+						<dd>{video.imported ? "YouTube" : awaitingYoutube(video) ? t("Scheduled on YouTube") : stageNames[video.stage]}</dd>
 						{video.imported || video.stage === "idea" || video.stage === "published" || awaitingYoutube(video) ? null : (
 							<>
-								<dt>Responsible</dt>
+								<dt>{t("Responsible")}</dt>
 								<dd className={styles.person}>
 									<UserAvatar user={video.assignee} size="sm" />
-									{video.assignee?.name ?? "No one assigned"}
+									{video.assignee?.name ?? t("No one assigned")}
 								</dd>
 							</>
 						)}
-						<dt>Project</dt>
+						<dt>{t("Project")}</dt>
 						<dd>
 							<ProjectMark id={video.project.id} />{" "}
 							<Link href={`/w/${ws.slug}/projects/${video.project.id}`}>{video.project.name}</Link>
@@ -338,28 +335,20 @@ export function VideoView({identifier}: {identifier: string}) {
 						/>
 					)}
 					<p className={issueStyles.facts}>
-						Creator: {video.creator.name || "member"}. Created{" "}
-						<time dateTime={video.createdAt} title={formatDateTime(video.createdAt)}>
-							{ago(video.createdAt)}
-						</time>
-						, updated{" "}
-						<time dateTime={video.updatedAt} title={formatDateTime(video.updatedAt)}>
-							{ago(video.updatedAt)}
-						</time>
-						.
+						{rich("Creator: {name}. Created <time>{ago}</time>, updated <time2>{ago2}</time2>.", {name: video.creator.name || t("member"), time: text => <time dateTime={video.createdAt} title={formatDateTime(video.createdAt)}>{text}</time>, ago: ago(video.createdAt), time2: text => <time dateTime={video.updatedAt} title={formatDateTime(video.updatedAt)}>{text}</time>, ago2: ago(video.updatedAt)})}
 					</p>
 					<Confirm
 						trigger={
 							<Button variant="ghost" size="sm" className={issueStyles.danger}>
 								<Trash2Icon aria-hidden="true" strokeWidth={1.5} />
-								Delete video
+								{t("Delete video")}
 							</Button>
 						}
-						title={`Delete ${video.identifier}?`}
+						title={t("Delete {identifier}?", {identifier: video.identifier})}
 						description={video.imported
-							? "The video will disappear from the project with its discussion. It will stay on YouTube. You can add it again by hand in the channel settings."
-							: "Domovoi will delete the versions, texts and discussion. Posts on the platforms will stay. Linked YouTube videos will not come back when the channel syncs."}
-						action="Delete video"
+							? t("The video will disappear from the project with its discussion. It will stay on YouTube. You can add it again by hand in the channel settings.")
+							: t("Domovoi will delete the versions, texts and discussion. Posts on the platforms will stay. Linked YouTube videos will not come back when the channel syncs.")}
+						action={t("Delete video")}
 						onConfirm={() => void remove()}
 					/>
 				</aside>
@@ -377,7 +366,7 @@ function Stages({stage, enabled}: {stage: VideoStage; enabled: WorkStage[]}) {
 	);
 	return (
 		<StageBar
-			label="Video stages"
+			label={t("Video stages")}
 			steps={steps.map(item => stageNames[item])}
 			current={stage === "published" ? steps.length : steps.indexOf(stage)}
 		/>
@@ -424,7 +413,7 @@ function Player({
 				controls
 				playsInline
 				preload="metadata"
-				aria-label={`Video, version ${version.number}`}
+				aria-label={t("Video, version {number}", {number: version.number})}
 				onLoadedMetadata={event => {
 					retried.current = false;
 					setFailed(false);
@@ -435,7 +424,7 @@ function Player({
 			/>
 			{failed ? (
 				<p role="alert" className={styles.note}>
-					The browser could not open this file. Download it to watch in another player.
+					{t("The browser could not open this file. Download it to watch in another player.")}
 				</p>
 			) : null}
 		</>
@@ -443,11 +432,11 @@ function Player({
 }
 
 function Download({version}: {version: VideoVersion}) {
-	const megabytes = new Intl.NumberFormat("en-US", {maximumFractionDigits: 1}).format(version.size / 1_000_000);
+	const megabytes = new Intl.NumberFormat(locale(), {maximumFractionDigits: 1}).format(version.size / 1_000_000);
 	return (
 		<Button variant="outline" nativeButton={false} render={<a href={version.downloadUrl} />}>
 			<DownloadIcon aria-hidden="true" strokeWidth={1.5} />
-			Download, {megabytes} MB
+			{t("Download, {megabytes} MB", {megabytes})}
 		</Button>
 	);
 }
@@ -456,13 +445,13 @@ function Download({version}: {version: VideoVersion}) {
 function LocalFile({version}: {version: VideoVersion}) {
 	return (
 		<p className={styles.localFile}>
-			<span className={issueStyles.muted}>File on your computer</span>
+			<span className={issueStyles.muted}>{t("File on your computer")}</span>
 			<code>{version.fileName}</code>
 			<Button
 				variant="ghost"
 				size="icon-sm"
-				aria-label={`Copy file name ${version.fileName}`}
-				onClick={() => void copy(version.fileName, "File name copied")}
+				aria-label={t("Copy file name {fileName}", {fileName: version.fileName})}
+				onClick={() => void copy(version.fileName, t("File name copied"))}
 			>
 				<CopyIcon aria-hidden="true" strokeWidth={1.5} />
 			</Button>
@@ -473,24 +462,24 @@ function LocalFile({version}: {version: VideoVersion}) {
 /** The button that hands the video on, by the stage it goes to. */
 const handOver: Record<VideoStage, string> = {
 	idea: "",
-	brief: "Send to brief",
-	brief_review: "Send to brief review",
-	production: "Send to filming",
-	video_check: "Send to analysis",
-	review: "Send to review",
+	get brief() { return t("Send to brief"); },
+	get brief_review() { return t("Send to brief review"); },
+	get production() { return t("Send to filming"); },
+	get video_check() { return t("Send to analysis"); },
+	get review() { return t("Send to review"); },
 	localization: "",
-	publication: "Send to publication",
-	published: "Finish video",
+	get publication() { return t("Send to publication"); },
+	get published() { return t("Finish video"); },
 };
 /** Where the brief an agent has written goes. */
 // The dialog takes the choice of platforms from this file.
 const VideoWorkflowDialog = dynamic(() => import("./video-workflow").then(module => module.VideoWorkflowDialog));
 
 const briefGoes: Partial<Record<VideoStage, string>> = {
-	brief_review: "goes to review",
-	production: "goes straight to filming",
-	publication: "goes straight to publication",
-	published: "finishes the work on the video",
+	get brief_review() { return t("goes to review"); },
+	get production() { return t("goes straight to filming"); },
+	get publication() { return t("goes straight to publication"); },
+	get published() { return t("finishes the work on the video"); },
 };
 
 /** What the current stage waits for and the buttons that end it. */
@@ -518,17 +507,17 @@ function Step({
 		setBusy(false);
 		return done;
 	};
-	const submit = () => void act(() => api.submitVideo(ws.slug, video.identifier), "Could not pass the video on.");
+	const submit = () => void act(() => api.submitVideo(ws.slug, video.identifier), t("Could not pass the video on."));
 	const accept = (versionId?: string) =>
-		void act(() => api.acceptVideo(ws.slug, video.identifier, versionId), "Could not accept the video.");
+		void act(() => api.acceptVideo(ws.slug, video.identifier, versionId), t("Could not accept the video."));
 	const sendBack = (comment: string) =>
-		act(() => api.returnVideo(ws.slug, video.identifier, comment), "Could not send the video back. Your text is saved, try again.");
+		act(() => api.returnVideo(ws.slug, video.identifier, comment), t("Could not send the video back. Your text is saved, try again."));
 
 	if (awaitingYoutube(video)) {
 		return (
 			<section className={styles.step} aria-labelledby="step-title">
-				<h2 id="step-title" className={styles.stepTitle}>Release is scheduled on YouTube</h2>
-				<p className={styles.stepText}>You can change the date in YouTube Studio. After the release, Domovoi updates the publication automatically.</p>
+				<h2 id="step-title" className={styles.stepTitle}>{t("Release is scheduled on YouTube")}</h2>
+				<p className={styles.stepText}>{t("You can change the date in YouTube Studio. After the release, Domovoi updates the publication automatically.")}</p>
 			</section>
 		);
 	}
@@ -550,23 +539,23 @@ function Step({
 			video={video}
 			translatable={Boolean(accepted)}
 			busy={busy}
-			onSend={input => act(() => api.localizeVideo(ws.slug, video.identifier, input), "Could not send the video for translation.")}
+			onSend={input => act(() => api.localizeVideo(ws.slug, video.identifier, input), t("Could not send the video for translation."))}
 		/>
 	);
 	const again = translates ? (
 		<details className={styles.again}>
-			<summary>Add languages or fix translations and texts</summary>
+			<summary>{t("Add languages or fix translations and texts")}</summary>
 			{localize}
 		</details>
 	) : null;
 
 	const content: Record<VideoStage, {title: string; text: ReactNode; body?: ReactNode}> = {
 		idea: {
-			title: "Start work on the idea",
+			title: t("Start work on the idea"),
 			text:
 				next === "brief"
-					? "Describe what to show and why. The brief is written from this idea: shots, texts, length and constraints."
-					: "Describe what to show and why: the brief stage is off in this project.",
+					? t("Describe what to show and why. The brief is written from this idea: shots, texts, length and constraints.")
+					: t("Describe what to show and why: the brief stage is off in this project."),
 			body: (
 				<Button disabled={busy} onClick={submit}>
 					{handOver[next]}
@@ -574,26 +563,26 @@ function Step({
 			),
 		},
 		brief: {
-			title: agent ? `${agent} is writing the brief` : "Write the brief",
+			title: agent ? t("{agent} is writing the brief", {agent}) : t("Write the brief"),
 			text: agent
-				? `The finished brief ${briefGoes[next]}.`
-				: "The video is made from it: the first two seconds, the shots in order, what must be there and what must not.",
+				? t("The finished brief {briefGoe}.", {briefGoe: briefGoes[next]})
+				: t("The video is made from it: the first two seconds, the shots in order, what must be there and what must not."),
 			body: (
 				<Button variant={agent ? "outline" : "default"} disabled={busy || !video.brief.trim()} onClick={submit}>
-					Brief is ready
+					{t("Brief is ready")}
 				</Button>
 			),
 		},
 		brief_review: {
-			title: agent ? `${agent} is evaluating the brief` : "Review the brief",
+			title: agent ? t("{agent} is evaluating the brief", {agent}) : t("Review the brief"),
 			text: agent
-				? "Five independent evaluations will appear in the discussion. You can accept the brief or send it back with changes at any time."
-				: `Accept it, and ${next === "production" ? "filming starts" : "the video moves on"}. If something is wrong, write what to change and send the brief back.`,
+				? t("Five independent evaluations will appear in the discussion. You can accept the brief or send it back with changes at any time.")
+				: next === "production" ? t("Accept it, and filming starts. If something is wrong, write what to change and send the brief back.") : t("Accept it, and the video moves on. If something is wrong, write what to change and send the brief back."),
 			body: (
 				<Verdict
-					accept="Accept brief"
-					back="Send brief back"
-					placeholder="What to change in the brief"
+					accept={t("Accept brief")}
+					back={t("Send brief back")}
+					placeholder={t("What to change in the brief")}
 					busy={busy}
 					onAccept={() => accept()}
 					onReturn={sendBack}
@@ -601,14 +590,14 @@ function Step({
 			),
 		},
 		production: {
-			title: agent ? `${agent} is making the video` : "Shoot and edit the video",
+			title: agent ? t("{agent} is making the video", {agent}) : t("Shoot and edit the video"),
 			text: agent
 				? next === "video_check"
-					? "The evaluator will check the finished version before you watch it."
+					? t("The evaluator will check the finished version before you watch it.")
 					: next === "review"
-						? "The finished version will come to you for review."
-						: "Review is off in this project: the finished version moves on right away."
-				: "Upload the file and pass the video on.",
+						? t("The finished version will come to you for review.")
+						: t("Review is off in this project: the finished version moves on right away.")
+				: t("Upload the file and pass the video on."),
 			body: (
 				<div className={issueStyles.formActions}>
 					<Upload video={video} run={run} onUploaded={onUploaded} primary={!agent && !newest} />
@@ -619,15 +608,15 @@ function Step({
 			),
 		},
 		video_check: {
-			title: agent ? `${agent} is evaluating the video` : "Video analysis",
-			text: "Scores and notes will appear in the discussion. If every criterion gets at least 9 out of 10, the video moves on to review. Otherwise it goes back to editing.",
+			title: agent ? t("{agent} is evaluating the video", {agent}) : t("Video analysis"),
+			text: t("Scores and notes will appear in the discussion. If every criterion gets at least 9 out of 10, the video moves on to review. Otherwise it goes back to editing."),
 			body: newest && shown ? (
 				<Verdict
-					accept="Move to review"
-					back="Send back to editing"
-					placeholder="What to fix in the video"
+					accept={t("Move to review")}
+					back={t("Send back to editing")}
+					placeholder={t("What to fix in the video")}
 					busy={busy}
-					blocked={shown.id === newest.id ? undefined : "Open the latest version."}
+					blocked={shown.id === newest.id ? undefined : t("Open the latest version.")}
 					moment={{version: shown.number, player}}
 					onAccept={() => accept(newest.id)}
 					onReturn={sendBack}
@@ -635,17 +624,17 @@ function Step({
 			) : null,
 		},
 		review: {
-			title: newest ? `Watch version ${newest.number}` : "Watch the video",
-			text: `You can tie notes to a second of the video.${translates ? " Translations and texts for the platforms are made after you accept the video." : ""}`,
+			title: newest ? t("Watch version {number}", {number: newest.number}) : t("Watch the video"),
+			text: translates ? t("You can tie notes to a second of the video. Translations and texts for the platforms are made after you accept the video.") : t("You can tie notes to a second of the video."),
 			body: (
 				<>
 					{newest && shown ? (
 						<Verdict
-							accept={`Accept version ${newest.number}`}
-							back="Send back for changes"
-							placeholder="What to fix in the video"
+							accept={t("Accept version {number}", {number: newest.number})}
+							back={t("Send back for changes")}
+							placeholder={t("What to fix in the video")}
 							busy={busy}
-							blocked={shown.id === newest.id ? undefined : "This is an old version. You can accept only the latest one."}
+							blocked={shown.id === newest.id ? undefined : t("This is an old version. You can accept only the latest one.")}
 							moment={{version: shown.number, player}}
 							onAccept={() => accept(newest.id)}
 							onReturn={sendBack}
@@ -656,20 +645,20 @@ function Step({
 			),
 		},
 		localization: {
-			title: agent ? `${agent} is preparing translations and texts` : "Translate the video and write the texts",
+			title: agent ? t("{agent} is preparing translations and texts", {agent}) : t("Translate the video and write the texts"),
 			text: agent
-				? "When everything is ready, the video returns to publication. You can take it back earlier."
-				: "Upload the video in each language, fill in the texts for the platforms and send it to publication.",
+				? t("When everything is ready, the video returns to publication. You can take it back earlier.")
+				: t("Upload the video in each language, fill in the texts for the platforms and send it to publication."),
 			body: (
 				<>
 					{video.languages.length ? (
-						<ul className={styles.translations} aria-label="Translations">
+						<ul className={styles.translations} aria-label={t("Translations")}>
 							{video.languages.map(language => {
 								const version = readyVersion(video, language);
 								return (
 									<li key={language}>
 										<span className={styles.translationName}>{languageName(language)}</span>
-										<span className={issueStyles.muted}>{version ? `Ready, version ${version.number}` : "Not uploaded yet"}</span>
+										<span className={issueStyles.muted}>{version ? t("Ready, version {number}", {number: version.number}) : t("Not uploaded yet")}</span>
 										<Upload video={video} run={run} onUploaded={onUploaded} language={language} again={Boolean(version)} />
 									</li>
 								);
@@ -684,22 +673,22 @@ function Step({
 		},
 		publication: {
 			title: !prepared
-				? "Prepare the video for publication"
+				? t("Prepare the video for publication")
 				: isOut(video)
-					? "Publish the video on the other platforms"
+					? t("Publish the video on the other platforms")
 					: video.publishAt
-						? `Publish the video on ${formatDateTime(video.publishAt)}`
-						: "Publish the video",
+						? t("Publish the video on {dateTime}", {dateTime: formatDateTime(video.publishAt)})
+						: t("Publish the video"),
 			text: prepared
-				? `${accepted ? "Download the files, copy the texts and post" : "Post"} the video on the platforms. Mark each one once it is out: that closes the video in the calendar.`
-				: `Choose the languages to translate it into. ${translator ?? "The person or agent you assign in the video stage settings"} will make the translations and texts for the platforms. Then the video comes back here.`,
+				? accepted ? t("Download the files, copy the texts and post the video on the platforms. Mark each one once it is out: that closes the video in the calendar.") : t("Post the video on the platforms. Mark each one once it is out: that closes the video in the calendar.")
+				: t("Choose the languages to translate it into. {translator} will make the translations and texts for the platforms. Then the video comes back here.", {translator: translator ?? t("The person or agent you assign in the video stage settings")}),
 			body: (
 				<>
 					{prepared ? again : localize}
 					{video.posts.some(post => post.publishedAt) || !(enabled.includes("production") || enabled.includes("brief")) ? null : (
 						<Verdict
-							back="Send back for changes"
-							placeholder="What to fix in the video itself"
+							back={t("Send back for changes")}
+							placeholder={t("What to fix in the video itself")}
 							busy={busy}
 							onReturn={sendBack}
 						/>
@@ -708,8 +697,8 @@ function Step({
 			),
 		},
 		published: video.posts.every(post => post.publishedAt)
-			? {title: "The video is out", text: "It is published on every selected platform.", body: accepted ? again : null}
-			: {title: "The video is done", text: "It has passed every stage. Publication is off in this project."},
+			? {title: t("The video is out"), text: t("It is published on every selected platform."), body: accepted ? again : null}
+			: {title: t("The video is done"), text: t("It has passed every stage. Publication is off in this project.")},
 	};
 	const {title, text, body} = content[stage];
 	const {instructions = "", files = []} = workflow?.stages.find(item => item.stage === stage) ?? {};
@@ -787,7 +776,7 @@ function Localize({
 			}}
 		>
 			<Field>
-				<FieldLabel htmlFor={`${id}-language`}>Video language</FieldLabel>
+				<FieldLabel htmlFor={`${id}-language`}>{t("Video language")}</FieldLabel>
 				<NativeSelect id={`${id}-language`} value={language} onChange={event => setLanguage(event.target.value)}>
 					{languageCodes.map(code => (
 						<NativeSelectOption key={code} value={code}>
@@ -798,7 +787,7 @@ function Localize({
 			</Field>
 			{translatable ? (
 				<fieldset className={`${styles.platforms} ${styles.languages}`}>
-					<legend>Translate into</legend>
+					<legend>{t("Translate into")}</legend>
 					{languageCodes
 						.filter(code => code !== language)
 						.map(code => (
@@ -815,22 +804,22 @@ function Localize({
 			) : null}
 			{dropped.length ? (
 				<p className={styles.stepText}>
-					Texts in the removed languages will be deleted, except for posts that are already out: {dropped.map(languageName).join(", ")}.
+					{t("Texts in the removed languages will be deleted, except for posts that are already out: {dropped}.", {dropped: dropped.map(languageName).join(", ")})}
 				</p>
 			) : null}
 			<Field>
-				<FieldLabel htmlFor={`${id}-comment`}>Notes for the translations and texts</FieldLabel>
+				<FieldLabel htmlFor={`${id}-comment`}>{t("Notes for the translations and texts")}</FieldLabel>
 				<Textarea
 					id={`${id}-comment`}
 					value={comment}
 					rows={3}
-					placeholder="For example: do not translate the name of the game, fix the title at 0:07 in German"
+					placeholder={t("For example: do not translate the name of the game, fix the title at 0:07 in German")}
 					onChange={event => setComment(event.target.value)}
 				/>
 			</Field>
 			<div className={issueStyles.formActions}>
 				<Button type="submit" disabled={busy}>
-					{languages.length ? "Send for translation and texts" : "Send for texts without translation"}
+					{languages.length ? t("Send for translation and texts") : t("Send for texts without translation")}
 				</Button>
 			</div>
 		</form>
@@ -882,7 +871,7 @@ function Verdict({
 			) : null}
 			{blocked ? <p className={styles.stepText}>{blocked}</p> : null}
 			<Field>
-				<FieldLabel htmlFor={id}>Changes</FieldLabel>
+				<FieldLabel htmlFor={id}>{t("Changes")}</FieldLabel>
 				<Textarea
 					ref={field}
 					id={id}
@@ -895,7 +884,7 @@ function Verdict({
 			<div className={issueStyles.formActions}>
 				{moment ? (
 					<Button variant="outline" onClick={addMoment}>
-						Add a note at this second
+						{t("Add a note at this second")}
 					</Button>
 				) : null}
 				<Button
@@ -952,10 +941,10 @@ function Upload({
 			try {
 				return await api.uploadVersion(ws.slug, video.identifier, file, setShare, controller.signal, language);
 			} catch (cause) {
-				if (controller.signal.aborted) throw new ApiError(400, "", "Upload stopped.");
+				if (controller.signal.aborted) throw new ApiError(400, "", t("Upload stopped."));
 				throw cause;
 			}
-		}, "The file did not upload. Try again.");
+		}, t("The file did not upload. Try again."));
 		setShare(null);
 		if (done) onUploaded();
 	};
@@ -964,10 +953,10 @@ function Upload({
 		const percent = Math.round(share * 100);
 		return (
 			<div className={styles.upload}>
-				<Progress value={percent} aria-label="Uploading the video" />
-				<span className={issueStyles.muted}>Uploading, {percent}%. Do not close the page.</span>
+				<Progress value={percent} aria-label={t("Uploading the video")} />
+				<span className={issueStyles.muted}>{t("Uploading, {percent}%. Do not close the page.", {percent})}</span>
 				<Button variant="outline" onClick={() => upload.current?.abort()}>
-					Stop
+					{t("Stop")}
 				</Button>
 			</div>
 		);
@@ -990,11 +979,11 @@ function Upload({
 			<Button
 				variant={primary ? "default" : "outline"}
 				size={language ? "sm" : undefined}
-				aria-label={language ? `Upload translation: ${languageName(language)}` : undefined}
+				aria-label={language ? t("Upload translation: {languageName}", {languageName: languageName(language)}) : undefined}
 				onClick={() => input.current?.click()}
 			>
 				<UploadIcon aria-hidden="true" strokeWidth={1.5} />
-				{again ? "Upload new version" : language ? "Upload translation" : "Upload video"}
+				{again ? t("Upload new version") : language ? t("Upload translation") : t("Upload video")}
 			</Button>
 		</>
 	);
@@ -1023,7 +1012,7 @@ function Posts({video, patch, run}: {video: Video; patch: (change: VideoPatch) =
 	return (
 		<section className={issueStyles.section} aria-labelledby="posts-title">
 			<h2 id="posts-title" className={issueStyles.h2}>
-				Publications
+				{t("Publications")}
 			</h2>
 			{translations.map(translation => {
 				const posts = video.posts.filter(post => post.translation === translation);
@@ -1031,15 +1020,15 @@ function Posts({video, patch, run}: {video: Video; patch: (change: VideoPatch) =
 				const language = translation ?? video.language;
 				if (!posts.length) return null;
 				return (
-					<section key={translation} className={styles.language} aria-label={language ? languageName(language) : "Original"}>
+					<section key={translation} className={styles.language} aria-label={language ? languageName(language) : t("Original")}>
 						<div className={styles.languageHead}>
 							<h3 className={styles.languageName}>
-								{language ? languageName(language) : "Original"}
-								{language && !translation ? ", original" : ""}
+								{language ? languageName(language) : t("Original")}
+								{language && !translation ? t(", original") : ""}
 							</h3>
 							{version ? <Download version={version} /> : null}
 						</div>
-						{version ? <LocalFile version={version} /> : translation ? <p className={issueStyles.muted}>The translation is not uploaded yet.</p> : null}
+						{version ? <LocalFile version={version} /> : translation ? <p className={issueStyles.muted}>{t("The translation is not uploaded yet.")}</p> : null}
 						<ul className={styles.posts}>
 							{posts.map(post => (
 								<Post
@@ -1060,7 +1049,7 @@ function Posts({video, patch, run}: {video: Video; patch: (change: VideoPatch) =
 			})}
 			{available.length ? (
 				<NativeSelect
-					aria-label="Add YouTube channel"
+					aria-label={t("Add YouTube channel")}
 					value=""
 					onChange={event => {
 						const channel = available.find(item => item.id === event.target.value);
@@ -1069,7 +1058,7 @@ function Posts({video, patch, run}: {video: Video; patch: (change: VideoPatch) =
 						void patch({addChannelId: channel.id, channelLanguage: video.languages.includes(language) ? language : undefined});
 					}}
 				>
-					<NativeSelectOption value="">Add YouTube channel</NativeSelectOption>
+					<NativeSelectOption value="">{t("Add YouTube channel")}</NativeSelectOption>
 					{available.map(channel => (
 						<NativeSelectOption key={channel.id} value={channel.id}>
 							{channelLabel(channel)}
@@ -1086,7 +1075,7 @@ async function copy(text: string, done: string) {
 		await navigator.clipboard.writeText(text);
 		toast.add({title: done});
 	} catch {
-		toast.add({title: "The browser did not allow copying the text. Select it and copy it by hand.", type: "error"});
+		toast.add({title: t("The browser did not allow copying the text. Select it and copy it by hand."), type: "error"});
 	}
 }
 
@@ -1131,13 +1120,13 @@ function Post({
 		<li className={styles.post}>
 			<div className={styles.postHead}>
 				<h4 className={styles.postName}>{name}</h4>
-				{post.scheduledAt ? <span className={styles.out}>Scheduled for {formatDateTime(post.scheduledAt)}</span> : null}
-				{post.publishedAt ? <span className={styles.out}>Published {formatDateTime(post.publishedAt)}</span> : null}
+				{post.scheduledAt ? <span className={styles.out}>{t("Scheduled for {dateTime}", {dateTime: formatDateTime(post.scheduledAt)})}</span> : null}
+				{post.publishedAt ? <span className={styles.out}>{t("Published {dateTime}", {dateTime: formatDateTime(post.publishedAt)})}</span> : null}
 				{editing ? null : (
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						aria-label={`Edit texts for ${name}${post.translation ? `, ${languageName(post.translation)}` : ""}`}
+						aria-label={post.translation ? t("Edit texts for {name}, {languageName}", {name, languageName: languageName(post.translation)}) : t("Edit texts for {name}", {name})}
 						onClick={() => {
 							setTitle(post.title);
 							setText(post.text);
@@ -1158,41 +1147,41 @@ function Post({
 				>
 					{post.platform === "youtube" ? (
 						<Field>
-							<FieldLabel htmlFor={`${id}-title`}>Title</FieldLabel>
+							<FieldLabel htmlFor={`${id}-title`}>{t("Title")}</FieldLabel>
 							<Input id={`${id}-title`} value={title} maxLength={100} onChange={event => setTitle(event.target.value)} />
 						</Field>
 					) : null}
 					<Field>
-						<FieldLabel htmlFor={`${id}-text`}>Description with hashtags</FieldLabel>
+						<FieldLabel htmlFor={`${id}-text`}>{t("Description with hashtags")}</FieldLabel>
 						<Textarea id={`${id}-text`} value={text} rows={5} maxLength={5000} onChange={event => setText(event.target.value)} />
 					</Field>
 					<div className={issueStyles.formActions}>
 						<Button type="submit">
-							Save texts
+							{t("Save texts")}
 						</Button>
 						<Button type="button" variant="outline" onClick={() => setEditing(false)}>
-							Cancel
+							{t("Cancel")}
 						</Button>
 					</div>
 				</form>
 			) : (
 				<>
 					{post.platform === "youtube" ? (
-						<p className={post.title ? styles.postTitle : issueStyles.muted}>{post.title || "No title yet."}</p>
+						<p className={post.title ? styles.postTitle : issueStyles.muted}>{post.title || t("No title yet.")}</p>
 					) : null}
-					<p className={post.text ? styles.postText : issueStyles.muted}>{post.text || "No description yet."}</p>
+					<p className={post.text ? styles.postText : issueStyles.muted}>{post.text || t("No description yet.")}</p>
 					{post.text || post.title ? (
 						<div className={issueStyles.formActions}>
 							{post.platform === "youtube" && post.title ? (
-								<Button variant="outline" size="sm" onClick={() => void copy(post.title, "Title copied")}>
+								<Button variant="outline" size="sm" onClick={() => void copy(post.title, t("Title copied"))}>
 									<CopyIcon aria-hidden="true" strokeWidth={1.5} />
-									Copy title
+									{t("Copy title")}
 								</Button>
 							) : null}
 							{post.text ? (
-								<Button variant="outline" size="sm" onClick={() => void copy(post.text, "Description copied")}>
+								<Button variant="outline" size="sm" onClick={() => void copy(post.text, t("Description copied"))}>
 									<CopyIcon aria-hidden="true" strokeWidth={1.5} />
-									Copy description
+									{t("Copy description")}
 								</Button>
 							) : null}
 						</div>
@@ -1204,34 +1193,34 @@ function Post({
 					<Button
 						size="sm"
 						variant="outline"
-						onClick={() => void copy(steamLink(steam, post.platform, post.id, false), "Tagged Steam link copied")}
+						onClick={() => void copy(steamLink(steam, post.platform, post.id, false), t("Tagged Steam link copied"))}
 					>
-						Copy Steam link
+						{t("Copy Steam link")}
 					</Button>
 				) : null}
 				{post.channelId && !post.publishedAt && !post.scheduledAt ? (
 					<Confirm
 						trigger={
 							<Button size="sm" variant="ghost">
-								Remove channel
+								{t("Remove channel")}
 							</Button>
 						}
-						title="Remove the channel from the video?"
-						description="If several channels are selected, the text for this channel will be deleted too."
-						action="Remove"
+						title={t("Remove the channel from the video?")}
+						description={t("If several channels are selected, the text for this channel will be deleted too.")}
+						action={t("Remove")}
 						onConfirm={() => void patch({removePostId: post.id})}
 					/>
 				) : null}
 			</div>
 			{publishing && automatic && !post.youtubeId && !post.publishedAt ? (
 				<p className={issueStyles.muted}>
-					When it syncs, Domovoi links a video from this channel if only one video at the publication stage has the title “{post.title || video.title}”.
+					{t("When it syncs, Domovoi links a video from this channel if only one video at the publication stage has the title “{title}”.", {title: post.title || video.title})}
 				</p>
 			) : publishing && post.platform === "youtube" && !post.youtubeId && channels.some(item => item.mine && !item.projectId) ? (
 				<>
 					{!post.channelId ? (
-						<NativeSelect aria-label="YouTube channel" value={selected} onChange={event => setSelected(event.target.value)}>
-							<NativeSelectOption value="">Link a YouTube video</NativeSelectOption>
+						<NativeSelect aria-label={t("YouTube channel")} value={selected} onChange={event => setSelected(event.target.value)}>
+							<NativeSelectOption value="">{t("Link a YouTube video")}</NativeSelectOption>
 							{channels.map(channel => (
 								<NativeSelectOption key={channel.id} value={channel.id}>
 									{channelLabel(channel)}
@@ -1246,7 +1235,7 @@ function Post({
 							onSelect={youtubeId =>
 								void run(
 									() => api.publishPost(ws.slug, video.identifier, post.id, {channelId, youtubeId}),
-									"Could not link the video."
+									t("Could not link the video.")
 								)
 							}
 						/>
@@ -1254,23 +1243,23 @@ function Post({
 				</>
 			) : null}
 			{post.scheduledAt && post.url ? (
-				<a href={post.url} target="_blank" rel="noopener noreferrer">Open on YouTube</a>
+				<a href={post.url} target="_blank" rel="noopener noreferrer">{t("Open on YouTube")}</a>
 			) : publishing && post.publishedAt ? (
 				<div className={styles.publish}>
 					{post.url ? (
 						<a href={post.url} target="_blank" rel="noopener noreferrer">
-							Open post
+							{t("Open post")}
 						</a>
 					) : (
-						<span className={issueStyles.muted}>No link to the post.</span>
+						<span className={issueStyles.muted}>{t("No link to the post.")}</span>
 					)}
 					{linked ? null : (
 						<Button
 							variant="ghost"
 							size="sm"
-							onClick={() => void run(() => api.unpublishPost(ws.slug, video.identifier, post.id), "Could not remove the mark.")}
+							onClick={() => void run(() => api.unpublishPost(ws.slug, video.identifier, post.id), t("Could not remove the mark."))}
 						>
-							Unmark
+							{t("Unmark")}
 						</Button>
 					)}
 				</div>
@@ -1281,12 +1270,12 @@ function Post({
 						event.preventDefault();
 						void run(
 							() => api.publishPost(ws.slug, video.identifier, post.id, {url: url.trim() || null}),
-							"Could not mark the video as published."
+							t("Could not mark the video as published.")
 						);
 					}}
 				>
 					<Field>
-						<FieldLabel htmlFor={`${id}-url`}>Link to the post, if any</FieldLabel>
+						<FieldLabel htmlFor={`${id}-url`}>{t("Link to the post, if any")}</FieldLabel>
 						<Input
 							id={`${id}-url`}
 							type="url"
@@ -1296,7 +1285,7 @@ function Post({
 							onChange={event => setUrl(event.target.value)}
 						/>
 					</Field>
-					<Button type="submit">Mark as published</Button>
+					<Button type="submit">{t("Mark as published")}</Button>
 				</form>
 			) : null}
 		</li>
@@ -1316,13 +1305,13 @@ function PublishAt({video, onSave}: {video: Video; onSave: (publishAt: string | 
 			}}
 		>
 			<Field>
-				<FieldLabel htmlFor={id}>Release date</FieldLabel>
+				<FieldLabel htmlFor={id}>{t("Release date")}</FieldLabel>
 				<Input id={id} type="datetime-local" value={value} onChange={event => setValue(event.target.value)} />
 			</Field>
-			{isLate(video) ? <FieldError>The date has passed, but the video is not out yet.</FieldError> : null}
+			{isLate(video) ? <FieldError>{t("The date has passed, but the video is not out yet.")}</FieldError> : null}
 			{value === saved ? null : (
 				<Button type="submit">
-					{value ? "Save date" : "Remove date"}
+					{value ? t("Save date") : t("Remove date")}
 				</Button>
 			)}
 		</form>
@@ -1342,7 +1331,7 @@ export function PlatformChoice({
 	const id = useId();
 	return (
 		<fieldset className={styles.platforms}>
-			<legend>Platforms</legend>
+			<legend>{t("Platforms")}</legend>
 			{platformOrder.map(platform => (
 				<label key={platform} htmlFor={`${id}-${platform}`}>
 					<Checkbox

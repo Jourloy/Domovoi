@@ -1,35 +1,36 @@
 import type {Shipment, ShipmentTarget} from "./api";
+import {t} from "./language";
 
 export const shipmentStates: Record<Shipment["state"], {label: string; tone: "secondary" | "success" | "destructive" | "warning"}> = {
-	running: {label: "Running", tone: "warning"},
-	done: {label: "Done", tone: "success"},
-	failed: {label: "Failed", tone: "destructive"},
-	stopped: {label: "Stopped", tone: "secondary"},
+	running: {get label() { return t("Running"); }, tone: "warning"},
+	done: {get label() { return t("Done"); }, tone: "success"},
+	failed: {get label() { return t("Failed"); }, tone: "destructive"},
+	stopped: {get label() { return t("Stopped"); }, tone: "secondary"},
 };
 
 export const targetStates: Record<ShipmentTarget["state"], {label: string; tone: "secondary" | "success" | "destructive" | "warning"}> = {
-	waiting: {label: "Waiting", tone: "secondary"},
-	approval: {label: "Needs approval", tone: "warning"},
-	running: {label: "Building", tone: "warning"},
-	done: {label: "Done", tone: "success"},
-	failed: {label: "Failed", tone: "destructive"},
-	stopped: {label: "Stopped", tone: "secondary"},
+	waiting: {get label() { return t("Waiting"); }, tone: "secondary"},
+	approval: {get label() { return t("Needs approval"); }, tone: "warning"},
+	running: {get label() { return t("Building"); }, tone: "warning"},
+	done: {get label() { return t("Done"); }, tone: "success"},
+	failed: {get label() { return t("Failed"); }, tone: "destructive"},
+	stopped: {get label() { return t("Stopped"); }, tone: "secondary"},
 };
 
 /** What the target is doing or waits for, in a line; empty when its state says it all. */
 export function targetNote(target: ShipmentTarget): string {
 	const {computer, state, step, steps, note} = target;
-	if (state === "approval") return `Allow the release commands in the Domovoi app on “${computer?.name ?? ""}”.`;
+	if (state === "approval") return t("Allow the release commands in the Domovoi app on “{name}”.", {name: computer?.name ?? ""});
 	if (state === "waiting") {
-		if (!computer) return "The computer was disconnected from the workspace. Stop the release and start it again.";
-		if (!computer.online) return `“${computer.name}” is offline. The build will start once the Domovoi app is running there.`;
-		return target.check ? "Starts when all platforms are ready." : "Starts soon.";
+		if (!computer) return t("The computer was disconnected from the workspace. Stop the release and start it again.");
+		if (!computer.online) return t("“{name}” is offline. The build will start once the Domovoi app is running there.", {name: computer.name});
+		return target.check ? t("Starts when all platforms are ready.") : t("Starts soon.");
 	}
 	if (state === "running") {
-		const away = computer?.online ? "" : "The computer is offline.";
-		return [step ? `Command ${step} of ${steps}.` : "", note && `${note}.`, away].filter(Boolean).join(" ");
+		const away = computer?.online ? "" : t("The computer is offline.");
+		return [step ? t("Command {step} of {steps}.", {step, steps}) : "", note && `${t(note)}.`, away].filter(Boolean).join(" ");
 	}
-	return note;
+	return t(note);
 }
 
 /** An issue for an agent about what has not been released, with the end of each log. */
@@ -38,14 +39,14 @@ export function shipmentIssue(shipment: Shipment, logs: {target: ShipmentTarget;
 	const parts = logs.map(({target, log}) => {
 		// A fence longer than any in the log, so that the log cannot close it.
 		const fence = "`".repeat(Math.max(3, ...[...log.matchAll(/`+/g)].map(([run]) => run.length + 1)));
-		return `**${target.name}** — ${target.note || "no explanation"}\n\n${fence}\n${log.slice(-6000).trim()}\n${fence}`;
+		return `**${target.name}** — ${target.note || t("no explanation")}\n\n${fence}\n${log.slice(-6000).trim()}\n${fence}`;
 	});
 	return {
-		title: `Fix the release: ${logs.map(({target}) => target.name).join(", ")}`,
+		title: t("Fix the release: {logs}", {logs: logs.map(({target}) => target.name).join(", ")}),
 		description: [
-			`The release of commit \`${sha.slice(0, 7)}\` “${subject}” failed. The release commands are in \`.domovoi/release.json\`.`,
+			t("The release of commit `{sha}` “{subject}” failed. The release commands are in `.domovoi/release.json`.", {sha: sha.slice(0, 7), subject}),
 			...parts,
-			"Find the cause and fix it in the project. Do not start the release itself.",
+			t("Find the cause and fix it in the project. Do not start the release itself."),
 		].join("\n\n"),
 	};
 }

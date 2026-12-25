@@ -6,6 +6,7 @@ import {Button} from "@jourloy/00/ui/button";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {api, type Model, type ReferenceWorkflow} from "@/lib/api";
+import {t} from "@/lib/language";
 import {useIssuesChanged} from "./create-issue";
 import {ModelList, NewModelDialog} from "./models";
 import {PageHeader} from "./page-header";
@@ -44,22 +45,22 @@ export function ReferencesPage({projectId}: {projectId: string}) {
 	const setup = ws.isHuman ? (
 		<Button variant={workflow ? "outline" : "default"} onClick={() => setEditing(true)}>
 			<SlidersHorizontalIcon aria-hidden="true" strokeWidth={1.5} />
-			Set up agent
+			{t("Set up agent")}
 		</Button>
 	) : null;
 
 	return (
 		<>
 			<PageHeader
-				title="References"
-				description="Describe what to draw. You can keep an accepted reference as it is or turn it into an issue, a 3D model, an asset set, or an animation."
+				title={t("References")}
+				description={t("Describe what to draw. You can keep an accepted reference as it is or turn it into an issue, a 3D model, an asset set, or an animation.")}
 				actions={
 					workflow ? (
 						<>
 							{setup}
 							<Button onClick={() => setCreating(true)}>
 								<PlusIcon aria-hidden="true" strokeWidth={1.5} />
-								New reference
+								{t("New reference")}
 							</Button>
 						</>
 					) : references.length ? setup : undefined
@@ -69,32 +70,32 @@ export function ReferencesPage({projectId}: {projectId: string}) {
 				failed ? (
 					<Empty>
 						<EmptyHeader>
-							<EmptyTitle>Could not load the references</EmptyTitle>
-							<EmptyDescription>The service did not respond. Your references are unchanged.</EmptyDescription>
+							<EmptyTitle>{t("Could not load the references")}</EmptyTitle>
+							<EmptyDescription>{t("The service did not respond. Your references are unchanged.")}</EmptyDescription>
 						</EmptyHeader>
 						<EmptyContent>
-							<Button onClick={() => void load()}>Try again</Button>
+							<Button onClick={() => void load()}>{t("Try again")}</Button>
 						</EmptyContent>
 					</Empty>
 				) : (
-					<div className={issues.skeleton} aria-busy="true" aria-label="Loading references">
+					<div className={issues.skeleton} aria-busy="true" aria-label={t("Loading references")}>
 						{[0, 1, 2, 3].map(row => (
 							<Skeleton key={row} className={issues.skeletonRow} />
 						))}
 					</div>
 				)
 			) : references.length ? (
-				<section className={issues.view} aria-label="References">
+				<section className={issues.view} aria-label={t("References")}>
 					<ModelList models={references} />
 				</section>
 			) : (
 				<Empty>
 					<EmptyHeader>
-						<EmptyTitle>{workflow ? "No references yet" : "No agent chosen for references yet"}</EmptyTitle>
+						<EmptyTitle>{workflow ? t("No references yet") : t("No agent chosen for references yet")}</EmptyTitle>
 						<EmptyDescription>
 							{workflow
-								? "Select “New reference” and describe what to draw."
-								: "Choose who draws references in this project. You do not need to set up the stages of 3D models for this."}
+								? t("Select “New reference” and describe what to draw.")
+								: t("Choose who draws references in this project. You do not need to set up the stages of 3D models for this.")}
 						</EmptyDescription>
 					</EmptyHeader>
 					{workflow ? null : <EmptyContent>{setup}</EmptyContent>}

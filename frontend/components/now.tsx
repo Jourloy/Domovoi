@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {FlagIcon, PlayIcon, SquareIcon} from "lucide-react";
 import {useCallback, useEffect, useId, useMemo, useState, type ReactNode} from "react";
 import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
@@ -12,8 +11,10 @@ import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Progress} from "@jourloy/00/ui/progress";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {toast} from "@jourloy/00/ui/toast";
+import {Link} from "@/components/navigation";
 import {api, errorText, type Automation, type Computer} from "@/lib/api";
 import {computersOf} from "@/lib/automation";
+import {locale, t} from "@/lib/language";
 import {
 	formatGigabytes,
 	jobHref,
@@ -45,9 +46,9 @@ import styles from "./now.module.css";
 
 const POLL_MS = 3000;
 const lostTitles: Record<LiveCommand["action"], (job: string) => string> = {
-	stop: job => `Could not stop ${job}.`,
-	wrapUp: job => `Could not ask ${job} to wrap up.`,
-	start: job => `Could not start ${job}.`,
+	stop: job => t("Could not stop {job}.", {job}),
+	wrapUp: job => t("Could not ask {job} to wrap up.", {job}),
+	start: job => t("Could not start {job}.", {job}),
 };
 /** Answers without a word from the app before the page says so: the first ones only wake it up. */
 const SILENT_POLLS = 5;
@@ -109,8 +110,8 @@ export function NowPage() {
 	return (
 		<>
 			<PageHeader
-				title="Now"
-				description="What agents are doing on the computers with the Domovoi app, how loaded they are, and what is in the queue."
+				title={t("Now")}
+				description={t("What agents are doing on the computers with the Domovoi app, how loaded they are, and what is in the queue.")}
 			/>
 			{!state ? (
 				<Skeleton className={styles.skeleton} />
@@ -126,12 +127,12 @@ export function NowPage() {
 					) : null}
 					{computers.length > 1 && computer ? (
 						<Field className={styles.device}>
-							<FieldLabel htmlFor={id}>Load over a day on</FieldLabel>
+							<FieldLabel htmlFor={id}>{t("Load over a day on")}</FieldLabel>
 							<NativeSelect id={id} value={computer.id} onChange={event => setPicked(event.target.value)}>
 								{computers.map(item => (
 									<NativeSelectOption key={item.id} value={item.id}>
 										{item.name}
-										{item.online ? "" : " (offline)"}
+										{item.online ? "" : t(" (offline)")}
 									</NativeSelectOption>
 								))}
 							</NativeSelect>
@@ -168,7 +169,7 @@ function ComputersNow({
 		for (const {action, job} of lost) {
 			toast.add({
 				title: lostTitles[action](job),
-				description: "The app on the computer did not carry out the command. Try again.",
+				description: t("The app on the computer did not carry out the command. Try again."),
 				type: "error",
 			});
 		}
@@ -182,7 +183,7 @@ function ComputersNow({
 				await api.commandComputer(ws.slug, computer, command);
 			} catch (cause) {
 				setAsked(list => list.filter(other => other !== item));
-				toast.add({title: errorText(cause, "Could not send the command to the computer."), type: "error"});
+				toast.add({title: errorText(cause, t("Could not send the command to the computer.")), type: "error"});
 			}
 		},
 		[ws.slug]
@@ -196,14 +197,14 @@ function ComputersNow({
 				.filter(computer => !computer.live)
 				.map(computer => (
 					<p key={computer.id} className={app.muted}>
-						Update the Domovoi app on {several ? computer.name : "the computer"}: this version cannot show its work on the
-						site.
+						{several
+							? t("Update the Domovoi app on “{name}”: this version cannot show its work on the site.", {name: computer.name})
+							: t("Update the Domovoi app on the computer: this version cannot show its work on the site.")}
 					</p>
 				))}
 			{silent.map(id => (
 				<p key={id} className={app.muted} role="status">
-					The app {several ? `on ${nameOf(id)} ` : ""}is not responding. The page will update by itself when the connection is
-					back.
+					{several ? t("The app on {nameOf} is not responding. The page will update by itself when the connection is back.", {nameOf: nameOf(id)}) : t("The app is not responding. The page will update by itself when the connection is back.")}
 				</p>
 			))}
 			{told.length ? (
@@ -211,7 +212,7 @@ function ComputersNow({
 					<Running told={told} nameOf={several ? nameOf : null} send={send} isAsked={isAsked} />
 					<div className={styles.load}>
 						{told.map(({id, live}) => (
-							<LoadWindow key={id} title={several ? nameOf(id) : "Computer"} live={live} />
+							<LoadWindow key={id} title={several ? nameOf(id) : t("Computer")} live={live} />
 						))}
 					</div>
 					<Queue
@@ -237,7 +238,7 @@ type Commands = {
 };
 
 /** An analysis has no number, only an id nobody reads. */
-const jobName = (job: LiveJob) => (job.kind === "analysis" ? "Analysis" : job.id);
+const jobName = (job: LiveJob) => (job.kind === "analysis" ? t("Analysis") : job.id);
 
 function JobHead({job, details, children}: {job: LiveJob; details?: ReactNode; children?: ReactNode}) {
 	const ws = useWorkspace();
@@ -265,14 +266,13 @@ function Running({told, nameOf, send, isAsked}: {told: Told[]} & Commands) {
 	const runs = told.flatMap(({id, live}) => live.running.map(run => ({computer: id, run})));
 	return (
 		<AtmosphereWindow
-			title="Running"
+			title={t("Running")}
 			titleAside={String(runs.length)}
 			className={styles.running}
 			footer={
 				isOwner && runs.some(({run}) => run.wrapUp) ? (
 					<p>
-						“Wrap up” interrupts the current step: the agent gets what it has started into working order, hands in
-						the issue, and writes down what is left.
+						{t("“Wrap up” interrupts the current step: the agent gets what it has started into working order, hands in the issue, and writes down what is left.")}
 					</p>
 				) : undefined
 			}
@@ -291,7 +291,7 @@ function Running({told, nameOf, send, isAsked}: {told: Told[]} & Commands) {
 					))}
 				</ul>
 			) : (
-				<p className={styles.empty}>No agents are working right now.</p>
+				<p className={styles.empty}>{t("No agents are working right now.")}</p>
 			)}
 		</AtmosphereWindow>
 	);
@@ -315,7 +315,7 @@ function Run({
 	return (
 		<li className={styles.item}>
 			<JobHead job={run} details={`${where ? ` · ${where}` : ""} · ${formatDuration(run.seconds * 1000)}`}>
-				{run.waits && !stopping ? <Badge variant="warning">Waiting for a slot</Badge> : null}
+				{run.waits && !stopping ? <Badge variant="warning">{t("Waiting for a slot")}</Badge> : null}
 				{isOwner && run.wrapUp && !stopping ? (
 					<Button
 						variant="outline"
@@ -326,7 +326,7 @@ function Run({
 						onClick={() => void send({action: "wrapUp", job: run.id})}
 					>
 						<FlagIcon aria-hidden="true" strokeWidth={1.5} />
-						{wrapping ? "Wrapping up" : "Wrap up"}
+						{wrapping ? t("Wrapping up") : t("Wrap up")}
 					</Button>
 				) : null}
 				{isOwner ? (
@@ -340,19 +340,19 @@ function Run({
 								aria-busy={stopping || undefined}
 							>
 								<SquareIcon aria-hidden="true" strokeWidth={1.5} />
-								{stopping ? "Stopping" : "Stop"}
+								{stopping ? t("Stopping") : t("Stop")}
 							</Button>
 						}
-						title={run.kind === "analysis" ? "Stop the analysis?" : `Stop ${run.id}?`}
-						description="The agent and the programs it started will close at once. In about a minute an agent may take this work again. To prevent that, pause it or move the issue to another status."
-						action="Stop"
+						title={run.kind === "analysis" ? t("Stop the analysis?") : t("Stop {id}?", {id: run.id})}
+						description={t("The agent and the programs it started will close at once. In about a minute an agent may take this work again. To prevent that, pause it or move the issue to another status.")}
+						action={t("Stop")}
 						onConfirm={() => void send({action: "stop", job: run.id})}
 					/>
 				) : null}
 			</JobHead>
 			{run.lines.length ? (
 				// Reversed, it stays at its last line as new ones come.
-				<div className={styles.log} tabIndex={0} role="region" aria-label={`Log: ${jobName(run)}`}>
+				<div className={styles.log} tabIndex={0} role="region" aria-label={t("Log: {jobName}", {jobName: jobName(run)})}>
 					<pre>{run.lines.join("\n")}</pre>
 				</div>
 			) : null}
@@ -366,40 +366,44 @@ function Meter({label, percent, note}: {label: string; percent: number; note: st
 			<span className={styles.meterLabel}>{label}</span>
 			<strong>{Math.round(percent)}%</strong>
 			<span className={styles.meta}>{note}</span>
-			<Progress locale="en-US" value={percent} aria-label={label} />
+			<Progress locale={locale()} value={percent} aria-label={label} />
 		</div>
 	);
 }
 
-const shortages = {memory: "the memory is taken", cpu: "the CPU is loaded", gpu: "the GPU is loaded"};
+const shortages = {
+	memory: (slots: number | null, most: number | null) => t("Slots: {slots} instead of {most}, because the memory is taken by other programs.", {slots, most}),
+	cpu: (slots: number | null, most: number | null) => t("Slots: {slots} instead of {most}, because the CPU is loaded by other programs.", {slots, most}),
+	gpu: (slots: number | null, most: number | null) => t("Slots: {slots} instead of {most}, because the GPU is loaded by other programs.", {slots, most}),
+};
 
 function LoadWindow({title, live: {load, heavy}}: {title: string; live: Live}) {
 	const taken = takenSlots(heavy);
-	const memory = `${formatGigabytes(load.memoryUsed)} of ${formatGigabytes(load.memoryTotal)} GB`;
+	const memory = t("{gigabytes} of {gigabytes2} GB", {gigabytes: formatGigabytes(load.memoryUsed), gigabytes2: formatGigabytes(load.memoryTotal)});
 	return (
 		<AtmosphereWindow title={title}>
 			<div className={styles.meters}>
-				<Meter label="CPU" percent={load.cpu} note={`Cores: ${load.cores}`} />
+				<Meter label="CPU" percent={load.cpu} note={t("Cores: {cores}", {cores: load.cores})} />
 				{load.gpu === null ? null : <Meter label="GPU" percent={load.gpu} note="" />}
 				<Meter
-					label="Memory"
+					label={t("Memory")}
 					percent={(load.memoryUsed / load.memoryTotal) * 100}
-					note={load.swap ? `${memory}, swap ${formatGigabytes(load.swap)} GB` : memory}
+					note={load.swap ? t("{memory}, swap {gigabytes} GB", {memory, gigabytes: formatGigabytes(load.swap)}) : memory}
 				/>
 			</div>
 			<div className={styles.heavy}>
 				<div className={styles.heavyHead}>
-					<h2>Heavy programs</h2>
+					<h2>{t("Heavy programs")}</h2>
 					<span className={styles.meta}>
-						Slots in use: {taken} of {Math.max(heavy.slots, taken)}
+						{t("Slots in use: {taken} of {slots}", {taken, slots: Math.max(heavy.slots, taken)})}
 					</span>
 				</div>
 				{heavy.shortOf ? (
 					<p className={app.muted}>
-						Slots: {heavy.slots} instead of {heavy.most}, because {shortages[heavy.shortOf]} by other programs.
+						{shortages[heavy.shortOf](heavy.slots, heavy.most)}
 					</p>
 				) : null}
-				{heavy.lowMemory ? <p className={app.muted}>The next program waits for free memory.</p> : null}
+				{heavy.lowMemory ? <p className={app.muted}>{t("The next program waits for free memory.")}</p> : null}
 				{heavy.running.length || heavy.waiting.length ? (
 					<ul className={styles.programs}>
 						{heavy.running.map((item, index) => (
@@ -410,7 +414,7 @@ function LoadWindow({title, live: {load, heavy}}: {title: string; live: Live}) {
 						))}
 					</ul>
 				) : (
-					<p className={app.muted}>No game engines, Blender, or builds are running right now.</p>
+					<p className={app.muted}>{t("No game engines, Blender, or builds are running right now.")}</p>
 				)}
 			</div>
 		</AtmosphereWindow>
@@ -424,8 +428,8 @@ function Program({item, waits = false}: {item: HeavyProgram; waits?: boolean}) {
 			<strong>{programName(item.program)}</strong>
 			<span className={styles.number}>{item.job}</span>
 			<span className={styles.meta}>
-				{item.slots && item.slots > 1 ? `${item.slots} slots, ` : ""}
-				{waits ? `waiting for a slot for ${time}` : item.limit ? `${time} of ${formatDuration(item.limit * 60_000)}` : time}
+				{item.slots && item.slots > 1 ? `${t("{n} slot|{n} slots", {n: item.slots})}, ` : ""}
+				{waits ? t("waiting for a slot for {time}", {time}) : item.limit ? t("{time} of {duration}", {time, duration: formatDuration(item.limit * 60_000)}) : time}
 			</span>
 		</li>
 	);
@@ -437,21 +441,18 @@ function Queue({told, nameOf, maxRunsPerDay, send, isAsked}: {told: Told[]; maxR
 	// The apps name only the first issues of a long queue, and most of the rest are the same for all.
 	const hidden = Math.max(...told.map(({live}) => live.queueTotal - live.queue.length));
 	const today = told
-		.map(({id, live}) => `${nameOf ? `${nameOf(id)} ` : ""}${live.runsToday}${maxRunsPerDay === null ? "" : ` of ${maxRunsPerDay}`}`)
+		.map(({id, live}) => `${nameOf ? `${nameOf(id)} ` : ""}${live.runsToday}${maxRunsPerDay === null ? "" : t(" of {maxRunsPerDay}", {maxRunsPerDay})}`)
 		.join(", ");
 	return (
 		<AtmosphereWindow
-			title="Queue"
+			title={t("Queue")}
 			titleAside={`${queue.length}${hidden ? "+" : ""}`}
 			className={styles.queue}
 			footer={
 				<p>
-					{nameOf
-						? "One queue for all computers: whichever has a free place takes the next issue it can do, and the issue leaves the queue. "
-						: ""}
-					{hidden ? "Only the first issues are shown. " : ""}
-					Runs today: {today}.
-					{isOwner && queue.length ? " “Start now” begins the work at once, even when paused or over the limits." : ""}
+					{t("{part}{part2}Runs today: {today}.{part3}", {part: nameOf
+						? t("One queue for all computers: whichever has a free place takes the next issue it can do, and the issue leaves the queue. ")
+						: "", part2: hidden ? t("Only the first issues are shown. ") : "", today, part3: isOwner && queue.length ? t(" “Start now” begins the work at once, even when paused or over the limits.") : ""})}
 				</p>
 			}
 		>
@@ -472,7 +473,7 @@ function Queue({told, nameOf, maxRunsPerDay, send, isAsked}: {told: Told[]; maxR
 					})}
 				</ol>
 			) : (
-				<p className={styles.empty}>The queue is empty.</p>
+				<p className={styles.empty}>{t("The queue is empty.")}</p>
 			)}
 		</AtmosphereWindow>
 	);
@@ -489,7 +490,7 @@ function Start({
 	const content = (
 		<>
 			<PlayIcon aria-hidden="true" strokeWidth={1.5} />
-			{starting ? "Starting" : "Start now"}
+			{starting ? t("Starting") : t("Start now")}
 		</>
 	);
 	const look = {
@@ -511,7 +512,7 @@ function Start({
 			<DropdownMenuContent align="end">
 				{job.computers.map(id => (
 					<DropdownMenuItem key={id} onClick={() => start(id)}>
-						On {nameOf(id)}
+						{t("On {nameOf}", {nameOf: nameOf(id)})}
 					</DropdownMenuItem>
 				))}
 			</DropdownMenuContent>

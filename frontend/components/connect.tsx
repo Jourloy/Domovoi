@@ -7,13 +7,14 @@ import {Button} from "@jourloy/00/ui/button";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {api, errorText} from "@/lib/api";
+import {perLanguage, t} from "@/lib/language";
 import {connectRequest} from "@/lib/routes";
 import {ProductMark} from "./icons";
 import {NameForm, WorkspaceForm} from "./onboarding";
 import {useSession} from "./session";
 import panel from "./panel.module.css";
 
-const names = new Intl.ListFormat("en", {type: "conjunction"});
+const names = perLanguage(locale => new Intl.ListFormat(locale, {type: "conjunction"}));
 
 /**
  * The tray app opens this page in the browser to sign in. The owner picks a workspace and confirms;
@@ -39,7 +40,7 @@ export function ConnectPage() {
 			const {code} = await api.createConnection(slug, {agents: request.agents, challenge: request.challenge});
 			window.location.replace(request.callback({code}));
 		} catch (cause) {
-			setError(errorText(cause, "The server did not respond. Try again."));
+			setError(errorText(cause, t("The server did not respond. Try again.")));
 			setBusy(false);
 		}
 	};
@@ -51,49 +52,46 @@ export function ConnectPage() {
 				{params.has("done") ? (
 					<>
 						<h1 id="connect-title" className={panel.title}>
-							The app is connected
+							{t("The app is connected")}
 						</h1>
-						<p className={panel.lead}>You can close this tab. Continue the setup in the Domovoi window.</p>
+						<p className={panel.lead}>{t("You can close this tab. Continue the setup in the Domovoi window.")}</p>
 					</>
 				) : !request ? (
 					<>
 						<h1 id="connect-title" className={panel.title}>
-							Start signing in from the app
+							{t("Start signing in from the app")}
 						</h1>
 						<p className={panel.lead}>
-							This link has no app details. Open Domovoi on your computer and click Sign in with browser.
+							{t("This link has no app details. Open Domovoi on your computer and click Sign in with browser.")}
 						</p>
 					</>
 				) : !named ? (
 					<>
 						<h1 id="connect-title" className={panel.title}>
-							What is your name?
+							{t("What is your name?")}
 						</h1>
 						<NameForm onDone={() => setNamed(true)} />
 					</>
 				) : !slug ? (
 					<>
 						<h1 id="connect-title" className={panel.title}>
-							New workspace
+							{t("New workspace")}
 						</h1>
 						<p className={panel.lead}>
-							Only a workspace owner can connect the app. Create your own workspace or ask the owner to sign in to the app.
+							{t("Only a workspace owner can connect the app. Create your own workspace or ask the owner to sign in to the app.")}
 						</p>
 						<WorkspaceForm onCreated={setPicked} />
 					</>
 				) : (
 					<>
 						<h1 id="connect-title" className={panel.title}>
-							Connect the Domovoi app?
+							{t("Connect the Domovoi app?")}
 						</h1>
 						<p className={panel.lead}>
-							You are signed in as {me.user.name}. The app on this computer will get keys for{" "}
-							{request.agents.length === 1 ? "the agent" : "the agents"} {names.format(request.agents)}. It will be able to
-							read and change issues and comment on their behalf. An agent that does not exist yet will appear in
-							the settings.
+							{t("You are signed in as {name}. The app on this computer will get keys for the agent {names}. It will be able to read and change issues and comment on their behalf. An agent that does not exist yet will appear in the settings.|You are signed in as {name}. The app on this computer will get keys for the agents {names}. It will be able to read and change issues and comment on their behalf. An agent that does not exist yet will appear in the settings.", {n: request.agents.length, name: me.user.name, names: names().format(request.agents)})}
 						</p>
 						<Field>
-							<FieldLabel htmlFor={id}>Workspace</FieldLabel>
+							<FieldLabel htmlFor={id}>{t("Workspace")}</FieldLabel>
 							<NativeSelect id={id} value={slug} disabled={busy} onChange={event => setPicked(event.target.value)}>
 								{owned.map(workspace => (
 									<NativeSelectOption key={workspace.id} value={workspace.slug}>
@@ -104,19 +102,19 @@ export function ConnectPage() {
 						</Field>
 						{error ? (
 							<Alert variant="destructive">
-								<AlertTitle>The app is not connected</AlertTitle>
+								<AlertTitle>{t("The app is not connected")}</AlertTitle>
 								<AlertDescription>{error}</AlertDescription>
 							</Alert>
 						) : null}
 						<Button disabled={busy} aria-busy={busy || undefined} onClick={() => void connect()}>
-							Connect
+							{t("Connect")}
 						</Button>
 						<Button
 							variant="ghost"
 							disabled={busy}
 							onClick={() => window.location.replace(request.callback({error: "cancelled"}))}
 						>
-							Cancel
+							{t("Cancel")}
 						</Button>
 					</>
 				)}

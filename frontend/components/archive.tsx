@@ -1,17 +1,17 @@
 "use client";
 
-import Link from "next/link";
 import {ArchiveRestoreIcon} from "lucide-react";
 import {useCallback, useState} from "react";
 import {Button} from "@jourloy/00/ui/button";
 import {Empty, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
 import {ToggleGroup, ToggleGroupItem} from "@jourloy/00/ui/toggle-group";
 import {toast} from "@jourloy/00/ui/toast";
+import {Link} from "@/components/navigation";
 import {modes} from "@/lib/analyses";
 import {api, errorText} from "@/lib/api";
 import {archiveItems, days, deletionText, type ArchiveItem, type ArchiveKind} from "@/lib/archive";
-import {count} from "@/lib/format";
 import {issueNames} from "@/lib/issues";
+import {rich, t} from "@/lib/language";
 import {announceIssuesChanged} from "./create-issue";
 import {LabelMark} from "./label";
 import {PageHeader} from "./page-header";
@@ -26,13 +26,13 @@ function Restore({kind, id, name, onRestored}: {kind: ArchiveKind; id: string; n
 		setBusy(true);
 		try {
 			await api.restore(ws.slug, kind, id);
-			toast.add({title: "Restored from the archive"});
+			toast.add({title: t("Restored from the archive")});
 			announceIssuesChanged();
 			onRestored?.();
 			// A failed refresh keeps the previous list of projects; the next change reads it again.
 			if (kind === "projects") await ws.reload().catch(() => {});
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not restore from the archive."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not restore from the archive.")), type: "error"});
 		} finally {
 			setBusy(false);
 		}
@@ -41,13 +41,13 @@ function Restore({kind, id, name, onRestored}: {kind: ArchiveKind; id: string; n
 		<Button
 			variant="outline"
 			size="sm"
-			aria-label={`Restore from the archive: ${name}`}
+			aria-label={t("Restore from the archive: {name}", {name})}
 			disabled={busy}
 			aria-busy={busy || undefined}
 			onClick={() => void restore()}
 		>
 			<ArchiveRestoreIcon aria-hidden="true" strokeWidth={1.5} data-icon="inline-start" />
-			Restore
+			{t("Restore")}
 		</Button>
 	);
 }
@@ -69,7 +69,7 @@ export function ArchiveNotice({
 	return (
 		<div className={styles.notice}>
 			<p>
-				<strong>{what} archived.</strong> {deletionText(deletesAt)}, files included.
+				{rich("<b>{what} archived.</b> {deletionText}, files included.", {b: text => <strong>{text}</strong>, what, deletionText: deletionText(deletesAt)})}
 			</p>
 			<Restore {...item} />
 		</div>
@@ -81,7 +81,7 @@ function Row({item}: {item: ArchiveItem}) {
 	const base = `/w/${slug}`;
 	const shown =
 		item.list === "projects"
-			? {name: item.name, note: `Project · ${count(item.issueCount, ["issue", "issues"])}`}
+			? {name: item.name, note: t("Project · {n} issue|Project · {n} issues", {n: item.issueCount})}
 			: item.list === "issues"
 				? {
 						name: item.title,
@@ -111,10 +111,10 @@ function Row({item}: {item: ArchiveItem}) {
 }
 
 const filters: {value: ArchiveKind | "all"; label: string}[] = [
-	{value: "all", label: "All"},
-	{value: "projects", label: "Projects"},
-	{value: "issues", label: "Issues"},
-	{value: "analyses", label: "Analysis"},
+	{value: "all", get label() { return t("All"); }},
+	{value: "projects", get label() { return t("Projects"); }},
+	{value: "issues", get label() { return t("Issues"); }},
+	{value: "analyses", get label() { return t("Analysis"); }},
 ];
 
 export function ArchivePage() {
@@ -131,17 +131,16 @@ export function ArchivePage() {
 	return (
 		<>
 			<PageHeader
-				title="Archive"
+				title={t("Archive")}
 				description={
 					<>
-						Completed and canceled issues and analysis reports move here after {days(archiveAfter)}, projects when you archive them yourself.
-						After {days(deleteAfter)} in the archive, everything is deleted for good, files included.{" "}
-						{isOwner ? <Link href={`/w/${slug}/settings?tab=workspace`}>Change the periods</Link> : null}
+						{t("Completed and canceled issues and analysis reports move here after {days}, projects when you archive them yourself. After {days2} in the archive, everything is deleted for good, files included.", {days: days(archiveAfter), days2: days(deleteAfter)})}{" "}
+						{isOwner ? <Link href={`/w/${slug}/settings?tab=workspace`}>{t("Change the periods")}</Link> : null}
 					</>
 				}
 			/>
 			<ToggleGroup
-				aria-label="What to show"
+				aria-label={t("What to show")}
 				variant="outline"
 				size="sm"
 				value={[only]}
@@ -153,15 +152,15 @@ export function ArchivePage() {
 					</ToggleGroupItem>
 				))}
 			</ToggleGroup>
-			<section aria-label="Archive">
+			<section aria-label={t("Archive")}>
 				<PagedList
 					load={load}
 					empty={
 						<Empty>
 							<EmptyHeader>
-								<EmptyTitle>Nothing here</EmptyTitle>
+								<EmptyTitle>{t("Nothing here")}</EmptyTitle>
 								<EmptyDescription>
-									To archive a project, open it and choose “Archive” in the actions menu.
+									{t("To archive a project, open it and choose “Archive” in the actions menu.")}
 								</EmptyDescription>
 							</EmptyHeader>
 						</Empty>

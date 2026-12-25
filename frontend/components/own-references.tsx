@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {useState, type ReactNode} from "react";
 import {Button} from "@jourloy/00/ui/button";
 import {
@@ -12,7 +11,9 @@ import {
 	DialogTitle,
 } from "@jourloy/00/ui/dialog";
 import {FieldError} from "@jourloy/00/ui/field";
+import {Link} from "@/components/navigation";
 import type {Member} from "@/lib/api";
+import {rich, t} from "@/lib/language";
 import {DraftFiles, useDraftFiles} from "./draft-files";
 import {UserAvatar} from "./icons";
 import {useWorkspace} from "./workspace";
@@ -53,7 +54,7 @@ function ReferencesDialog({
 	const trouble = drafts.trouble || drafts.limitError || error;
 	return (
 		<Dialog open onOpenChange={next => (next ? null : onClose())}>
-			<DialogContent closeLabel="Close" className={app.createDialog} onPaste={drafts.onPaste}>
+			<DialogContent closeLabel={t("Close")} className={app.createDialog} onPaste={drafts.onPaste}>
 				<div ref={drafts.zone} className={app.createForm}>
 					<DialogHeader>
 						<DialogTitle>{title}</DialogTitle>
@@ -63,7 +64,7 @@ function ReferencesDialog({
 						<DraftFiles drafts={drafts} />
 					</div>
 					<p className={app.muted}>
-						Up to {referenceLimit} files of any format. Drop them here or paste them from the clipboard.
+						{t("Up to {referenceLimit} files of any format. Drop them here or paste them from the clipboard.", {referenceLimit})}
 					</p>
 					{children}
 					{trouble ? <FieldError>{trouble}</FieldError> : null}
@@ -75,7 +76,7 @@ function ReferencesDialog({
 							aria-busy={busy || undefined}
 							onClick={onUse}
 						>
-							{drafts.uploading ? "Uploading files" : action}
+							{drafts.uploading ? t("Uploading files") : action}
 						</Button>
 					</DialogFooter>
 				</div>
@@ -105,21 +106,21 @@ export function NoArtistDialog({
 	const ws = useWorkspace();
 	return (
 		<ReferencesDialog
-			title="Project references"
-			description="References help agents understand how the project should look. Upload your own or ask an agent to draw them. You can skip this step."
+			title={t("Project references")}
+			description={t("References help agents understand how the project should look. Upload your own or ask an agent to draw them. You can skip this step.")}
 			drafts={drafts}
 			action={action}
 			onUse={onUse}
 			onClose={onClose}
 			skip={
 				<Button type="button" variant="outline" onClick={onSkip}>
-					Skip
+					{t("Skip")}
 				</Button>
 			}
 		>
 			{artists.length ? (
-				<div className={app.stack} role="group" aria-label="Ask an agent">
-					<p className={app.muted}>Or choose an agent to draw the references:</p>
+				<div className={app.stack} role="group" aria-label={t("Ask an agent")}>
+					<p className={app.muted}>{t("Or choose an agent to draw the references:")}</p>
 					<div className={app.chips}>
 						{artists.map(agent => (
 							<Button
@@ -137,11 +138,7 @@ export function NoArtistDialog({
 				</div>
 			) : (
 				<p className={app.muted}>
-					Only Codex and Antigravity can draw. Turn on one of them in the{" "}
-					<Link href={`/w/${ws.slug}/settings?tab=agents`} target="_blank">
-						agent settings
-					</Link>
-					{" "}to have it draw the references.
+					{rich("Only Codex and Antigravity can draw. Turn on one of them in the <a>agent settings</a> to have it draw the references.", {a: text => <Link href={`/w/${ws.slug}/settings?tab=agents`} target="_blank">{text}</Link>})}
 				</p>
 			)}
 		</ReferencesDialog>
@@ -165,21 +162,21 @@ export function ReplaceReferences({
 	return (
 		<>
 			<Button variant="outline" disabled={busy} onClick={() => setOpen(true)}>
-				Upload your own references
+				{t("Upload your own references")}
 			</Button>
 			{open ? (
 				<ReferencesDialog
-					title="Your own references"
-					description="Your files will replace the agent's drawings. Agents will start on the project right away, using the files as a base."
+					title={t("Your own references")}
+					description={t("Your files will replace the agent's drawings. Agents will start on the project right away, using the files as a base.")}
 					drafts={drafts}
-					action="Replace and start"
+					action={t("Replace and start")}
 					busy={busy}
 					error={error}
 					onUse={() => onUse(fileIds(drafts))}
 					onClose={() => setOpen(false)}
 					skip={
 						<Button type="button" variant="outline" onClick={() => setOpen(false)}>
-							Cancel
+							{t("Cancel")}
 						</Button>
 					}
 				/>

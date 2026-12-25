@@ -1,13 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode} from "react";
 import {Button} from "@jourloy/00/ui/button";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
 import {LoadingScreen} from "@jourloy/00/ui/loading-screen";
+import {Link} from "@/components/navigation";
 import {ApiError, api, type Bootstrap, type Member, type Project, type Status} from "@/lib/api";
 import {defaultAppearance, type Appearance} from "@/lib/appearance";
 import {PRODUCT_NAME} from "@/lib/format";
+import {t} from "@/lib/language";
 import {rememberWorkspace} from "@/lib/routes";
 import styles from "./app.module.css";
 
@@ -104,23 +105,23 @@ export function Workspace({slug, children}: {slug: string; children: ReactNode})
 		};
 	}, [state, slug, reload, pageProjectId]);
 
-	if (state === "loading") return <LoadingScreen name={PRODUCT_NAME} word="Loading" title="Loading" description="Opening the workspace." />;
+	if (state === "loading") return <LoadingScreen name={PRODUCT_NAME} word={t("Loading")} title={t("Loading")} description={t("Opening the workspace.")} />;
 	if (state === "missing" || state === "failed") {
 		return (
 			<main className={styles.center}>
 				<Empty>
 					<EmptyHeader>
-						<EmptyTitle>{state === "missing" ? "Workspace not found" : "Could not open the workspace"}</EmptyTitle>
+						<EmptyTitle>{state === "missing" ? t("Workspace not found") : t("Could not open the workspace")}</EmptyTitle>
 						<EmptyDescription>
 							{state === "missing"
-								? "The address has changed, or you have not been invited to this workspace yet."
-								: "The service did not respond. Your data has not changed."}
+								? t("The address has changed, or you have not been invited to this workspace yet.")
+								: t("The service did not respond. Your data has not changed.")}
 						</EmptyDescription>
 					</EmptyHeader>
 					<EmptyContent>
-						{state === "failed" ? <Button onClick={() => void load()}>Try again</Button> : null}
+						{state === "failed" ? <Button onClick={() => void load()}>{t("Try again")}</Button> : null}
 						<Button variant="outline" nativeButton={false} render={<Link href="/onboarding" />}>
-							Go to my workspaces
+							{t("Go to my workspaces")}
 						</Button>
 					</EmptyContent>
 				</Empty>

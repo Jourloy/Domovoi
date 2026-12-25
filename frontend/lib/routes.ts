@@ -1,4 +1,5 @@
 import type {Me, Project} from "./api";
+import {withoutLanguage} from "./language/list";
 
 const LAST_WORKSPACE = "domovoi:workspace";
 
@@ -15,9 +16,10 @@ export function menuOrder<T extends Pick<Project, "id" | "name">>(projects: T[],
 	return [...projects].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, "en"));
 }
 
-/** Only paths inside this site: `/w/x`, not `//evil.example` or a full address. */
+/** Only paths inside this site: `/w/x`, not `//evil.example` or a full address. Without the language: the page adds its own. */
 export function safeNext(value: string | null | undefined): string | null {
-	return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : null;
+	const path = value && withoutLanguage(value);
+	return path && path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/\\") ? path : null;
 }
 
 /** The token of the invite a person came with, from the page they are sent back to after the sign-in. */

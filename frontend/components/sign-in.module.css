@@ -22,6 +22,10 @@
 	align-items: center;
 	justify-content: space-between;
 }
+.menus {
+	display: flex;
+	gap: 8px;
+}
 .brand {
 	display: inline-flex;
 	align-items: center;

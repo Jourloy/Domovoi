@@ -1,5 +1,6 @@
 import type {EvaluationReport} from "@/lib/api";
 import {reportNames, reviewPassed, scoreSummary, scoreText, scoreTone} from "@/lib/issues";
+import {t} from "@/lib/language";
 import styles from "./evaluation-report.module.css";
 
 export function ReportCards({report}: {report: EvaluationReport}) {
@@ -14,24 +15,24 @@ export function ReportCards({report}: {report: EvaluationReport}) {
 	const [title, text] =
 		bar === undefined
 			? [
-					passed ? "Good result" : "Needs work",
+					passed ? t("Good result") : t("Needs work"),
 					passed
-						? "Every criterion scored above 8."
-						: `Check “${first?.name}” first. For a good result every score must be above 8.`,
+						? t("Every criterion scored above 8.")
+						: t("Check “{name}” first. For a good result every score must be above 8.", {name: first && t(first.name)}),
 				]
 			: bar === null
-				? ["Report", "The evaluation step has no threshold, so the work moved on."]
+				? [t("Report"), t("The evaluation step has no threshold, so the work moved on.")]
 				: [
-						passed ? "Good result" : "Needs work",
+						passed ? t("Good result") : t("Needs work"),
 						passed
-							? `${minimum ? "Every score" : "The average score"} meets the threshold of ${scoreText(bar)}.`
-							: `${minimum ? "At least one score" : "The average score"} is below the threshold of ${scoreText(bar)}. Check “${first?.name}” first.`,
+							? minimum ? t("Every score meets the threshold of {scoreText}.", {scoreText: scoreText(bar)}) : t("The average score meets the threshold of {scoreText}.", {scoreText: scoreText(bar)})
+							: minimum ? t("At least one score is below the threshold of {scoreText}. Check “{name}” first.", {scoreText: scoreText(bar), name: first && t(first.name)}) : t("The average score is below the threshold of {scoreText}. Check “{name}” first.", {scoreText: scoreText(bar), name: first && t(first.name)}),
 					];
 	return (
 		<section className={styles.report} aria-label={reportNames[report.kind]}>
 			<div className={styles.summary}>
 				<div className={styles.average}>
-					Average score
+					{t("Average score")}
 					<span><strong>{average}</strong> / 10</span>
 				</div>
 				<div>
@@ -43,7 +44,7 @@ export function ReportCards({report}: {report: EvaluationReport}) {
 				{scores.map(({name, reason, score}) => (
 					<li className={styles.card} key={name} data-tone={scoreTone(score)}>
 						<div className={styles.heading}>
-							<strong>{name}</strong>
+							<strong>{t(name)}</strong>
 							<span className={styles.score}><b>{score}</b> / 10</span>
 						</div>
 						<span className={styles.scale} aria-hidden="true">

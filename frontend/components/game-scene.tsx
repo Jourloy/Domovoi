@@ -2,6 +2,7 @@
 
 import {useEffect, useRef, useState} from "react";
 import {useAtmosphereMotion} from "@jourloy/00/components";
+import {t} from "@/lib/language";
 import {agentMark, AgentMark} from "./agent-mark";
 import type {createGame} from "./game-world";
 import styles from "./landing.module.css";
@@ -56,12 +57,12 @@ export function GameScene() {
 			className={styles.game}
 			data-playing={animated || undefined}
 			role="img"
-			aria-label="Claude builds floating islands, Codex plants trees and plays through the level, and Antigravity checks that the cat collects both gems. Claude packs the game into a cartridge and takes it to the store."
+			aria-label={t("Claude builds floating islands, Codex plants trees and plays through the level, and Antigravity checks that the cat collects both gems. Claude packs the game into a cartridge and takes it to the store.")}
 		>
 			<canvas ref={canvas} width="300" height="100" aria-hidden="true" />
 			<span className={styles.speech} aria-hidden="true">
 				{speaker && <AgentMark mark={speaker} />}
-				{animated ? speech : "Let’s make a game!"}
+				{animated ? speech : t("Let’s make a game!")}
 			</span>
 		</div>
 	);

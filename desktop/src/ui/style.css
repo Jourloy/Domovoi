@@ -144,7 +144,7 @@ input[type=checkbox]:not(.switch):checked{background-color:var(--a00-accent);bor
 .sidebar nav a[aria-current=page]{background:var(--a00-sidebar-active);color:var(--a00-ink);border-color:currentColor;box-shadow:var(--a00-shadow-hard-sm);font-weight:600}
 .sidebar-bottom{margin:auto -8px 0;padding:8px 21px 0;border-top:1px solid var(--a00-ink);font-size:12px;color:var(--a00-sidebar-muted)}
 .sidebar-bottom p{font-size:12px;color:var(--a00-sidebar-muted);margin:2px 0 4px;overflow-wrap:anywhere}
-#theme{width:min(240px,45%)}
+#theme,#language{width:min(240px,45%)}
 .machine-indicator{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--a00-sidebar-text);font-variant-numeric:tabular-nums}
 .machine-indicator:before{content:"";width:6px;height:6px;flex:none;background:var(--a00-success)}
 .machine-indicator[data-tone=warning]:before{background:var(--a00-danger)}

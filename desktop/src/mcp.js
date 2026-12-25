@@ -10,6 +10,7 @@ const AGENTS = require('./agents');
 const { COMMANDS, CHANNELS, keeper } = require('./commands');
 const { version } = require('../package.json');
 const services = require('./services');
+const { t } = require('./ui/language');
 
 const PORT = 13036; // the default: the agents' configs hold it, so it never changes; the owner may choose another
 const PROTOCOL = '2025-06-18';
@@ -346,7 +347,7 @@ async function start(runner, dir, chosen = PORT) {
   try {
     await new Promise((resolve, reject) => server.once('error', reject).listen(port, '127.0.0.1', resolve));
   } catch (e) {
-    failure = e.code === 'EADDRINUSE' ? `Port ${port} is taken by another program` : e.message;
+    failure = e.code === 'EADDRINUSE' ? t('Port {port} is taken by another program', { port }) : e.message;
     throw e;
   }
   listening = server;

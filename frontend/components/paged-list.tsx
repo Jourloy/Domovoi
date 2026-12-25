@@ -6,6 +6,7 @@ import {Button} from "@jourloy/00/ui/button";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
 import {Input} from "@jourloy/00/ui/input";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
+import {t} from "@/lib/language";
 import {useIssuesChanged} from "./create-issue";
 import own from "./admin.module.css";
 import list from "./issues.module.css";
@@ -80,18 +81,18 @@ export function PagedList<T>({
 		return (
 			<Empty>
 				<EmptyHeader>
-					<EmptyTitle>Could not load the list</EmptyTitle>
-					<EmptyDescription>The server did not respond. Nothing has changed.</EmptyDescription>
+					<EmptyTitle>{t("Could not load the list")}</EmptyTitle>
+					<EmptyDescription>{t("The server did not respond. Nothing has changed.")}</EmptyDescription>
 				</EmptyHeader>
 				<EmptyContent>
-					<Button onClick={reload}>Try again</Button>
+					<Button onClick={reload}>{t("Try again")}</Button>
 				</EmptyContent>
 			</Empty>
 		);
 	}
 	if (data === null) {
 		return (
-			<div className={list.skeleton} aria-busy="true" aria-label="Loading the list">
+			<div className={list.skeleton} aria-busy="true" aria-label={t("Loading the list")}>
 				{[0, 1, 2, 3].map(row => (
 					<Skeleton key={row} className={list.skeletonRow} />
 				))}
@@ -105,17 +106,17 @@ export function PagedList<T>({
 			{data.total > PAGE ? (
 				<div className={own.pager}>
 					<p className={list.summary} role="status">
-						{data.offset + 1}–{data.offset + data.items.length} of {data.total}
+						{t("{offset}–{offset2} of {total}", {offset: data.offset + 1, offset2: data.offset + data.items.length, total: data.total})}
 					</p>
 					<Button variant="outline" disabled={offset === 0} onClick={() => setPage({load, offset: offset - PAGE})}>
-						Back
+						{t("Back")}
 					</Button>
 					<Button
 						variant="outline"
 						disabled={offset + PAGE >= data.total}
 						onClick={() => setPage({load, offset: offset + PAGE})}
 					>
-						Next
+						{t("Next")}
 					</Button>
 				</div>
 			) : null}

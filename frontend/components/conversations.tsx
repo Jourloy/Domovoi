@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import {useRouter, useSearchParams} from "next/navigation";
+import {useSearchParams} from "next/navigation";
 import {PlusIcon, Trash2Icon} from "lucide-react";
 import {useCallback, useEffect, useId, useState, type FormEvent} from "react";
 import {Badge, type BadgeProps} from "@jourloy/00/ui/badge";
@@ -16,6 +15,7 @@ import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@jo
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
+import {Link, useRouter} from "@/components/navigation";
 import {
 	ApiError,
 	api,
@@ -31,6 +31,7 @@ import {
 import {channelNames, channelOrder, channelText, type Channel} from "@/lib/channels";
 import {preview, resultOf, results, stateNames, stateOrder, statusNames, statusOrder} from "@/lib/conversations";
 import {ago, formatDateTime} from "@/lib/format";
+import {t} from "@/lib/language";
 import {fromLocalInput, toLocalInput} from "@/lib/videos";
 import {ChannelAddress, ChannelMark} from "./channel";
 import {Confirm} from "./confirm";
@@ -89,12 +90,12 @@ export function ConversationList({conversations, withContact = true}: {conversat
 					<span className={`${styles.quiet} ${styles.times}`}>
 						{item.sentAt ? (
 							<span>
-								Sent <Ago iso={item.sentAt} />
+								{t("Sent")}{" "}<Ago iso={item.sentAt} />
 							</span>
 						) : null}
 						{item.repliedAt ? (
 							<span>
-								Replied <Ago iso={item.repliedAt} />
+								{t("Replied")}{" "}<Ago iso={item.repliedAt} />
 							</span>
 						) : null}
 					</span>
@@ -132,28 +133,28 @@ export function ConversationsPage({projectId}: {projectId: string}) {
 	return (
 		<>
 			<PageHeader
-				title="Conversations"
-				description="Who you wrote to, when, and what they answered. Domovoi keeps the conversations; you send the emails and messages yourself."
+				title={t("Conversations")}
+				description={t("Who you wrote to, when, and what they answered. Domovoi keeps the conversations; you send the emails and messages yourself.")}
 				actions={
 					<Button onClick={() => setCreating(true)}>
 						<PlusIcon aria-hidden="true" strokeWidth={1.5} />
-						New conversation
+						{t("New conversation")}
 					</Button>
 				}
 			/>
-			<section className={list.view} aria-label="Conversations">
+			<section className={list.view} aria-label={t("Conversations")}>
 				<div className={list.toolbar}>
-					<SearchField label="Contact, subject or text" value={query} onChange={setQuery} />
-					<NativeSelect aria-label="State" value={state} onChange={event => choose("state", event.target.value)}>
-						<NativeSelectOption value="">Any state</NativeSelectOption>
+					<SearchField label={t("Contact, subject or text")} value={query} onChange={setQuery} />
+					<NativeSelect aria-label={t("State")} value={state} onChange={event => choose("state", event.target.value)}>
+						<NativeSelectOption value="">{t("Any state")}</NativeSelectOption>
 						{stateOrder.map(item => (
 							<NativeSelectOption key={item} value={item}>
 								{stateNames[item]}
 							</NativeSelectOption>
 						))}
 					</NativeSelect>
-					<NativeSelect aria-label="Channel" value={channel} onChange={event => choose("channel", event.target.value)}>
-						<NativeSelectOption value="">Email and social</NativeSelectOption>
+					<NativeSelect aria-label={t("Channel")} value={channel} onChange={event => choose("channel", event.target.value)}>
+						<NativeSelectOption value="">{t("Email and social")}</NativeSelectOption>
 						{channelOrder.map(item => (
 							<NativeSelectOption key={item} value={item}>
 								{channelNames[item]}
@@ -166,16 +167,16 @@ export function ConversationsPage({projectId}: {projectId: string}) {
 					empty={
 						<Empty>
 							<EmptyHeader>
-								<EmptyTitle>{filtered ? "Nothing found" : "No conversations yet"}</EmptyTitle>
+								<EmptyTitle>{filtered ? t("Nothing found") : t("No conversations yet")}</EmptyTitle>
 								<EmptyDescription>
 									{filtered
-										? "Change the search or clear the filters."
-										: "Log the first email. An agent can do it with the domovoi start-conversation command."}
+										? t("Change the search or clear the filters.")
+										: t("Log the first email. An agent can do it with the domovoi start-conversation command.")}
 								</EmptyDescription>
 							</EmptyHeader>
 							{filtered ? null : (
 								<EmptyContent>
-									<Button onClick={() => setCreating(true)}>Log an email</Button>
+									<Button onClick={() => setCreating(true)}>{t("Log an email")}</Button>
 								</EmptyContent>
 							)}
 						</Empty>
@@ -222,14 +223,14 @@ function MessageFields({
 	return (
 		<>
 			{stored ? null : (
-				<div className={app.chips} role="group" aria-label="Who wrote">
+				<div className={app.chips} role="group" aria-label={t("Who wrote")}>
 					<Button
 						type="button"
 						variant={out ? "default" : "outline"}
 						aria-pressed={out}
 						onClick={() => set({direction: "out"})}
 					>
-						We wrote
+						{t("We wrote")}
 					</Button>
 					<Button
 						type="button"
@@ -237,26 +238,26 @@ function MessageFields({
 						aria-pressed={!out}
 						onClick={() => set({direction: "in"})}
 					>
-						They replied
+						{t("They replied")}
 					</Button>
 				</div>
 			)}
 			<Field>
-				<FieldLabel htmlFor={`${id}-body`}>Text</FieldLabel>
+				<FieldLabel htmlFor={`${id}-body`}>{t("Text")}</FieldLabel>
 				<Textarea
 					id={`${id}-body`}
 					rows={8}
 					value={value.body}
 					maxLength={50_000}
 					aria-invalid={invalid || undefined}
-					placeholder={out ? "The whole email or message, as you sent it." : "The whole reply, as it arrived."}
+					placeholder={out ? t("The whole email or message, as you sent it.") : t("The whole reply, as it arrived.")}
 					onChange={event => set({body: event.target.value})}
 				/>
 			</Field>
 			<div className={styles.pair}>
 				{out ? (
 					<Field>
-						<FieldLabel htmlFor={`${id}-status`}>Status</FieldLabel>
+						<FieldLabel htmlFor={`${id}-status`}>{t("Status")}</FieldLabel>
 						<NativeSelect
 							id={`${id}-status`}
 							value={value.status}
@@ -272,7 +273,7 @@ function MessageFields({
 				) : null}
 				{out && value.status === "draft" ? null : (
 					<Field>
-						<FieldLabel htmlFor={`${id}-at`}>{stored ? "When" : "When, if not now"}</FieldLabel>
+						<FieldLabel htmlFor={`${id}-at`}>{stored ? t("When") : t("When, if not now")}</FieldLabel>
 						<Input
 							id={`${id}-at`}
 							type="datetime-local"
@@ -322,9 +323,9 @@ function ContactPicker({id, projectId, value, onChange}: {
 			itemToStringLabel={(contact: Contact) => contact.name}
 			isItemEqualToValue={(a: Contact, b: Contact) => a.id === b.id}
 		>
-			<ComboboxInput id={id} placeholder="Name, company or email" triggerLabel="Open list" />
+			<ComboboxInput id={id} placeholder={t("Name, company or email")} triggerLabel={t("Open list")} />
 			<ComboboxContent>
-				<ComboboxEmpty>{found ? "No such contact. Create it in Contacts." : "Loading contacts"}</ComboboxEmpty>
+				<ComboboxEmpty>{found ? t("No such contact. Create it in Contacts.") : t("Loading contacts")}</ComboboxEmpty>
 				<ComboboxList>
 					{(contact: Contact) => (
 						<ComboboxItem key={contact.id} value={contact}>
@@ -360,7 +361,7 @@ export function NewConversation({
 }) {
 	return (
 		<Dialog open={open} onOpenChange={next => (next ? null : onClose())}>
-			<DialogContent closeLabel="Close" className={app.createDialog}>
+			<DialogContent closeLabel={t("Close")} className={app.createDialog}>
 				{open ? <NewConversationForm contact={contact} projectId={projectId} onClose={onClose} /> : null}
 			</DialogContent>
 		</Dialog>
@@ -385,7 +386,7 @@ function NewConversationForm({contact: fixed, projectId, onClose}: {contact?: Co
 			return;
 		}
 		if (!message.body.trim()) {
-			setError("Enter the message text.");
+			setError(t("Enter the message text."));
 			return;
 		}
 		setBusy(true);
@@ -402,7 +403,7 @@ function NewConversationForm({contact: fixed, projectId, onClose}: {contact?: Co
 			onClose();
 			router.push(`/w/${ws.slug}/conversations/${conversation.id}`);
 		} catch (cause) {
-			setError(errorText(cause, "Could not save the conversation. Try again."));
+			setError(errorText(cause, t("Could not save the conversation. Try again.")));
 			setBusy(false);
 		}
 	};
@@ -410,12 +411,12 @@ function NewConversationForm({contact: fixed, projectId, onClose}: {contact?: Co
 	return (
 		<form onSubmit={submit} className={app.createForm} noValidate>
 			<DialogHeader>
-				<DialogTitle>{fixed ? `New conversation: ${fixed.name}` : "New conversation"}</DialogTitle>
-				<DialogDescription>Domovoi does not send anything: it keeps what you sent yourself.</DialogDescription>
+				<DialogTitle>{fixed ? t("New conversation: {name}", {name: fixed.name}) : t("New conversation")}</DialogTitle>
+				<DialogDescription>{t("Domovoi does not send anything: it keeps what you sent yourself.")}</DialogDescription>
 			</DialogHeader>
 			{fixed ? null : (
 				<Field>
-					<FieldLabel htmlFor={`${id}-contact`}>Contact</FieldLabel>
+					<FieldLabel htmlFor={`${id}-contact`}>{t("Contact")}</FieldLabel>
 					<ContactPicker
 						projectId={projectId}
 						id={`${id}-contact`}
@@ -428,7 +429,7 @@ function NewConversationForm({contact: fixed, projectId, onClose}: {contact?: Co
 				</Field>
 			)}
 			<Field>
-				<FieldLabel htmlFor={`${id}-channel`}>Channel</FieldLabel>
+				<FieldLabel htmlFor={`${id}-channel`}>{t("Channel")}</FieldLabel>
 				<NativeSelect id={`${id}-channel`} value={channel} onChange={event => setChannel(event.target.value as Channel)}>
 					{channelOrder.map(item => {
 						const address = addressOf(contact, item);
@@ -441,17 +442,17 @@ function NewConversationForm({contact: fixed, projectId, onClose}: {contact?: Co
 				</NativeSelect>
 			</Field>
 			<Field>
-				<FieldLabel htmlFor={`${id}-subject`}>Subject</FieldLabel>
+				<FieldLabel htmlFor={`${id}-subject`}>{t("Subject")}</FieldLabel>
 				<Input id={`${id}-subject`} value={subject} maxLength={255} onChange={event => setSubject(event.target.value)} />
 			</Field>
 			<MessageFields value={message} onChange={setMessage} invalid={Boolean(error) && !message.body.trim()} />
 			{error ? <FieldError>{error}</FieldError> : null}
 			<DialogFooter>
 				<Button type="button" variant="outline" onClick={onClose}>
-					Cancel
+					{t("Cancel")}
 				</Button>
 				<Button type="submit" disabled={busy} aria-busy={busy || undefined}>
-					Save conversation
+					{t("Save conversation")}
 				</Button>
 			</DialogFooter>
 		</form>
@@ -490,7 +491,7 @@ export function ConversationPage({id}: {id: string}) {
 			setState(current => (typeof current === "object" ? {...current, conversation} : current));
 			return true;
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not change the conversation."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not change the conversation.")), type: "error"});
 			return false;
 		}
 	};
@@ -499,13 +500,13 @@ export function ConversationPage({id}: {id: string}) {
 			await api.deleteConversation(ws.slug, id);
 			router.replace(back);
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not delete the conversation."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not delete the conversation.")), type: "error"});
 		}
 	};
 
 	if (state === "loading") {
 		return (
-			<div className={issue.skeleton} aria-busy="true" aria-label="Loading conversation">
+			<div className={issue.skeleton} aria-busy="true" aria-label={t("Loading conversation")}>
 				<Skeleton className={issue.skeletonTitle} />
 				<Skeleton className={issue.skeletonBody} />
 			</div>
@@ -515,15 +516,15 @@ export function ConversationPage({id}: {id: string}) {
 		return (
 			<Empty>
 				<EmptyHeader>
-					<EmptyTitle>{state === "missing" ? "Conversation not found" : "Could not load the conversation"}</EmptyTitle>
+					<EmptyTitle>{state === "missing" ? t("Conversation not found") : t("Could not load the conversation")}</EmptyTitle>
 					<EmptyDescription>
-						{state === "missing" ? "It was deleted, or the link is wrong." : "The service did not respond. The conversation has not changed."}
+						{state === "missing" ? t("It was deleted, or the link is wrong.") : t("The service did not respond. The conversation has not changed.")}
 					</EmptyDescription>
 				</EmptyHeader>
 				<EmptyContent>
-					{state === "failed" ? <Button onClick={() => void load()}>Try again</Button> : null}
+					{state === "failed" ? <Button onClick={() => void load()}>{t("Try again")}</Button> : null}
 					<Button variant="outline" nativeButton={false} render={<Link href={back} />}>
-						Go to projects
+						{t("Go to projects")}
 					</Button>
 				</EmptyContent>
 			</Empty>
@@ -534,61 +535,61 @@ export function ConversationPage({id}: {id: string}) {
 	const address = addressOf(contact, conversation.channel);
 	const result = resultOf(conversation.state);
 	const outcomes = [
-		{value: "", label: "Ongoing"},
+		{value: "", label: t("Ongoing")},
 		...results.map(value => ({value: value as string, label: stateNames[value]})),
 	];
 
 	return (
 		<div className={issue.layout}>
 			<article className={issue.main} aria-labelledby="issue-title">
-				<nav className={issue.crumbs} aria-label="Breadcrumbs">
-					<Link href={back}>{projectId ? "Conversations" : "Projects"}</Link>
-					<a href="#properties" className={issue.jump}>Details</a>
+				<nav className={issue.crumbs} aria-label={t("Breadcrumbs")}>
+					<Link href={back}>{projectId ? t("Conversations") : t("Projects")}</Link>
+					<a href="#properties" className={issue.jump}>{t("Details")}</a>
 				</nav>
 				<TitleEditor
-					label="Conversation subject"
+					label={t("Conversation subject")}
 					title={conversation.subject}
 					fallback={`${contact.name}, ${channelNames[conversation.channel]}`}
 					onSave={subject => patch({subject})}
 				/>
 				{messages.length ? (
-					<ul className={styles.messages} aria-label="Messages">
+					<ul className={styles.messages} aria-label={t("Messages")}>
 						{messages.map(message => (
 							<MessageItem key={message.id} message={message} contact={contact} onChanged={load} />
 						))}
 					</ul>
 				) : (
-					<p className={issue.muted}>No messages.</p>
+					<p className={issue.muted}>{t("No messages.")}</p>
 				)}
 				<NewMessage conversationId={conversation.id} onChanged={load} />
 			</article>
 
-			<aside id="properties" className={issue.side} aria-label="Conversation details">
+			<aside id="properties" className={issue.side} aria-label={t("Conversation details")}>
 				<StateBadge state={conversation.state} />
 				<dl className={issue.props}>
-					<dt>Contact</dt>
+					<dt>{t("Contact")}</dt>
 					<dd className={styles.value}>
 						{projectId ? <Link href={`/w/${ws.slug}/contacts/${contact.id}?project=${projectId}`}>{contact.name}</Link> : contact.name}
 					</dd>
 					<dt>{channelNames[conversation.channel]}</dt>
 					<dd className={`${styles.value} ${styles.address}`}>
 						<ChannelMark channel={conversation.channel} />
-						{address ? <ChannelAddress channel={conversation.channel} value={address} /> : <span>No address</span>}
+						{address ? <ChannelAddress channel={conversation.channel} value={address} /> : <span>{t("No address")}</span>}
 					</dd>
-					<dt>Project</dt>
+					<dt>{t("Project")}</dt>
 					<dd className={styles.value}>
 						{conversation.project ? (
 							<Link href={`/w/${ws.slug}/projects/${conversation.project.id}`}>{conversation.project.name}</Link>
-						) : "No project"}
+						) : t("No project")}
 					</dd>
-					<dt>Outcome</dt>
+					<dt>{t("Outcome")}</dt>
 					<dd>
 						<Select
 							items={outcomes}
 							value={result ?? ""}
 							onValueChange={value => void patch({result: (value || null) as ConversationResult | null})}
 						>
-							<SelectTrigger size="sm" aria-label="Conversation outcome">
+							<SelectTrigger size="sm" aria-label={t("Conversation outcome")}>
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent alignItemWithTrigger={false}>
@@ -602,13 +603,13 @@ export function ConversationPage({id}: {id: string}) {
 					</dd>
 					{conversation.sentAt ? (
 						<>
-							<dt>Sent</dt>
+							<dt>{t("Sent")}</dt>
 							<dd className={styles.value}>{formatDateTime(conversation.sentAt)}</dd>
 						</>
 					) : null}
 					{conversation.repliedAt ? (
 						<>
-							<dt>Replied</dt>
+							<dt>{t("Replied")}</dt>
 							<dd className={styles.value}>{formatDateTime(conversation.repliedAt)}</dd>
 						</>
 					) : null}
@@ -617,12 +618,12 @@ export function ConversationPage({id}: {id: string}) {
 					trigger={
 						<Button variant="ghost" size="sm" className={issue.danger}>
 							<Trash2Icon aria-hidden="true" strokeWidth={1.5} />
-							Delete conversation
+							{t("Delete conversation")}
 						</Button>
 					}
-					title="Delete conversation?"
-					description="All its messages will be deleted for good. The contact will stay."
-					action="Delete conversation"
+					title={t("Delete conversation?")}
+					description={t("All its messages will be deleted for good. The contact will stay.")}
+					action={t("Delete conversation")}
 					onConfirm={() => void remove()}
 				/>
 			</aside>
@@ -639,7 +640,7 @@ function NewMessage({conversationId, onChanged}: {conversationId: string; onChan
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
 		if (!message.body.trim()) {
-			setError("Enter the message text.");
+			setError(t("Enter the message text."));
 			return;
 		}
 		setBusy(true);
@@ -649,7 +650,7 @@ function NewMessage({conversationId, onChanged}: {conversationId: string; onChan
 			setMessage(newDraft);
 			await onChanged();
 		} catch (cause) {
-			setError(errorText(cause, "Could not save the message. Try again."));
+			setError(errorText(cause, t("Could not save the message. Try again.")));
 		} finally {
 			setBusy(false);
 		}
@@ -658,14 +659,14 @@ function NewMessage({conversationId, onChanged}: {conversationId: string; onChan
 	return (
 		<section className={issue.section} aria-labelledby="new-message-title">
 			<h2 id="new-message-title" className={issue.h2}>
-				Log a message
+				{t("Log a message")}
 			</h2>
 			<form onSubmit={submit} className={styles.newMessage} noValidate>
 				<MessageFields value={message} onChange={setMessage} invalid={Boolean(error) && !message.body.trim()} />
 				{error ? <FieldError>{error}</FieldError> : null}
 				<div className={issue.formActions}>
 					<Button type="submit" disabled={busy} aria-busy={busy || undefined}>
-						Save message
+						{t("Save message")}
 					</Button>
 				</div>
 			</form>
@@ -686,7 +687,7 @@ function MessageItem({message, contact, onChanged}: {message: Message; contact: 
 			setDraft(null);
 			await onChanged();
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not change the message."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not change the message.")), type: "error"});
 		}
 	};
 	const remove = async () => {
@@ -694,15 +695,15 @@ function MessageItem({message, contact, onChanged}: {message: Message; contact: 
 			await api.deleteMessage(ws.slug, message.id);
 			await onChanged();
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not delete the message."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not delete the message.")), type: "error"});
 		}
 	};
 	const copy = async () => {
 		try {
 			await navigator.clipboard.writeText(message.body);
-			toast.add({title: "Text copied"});
+			toast.add({title: t("Text copied")});
 		} catch {
-			toast.add({title: "The browser blocked copying. Select the text and copy it manually.", type: "error"});
+			toast.add({title: t("The browser blocked copying. Select the text and copy it manually."), type: "error"});
 		}
 	};
 
@@ -721,9 +722,9 @@ function MessageItem({message, contact, onChanged}: {message: Message; contact: 
 				>
 					<MessageFields stored value={draft} onChange={setDraft} />
 					<div className={issue.formActions}>
-						<Button type="submit">Save</Button>
+						<Button type="submit">{t("Save")}</Button>
 						<Button type="button" variant="outline" onClick={() => setDraft(null)}>
-							Cancel
+							{t("Cancel")}
 						</Button>
 					</div>
 				</form>
@@ -734,13 +735,11 @@ function MessageItem({message, contact, onChanged}: {message: Message; contact: 
 	return (
 		<li className={`${styles.message} ${out ? styles.out : styles.in} ${unsent ? styles.unsent : ""}`}>
 			<div className={styles.messageHead}>
-				<strong>{out ? "Us" : contact.name}</strong>
+				<strong>{out ? t("Us") : contact.name}</strong>
 				{message.sentAt ? <span className={styles.quiet}>{formatDateTime(message.sentAt)}</span> : null}
 				{unsent ? <Badge variant="warning">{statusNames.draft}</Badge> : null}
 				<span className={`${styles.quiet} ${styles.author}`}>
-					Logged by {message.author.name || "a member"}
-					{message.author.kind === "app" ? " (agent)" : ""}
-					{message.editedAt ? ", edited" : ""}
+					{message.author.kind === "app" ? message.editedAt ? t("Logged by {name} (agent), edited", {name: message.author.name || t("a member")}) : t("Logged by {name} (agent)", {name: message.author.name || t("a member")}) : message.editedAt ? t("Logged by {name}, edited", {name: message.author.name || t("a member")}) : t("Logged by {name}", {name: message.author.name || t("a member")})}
 				</span>
 			</div>
 			<p className={styles.body}>{message.body}</p>
@@ -748,10 +747,10 @@ function MessageItem({message, contact, onChanged}: {message: Message; contact: 
 				{unsent ? (
 					<>
 						<Button variant="outline" size="sm" onClick={() => void copy()}>
-							Copy
+							{t("Copy")}
 						</Button>
 						<Button size="sm" onClick={() => void change({status: "sent"})}>
-							Mark as sent
+							{t("Mark as sent")}
 						</Button>
 					</>
 				) : message.status ? (
@@ -760,7 +759,7 @@ function MessageItem({message, contact, onChanged}: {message: Message; contact: 
 						value={message.status}
 						onValueChange={status => status && status !== message.status && void change({status})}
 					>
-						<SelectTrigger size="sm" className={styles.status} aria-label="Message status">
+						<SelectTrigger size="sm" className={styles.status} aria-label={t("Message status")}>
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent alignItemWithTrigger={false}>
@@ -779,17 +778,17 @@ function MessageItem({message, contact, onChanged}: {message: Message; contact: 
 						setDraft({direction: message.direction, status: message.status ?? "sent", body: message.body, at: savedAt})
 					}
 				>
-					Edit
+					{t("Edit")}
 				</Button>
 				<Confirm
 					trigger={
 						<Button variant="ghost" size="sm">
-							Delete
+							{t("Delete")}
 						</Button>
 					}
-					title="Delete message?"
-					description="It will be removed from the conversation for good."
-					action="Delete"
+					title={t("Delete message?")}
+					description={t("It will be removed from the conversation for good.")}
+					action={t("Delete")}
 					onConfirm={() => void remove()}
 				/>
 			</div>

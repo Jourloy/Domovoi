@@ -6,11 +6,18 @@
 	"workspaces": [
 		"packages/*"
 	],
+	"imports": {
+		"#language": {
+			"react-server": "./lib/language/current.server.ts",
+			"default": "./lib/language/current.ts"
+		}
+	},
 	"scripts": {
 		"dev": "next dev --hostname 127.0.0.1 --port 3036",
 		"build": "next build",
 		"start": "next start --port 3036",
 		"lint": "eslint app components lib --max-warnings 0",
+		"texts": "node scripts/texts.mjs",
 		"check-types": "tsc --noEmit",
 		"test": "node --import tsx --test tests/*.test.mjs"
 	},

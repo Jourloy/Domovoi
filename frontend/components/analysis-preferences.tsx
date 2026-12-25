@@ -1,6 +1,7 @@
 import {useState} from "react";
 import {Button} from "@jourloy/00/ui/button";
 import {preferencesByPopularity, type MarketReport} from "@/lib/analyses";
+import {rich, t} from "@/lib/language";
 import app from "./app.module.css";
 import styles from "./analyses.module.css";
 
@@ -103,15 +104,14 @@ export function Preferences({data}: {data: MarketReport["preferences"]}) {
 			{axes.length ? (
 				<>
 					<p>
-						The sample has <b>{data.reviews.length}</b> reviews. Each share shows how
-						often they praise a quality. One review can praise several at once.
+						{rich("The sample has <b>{length}</b> reviews. Each share shows how often they praise a quality. One review can praise several at once.", {b: text => <b>{text}</b>, length: data.reviews.length})}
 					</p>
 					<div className={radar ? styles.chart : undefined}>
 						{radar ? (
 							<figure>
 								<Radar shares={axes.map(axis => axis.share)} selected={selected} />
 								<figcaption className={app.muted}>
-									The center is 0%, the outer points are 100%.
+									{t("The center is 0%, the outer points are 100%.")}
 								</figcaption>
 							</figure>
 						) : null}
@@ -133,19 +133,19 @@ export function Preferences({data}: {data: MarketReport["preferences"]}) {
 										</span>
 									</span>
 									<span className={app.muted}>
-										{hits.length} of {data.reviews.length}
+										{t("{length} of {length2}", {length: hits.length, length2: data.reviews.length})}
 									</span>
 									<strong>{Math.round(share * 100)}%</strong>
 								</button>
 							))}
-							<p className={app.muted}>Select a quality to see examples.</p>
+							<p className={app.muted}>{t("Select a quality to see examples.")}</p>
 						</div>
 					</div>
 				</>
 			) : null}
 			{!radar ? (
 				<p className={styles.notice}>
-					The chart needs reviews that mention six different strengths, and there were not enough.
+					{t("The chart needs reviews that mention six different strengths, and there were not enough.")}
 				</p>
 			) : null}
 			<div id="review-sample" className={app.stack}>
@@ -157,14 +157,14 @@ export function Preferences({data}: {data: MarketReport["preferences"]}) {
 						onClick={() => show(selected === null ? "all" : null)}
 					>
 						{selected === null
-							? `Show all reviews (${data.reviews.length})`
-							: "Hide reviews"}
+							? t("Show all reviews ({length})", {length: data.reviews.length})
+							: t("Hide reviews")}
 					</Button>
 				) : null}
 				{selected !== null ? (
 					<>
 						<h3 className={app.h3} aria-live="polite">
-							{active?.label ?? "All reviews"} · {reviews.length}
+							{active?.label ?? t("All reviews")} · {reviews.length}
 						</h3>
 						<div className={styles.findings}>
 							{reviews.slice(0, limit).map(({url, product, detail}, i) => (
@@ -184,7 +184,7 @@ export function Preferences({data}: {data: MarketReport["preferences"]}) {
 								className={styles.submit}
 								onClick={() => setLimit(limit + 6)}
 							>
-								More reviews
+								{t("More reviews")}
 							</Button>
 						) : null}
 					</>

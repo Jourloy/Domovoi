@@ -1,13 +1,14 @@
 /* Measurements of projects: how the numbers read and which of them can be compared. */
 import type {Measurement, MeasurementMetric, ProjectType, Verdict} from "./api";
 import {agentTrouble, computerOf, computersOf, type AutomationState} from "./automation";
+import {locale, t} from "./language";
 
 const units: Record<MeasurementMetric["unit"], string> = {
 	fps: "FPS",
-	ms: "ms",
-	s: "s",
-	mb: "MB",
-	kb: "KB",
+	get ms() { return t("ms"); },
+	get s() { return t("s"); },
+	get mb() { return t("MB"); },
+	get kb() { return t("KB"); },
 	percent: "%",
 	count: "",
 	score: "",
@@ -16,7 +17,7 @@ const units: Record<MeasurementMetric["unit"], string> = {
 /** The same digits as in the comments and messages of the API (`measurements.rs`). */
 export function formatNumber(value: number): string {
 	const size = Math.abs(value);
-	return new Intl.NumberFormat("en-US", {maximumFractionDigits: size >= 100 ? 0 : size >= 10 ? 1 : 2}).format(value);
+	return new Intl.NumberFormat(locale(), {maximumFractionDigits: size >= 100 ? 0 : size >= 10 ? 1 : 2}).format(value);
 }
 
 /** "48 FPS", "9.1 ms". */
@@ -48,7 +49,7 @@ export function chartTicks(values: number[]): number[] {
 	return Array.from({length: Math.ceil(high / step) - first + 1}, (_, i) => Number(((first + i) * step).toPrecision(12)));
 }
 
-export const verdictNames: Record<Verdict, string> = {better: "better", worse: "worse", same: "no change"};
+export const verdictNames: Record<Verdict, string> = {get better() { return t("better"); }, get worse() { return t("worse"); }, get same() { return t("no change"); }};
 export const verdictTones = {better: "success", worse: "destructive", same: "secondary"} as const;
 
 /** Only these types have their list of metrics. */
@@ -60,7 +61,7 @@ export function linesOf(measurements: Measurement[]): {id: string; name: string;
 	for (const item of measurements.toReversed()) lines.set(item.line, [item, ...(lines.get(item.line) ?? [])]);
 	return [...lines].map(([id, items]) => {
 		const {computer, scenario} = items[items.length - 1];
-		return {id, name: `${computer} · scenario ${scenario}`, items};
+		return {id, name: t("{computer} · scenario {scenario}", {computer, scenario}), items};
 	});
 }
 
@@ -76,8 +77,8 @@ export function measureTrouble(state: AutomationState, agentId: string, projectI
 	if (trouble) return trouble;
 	const computer = computerOf(state, projectId);
 	if (computer?.measurements) return null;
-	const name = computersOf(state).length > 1 ? ` on “${computer?.name}”` : "";
-	return `Update the Domovoi app${name}: this version cannot take measurements yet.`;
+	const name = computersOf(state).length > 1 ? t(" on “{name}”", {name: computer?.name}) : "";
+	return t("Update the Domovoi app{name}: this version cannot take measurements yet.", {name});
 }
 
 /** The text of an issue about a metric that got worse. */
@@ -86,12 +87,12 @@ export function issueAbout(metric: MeasurementMetric, item: Measurement): {title
 	const culprit = item.culprits.find(found => found.metric === metric.id);
 	const change = before ? `${formatMeasured(metric, before.value)} → ${formatMeasured(metric, value)}` : formatMeasured(metric, value);
 	const lines = [
-		`A measurement shows that “${metric.name}” got worse: ${change}.`,
+		t("A measurement shows that “{name}” got worse: {change}.", {name: metric.name, change}),
 		"",
-		`- Measured at commit \`${item.commit.sha}\` ${item.commit.subject}`,
+		t("- Measured at commit `{sha}` {subject}", {sha: item.commit.sha, subject: item.commit.subject}),
 	];
-	if (culprit?.commit) lines.push(`- Likely cause: commit \`${culprit.commit.sha}\` ${culprit.commit.subject}`);
-	else if (culprit?.note) lines.push(`- Commit not found: ${culprit.note}`);
-	lines.push(`- Computer: ${item.computer}`, "", "Find the cause and bring the metric back to its previous value.");
-	return {title: `Fix regression: ${metric.name}`, description: lines.join("\n")};
+	if (culprit?.commit) lines.push(t("- Likely cause: commit `{sha}` {subject}", {sha: culprit.commit.sha, subject: culprit.commit.subject}));
+	else if (culprit?.note) lines.push(t("- Commit not found: {note}", {note: culprit.note}));
+	lines.push(t("- Computer: {computer}", {computer: item.computer}), "", t("Find the cause and bring the metric back to its previous value."));
+	return {title: t("Fix regression: {name}", {name: metric.name}), description: lines.join("\n")};
 }

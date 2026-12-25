@@ -17,6 +17,7 @@ import {
 } from "@/lib/analyses";
 import {formatDateTime} from "@/lib/format";
 import {decisions, matchAxes, registration, verdicts} from "@/lib/analysis-report";
+import {inside, locale, t} from "@/lib/language";
 import {Earnings} from "./analysis-economics";
 import {Preferences} from "./analysis-preferences";
 import {ReportTabs, CheckIdea} from "./analysis-summary";
@@ -52,41 +53,41 @@ function DecisionResult({report, change}: {report: DecisionReport; change: strin
 	return (
 		<article className={styles.report}>
 			<p className={styles.question}>{change}</p>
-			<AtmosphereWindow title="Recommendation" padded bodyClassName={app.stack}>
+			<AtmosphereWindow title={t("Recommendation")} padded bodyClassName={app.stack}>
 				<h2 className={app.h2}>
 					<AtmosphereIcon name="review" size={32} />
 					{decisions[conclusion.verdict]}
 				</h2>
 				<p className={styles.recommendation}>{conclusion.recommendation}</p>
 				<p>
-					<b>The case against.</b> {conclusion.counterargument}
+					<b>{t("The case against.")}</b> {conclusion.counterargument}
 				</p>
 				<p className={app.muted}>
-					<b>Confidence in the conclusion.</b> {conclusion.confidence}
+					<b>{t("Confidence in the conclusion.")}</b> {conclusion.confidence}
 				</p>
 			</AtmosphereWindow>
 			<section className={app.stack}>
 				<h2 className={app.h2}>{decisionSteps.comparison}</h2>
 				<p>
-					<b>How it is now.</b> {context.baseline}
+					<b>{t("How it is now.")}</b> {context.baseline}
 				</p>
 				<p>
-					<b>What matters.</b> {context.goal}
+					<b>{t("What matters.")}</b> {context.goal}
 				</p>
 				<div className={styles.options}>
 					{(["current", "proposed"] as const).map(key => (
 						<section key={key}>
 							<h3 className={app.h3}>{options[key]}</h3>
 							<div>
-								<strong>Pros</strong>
+								<strong>{t("Pros")}</strong>
 								<p>{comparison[key].benefit}</p>
 							</div>
 							<div>
-								<strong>Cons</strong>
+								<strong>{t("Cons")}</strong>
 								<p>{comparison[key].drawback}</p>
 							</div>
 							<div>
-								<strong>Costs and risks</strong>
+								<strong>{t("Costs and risks")}</strong>
 								<p>{comparison[key].cost}</p>
 							</div>
 						</section>
@@ -97,11 +98,11 @@ function DecisionResult({report, change}: {report: DecisionReport; change: strin
 						<h3 className={app.h3}>{row.audience}</h3>
 						<div className={styles.pair}>
 							<div>
-								<strong>Now</strong>
+								<strong>{t("Now")}</strong>
 								<p>{row.current}</p>
 							</div>
 							<div>
-								<strong>After the change</strong>
+								<strong>{t("After the change")}</strong>
 								<p>{row.proposed}</p>
 							</div>
 						</div>
@@ -109,28 +110,28 @@ function DecisionResult({report, change}: {report: DecisionReport; change: strin
 				))}
 			</section>
 			<section className={app.stack}>
-				<h2 className={app.h2}>How to test the decision</h2>
+				<h2 className={app.h2}>{t("How to test the decision")}</h2>
 				<p>{conclusion.experiment}</p>
 				<div className={styles.pair}>
 					<div className={styles.callout}>
-						<strong>When to change</strong>
+						<strong>{t("When to change")}</strong>
 						<p>{conclusion.adoptIf}</p>
 					</div>
 					<div className={styles.verdict}>
-						<strong>When to stop</strong>
+						<strong>{t("When to stop")}</strong>
 						<p>{conclusion.stopIf}</p>
 					</div>
 				</div>
 			</section>
 			<section className={app.stack}>
-				<h2 className={app.h2}>What the conclusion is based on</h2>
+				<h2 className={app.h2}>{t("What the conclusion is based on")}</h2>
 				{context.evidence.length ? (
 					<Findings items={context.evidence} />
 				) : (
-					<p>There are no confirmed examples from public sources.</p>
+					<p>{t("There are no confirmed examples from public sources.")}</p>
 				)}
 				<p className={app.muted}>
-					<b>Assumptions and limits.</b> {context.assumptions}
+					<b>{t("Assumptions and limits.")}</b> {context.assumptions}
 				</p>
 			</section>
 		</article>
@@ -140,28 +141,27 @@ function DecisionResult({report, change}: {report: DecisionReport; change: strin
 function Coverage({coverage}: {coverage: MarketReport["landscape"]["coverage"]}) {
 	return (
 		<div className={styles.verdict}>
-			<span>Research coverage</span>
+			<span>{t("Research coverage")}</span>
 			<strong>
-				Examined {coverage.examined.toLocaleString("en-US")}
-				{coverage.total !== null ? ` of ${coverage.total.toLocaleString("en-US")}` : ""}
+				{coverage.total !== null ? t("Examined {examined} of {total}", {examined: coverage.examined.toLocaleString(locale()), total: coverage.total.toLocaleString(locale())}) : t("Examined {examined}", {examined: coverage.examined.toLocaleString(locale())})}
 			</strong>
 			<p>{coverage.scope}</p>
 			{coverage.total === null ? (
-				<p className={app.muted}>The full market size is unknown.</p>
+				<p className={app.muted}>{t("The full market size is unknown.")}</p>
 			) : null}
-			{coverage.url ? <Source url={coverage.url}>Sample source</Source> : null}
+			{coverage.url ? <Source url={coverage.url}>{t("Sample source")}</Source> : null}
 		</div>
 	);
 }
 
 function Activity({activity}: {activity: MarketReport["landscape"]["competitors"][number]["activity"]}) {
-	if (!activity) return <p className={app.muted}>Activity data is unavailable.</p>;
+	if (!activity) return <p className={app.muted}>{t("Activity data is unavailable.")}</p>;
 	const {metric, period, value, url} = activity;
 	return (
 		<div className={styles.activity}>
 			<span>{metric}</span>
 			<div>
-				<strong>{value.toLocaleString("en-US")}</strong>
+				<strong>{value.toLocaleString(locale())}</strong>
 			</div>
 			<Source url={url}>
 				{/^\d{4}-\d\d-\d\dT/.test(period) && Number.isFinite(Date.parse(period))
@@ -223,29 +223,29 @@ function FullReport({
 	}, [study, phases]);
 	return (
 		<article className={styles.report}>
-			<AtmosphereWindow title="Analysis result" padded bodyClassName={app.stack}>
+			<AtmosphereWindow title={t("Analysis result")} padded bodyClassName={app.stack}>
 				<p className={styles.recommendation}>{strategy.recommendation}</p>
 				<div className={styles.pair}>
 					{naming ? (
 						<div className={styles.verdict} data-tone={naming.verdict}>
-							<span>Name</span>
+							<span>{t("Name##of a thing")}</span>
 							<strong>{verdicts[naming.verdict]}</strong>
 							<p>{naming.summary}</p>
 						</div>
 					) : null}
 					<div className={styles.verdict} data-tone={market.verdict}>
-						<span>Niche</span>
+						<span>{t("Niche")}</span>
 						<strong>{verdicts[market.verdict]}</strong>
 						<p>{market.summary}</p>
 					</div>
 					{study ? <Coverage coverage={report.landscape.coverage} /> : null}
 				</div>
 				<p className={app.muted}>
-					<b>Confidence in the conclusions.</b> {strategy.confidence}
+					<b>{t("Confidence in the conclusions.")}</b> {strategy.confidence}
 				</p>
 			</AtmosphereWindow>
 			<Earnings model={strategy.economics} full />
-			<nav aria-label="Report sections" className={styles.jump}>
+			<nav aria-label={t("Report sections")} className={styles.jump}>
 				{Object.entries(phases).map(([key, label]) => (
 					<a key={key} href={`#${key}`}>
 						{label}
@@ -270,14 +270,13 @@ function FullReport({
 								))}
 							</div>
 							<p className={app.muted}>
-								A domain missing from the registry is not guaranteed to be available. Check it with a registrar
-								before you register it.
+								{t("A domain missing from the registry is not guaranteed to be available. Check it with a registrar before you register it.")}
 							</p>
 						</>
 					) : null}
 					{naming.checks.length ? <Findings items={naming.checks} /> : null}
 					<div className={styles.callout}>
-						<strong>What to do about the name</strong>
+						<strong>{t("What to do about the name")}</strong>
 						<p>{naming.alternatives}</p>
 					</div>
 				</section>
@@ -289,16 +288,16 @@ function FullReport({
 				</h2>
 				<div className={styles.pair}>
 					<div>
-						<strong>Who it is for</strong>
+						<strong>{t("Who it is for")}</strong>
 						<p>{market.audience}</p>
 					</div>
 					<div>
-						<strong>What is known about demand</strong>
+						<strong>{t("What is known about demand")}</strong>
 						<p>{market.demand}</p>
 					</div>
 				</div>
 				{market.signals.length ? <Findings items={market.signals} /> : null}
-				<h3 className={app.h3}>{study ? "Comparison of offers" : profiles[type].comparison}</h3>
+				<h3 className={app.h3}>{study ? t("Comparison of offers") : profiles[type].comparison}</h3>
 				{market.competitors.length ? (
 					<div className={styles.comparison}>
 						{market.competitors.map((item, index) => {
@@ -312,17 +311,17 @@ function FullReport({
 										<p className={app.muted}>{price}</p>
 									</div>
 									<div>
-										<span>{study ? "Segment and offer" : "In common"}</span>
+										<span>{study ? t("Segment and offer") : t("In common")}</span>
 										<p>{overlap}</p>
 										{match ? (
 											<>
 												<p className={app.muted}>
 													{matchAxes(match, type)
-														.map(axis => `${axis.label} — ${axis.text.toLowerCase()}`)
+														.map(axis => `${axis.label} — ${inside(axis.text)}`)
 														.join(" · ")}
 												</p>
 												<p>
-													<b>How your idea differs.</b> {match.difference}
+													<b>{t("How your idea differs.")}</b> {match.difference}
 												</p>
 											</>
 										) : null}
@@ -338,7 +337,7 @@ function FullReport({
 										<p>{signal}</p>
 									</div>
 									<div>
-										<span>Limitations</span>
+										<span>{t("Limitations")}</span>
 										<p>{weakness}</p>
 									</div>
 								</div>
@@ -346,13 +345,13 @@ function FullReport({
 						})}
 					</div>
 				) : (
-					<p>There are no confirmed alternatives to compare.</p>
+					<p>{t("There are no confirmed alternatives to compare.")}</p>
 				)}
 				<p className={app.muted}>
-					<b>Research limits.</b> {market.limits}
+					<b>{t("Research limits.")}</b> {market.limits}
 				</p>
 				<div className={styles.callout}>
-					<strong>What the audience is missing</strong>
+					<strong>{t("What the audience is missing")}</strong>
 					<p>{market.gap}</p>
 				</div>
 			</section>
@@ -360,14 +359,14 @@ function FullReport({
 				<section id="preferences" className={app.stack}>
 					<h2 className={app.h2}>
 						<AtmosphereIcon name="review" size={32} />
-						What {markets[type].audience} value
+						{t("What {audience} value", {audience: markets[type].audience})}
 					</h2>
 					<Preferences data={report.preferences} />
-					<h3 className={app.h3}>Problems that remain</h3>
+					<h3 className={app.h3}>{t("Problems that remain")}</h3>
 					{report.preferences.pains.length ? (
 						<Findings items={report.preferences.pains} />
 					) : (
-						<p>No recurring problems were confirmed in this sample.</p>
+						<p>{t("No recurring problems were confirmed in this sample.")}</p>
 					)}
 				</section>
 			) : null}
@@ -386,15 +385,15 @@ function FullReport({
 							<h3 className={app.h3}>{title}</h3>
 							<p>{change}</p>
 							<div>
-								<strong>{study ? "Why it is easier to start here" : "How to stand out"}</strong>
+								<strong>{study ? t("Why it is easier to start here") : t("How to stand out")}</strong>
 								<p>{reason}</p>
 							</div>
 							<div>
-								<strong>Costs and risks</strong>
+								<strong>{t("Costs and risks")}</strong>
 								<p>{risk}</p>
 							</div>
 							<div>
-								<strong>How to test</strong>
+								<strong>{t("How to test")}</strong>
 								<p>{test}</p>
 								{study ? (
 									<CheckIdea newAnalysis={newAnalysis} index={index} title={title} />
@@ -404,7 +403,7 @@ function FullReport({
 					))}
 				</div>
 				<div className={styles.callout}>
-					<strong>First step</strong>
+					<strong>{t("First step")}</strong>
 					<p>{strategy.firstStep}</p>
 				</div>
 			</section>

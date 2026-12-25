@@ -4,6 +4,7 @@ import {useEffect, useRef, useState} from "react";
 import {PauseIcon, PlayIcon, RotateCcwIcon} from "lucide-react";
 import {useAtmosphereMotion} from "@jourloy/00/components";
 import {atmosphereDropGroupProps, atmosphereDropProps, atmosphereSkyProps} from "@jourloy/00/components/AtmosphereMerge";
+import {t} from "@/lib/language";
 import {AgentMark, type marks} from "./agent-mark";
 import landing from "./landing.module.css";
 import styles from "./landing-night.module.css";
@@ -11,7 +12,7 @@ import styles from "./landing-night.module.css";
 type Agent = keyof typeof marks;
 type Block = {from: number; to: number; kind: "work" | "check" | "away"; agent: Agent};
 
-const names: Record<Agent, string> = {claude: "Claude", codex: "Codex", antigravity: "Antigravity"};
+const names: Record<Agent, string> = {get claude() { return t("Claude"); }, codex: "Codex", antigravity: "Antigravity"};
 
 /** Minutes since the midnight before the night: 23:00 to 08:00. */
 const START = 23 * 60;
@@ -24,7 +25,7 @@ const share = (minute: number) => `${((minute - START) / (END - START)) * 100}%`
 const rows: {id: string; title: string; end: "done" | "review" | "question"; blocks: Block[]}[] = [
 	{
 		id: "SHOP-51",
-		title: "Add refunds to the API",
+		get title() { return t("Add refunds to the API"); },
 		end: "done",
 		blocks: [
 			{from: at(23, 5), to: at(0, 10), kind: "work", agent: "claude"},
@@ -33,7 +34,7 @@ const rows: {id: string; title: string; end: "done" | "review" | "question"; blo
 	},
 	{
 		id: "SHOP-52",
-		title: "Show refunds in the admin",
+		get title() { return t("Show refunds in the admin"); },
 		end: "done",
 		blocks: [
 			{from: at(0, 30), to: at(2, 0), kind: "work", agent: "codex"},
@@ -42,7 +43,7 @@ const rows: {id: string; title: string; end: "done" | "review" | "question"; blo
 	},
 	{
 		id: "SHOP-53",
-		title: "Document refunds",
+		get title() { return t("Document refunds"); },
 		end: "done",
 		blocks: [
 			{from: at(2, 20), to: at(3, 5), kind: "work", agent: "antigravity"},
@@ -51,13 +52,13 @@ const rows: {id: string; title: string; end: "done" | "review" | "question"; blo
 	},
 	{
 		id: "GAME-12",
-		title: "Render the harbour flyover",
+		get title() { return t("Render the harbour flyover"); },
 		end: "review",
 		blocks: [{from: at(23, 20), to: at(3, 40), kind: "work", agent: "claude"}],
 	},
 	{
 		id: "SHOP-55",
-		title: "Upgrade the test runner",
+		get title() { return t("Upgrade the test runner"); },
 		end: "done",
 		blocks: [
 			{from: at(2, 20), to: at(3, 0), kind: "work", agent: "codex"},
@@ -68,25 +69,25 @@ const rows: {id: string; title: string; end: "done" | "review" | "question"; blo
 	},
 	{
 		id: "SHOP-56",
-		title: "Merge duplicate customers",
+		get title() { return t("Merge duplicate customers"); },
 		end: "question",
 		blocks: [{from: at(4, 0), to: at(4, 40), kind: "work", agent: "claude"}],
 	},
 ];
 
 const events: {minute: number; agent: Agent; text: string}[] = [
-	{minute: at(23, 5), agent: "claude", text: "Claude takes SHOP-51, the first issue of the chain."},
-	{minute: at(23, 20), agent: "claude", text: "Claude starts Blender for GAME-12 in a heavy slot."},
-	{minute: at(0, 30), agent: "codex", text: "SHOP-51 passed its evaluation, so Codex starts SHOP-52."},
-	{minute: at(2, 20), agent: "antigravity", text: "SHOP-52 is done. Antigravity writes the docs in SHOP-53."},
-	{minute: at(3, 0), agent: "codex", text: "Codex has used up its subscription limit. SHOP-55 waits for the reset."},
-	{minute: at(3, 40), agent: "claude", text: "The flyover is attached to GAME-12, ready for review."},
-	{minute: at(4, 40), agent: "claude", text: "Claude asks in SHOP-56: which of the two emails should stay?"},
-	{minute: at(5, 0), agent: "codex", text: "The limit has reset. Codex goes on in the same session."},
-	{minute: at(6, 30), agent: "claude", text: "SHOP-55 passed its evaluation. The queue is empty."},
+	{minute: at(23, 5), agent: "claude", get text() { return t("Claude takes SHOP-51, the first issue of the chain."); }},
+	{minute: at(23, 20), agent: "claude", get text() { return t("Claude starts Blender for GAME-12 in a heavy slot."); }},
+	{minute: at(0, 30), agent: "codex", get text() { return t("SHOP-51 passed its evaluation, so Codex starts SHOP-52."); }},
+	{minute: at(2, 20), agent: "antigravity", get text() { return t("SHOP-52 is done. Antigravity writes the docs in SHOP-53."); }},
+	{minute: at(3, 0), agent: "codex", get text() { return t("Codex has used up its subscription limit. SHOP-55 waits for the reset."); }},
+	{minute: at(3, 40), agent: "claude", get text() { return t("The flyover is attached to GAME-12, ready for review."); }},
+	{minute: at(4, 40), agent: "claude", get text() { return t("Claude asks in SHOP-56: which of the two emails should stay?"); }},
+	{minute: at(5, 0), agent: "codex", get text() { return t("The limit has reset. Codex goes on in the same session."); }},
+	{minute: at(6, 30), agent: "claude", get text() { return t("SHOP-55 passed its evaluation. The queue is empty."); }},
 ];
 
-const ends = {done: "Done", review: "For review", question: "Asks you"};
+const ends = {get done() { return t("Done"); }, get review() { return t("For review"); }, get question() { return t("Asks you"); }};
 const finish = (blocks: Block[]) => blocks[blocks.length - 1].to;
 
 /** Who works on an issue is the colour of the drop; a drop of the evaluator is white. */
@@ -139,7 +140,7 @@ export function NightShift() {
 		setPlaying(!running);
 	};
 	const over = now >= END;
-	const label = running ? "Pause the night" : over ? "Replay the night" : "Play the night";
+	const label = running ? t("Pause the night") : over ? t("Replay the night") : t("Play the night");
 	const Icon = running ? PauseIcon : over ? RotateCcwIcon : PlayIcon;
 	const log = events.filter(event => event.minute <= now).slice(-3);
 	const count = (end: keyof typeof ends) => rows.filter(row => row.end === end && finish(row.blocks) <= now).length;
@@ -149,11 +150,10 @@ export function NightShift() {
 		<section {...atmosphereSkyProps("night", 0.08)} className={landing.section} id="night" aria-labelledby="night-title">
 			<div className={landing.head}>
 				<h2 className={landing.title} id="night-title">
-					The night shift
+					{t("The night shift")}
 				</h2>
 				<p className={landing.lead}>
-					Line up a chain of issues in the evening. Each one starts when the issue it waits for is done. In the
-					morning you read the results and answer the questions.
+					{t("Line up a chain of issues in the evening. Each one starts when the issue it waits for is done. In the morning you read the results and answer the questions.")}
 				</p>
 			</div>
 			<div ref={root} {...atmosphereDropGroupProps(46)} className={styles.board}>
@@ -170,7 +170,7 @@ export function NightShift() {
 									width: `calc(${((Math.min(now, block.to) - block.from) / (END - START)) * 100}% + 4px)`,
 								};
 								const title = `${names[block.agent]}, ${clock(block.from)}–${clock(block.to)}: ${
-									{work: "works on the issue", check: "evaluates the result", away: "waits for its limit"}[block.kind]
+									{work: t("works on the issue"), check: t("evaluates the result"), away: t("waits for its limit")}[block.kind]
 								}`;
 								return block.kind === "away" ? (
 									<i key={block.from} className={styles.away} hidden={now <= block.from} title={title} style={place} />
@@ -222,7 +222,7 @@ export function NightShift() {
 					max={END}
 					step={STEP}
 					value={now}
-					aria-label="Time of the night"
+					aria-label={t("Time of the night")}
 					aria-valuetext={clock(now)}
 					onChange={event => {
 						touched.current = true;
@@ -232,9 +232,9 @@ export function NightShift() {
 				/>
 				<dl className={styles.counts}>
 					{[
-						["Working", working],
-						["Done", count("done")],
-						["For you", count("review") + count("question")],
+						[t("Working"), working],
+						[t("Done"), count("done")],
+						[t("For you"), count("review") + count("question")],
 					].map(([name, value]) => (
 						<div key={name}>
 							<dt>{name}</dt>
@@ -253,9 +253,9 @@ export function NightShift() {
 				))}
 			</ol>
 			<ul className={styles.legend}>
-				<li data-kind="work">Works on the issue</li>
-				<li data-kind="check">Evaluates the result</li>
-				<li data-kind="away">Waits for a subscription limit</li>
+				<li data-kind="work">{t("Works on the issue")}</li>
+				<li data-kind="check">{t("Evaluates the result")}</li>
+				<li data-kind="away">{t("Waits for a subscription limit")}</li>
 			</ul>
 		</section>
 	);

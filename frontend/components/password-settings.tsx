@@ -6,6 +6,7 @@ import {Field, FieldDescription, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {toast} from "@jourloy/00/ui/toast";
 import {ApiError, api, errorText} from "@/lib/api";
+import {t} from "@/lib/language";
 import styles from "./app.module.css";
 
 /** Only on a server of one's own: elsewhere people sign in without a password. */
@@ -22,12 +23,12 @@ export function PasswordSettings() {
 			await api.changePassword(current, password);
 			setCurrent("");
 			setPassword("");
-			toast.add({title: "Password changed"});
+			toast.add({title: t("Password changed")});
 		} catch (cause) {
 			const title =
 				cause instanceof ApiError && cause.status === 429
-					? "Too many attempts. Wait 15 minutes and try again."
-					: errorText(cause, "Could not change the password.");
+					? t("Too many attempts. Wait 15 minutes and try again.")
+					: errorText(cause, t("Could not change the password."));
 			toast.add({title, type: "error"});
 		} finally {
 			setBusy(false);
@@ -37,11 +38,11 @@ export function PasswordSettings() {
 	return (
 		<section className={styles.stack} aria-labelledby="password-title">
 			<h3 id="password-title" className={styles.h3}>
-				Password
+				{t("Password")}
 			</h3>
 			<form className={styles.form} onSubmit={event => void submit(event)}>
 				<Field>
-					<FieldLabel htmlFor={`${id}-current`}>Current password</FieldLabel>
+					<FieldLabel htmlFor={`${id}-current`}>{t("Current password")}</FieldLabel>
 					<Input
 						id={`${id}-current`}
 						type="password"
@@ -52,7 +53,7 @@ export function PasswordSettings() {
 					/>
 				</Field>
 				<Field>
-					<FieldLabel htmlFor={`${id}-new`}>New password</FieldLabel>
+					<FieldLabel htmlFor={`${id}-new`}>{t("New password")}</FieldLabel>
 					<Input
 						id={`${id}-new`}
 						type="password"
@@ -63,11 +64,11 @@ export function PasswordSettings() {
 						value={password}
 						onChange={event => setPassword(event.target.value)}
 					/>
-					<FieldDescription>At least 10 characters. You will have to sign in again in other browsers.</FieldDescription>
+					<FieldDescription>{t("At least 10 characters. You will have to sign in again in other browsers.")}</FieldDescription>
 				</Field>
 				<div>
 					<Button type="submit" variant="outline" disabled={busy} aria-busy={busy || undefined}>
-						Change password
+						{t("Change password")}
 					</Button>
 				</div>
 			</form>

@@ -4,6 +4,7 @@ import {DownloadIcon} from "lucide-react";
 import {createContext, useCallback, useContext, useEffect, useState, type ReactNode} from "react";
 import {api, type Attachment} from "@/lib/api";
 import {fileSize} from "@/lib/format";
+import {t} from "@/lib/language";
 import {useIssuesChanged} from "./create-issue";
 import {useWorkspace} from "./workspace";
 import styles from "./markdown.module.css";
@@ -66,7 +67,7 @@ export function AttachmentView({id, caption}: {id: string; caption: ReactNode}) 
 		return (
 			<span className={styles.noFile}>
 				{caption}
-				{files ? " (file unavailable)" : null}
+				{files ? t(" (file unavailable)") : null}
 			</span>
 		);
 	}

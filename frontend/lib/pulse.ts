@@ -1,13 +1,14 @@
 import type {PulsePoint} from "./api";
+import {t} from "./language";
 import type {Span} from "./run-activity";
 
 /** The load of a computer over the last day: what to draw, apart from how. */
 
 export type PulseMetric = "cpu" | "gpu" | "memory";
 export const pulseMetrics: {id: PulseMetric; name: string}[] = [
-	{id: "cpu", name: "Processor"},
-	{id: "gpu", name: "Graphics card"},
-	{id: "memory", name: "Memory"},
+	{id: "cpu", get name() { return t("Processor"); }},
+	{id: "gpu", get name() { return t("Graphics card"); }},
+	{id: "memory", get name() { return t("Memory"); }},
 ];
 
 const MINUTE = 60_000;

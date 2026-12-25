@@ -18,6 +18,7 @@ import {
 	type ServiceRun,
 } from "@/lib/api";
 import {count} from "@/lib/format";
+import {locale, rich, t} from "@/lib/language";
 import {available, limitProblem, modelShortfall, setupStep} from "@/lib/service-setup";
 import {Confirm} from "./confirm";
 import {useWorkspace} from "./workspace";
@@ -28,66 +29,65 @@ import setup from "./agent-services.module.css";
 const services = [
 	{
 		service: "elevenlabs",
-		name: "ElevenLabs",
-		about: "Voice lines up to 500 characters and sound effects up to 10 seconds.",
+		get name() { return t("ElevenLabs"); },
+		get about() { return t("Voice lines up to 500 characters and sound effects up to 10 seconds."); },
 	},
 	{
 		service: "gemini",
-		name: "Gemini",
-		about: "References and textures in 1K, dialogue and translations. Up to 2,000 characters per request.",
+		get name() { return t("Gemini"); },
+		get about() { return t("References and textures in 1K, dialogue and translations. Up to 2,000 characters per request."); },
 	},
 	{
 		service: "tripo",
 		name: "Tripo Studio · MCP",
-		about: "Models from text and images, segmentation, mesh simplification, UV, textures, PBR, rigs, and motion.",
+		get about() { return t("Models from text and images, segmentation, mesh simplification, UV, textures, PBR, rigs, and motion."); },
 	},
 	{
 		service: "meshy",
 		name: "Meshy · MCP",
-		about: "Models from text and images, remeshing, textures, rigs, library animations, and motion from text.",
+		get about() { return t("Models from text and images, remeshing, textures, rigs, library animations, and motion from text."); },
 	},
 	{
 		service: "scenario",
 		name: "Scenario",
-		about: "Training a model on references prepared in Scenario and generating images in the style of the game.",
+		get about() { return t("Training a model on references prepared in Scenario and generating images in the style of the game."); },
 	},
 ] as const;
 
 const units = {
-	elevenlabs: "credits",
-	gemini: "US¢",
-	tripo: "credits",
-	meshy: "credits",
+	get elevenlabs() { return t("credits"); },
+	get gemini() { return t("US¢"); },
+	get tripo() { return t("credits"); },
+	get meshy() { return t("credits"); },
 	scenario: "CU",
 };
 
 const pricing = {
-	elevenlabs:
-		"Effects cost 40 credits per second. Voice lines are counted at one credit per character. See ElevenLabs for voice surcharges.",
-	gemini: "Each text request reserves 1 US cent, each image 10 cents. The final price depends on the number of tokens.",
-	tripo: "The estimate for Studio is approximate. Creating a model reserves 200 credits, options included. See Studio for the exact price.",
-	meshy: "The price with the most expensive options is reserved: 50 credits for a model from an image, 35 from text. The Meshy balance must cover the whole remaining budget.",
-	scenario:
-		"Before each run, Domovoi asks Scenario for the price in compute units and rounds it up.",
+	get elevenlabs() { return t("Effects cost 40 credits per second. Voice lines are counted at one credit per character. See ElevenLabs for voice surcharges."); },
+	get gemini() { return t("Each text request reserves 1 US cent, each image 10 cents. The final price depends on the number of tokens."); },
+	get tripo() { return t("The estimate for Studio is approximate. Creating a model reserves 200 credits, options included. See Studio for the exact price."); },
+	get meshy() { return t("The price with the most expensive options is reserved: 50 credits for a model from an image, 35 from text. The Meshy balance must cover the whole remaining budget."); },
+	get scenario() { return t("Before each run, Domovoi asks Scenario for the price in compute units and rounds it up."); },
 };
 
-const fields = [
-	["limit", "Run limit"],
-	["budget", "Total budget"],
-	["perProject", "Per project"],
-	["perIssue", "Per issue"],
-	["perCall", "Per operation"],
-] as const;
+const fieldNames = {
+	get limit() { return t("Run limit"); },
+	get budget() { return t("Total budget"); },
+	get perProject() { return t("Per project"); },
+	get perIssue() { return t("Per issue"); },
+	get perCall() { return t("Per operation"); },
+};
+const fields = Object.keys(fieldNames) as (keyof typeof fieldNames)[];
 
-const steps = ["Connection", "Limits", "Agents", "Check"];
-const actions = ["Connect", "Set limits", "Choose agents", "Check access"];
+const stepNames = () => [t("Connection"), t("Limits"), t("Agents"), t("Check")];
+const actionNames = () => [t("Connect"), t("Set limits"), t("Choose agents"), t("Check access")];
 
 const verified = {
-	elevenlabs: "The key works. ElevenLabs returned the subscription details. Make sure the key allows speech and sound effects.",
-	gemini: "The key works. The Gemini text model supports generation.",
-	tripo: "Tripo Studio offers the MCP tools for creating models. Check the balance in Studio before a run.",
-	meshy: "Meshy offers the MCP tools for creating models, and the balance covers the remaining budget.",
-	scenario: "Scenario accepted the key and the secret. The cost depends on the model and the request.",
+	get elevenlabs() { return t("The key works. ElevenLabs returned the subscription details. Make sure the key allows speech and sound effects."); },
+	get gemini() { return t("The key works. The Gemini text model supports generation."); },
+	get tripo() { return t("Tripo Studio offers the MCP tools for creating models. Check the balance in Studio before a run."); },
+	get meshy() { return t("Meshy offers the MCP tools for creating models, and the balance covers the remaining budget."); },
+	get scenario() { return t("Scenario accepted the key and the secret. The cost depends on the model and the request."); },
 };
 
 type Check = {ok: boolean; message: string};
@@ -95,52 +95,52 @@ type Check = {ok: boolean; message: string};
 function CheckResult({result}: {result: Check}) {
 	return (
 		<div className={setup.result} data-ok={result.ok} role="status">
-			<strong>{result.ok ? "The service is ready" : "Check failed"}</strong>
+			<strong>{result.ok ? t("The service is ready") : t("Check failed")}</strong>
 			<p>{result.message}</p>
 		</div>
 	);
 }
 
 const operations: Record<string, string> = {
-	elevenlabs_speech: "Voice line",
-	elevenlabs_sound: "Sound effect",
-	gemini_text: "Text",
-	gemini_image: "Image",
-	meshy_text_to_3d_preview: "Model from text",
-	meshy_text_to_3d_refine: "Texture for a model from text",
-	meshy_image_to_3d: "Model from an image",
-	meshy_multi_image_to_3d: "Model from several images",
-	meshy_texture_model: "Texture",
-	meshy_remesh_model: "Remesh",
-	meshy_check_rigging: "Rig check",
-	meshy_rig_model: "Rig",
-	meshy_animate_model: "Animation",
-	meshy_text_to_motion: "Motion from text",
-	meshy_text_to_image: "Image",
-	meshy_image_to_image: "Image from an image",
-	meshy_image_to_relief: "Relief",
-	meshy_resize_model: "Model size",
-	meshy_download_model: "Model download",
-	scenario_train: "Model training",
-	scenario_generate: "Image",
-	tripo_text_to_model: "Model from text",
-	tripo_image_to_model: "Model from an image",
-	tripo_multiview_to_model: "Model from several views",
-	tripo_texture_model: "Texture",
-	tripo_rig_model: "Rig",
-	tripo_text_to_motion: "Motion from text",
-	tripo_retarget_model: "Motion retargeting",
-	tripo_smart_low_poly_model: "Mesh simplification",
-	tripo_generate_pbr: "PBR materials",
-	tripo_uv_unwrap: "UV unwrap",
-	tripo_segment_model: "Model segmentation",
-	tripo_texture_upscale: "Texture upscale",
-	tripo_complete_model: "Part completion",
-	tripo_create_image_upload_grant: "Reference upload",
-	tripo_export_model: "Model export",
+	get elevenlabs_speech() { return t("Voice line"); },
+	get elevenlabs_sound() { return t("Sound effect"); },
+	get gemini_text() { return t("Text"); },
+	get gemini_image() { return t("Image"); },
+	get meshy_text_to_3d_preview() { return t("Model from text"); },
+	get meshy_text_to_3d_refine() { return t("Texture for a model from text"); },
+	get meshy_image_to_3d() { return t("Model from an image"); },
+	get meshy_multi_image_to_3d() { return t("Model from several images"); },
+	get meshy_texture_model() { return t("Texture"); },
+	get meshy_remesh_model() { return t("Remesh"); },
+	get meshy_check_rigging() { return t("Rig check"); },
+	get meshy_rig_model() { return t("Rig"); },
+	get meshy_animate_model() { return t("Animation"); },
+	get meshy_text_to_motion() { return t("Motion from text"); },
+	get meshy_text_to_image() { return t("Image"); },
+	get meshy_image_to_image() { return t("Image from an image"); },
+	get meshy_image_to_relief() { return t("Relief"); },
+	get meshy_resize_model() { return t("Model size"); },
+	get meshy_download_model() { return t("Model download"); },
+	get scenario_train() { return t("Model training"); },
+	get scenario_generate() { return t("Image"); },
+	get tripo_text_to_model() { return t("Model from text"); },
+	get tripo_image_to_model() { return t("Model from an image"); },
+	get tripo_multiview_to_model() { return t("Model from several views"); },
+	get tripo_texture_model() { return t("Texture"); },
+	get tripo_rig_model() { return t("Rig"); },
+	get tripo_text_to_motion() { return t("Motion from text"); },
+	get tripo_retarget_model() { return t("Motion retargeting"); },
+	get tripo_smart_low_poly_model() { return t("Mesh simplification"); },
+	get tripo_generate_pbr() { return t("PBR materials"); },
+	get tripo_uv_unwrap() { return t("UV unwrap"); },
+	get tripo_segment_model() { return t("Model segmentation"); },
+	get tripo_texture_upscale() { return t("Texture upscale"); },
+	get tripo_complete_model() { return t("Part completion"); },
+	get tripo_create_image_upload_grant() { return t("Reference upload"); },
+	get tripo_export_model() { return t("Model export"); },
 };
 
-const logins: Record<LoginService, string> = {tripo: "Tripo", meshy: "Meshy"};
+const logins: Record<LoginService, string> = {get tripo() { return t("Tripo"); }, get meshy() { return t("Meshy"); }};
 
 function isLogin(service: ServiceName): service is LoginService {
 	return Object.hasOwn(logins, service);
@@ -156,14 +156,14 @@ function History({runs}: {runs: ServiceRun[]}) {
 						{run.issue} · {run.cost} {units[run.service]}
 					</strong>
 					<span>
-						{member(run.agentId)?.name ?? "Agent"} · {run.project ?? "No project"}
+						{member(run.agentId)?.name ?? t("Agent")} · {run.project ?? t("No project")}
 					</span>
 					<span title={run.operation}>
 						{services.find(item => item.service === run.service)?.name} ·{" "}
 						{operations[run.operation] ?? run.operation}
 					</span>
 					<span className={app.muted}>
-						{new Date(run.createdAt).toLocaleString("en-US")}
+						{new Date(run.createdAt).toLocaleString(locale())}
 					</span>
 				</li>
 			))}
@@ -199,7 +199,7 @@ export function AgentServices() {
 			}
 			setError("");
 		} catch (cause) {
-			setError(errorText(cause, "Could not load the service settings."));
+			setError(errorText(cause, t("Could not load the service settings.")));
 		} finally {
 			setBusy(false);
 		}
@@ -233,11 +233,11 @@ export function AgentServices() {
 				await api.checkService(slug, service);
 				const shortage = modelShortfall(saved);
 				result = shortage
-					? {ok: false, message: "Access works. " + shortage}
+					? {ok: false, message: t("Access works. {shortage}", {shortage})}
 					: {ok: true, message: verified[service]};
 			}
 		} catch (cause) {
-			result = {ok: false, message: errorText(cause, "Could not check the service. Try again later.")};
+			result = {ok: false, message: errorText(cause, t("Could not check the service. Try again later."))};
 		}
 		setResults(current => ({...current, [service]: result}));
 		setChecking(null);
@@ -253,7 +253,7 @@ export function AgentServices() {
 			sessionStorage.setItem(`domovoi:${service}:${state}`, slug);
 			window.location.assign(url);
 		} catch (cause) {
-			toast.add({type: "error", title: errorText(cause, `Could not open ${logins[service]}.`)});
+			toast.add({type: "error", title: errorText(cause, t("Could not open {login}.", {login: logins[service]}))});
 			setBusy(false);
 		}
 	};
@@ -264,7 +264,7 @@ export function AgentServices() {
 			const {token} = await api.loginInvite(slug, service);
 			setInvite({service, url: `${window.location.origin}/${service}/invite#${token}`});
 		} catch (cause) {
-			toast.add({type: "error", title: errorText(cause, `Could not create a link for ${logins[service]}.`)});
+			toast.add({type: "error", title: errorText(cause, t("Could not create a link for {login}.", {login: logins[service]}))});
 		} finally {
 			setBusy(false);
 		}
@@ -274,9 +274,9 @@ export function AgentServices() {
 		if (!invite) return;
 		try {
 			await navigator.clipboard.writeText(invite.url);
-			toast.add({title: "Link copied"});
+			toast.add({title: t("Link copied")});
 		} catch {
-			toast.add({type: "error", title: "Select the link and copy it manually."});
+			toast.add({type: "error", title: t("Select the link and copy it manually.")});
 		}
 	};
 
@@ -286,7 +286,7 @@ export function AgentServices() {
 			await api.removeService(slug, service);
 			await load();
 		} catch (cause) {
-			toast.add({type: "error", title: errorText(cause, "Could not disconnect the service.")});
+			toast.add({type: "error", title: errorText(cause, t("Could not disconnect the service."))});
 			setBusy(false);
 		}
 	};
@@ -294,18 +294,17 @@ export function AgentServices() {
 	return (
 		<section className={setup.services} aria-labelledby="services-title">
 			<div className={app.inline}>
-				<h2 id="services-title" className={app.h2}>Agent services</h2>
+				<h2 id="services-title" className={app.h2}>{t("Agent services")}</h2>
 				<Button variant="outline" disabled={busy} onClick={() => void load(invite?.service)}>
-					Refresh
+					{t("Refresh")}
 				</Button>
 			</div>
 			<p className={app.lead}>
-				Connect a service, set limits, and choose agents. Domovoi checks access
-				without generating anything, spending credits, or using up runs.
+				{t("Connect a service, set limits, and choose agents. Domovoi checks access without generating anything, spending credits, or using up runs.")}
 			</p>
 			{error ? <p role="alert">{error}</p> : null}
 			{data && !data.configured ? (
-				<p className={app.muted}>Key encryption is not set up on the server.</p>
+				<p className={app.muted}>{t("Key encryption is not set up on the server.")}</p>
 			) : null}
 			{data ? (
 				<ul className={setup.list}>
@@ -325,11 +324,11 @@ export function AgentServices() {
 								<div className={setup.head}>
 									<h3 className={app.h3}>{name}</h3>
 									<span data-complete={complete}>
-										{complete ? "Checked" : `Step ${next.step} of 4 · ${steps[next.step - 1]}`}
+										{complete ? t("Checked") : t("Step {step} of 4 · {step2}", {step: next.step, step2: stepNames()[next.step - 1]})}
 									</span>
 								</div>
 								<div className={setup.progress} data-complete={complete} aria-hidden="true">
-									{steps.map((label, i) => (
+									{stepNames().map((label, i) => (
 										<span key={label} data-done={i < next.step - 1} />
 									))}
 								</div>
@@ -337,29 +336,28 @@ export function AgentServices() {
 								{saved ? (
 									<dl className={setup.summary}>
 										<div>
-											<dt>Runs</dt>
-											<dd>{saved.used} of {saved.limit}</dd>
+											<dt>{t("Runs")}</dt>
+											<dd>{t("{used} of {limit}", {used: saved.used, limit: saved.limit})}</dd>
 										</div>
 										<div>
-											<dt>Reserved</dt>
-											<dd>{saved.reserved} of {saved.budget} {units[service]}</dd>
+											<dt>{t("Reserved")}</dt>
+											<dd>{t("{reserved} of {budget} {unit}", {reserved: saved.reserved, budget: saved.budget, unit: units[service]})}</dd>
 										</div>
 										<div>
-											<dt>Available</dt>
+											<dt>{t("Available")}</dt>
 											<dd>{available(saved.budget, saved.reserved)} {units[service]}</dd>
 										</div>
 										<div>
-											<dt>Agents</dt>
-											<dd>{agents || "No access"}</dd>
+											<dt>{t("Agents")}</dt>
+											<dd>{agents || t("No access")}</dd>
 										</div>
 									</dl>
 								) : null}
 								{login && !signIn ? (
-									<p className={app.muted}>Signing in to {logins[login]} is not set up on the server.</p>
+									<p className={app.muted}>{t("Signing in to {login} is not set up on the server.", {login: logins[login]})}</p>
 								) : login === "meshy" ? (
 									<p className={app.muted}>
-										Meshy brings you back through the Domovoi app. Sign in on the computer where it is running
-										and its local MCP is on at port 13036.
+										{t("Meshy brings you back through the Domovoi app. Sign in on the computer where it is running and its local MCP is on at port 13036.")}
 									</p>
 								) : null}
 								{!blocked && !testing && next.step === 4 && result ? (
@@ -379,29 +377,29 @@ export function AgentServices() {
 											else setEditing(service);
 										}}
 									>
-										{testing ? "Checking…" : login ? `Sign in to ${logins[login]}` : next.step === 4 && result
-											? "Check again" : actions[next.step - 1]}
+										{testing ? t("Checking…") : login ? t("Sign in to {login}", {login: logins[login]}) : next.step === 4 && result
+											? t("Check again") : actionNames()[next.step - 1]}
 									</Button>
 									{saved && next.step === 4 ? (
 										<Button size="sm" variant="outline" disabled={busy || blocked} onClick={() => setEditing(service)}>
-											Configure
+											{t("Configure")}
 										</Button>
 									) : null}
 									{login === "tripo" && signIn && data.configured ? (
 										<Button size="sm" variant="outline" disabled={busy} onClick={() => void createInvite(login)}>
-											{link ? "Create a new link" : "Invite by link"}
+											{link ? t("Create a new link") : t("Invite by link")}
 										</Button>
 									) : null}
 									{saved ? (
 										<Confirm
 											trigger={
 												<Button size="sm" variant="ghost" disabled={busy}>
-													Disconnect
+													{t("Disconnect")}
 												</Button>
 											}
-											title={"Disconnect " + name + "?"}
-											description="Agents will lose access. Domovoi will delete the keys and the run counter. The log and the reserved amounts will stay."
-											action="Disconnect"
+											title={t("Disconnect {name}?", {name})}
+											description={t("Agents will lose access. Domovoi will delete the keys and the run counter. The log and the reserved amounts will stay.")}
+											action={t("Disconnect")}
 											onConfirm={() => void remove(service)}
 										/>
 									) : null}
@@ -409,16 +407,15 @@ export function AgentServices() {
 								{login && link ? (
 									<div className={app.stack}>
 										<p className={app.muted}>
-											Send the link to the owner of the {logins[login]} account. It works for 10 minutes and for
-											one sign-in only. A new link cancels the previous one.
+											{t("Send the link to the owner of the {login} account. It works for 10 minutes and for one sign-in only. A new link cancels the previous one.", {login: logins[login]})}
 										</p>
 										<code className={app.secret}>{link}</code>
 										<div>
 											<Button size="sm" variant="outline" disabled={busy} onClick={() => void copyInvite()}>
-												Copy link
+												{t("Copy link")}
 											</Button>
 										</div>
-										<p className={app.muted}>After the owner signs in, select “Refresh” to set the limits and agent access.</p>
+										<p className={app.muted}>{t("After the owner signs in, select “Refresh” to set the limits and agent access.")}</p>
 									</div>
 								) : null}
 								{editing === service ? (
@@ -439,13 +436,11 @@ export function AgentServices() {
 				</ul>
 			) : null}
 			<p className={app.muted}>
-				Domovoi keeps a 20% margin of the budget and reserves the amount before a run, even if
-				the request fails. Spending outside Domovoi is not in the log. Set limits
-				with the provider too. The local MCP is open to programs on the computer with Domovoi.
+				{t("Domovoi keeps a 20% margin of the budget and reserves the amount before a run, even if the request fails. Spending outside Domovoi is not in the log. Set limits with the provider too. The local MCP is open to programs on the computer with Domovoi.")}
 			</p>
 			{history.length ? (
 				<>
-					<h3 className={app.h3}>Recent requests</h3>
+					<h3 className={app.h3}>{t("Recent requests")}</h3>
 					<History runs={history} />
 				</>
 			) : null}
@@ -525,14 +520,14 @@ function ServiceDialog({
 			setKey("");
 			setSecret("");
 			if (problem || !agentIds.length) {
-				toast.add({title: agentIds.length ? "Paid operations are paused" : "Agents have no access"});
+				toast.add({title: agentIds.length ? t("Paid operations are paused") : t("Agents have no access")});
 				close();
 			} else {
 				setStep(4);
 			}
 			check();
 		} catch (cause) {
-			setError(errorText(cause, "Could not save the settings."));
+			setError(errorText(cause, t("Could not save the settings.")));
 		} finally {
 			setBusy(false);
 		}
@@ -545,13 +540,13 @@ function ServiceDialog({
 				if (!open && !busy) close();
 			}}
 		>
-			<DialogContent ref={dialog} className={app.createDialog} showCloseButton={!busy} closeLabel="Close">
+			<DialogContent ref={dialog} className={app.createDialog} showCloseButton={!busy} closeLabel={t("Close")}>
 				<form className={app.createForm} onSubmit={submit}>
 					<DialogHeader>
 						<DialogTitle>{name}</DialogTitle>
 					</DialogHeader>
-					<ol className={setup.steps} aria-label="Service setup" aria-live="polite">
-						{steps.map((title, index) => {
+					<ol className={setup.steps} aria-label={t("Service setup")} aria-live="polite">
+						{stepNames().map((title, index) => {
 							const done = step > index + 1 || (step === 4 && !checking && result?.ok);
 							return (
 								<li key={title} aria-current={step === index + 1 ? "step" : undefined} data-done={done}>
@@ -563,7 +558,7 @@ function ServiceDialog({
 					</ol>
 					{step === 1 ? (
 						<Field>
-							<FieldLabel htmlFor={id + "-key"}>API key</FieldLabel>
+							<FieldLabel htmlFor={id + "-key"}>{t("API key")}</FieldLabel>
 							<Input
 								id={id + "-key"}
 								type="password"
@@ -572,11 +567,11 @@ function ServiceDialog({
 								maxLength={scenario ? 255 : 512}
 								value={key}
 								onChange={event => setKey(event.target.value)}
-								placeholder={saved ? "Key saved" : undefined}
+								placeholder={saved ? t("Key saved") : undefined}
 							/>
 							{scenario ? (
 								<>
-									<FieldLabel htmlFor={id + "-secret"}>API secret</FieldLabel>
+									<FieldLabel htmlFor={id + "-secret"}>{t("API secret")}</FieldLabel>
 									<Input
 										id={id + "-secret"}
 										type="password"
@@ -589,18 +584,14 @@ function ServiceDialog({
 								</>
 							) : null}
 							<FieldDescription>
-								{saved ? "Leave the fields empty to keep the current key. " : ""}
-								{service === "elevenlabs" ? "For the check, the key needs access to the subscription details. " : ""}
-								The key is saved after you choose agents. The server stores it encrypted.
-								Agents never see it.
+								{saved ? service === "elevenlabs" ? t("Leave the fields empty to keep the current key. For the check, the key needs access to the subscription details. The key is saved after you choose agents. The server stores it encrypted. Agents never see it.") : t("Leave the fields empty to keep the current key. The key is saved after you choose agents. The server stores it encrypted. Agents never see it.") : service === "elevenlabs" ? t("For the check, the key needs access to the subscription details. The key is saved after you choose agents. The server stores it encrypted. Agents never see it.") : t("The key is saved after you choose agents. The server stores it encrypted. Agents never see it.")}
 							</FieldDescription>
 						</Field>
 					) : null}
 					{step === 2 ? (
 						<>
 							<p className={setup.hint}>
-								{isLogin(service) && `The ${logins[service]} account is connected. `}
-								Agents can use 80% of the total budget. Limits do not refill automatically.
+								{t("{isLogin}Agents can use 80% of the total budget. Limits do not refill automatically.", {isLogin: isLogin(service) && t("The {login} account is connected. ", {login: logins[service]})})}
 							</p>
 							<p className={app.muted}>{pricing[service]}</p>
 							{!saved?.budget && !used && !reserved ? (
@@ -617,15 +608,15 @@ function ServiceDialog({
 											perCall: example,
 										})}
 									>
-										Example for one run
+										{t("Example for one run")}
 									</Button>
 								</div>
 							) : null}
 							<div className={styles.fields}>
-								{fields.map(([field, label]) => (
+								{fields.map(field => (
 									<Field key={field}>
 										<FieldLabel htmlFor={id + field}>
-											{label}{field !== "limit" && ", " + units[service]}
+											{fieldNames[field]}{field !== "limit" && ", " + units[service]}
 										</FieldLabel>
 										<Input
 											id={id + field}
@@ -641,13 +632,10 @@ function ServiceDialog({
 								))}
 							</div>
 							<p className={app.muted}>
-								Runs used: {used}, reserved: {reserved} {units[service]}
-								<br />
-								Available after saving: {remaining} and {amount} {units[service]}
+								{rich("Runs used: {used}, reserved: {reserved} {unit}{br}Available after saving: {remaining} and {amount} {unit}", {used, reserved, unit: units[service], br: <br />, remaining, amount})}
 							</p>
 							<p className={app.muted}>
-								The chosen agents start paid operations on their own while these limits last.
-								A run limit of zero stops new runs.
+								{t("The chosen agents start paid operations on their own while these limits last. A run limit of zero stops new runs.")}
 							</p>
 							{problem || suggestion ? <p className={setup.warning} role="status">{problem || suggestion}</p> : null}
 						</>
@@ -655,9 +643,9 @@ function ServiceDialog({
 					{step === 3 ? (
 						<>
 							<div role="group" aria-labelledby={id + "-agents"}>
-								<h3 id={id + "-agents"} className={app.h3}>Who has access</h3>
+								<h3 id={id + "-agents"} className={app.h3}>{t("Who has access")}</h3>
 								{!agents.length ? (
-									<p className={app.muted}>Save the settings and add an agent on the “Agents” tab.</p>
+									<p className={app.muted}>{t("Save the settings and add an agent on the “Agents” tab.")}</p>
 								) : null}
 								<div className={styles.checks}>
 									{agents.map(agent => (
@@ -676,28 +664,25 @@ function ServiceDialog({
 								</div>
 							</div>
 							{!agentIds.length ? (
-								<p className={setup.hint}>If you choose no one, access stays closed.</p>
+								<p className={setup.hint}>{t("If you choose no one, access stays closed.")}</p>
 							) : problem ? (
-								<p className={setup.warning}>New paid operations are unavailable. {problem}</p>
+								<p className={setup.warning}>{t("New paid operations are unavailable. {problem}", {problem})}</p>
 							) : (
 								<>
 									<p className={setup.hint}>
-										For all agents together: {remaining} and {amount} {units[service]}
-										<br />
-										Agents start operations on their own, up to {perCall} {units[service]} each.
+										{rich("For all agents together: {remaining} and {amount} {unit}{br}Agents start operations on their own, up to {perCall} {unit} each.", {remaining, amount, unit: units[service], br: <br />, perCall})}
 									</p>
-									<p className={app.muted}>After saving, Domovoi checks access without generating anything or spending credits.</p>
+									<p className={app.muted}>{t("After saving, Domovoi checks access without generating anything or spending credits.")}</p>
 								</>
 							)}
 						</>
 					) : null}
 					{step === 4 ? (
-						checking ? <p role="status">Checking access without spending credits…</p> : result ? (
+						checking ? <p role="status">{t("Checking access without spending credits…")}</p> : result ? (
 							<>
 								<CheckResult result={result} />
 								<p className={app.muted}>
-									Settings saved. The check uses no runs or credits.
-									{result.ok && " Before each run, Domovoi separately checks the cost and what is left of the project and issue limits."}
+									{t("Settings saved. The check uses no runs or credits.{ok}", {ok: result.ok && t(" Before each run, Domovoi separately checks the cost and what is left of the project and issue limits.")})}
 								</p>
 							</>
 						) : null
@@ -708,22 +693,22 @@ function ServiceDialog({
 							<>
 								{!result?.ok && !checking ? (
 									<>
-										{saved ? <Button type="button" variant="outline" onClick={() => setStep(2)}>To settings</Button> : null}
-										<Button type="button" variant="outline" onClick={check}>Check again</Button>
+										{saved ? <Button type="button" variant="outline" onClick={() => setStep(2)}>{t("To settings")}</Button> : null}
+										<Button type="button" variant="outline" onClick={check}>{t("Check again")}</Button>
 									</>
 								) : null}
-								<Button type="button" onClick={close}>{result?.ok ? "Done" : "Back to list"}</Button>
+								<Button type="button" onClick={close}>{result?.ok ? t("Done") : t("Back to list")}</Button>
 							</>
 						) : (
 							<>
 								{step > 1 && !(isLogin(service) && step === 2) ? (
 									<Button type="button" variant="outline" disabled={busy} onClick={() => { setError(""); setStep(step - 1); }}>
-										{step === 2 && saved ? "Change key" : "Back"}
+										{step === 2 && saved ? t("Change key") : t("Back")}
 									</Button>
 								) : null}
 								<Button type="submit" disabled={busy || (step === 1 && missingKey)} aria-busy={busy}>
-									{step === 1 ? "Next: limits" : step === 2 ? "Choose agents" : !agentIds.length
-										? "Save without access" : problem ? "Save without runs" : "Save and check"}
+									{step === 1 ? t("Next: limits") : step === 2 ? t("Choose agents") : !agentIds.length
+										? t("Save without access") : problem ? t("Save without runs") : t("Save and check")}
 								</Button>
 							</>
 						)}

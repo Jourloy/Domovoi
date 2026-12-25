@@ -22,6 +22,7 @@ import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
 import {api, errorText, type AgentRules, type Computer, type Project} from "@/lib/api";
 import {computersOf} from "@/lib/automation";
+import {rich, t} from "@/lib/language";
 import {REPOSITORY} from "@/lib/releases";
 import {useAutomation} from "./automation";
 import {useIssuesChanged} from "./create-issue";
@@ -62,23 +63,23 @@ export function RulesSettings({computers}: {computers: Computer[]}) {
 		<section className={styles.group} aria-labelledby={`${id}-title`}>
 			<div className={styles.groupHead}>
 				<h3 id={`${id}-title`} className={styles.groupTitle}>
-					Rules for agents
+					{t("Rules for agents")}
 				</h3>
 				<p className={app.muted}>
-					They are the same on every computer. Where two of them disagree, the agent follows the higher one.
+					{t("They are the same on every computer. Where two of them disagree, the agent follows the higher one.")}
 				</p>
 			</div>
 			<div className={rungs.order}>
 				<p className={rungs.end}>
 					<ArrowUpIcon aria-hidden="true" />
-					Strongest: wins over everything below
+					{t("Strongest: wins over everything below")}
 				</p>
-				<ol className={rungs.ladder} aria-label="Rules from the strongest to the weakest">
+				<ol className={rungs.ladder} aria-label={t("Rules from the strongest to the weakest")}>
 					<Rung
 						mark={<LockIcon aria-hidden="true" />}
-						title="Domovoi’s own instructions"
-						note="Always in force"
-						who="Domovoi, with updates"
+						title={t("Domovoi’s own instructions")}
+						note={t("Always in force")}
+						who={t("Domovoi, with updates")}
 						action={
 							<Button
 								variant="ghost"
@@ -86,26 +87,26 @@ export function RulesSettings({computers}: {computers: Computer[]}) {
 								nativeButton={false}
 								render={<a href={INSTRUCTIONS} target="_blank" rel="noopener noreferrer" />}
 							>
-								Read
+								{t("Read")}
 								<ExternalLinkIcon aria-hidden="true" data-icon="inline-end" />
 							</Button>
 						}
 					>
-						How to work with the tracker: its commands, statuses and the main branch.
+						{t("How to work with the tracker: its commands, statuses and the main branch.")}
 					</Rung>
-					<Rung mark="1" title="The issue" who="Whoever writes the issue">
-						What this one task asks for.
+					<Rung mark="1" title={t("The issue")} who={t("Whoever writes the issue")}>
+						{t("What this one task asks for.")}
 					</Rung>
 					<Rung
 						mark="2"
-						title="Rules of the project"
-						who="Owner of the workspace"
+						title={t("Rules of the project")}
+						who={t("Owner of the workspace")}
 						action={
 							others.length ? (
 								<DropdownMenu>
 									<DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
 										<PlusIcon aria-hidden="true" data-icon="inline-start" />
-										Add
+										{t("Add")}
 									</DropdownMenuTrigger>
 									<DropdownMenuContent align="end">
 										{others.map(project => (
@@ -118,7 +119,7 @@ export function RulesSettings({computers}: {computers: Computer[]}) {
 							) : null
 						}
 					>
-						What is particular to one project.
+						{t("What is particular to one project.")}
 						{own.length ? (
 							<span className={rungs.projects}>
 								{own.map(project => (
@@ -126,7 +127,7 @@ export function RulesSettings({computers}: {computers: Computer[]}) {
 										key={project.id}
 										variant="outline"
 										size="sm"
-										aria-label={`Edit the rules of “${project.name}”`}
+										aria-label={t("Edit the rules of “{name}”", {name: project.name})}
 										onClick={() => setEditing(project)}
 									>
 										<PencilIcon aria-hidden="true" data-icon="inline-start" />
@@ -136,47 +137,46 @@ export function RulesSettings({computers}: {computers: Computer[]}) {
 							</span>
 						) : null}
 					</Rung>
-					<Rung mark="3" title="AGENTS.md or CLAUDE.md" who="Your team, in the repository">
-						How the code is built, checked and written. Domovoi never changes these files.
+					<Rung mark="3" title={t("AGENTS.md or CLAUDE.md")} who={t("Your team, in the repository")}>
+						{t("How the code is built, checked and written. Domovoi never changes these files.")}
 					</Rung>
 					<Rung
 						mark="4"
-						title="Common rules"
-						note={rules.custom ? "Your own text" : "Standard text"}
-						who="Owner of the workspace"
+						title={t("Common rules")}
+						note={rules.custom ? t("Your own text") : t("Standard text")}
+						who={t("Owner of the workspace")}
 						action={
 							<Button
 								variant="outline"
 								size="sm"
-								aria-label="Edit the common rules"
+								aria-label={t("Edit the common rules")}
 								onClick={() => setEditing("common")}
 							>
 								<PencilIcon aria-hidden="true" data-icon="inline-start" />
-								Edit
+								{t("Edit")}
 							</Button>
 						}
 					>
-						The order of work, commits and language in every project.
+						{t("The order of work, commits and language in every project.")}
 					</Rung>
 				</ol>
 				<p className={rungs.end}>
 					<ArrowDownIcon aria-hidden="true" />
-					Weakest: gives way to everything above
+					{t("Weakest: gives way to everything above")}
 				</p>
 			</div>
 			<ul className={rungs.order}>
 				<Rung
 					mark={<MonitorIcon aria-hidden="true" />}
-					title="Notes on a computer"
-					note="Outside the order"
-					who="Owner of the workspace"
+					title={t("Notes on a computer")}
+					note={t("Outside the order")}
+					who={t("Owner of the workspace")}
 				>
-					Paths and programs of one computer, for the agents on it. They are edited on its card, under “Computers”.
+					{t("Paths and programs of one computer, for the agents on it. They are edited on its card, under “Computers”.")}
 				</Rung>
 			</ul>
 			<p className={app.muted}>
-				Every run starts with the latest text. Analyses, evaluations and orders of outside services work without your
-				rules.
+				{t("Every run starts with the latest text. Analyses, evaluations and orders of outside services work without your rules.")}
 			</p>
 			<RulesPreview computers={computers} saved={rules} />
 			{editing === "common" ? <CommonRulesDialog rules={rules} onClose={close} /> : null}
@@ -212,7 +212,7 @@ function Rung({
 				<div className={rungs.about}>{children}</div>
 			</div>
 			<p className={rungs.who}>
-				<span>Changed by</span>
+				<span>{t("Changed by")}</span>
 				{who}
 			</p>
 			<div className={rungs.action}>{action}</div>
@@ -224,13 +224,9 @@ function CommonRulesDialog({rules, onClose}: {rules: AgentRules; onClose: () => 
 	const ws = useWorkspace();
 	return (
 		<RulesDialog
-			title="Common rules"
-			description={`How agents work in every project, on every computer. ${
-				rules.custom
-					? "This is your own text: updates of Domovoi do not change it."
-					: "This is the standard text. It changes with updates of Domovoi until you edit it."
-			}`}
-			label="Common rules for agents"
+			title={t("Common rules")}
+			description={rules.custom ? t("How agents work in every project, on every computer. This is your own text: updates of Domovoi do not change it.") : t("How agents work in every project, on every computer. This is the standard text. It changes with updates of Domovoi until you edit it.")}
+			label={t("Common rules for agents")}
 			saved={rules.text}
 			standard={rules.standard}
 			rows={14}
@@ -247,11 +243,11 @@ export function ProjectRulesDialog({project, onClose}: {project: Project; onClos
 	const [automation] = useAutomation();
 	return (
 		<RulesDialog
-			title={`Rules of “${project.name}”`}
-			description="They add to the common rules and win where the two disagree. Keep what describes the code itself in the AGENTS.md of the repository."
-			label={`Rules for agents in “${project.name}”`}
+			title={t("Rules of “{name}”", {name: project.name})}
+			description={t("They add to the common rules and win where the two disagree. Keep what describes the code itself in the AGENTS.md of the repository.")}
+			label={t("Rules for agents in “{name}”", {name: project.name})}
 			saved={rules ? (rules.projects[project.id] ?? "") : null}
-			placeholder="For example: do not touch the folder Plugins, ask before adding a dependency"
+			placeholder={t("For example: do not touch the folder Plugins, ask before adding a dependency")}
 			onSave={text => api.saveProjectRules(ws.slug, project.id, text)}
 			onClose={onClose}
 		>
@@ -272,12 +268,12 @@ export function ComputerNotesDialog({
 }) {
 	return (
 		<RulesDialog
-			title={`Notes on “${computer.name}”`}
-			description="Agents get them only on this computer: where the programs are, what it lacks, what must not be touched."
-			label="Notes for agents on this computer"
+			title={t("Notes on “{name}”", {name: computer.name})}
+			description={t("Agents get them only on this computer: where the programs are, what it lacks, what must not be touched.")}
+			label={t("Notes for agents on this computer")}
 			saved={computer.notes ?? ""}
 			longest={2000}
-			placeholder="For example: Unity is in D:\Unity, there is no graphics card, leave the folder D:\Work alone"
+			placeholder={t("For example: Unity is in D:\\Unity, there is no graphics card, leave the folder D:\\Work alone")}
 			onSave={onSave}
 			onClose={onClose}
 		/>
@@ -323,17 +319,17 @@ function RulesDialog({
 		setError(null);
 		try {
 			await onSave(text.trim());
-			toast.add({title: "Saved"});
+			toast.add({title: t("Saved")});
 			onClose();
 		} catch (cause) {
-			setError(errorText(cause, "Could not save the text. Try again."));
+			setError(errorText(cause, t("Could not save the text. Try again.")));
 			setBusy(false);
 		}
 	};
 
 	return (
 		<Dialog open onOpenChange={next => (next ? null : onClose())}>
-			<DialogContent closeLabel="Close" className={app.createDialog}>
+			<DialogContent closeLabel={t("Close")} className={app.createDialog}>
 				<form className={app.createForm} onSubmit={submit}>
 					<DialogHeader>
 						<DialogTitle>{title}</DialogTitle>
@@ -359,18 +355,18 @@ function RulesDialog({
 								disabled={busy}
 								onClick={() => setDraft(standard)}
 							>
-								Use the standard text
+								{t("Use the standard text")}
 							</Button>
 						)}
 						<Button type="button" variant="outline" onClick={onClose}>
-							Cancel
+							{t("Cancel")}
 						</Button>
 						<Button
 							type="submit"
 							disabled={saved === null || text.trim() === saved || busy}
 							aria-busy={busy || undefined}
 						>
-							Save
+							{t("Save")}
 						</Button>
 					</DialogFooter>
 				</form>
@@ -412,7 +408,7 @@ function RulesPreview({
 				setText(answer.text);
 				setError(null);
 			},
-			cause => alive && setError(errorText(cause, "Could not read the rules. Try again."))
+			cause => alive && setError(errorText(cause, t("Could not read the rules. Try again.")))
 		);
 		return () => {
 			alive = false;
@@ -423,7 +419,7 @@ function RulesPreview({
 		<Collapsible open={open} onOpenChange={setOpen}>
 			<CollapsibleTrigger type="button" className={styles.notesTrigger}>
 				<ChevronDownIcon aria-hidden="true" size={16} strokeWidth={1.5} />
-				<span>Show what an agent gets</span>
+				<span>{t("Show what an agent gets")}</span>
 			</CollapsibleTrigger>
 			<CollapsibleContent>
 				<div className={styles.notes}>
@@ -431,9 +427,9 @@ function RulesPreview({
 						<div className={styles.scope}>
 							{project ? null : (
 								<Field className={styles.scopeField}>
-									<FieldLabel htmlFor={`${id}-project`}>Project</FieldLabel>
+									<FieldLabel htmlFor={`${id}-project`}>{t("Project")}</FieldLabel>
 									<NativeSelect id={`${id}-project`} value={picked} onChange={event => setPicked(event.target.value)}>
-										<NativeSelectOption value="">No project</NativeSelectOption>
+										<NativeSelectOption value="">{t("No project")}</NativeSelectOption>
 										{ws.projects.map(item => (
 											<NativeSelectOption key={item.id} value={item.id}>
 												{item.name}
@@ -444,7 +440,7 @@ function RulesPreview({
 							)}
 							{computers.length > 1 ? (
 								<Field className={styles.scopeField}>
-									<FieldLabel htmlFor={`${id}-computer`}>Computer</FieldLabel>
+									<FieldLabel htmlFor={`${id}-computer`}>{t("Computer")}</FieldLabel>
 									<NativeSelect id={`${id}-computer`} value={computerId} onChange={event => setPlace(event.target.value)}>
 										{computers.map(item => (
 											<NativeSelectOption key={item.id} value={item.id}>
@@ -458,16 +454,12 @@ function RulesPreview({
 					)}
 					{error ? <FieldError>{error}</FieldError> : null}
 					{text === null ? null : (
-						<pre className={styles.preview} tabIndex={0} aria-label="Rules as an agent gets them">
-							{text || "There are no rules: the agent gets only its task."}
+						<pre className={styles.preview} tabIndex={0} aria-label={t("Rules as an agent gets them")}>
+							{text || t("There are no rules: the agent gets only its task.")}
 						</pre>
 					)}
 					<p className={app.muted}>
-						This is the saved text. The app adds{" "}
-						<a href={INSTRUCTIONS} target="_blank" rel="noopener noreferrer">
-							Domovoi’s own instructions
-						</a>{" "}
-						and the task, and the agent reads the AGENTS.md or CLAUDE.md of the project by itself.
+						{rich("This is the saved text. The app adds <a>Domovoi’s own instructions</a> and the task, and the agent reads the AGENTS.md or CLAUDE.md of the project by itself.", {a: text => <a href={INSTRUCTIONS} target="_blank" rel="noopener noreferrer">{text}</a>})}
 					</p>
 				</div>
 			</CollapsibleContent>

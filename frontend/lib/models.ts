@@ -1,26 +1,27 @@
 /* Rules and wording of the 3D model screens. */
 import type {Activity, Attachment, Comment, Model, ModelStage, ModelVersion, ModelWork, User} from "./api";
+import {t} from "./language";
 
 export const modelStageNames: Record<ModelStage, string> = {
-	idea: "Description",
-	finding: "Finding a model",
-	source_review: "Choosing a model",
-	motion_references: "Motion references",
-	motion_review: "Key pose review",
-	animating: "Animation",
-	animation_review: "Animation review",
-	saving_animation: "Saving the animation",
-	references: "References",
-	references_review: "Reference review",
-	asset_plan: "Set contents",
-	assets: "Making assets",
-	planning: "Splitting into sub-issues",
-	parts: "Sub-issues",
-	modeling: "Modeling",
-	model_check: "Model evaluation",
-	model_review: "Model review",
-	saving: "Saving to the project",
-	saved: "Saved",
+	get idea() { return t("Description"); },
+	get finding() { return t("Finding a model"); },
+	get source_review() { return t("Choosing a model"); },
+	get motion_references() { return t("Motion references"); },
+	get motion_review() { return t("Key pose review"); },
+	get animating() { return t("Animation"); },
+	get animation_review() { return t("Animation review"); },
+	get saving_animation() { return t("Saving the animation"); },
+	get references() { return t("References"); },
+	get references_review() { return t("Reference review"); },
+	get asset_plan() { return t("Set contents"); },
+	get assets() { return t("Making assets"); },
+	get planning() { return t("Splitting into sub-issues"); },
+	get parts() { return t("Sub-issues"); },
+	get modeling() { return t("Modeling"); },
+	get model_check() { return t("Model evaluation"); },
+	get model_review() { return t("Model review"); },
+	get saving() { return t("Saving to the project"); },
+	get saved() { return t("Saved"); },
 };
 const animationStages: ModelStage[] = [
 	"finding", "source_review", "motion_references", "motion_review", "animating", "animation_review", "saving_animation",
@@ -64,29 +65,29 @@ export function modelSteps(stage: ModelStage, checked: boolean, {automatic, isAn
 
 /** What taking the last decision back is called, and what it leads to. */
 export function modelUndo(stage: ModelStage, to: ModelStage, isReference = false): {button: string; outcome: string} {
-	if (stage === "source_review") return {button: "Back to the description", outcome: "Pictures of the models found will stay in the issue."};
-	if (stage === "motion_review") return {button: "Back to choosing a model", outcome: "The references will stay in the issue."};
-	if (stage === "animation_review") return {button: "Back to reference review", outcome: "The animation versions will stay in the issue."};
-	if (stage === "references_review") return {button: "Back to the description", outcome: "The references will stay in the issue."};
+	if (stage === "source_review") return {button: t("Back to the description"), outcome: t("Pictures of the models found will stay in the issue.")};
+	if (stage === "motion_review") return {button: t("Back to choosing a model"), outcome: t("The references will stay in the issue.")};
+	if (stage === "animation_review") return {button: t("Back to reference review"), outcome: t("The animation versions will stay in the issue.")};
+	if (stage === "references_review") return {button: t("Back to the description"), outcome: t("The references will stay in the issue.")};
 	if (stage === "model_review")
-		return {button: "Back to reference review", outcome: "The finished model versions will stay."};
+		return {button: t("Back to reference review"), outcome: t("The finished model versions will stay.")};
 	if (stage === "saved")
 		return {
-			button: "Undo acceptance",
-			outcome: isReference ? "The references will come back to you for review." : "The version will come back to you for review. The files will stay in the project.",
+			button: t("Undo acceptance"),
+			outcome: isReference ? t("The references will come back to you for review.") : t("The version will come back to you for review. The files will stay in the project."),
 		};
-	const stop = "The agent will stop, and anything it has not shown yet will be lost.";
+	const stop = t("The agent will stop, and anything it has not shown yet will be lost.");
 	if (stage === "saving" || stage === "saving_animation")
 		return {
-			button: "Undo acceptance",
-			outcome: `The version will come back to you for review. ${stop} Files it has already put in the project will stay there.`,
+			button: t("Undo acceptance"),
+			outcome: t("The version will come back to you for review. {stop} Files it has already put in the project will stay there.", {stop}),
 		};
-	if (to === "idea") return {button: "Back to the description", outcome: stop};
+	if (to === "idea") return {button: t("Back to the description"), outcome: stop};
 	if (stage === "motion_references" && to === "source_review")
-		return {button: "Undo model choice", outcome: `The picture will come back to you for review. ${stop}`};
+		return {button: t("Undo model choice"), outcome: t("The picture will come back to you for review. {stop}", {stop})};
 	if (to === "model_review" || reviewStages[to] === stage)
-		return {button: "Undo requested changes", outcome: `You will be back at the review. ${stop} The text of your changes will stay in the discussion.`};
-	return {button: "Undo reference acceptance", outcome: `The references will come back to you for review. ${stop}`};
+		return {button: t("Undo requested changes"), outcome: t("You will be back at the review. {stop} The text of your changes will stay in the discussion.", {stop})};
+	return {button: t("Undo reference acceptance"), outcome: t("The references will come back to you for review. {stop}", {stop})};
 }
 
 /** References have a section of their own; all the rest of `models` is under "3D models". */
@@ -156,9 +157,9 @@ export function assetList(text: string, total: number) {
 	const requestedAssets = text.split("\n").map(line => line.trim()).filter(Boolean);
 	const remaining = total - requestedAssets.length;
 	const error = remaining < 0
-		? "The list has more assets than you chose. Remove the extra lines or raise the number."
+		? t("The list has more assets than you chose. Remove the extra lines or raise the number.")
 		: requestedAssets.some(line => Array.from(line).length > 2000)
-			? "Shorten each asset description to 2,000 characters."
+			? t("Shorten each asset description to 2,000 characters.")
 			: null;
 	return {requestedAssets, remaining, error};
 }

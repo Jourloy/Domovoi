@@ -5,6 +5,7 @@ import {PauseIcon, PlayIcon, RotateCcwIcon} from "lucide-react";
 import {AtmosphereIcon, type AtmosphereIconName} from "@jourloy/00/components/AtmosphereIcon";
 import {Button} from "@jourloy/00/ui/button";
 import type {User, VideoStage, WorkStage} from "@/lib/api";
+import {t} from "@/lib/language";
 import {routeSteps, stageNames, stageOrder} from "@/lib/videos";
 import {UserAvatar} from "./icons";
 import styles from "./video-route.module.css";
@@ -54,7 +55,7 @@ export function VideoRoute({enabled, who}: {enabled: WorkStage[]; who: (stage: W
 	const ended = index >= last;
 
 	return (
-		<div className={styles.route} role="group" aria-label="Path of the video through the stages">
+		<div className={styles.route} role="group" aria-label={t("Path of the video through the stages")}>
 			<ol className={styles.track} style={{"--at": place, "--stops": stageOrder.length} as CSSProperties}>
 				<li aria-hidden="true" className={`${styles.token} ${back ? styles.back : ""}`} />
 				{stageOrder.map((stage, number) => {
@@ -63,7 +64,7 @@ export function VideoRoute({enabled, who}: {enabled: WorkStage[]; who: (stage: W
 					return (
 						<li key={stage} className={`${styles.stop} ${state}`} title={stageNames[stage]}>
 							<AtmosphereIcon name={stageIcons[stage]} size={16} motion="never" label={stageNames[stage]} />
-							{off ? <span className={styles.srOnly}>, stage is off</span> : null}
+							{off ? <span className={styles.srOnly}>{t(", stage is off")}</span> : null}
 						</li>
 					);
 				})}
@@ -77,7 +78,7 @@ export function VideoRoute({enabled, who}: {enabled: WorkStage[]; who: (stage: W
 					type="button"
 					variant="ghost"
 					size="icon-sm"
-					aria-label={playing ? "Stop the walkthrough" : ended ? "Show the path again" : "Show the path of the video"}
+					aria-label={playing ? t("Stop the walkthrough") : ended ? t("Show the path again") : t("Show the path of the video")}
 					onClick={() => {
 						if (ended) setIndex(0);
 						setPlaying(!playing);

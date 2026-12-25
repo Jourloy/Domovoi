@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import {useRouter} from "next/navigation";
 import {ArrowDownIcon, ArrowUpIcon, FileIcon, PencilIcon, PlusIcon, SendIcon, UploadIcon, XIcon} from "lucide-react";
 import {Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode} from "react";
 import {Badge, type BadgeProps} from "@jourloy/00/ui/badge";
@@ -15,6 +13,7 @@ import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Switch} from "@jourloy/00/ui/switch";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
+import {Link, useRouter} from "@/components/navigation";
 import {
 	api,
 	errorText,
@@ -29,6 +28,7 @@ import {
 	type PostTarget,
 } from "@/lib/api";
 import {count, fileSize, formatDateTime} from "@/lib/format";
+import {perLanguage, rich, t} from "@/lib/language";
 import {
 	BUTTON_ROWS,
 	MEDIA_LIMIT,
@@ -67,16 +67,16 @@ const stageTones: Record<PostStage, BadgeProps["variant"]> = {
 /** When the post goes out, or went out. */
 export function postTime(post: Pick<Post, "stage" | "publishAt" | "targets">) {
 	const sent = post.targets.flatMap(target => (target.sentAt ? [target.sentAt] : [])).sort()[0];
-	if (post.stage === "published" && sent) return `Published ${formatDateTime(sent)}`;
-	return post.publishAt ? `Goes out ${formatDateTime(post.publishAt)}` : "Goes out as soon as it is accepted";
+	if (post.stage === "published" && sent) return t("Published {dateTime}", {dateTime: formatDateTime(sent)});
+	return post.publishAt ? t("Goes out {dateTime}", {dateTime: formatDateTime(post.publishAt)}) : t("Goes out as soon as it is accepted");
 }
 
 const actionNames: Record<PostAction, string> = {
-	submit: "Send for review",
-	approve: "Accept",
-	return: "Return to draft",
-	retry: "Retry publishing",
-	unpublish: "Unpublish",
+	get submit() { return t("Send for review"); },
+	get approve() { return t("Accept"); },
+	get return() { return t("Return to draft"); },
+	get retry() { return t("Retry publishing"); },
+	get unpublish() { return t("Unpublish"); },
 };
 
 /** The post of an issue: how it looks in the channel, where it went, what can be done with it, and its editor. */
@@ -102,17 +102,17 @@ export function PostPanel({identifier}: {identifier: string}) {
 		announceIssuesChanged();
 	};
 
-	if (post === "loading") return <Skeleton className={issue.skeletonBody} aria-label="Loading post" />;
+	if (post === "loading") return <Skeleton className={issue.skeletonBody} aria-label={t("Loading post")} />;
 	if (post === "failed") {
 		return (
 			<section className={issue.section} aria-labelledby="post-title">
 				<h2 id="post-title" className={issue.h2}>
-					Telegram post
+					{t("Telegram post")}
 				</h2>
-				<p className={issue.muted}>Could not load the post.</p>
+				<p className={issue.muted}>{t("Could not load the post.")}</p>
 				<div>
 					<Button variant="outline" onClick={() => void load()}>
-						Try again
+						{t("Try again")}
 					</Button>
 				</div>
 			</section>
@@ -125,36 +125,36 @@ export function PostPanel({identifier}: {identifier: string}) {
 		<section className={issue.section} aria-labelledby="post-title" id="post">
 			<div className={issue.sectionHeader}>
 				<h2 id="post-title" className={issue.h2}>
-					Telegram post
+					{t("Telegram post")}
 				</h2>
 				<Badge variant={stageTones[post.stage]}>{postStageNames[post.stage]}</Badge>
 			</div>
 			<p className={issue.muted}>
 				{postTime(post)}.
-				{post.approvedBy && post.approvedAt ? ` Accepted by ${post.approvedBy.name || "a member"}, ${formatDateTime(post.approvedAt)}.` : ""}
-				{post.selfPublish && !out ? " An agent can publish this post without review." : ""}
+				{post.approvedBy && post.approvedAt ? t(" Accepted by {name}, {dateTime}.", {name: post.approvedBy.name || t("a member"), dateTime: formatDateTime(post.approvedAt)}) : ""}
+				{post.selfPublish && !out ? t(" An agent can publish this post without review.") : ""}
 			</p>
 			<PostActions post={post} onChange={changed} />
 			{post.targets.length ? (
-				<ul className={styles.targets} aria-label="Post channels">
+				<ul className={styles.targets} aria-label={t("Post channels")}>
 					{post.targets.map(target => (
 						<li key={target.channelId}>
-							<span className={styles.targetName}>{target.title || (target.username ? "@" + target.username : "Channel")}</span>
+							<span className={styles.targetName}>{target.title || (target.username ? "@" + target.username : t("Channel"))}</span>
 							{out ? <Badge variant={target.state === "failed" ? "destructive" : target.state === "sent" ? "success" : "secondary"}>{targetStateNames[target.state]}</Badge> : null}
 							{target.url ? (
 								<a href={target.url} target="_blank" rel="noopener noreferrer">
-									Open message
+									{t("Open message")}
 								</a>
 							) : null}
 							{target.sentAt ? <span className={app.muted}>{formatDateTime(target.sentAt)}</span> : null}
 							{target.sentAt ? <TargetNumbers target={target} /> : null}
-							{target.editPending ? <span className={app.muted}>The edit has not reached Telegram yet</span> : null}
+							{target.editPending ? <span className={app.muted}>{t("The edit has not reached Telegram yet")}</span> : null}
 							{target.error ? <span className={styles.error}>{target.error}</span> : null}
 						</li>
 					))}
 				</ul>
 			) : (
-				<p className={issue.muted}>No channels selected.</p>
+				<p className={issue.muted}>{t("No channels selected.")}</p>
 			)}
 			{post.targets.some(target => target.comments > 0) ? <PostComments post={post} /> : null}
 			{editing ? (
@@ -166,23 +166,23 @@ export function PostPanel({identifier}: {identifier: string}) {
 						{canEdit(post.stage, human, post.selfPublish) ? (
 							<Button variant="outline" onClick={() => setEditing(true)}>
 								<PencilIcon aria-hidden="true" strokeWidth={1.5} />
-								Edit post
+								{t("Edit post")}
 							</Button>
 						) : (
-							<p className={issue.muted}>The post is accepted: only a person can change it.</p>
+							<p className={issue.muted}>{t("The post is accepted: only a person can change it.")}</p>
 						)}
 						<RepeatPost identifier={identifier} />
 						{human && !post.targets.some(target => ["sent", "sending", "deleting"].includes(target.state)) ? (
 							<Confirm
-								trigger={<Button variant="ghost">Remove post</Button>}
-								title="Remove the post from the issue?"
-								description="The text, settings and channels of the post will be deleted. The issue, its description and files will stay."
-								action="Remove"
+								trigger={<Button variant="ghost">{t("Remove post")}</Button>}
+								title={t("Remove the post from the issue?")}
+								description={t("The text, settings and channels of the post will be deleted. The issue, its description and files will stay.")}
+								action={t("Remove")}
 								onConfirm={() =>
 									void api
 										.deletePost(ws.slug, identifier)
 										.then(() => announceIssuesChanged())
-										.catch(cause => toast.add({title: errorText(cause, "Could not remove the post."), type: "error"}))
+										.catch(cause => toast.add({title: errorText(cause, t("Could not remove the post.")), type: "error"}))
 								}
 							/>
 						) : null}
@@ -205,7 +205,7 @@ function PostActions({post, onChange}: {post: Post; onChange: (post: Post) => vo
 			onChange(await api.postAction(ws.slug, post.identifier, action, publishAt));
 			return true;
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not change the post stage."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not change the post stage.")), type: "error"});
 			return false;
 		} finally {
 			setBusy(false);
@@ -228,9 +228,9 @@ function PostActions({post, onChange}: {post: Post; onChange: (post: Post) => vo
 								{actionNames[action]}
 							</Button>
 						}
-						title="Unpublish the post?"
-						description="The bot will delete the post from the channels, and the post will return to draft."
-						action="Unpublish"
+						title={t("Unpublish the post?")}
+						description={t("The bot will delete the post from the channels, and the post will return to draft.")}
+						action={t("Unpublish")}
 						onConfirm={() => void act(action)}
 					/>
 				) : (
@@ -264,7 +264,7 @@ function TargetNumbers({target}: {target: PostTarget}) {
 	const reactions = Object.entries(target.reactions).sort(([, a], [, b]) => b - a);
 	const parts = reactions.map(([reaction, number]) => `${reactionLabel(reaction)} ${number}`);
 	if (target.comments) parts.push(count(target.comments, ["comment", "comments"]));
-	return <span className={app.muted}>{parts.length ? parts.join(" · ") : "No reactions or comments yet"}</span>;
+	return <span className={app.muted}>{parts.length ? parts.join(" · ") : t("No reactions or comments yet")}</span>;
 }
 
 /** A new issue with a draft of the same post: for another day, another channel or a new version of the text. */
@@ -279,13 +279,13 @@ function RepeatPost({identifier}: {identifier: string}) {
 			announceIssuesChanged();
 			router.push(`/w/${ws.slug}/issue/${made.identifier}`);
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not repeat the post."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not repeat the post.")), type: "error"});
 			setBusy(false);
 		}
 	};
 	return (
 		<Button variant="ghost" disabled={busy} aria-busy={busy || undefined} onClick={() => void repeat()}>
-			Repeat in a new issue
+			{t("Repeat in a new issue")}
 		</Button>
 	);
 }
@@ -306,32 +306,32 @@ function PostComments({post}: {post: Post}) {
 	}, [load]);
 	useIssuesChanged(load, post.identifier);
 	const channels = post.targets.length > 1;
-	const channel = (id: string) => post.targets.find(target => target.channelId === id)?.title || "Channel";
+	const channel = (id: string) => post.targets.find(target => target.channelId === id)?.title || t("Channel");
 	return (
 		<div className={styles.comments}>
-			<h3 className={app.rowName}>Subscriber comments</h3>
+			<h3 className={app.rowName}>{t("Subscriber comments")}</h3>
 			{comments === "loading" ? (
-				<Skeleton className={issue.skeletonBody} aria-label="Loading comments" />
+				<Skeleton className={issue.skeletonBody} aria-label={t("Loading comments")} />
 			) : comments === "failed" ? (
-				<p className={issue.muted}>Could not load the comments.</p>
+				<p className={issue.muted}>{t("Could not load the comments.")}</p>
 			) : comments.length ? (
-				<ul aria-label="Subscriber comments">
+				<ul aria-label={t("Subscriber comments")}>
 					{comments.map(comment => (
 						<li key={`${comment.channelId}-${comment.messageId}`} className={comment.replyTo ? styles.reply : undefined}>
 							<span className={styles.commentHead}>
-								<span className={styles.targetName}>{comment.author || "No name"}</span>
+								<span className={styles.targetName}>{comment.author || t("No name")}</span>
 								<span className={app.muted}>
 									{channels ? `${channel(comment.channelId)}, ` : ""}
 									{formatDateTime(comment.sentAt)}
-									{comment.editedAt ? ", edited" : ""}
+									{comment.editedAt ? t(", edited") : ""}
 								</span>
 							</span>
-							<span className={styles.commentText}>{comment.text || "No text: a sticker, file or poll"}</span>
+							<span className={styles.commentText}>{comment.text || t("No text: a sticker, file or poll")}</span>
 						</li>
 					))}
 				</ul>
 			) : (
-				<p className={issue.muted}>No comments yet.</p>
+				<p className={issue.muted}>{t("No comments yet.")}</p>
 			)}
 		</div>
 	);
@@ -352,7 +352,7 @@ function ApproveDialog({
 	const [when, setWhen] = useState(toLocalInput(post.publishAt));
 	return (
 		<Dialog open onOpenChange={open => (open ? null : onClose())}>
-			<DialogContent closeLabel="Close">
+			<DialogContent closeLabel={t("Close")}>
 				<form
 					className={app.createForm}
 					onSubmit={event => {
@@ -361,22 +361,21 @@ function ApproveDialog({
 					}}
 				>
 					<DialogHeader>
-						<DialogTitle>Accept post</DialogTitle>
+						<DialogTitle>{t("Accept post")}</DialogTitle>
 						<DialogDescription>
-							The bot publishes the post to the chosen channels at this time. With no time, or a time in the past, the post goes
-							out right away.
+							{t("The bot publishes the post to the chosen channels at this time. With no time, or a time in the past, the post goes out right away.")}
 						</DialogDescription>
 					</DialogHeader>
 					<Field>
-						<FieldLabel htmlFor={id}>When to publish</FieldLabel>
+						<FieldLabel htmlFor={id}>{t("When to publish")}</FieldLabel>
 						<Input id={id} type="datetime-local" value={when} onChange={event => setWhen(event.target.value)} />
 					</Field>
 					<DialogFooter>
 						<Button type="button" variant="outline" onClick={onClose}>
-							Cancel
+							{t("Cancel")}
 						</Button>
 						<Button type="submit" disabled={busy} aria-busy={busy || undefined}>
-							{when ? "Schedule" : "Publish now"}
+							{when ? t("Schedule##verb") : t("Publish now")}
 						</Button>
 					</DialogFooter>
 				</form>
@@ -408,11 +407,11 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 	const text = readPostHtml(content.text);
 	const limit = textLimit(content);
 	const textTrouble = text.error
-		? "Use Telegram HTML: b, i, u, s, a, code, pre, blockquote, tg-spoiler, tg-emoji. Write <, > and & as &lt;, &gt; and &amp;."
+		? t("Use Telegram HTML: b, i, u, s, a, code, pre, blockquote, tg-spoiler, tg-emoji. Write <, > and & as &lt;, &gt; and &amp;.")
 		: text.length > limit
 			? content.media.length
-				? `Shorten the media caption to ${limit} characters.`
-				: `Shorten the post text to ${limit} characters.`
+				? t("Shorten the media caption to {limit} characters.", {limit})
+				: t("Shorten the post text to {limit} characters.", {limit})
 			: null;
 	const change = (part: Partial<PostContent>) => setContent(current => ({...current, ...part}));
 	const fileOf = (attachmentId: string) => files.find(file => file.id === attachmentId);
@@ -441,7 +440,7 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 				if (!published) append(attachment);
 			}
 		} catch (cause) {
-			setError(errorText(cause, "Could not upload the file. Try again."));
+			setError(errorText(cause, t("Could not upload the file. Try again.")));
 		} finally {
 			setUploading(false);
 		}
@@ -464,10 +463,10 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 				};
 		try {
 			onSaved(await api.savePost(ws.slug, post.identifier, input));
-			toast.add({title: published ? "Post saved, updating the messages in the channels" : "Post saved"});
+			toast.add({title: published ? t("Post saved, updating the messages in the channels") : t("Post saved")});
 			onClose();
 		} catch (cause) {
-			setError(errorText(cause, "Could not save the post."));
+			setError(errorText(cause, t("Could not save the post.")));
 		} finally {
 			setBusy(false);
 		}
@@ -484,25 +483,24 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 			<div className={styles.editor}>
 				{post.updatedAt !== seen ? (
 					<p className={styles.error} role="status">
-						The post changed while you were editing it. Saving will replace those changes.
+						{t("The post changed while you were editing it. Saving will replace those changes.")}
 					</p>
 				) : null}
 				{published ? (
 					<p className={issue.muted}>
-						The post is already in the channels: you can edit the text and buttons, and replace files with files of the same
-						type. To change anything else, unpublish it first.
+						{t("The post is already in the channels: you can edit the text and buttons, and replace files with files of the same type. To change anything else, unpublish it first.")}
 					</p>
 				) : null}
 
 				<div className={styles.part}>
 					<Field>
-						<FieldLabel htmlFor={`${id}-text`}>{content.media.length ? "Media caption" : "Text"}</FieldLabel>
+						<FieldLabel htmlFor={`${id}-text`}>{content.media.length ? t("Media caption") : t("Text")}</FieldLabel>
 						<Textarea
 							id={`${id}-text`}
 							value={content.text}
 							rows={10}
 							autoFocus
-							placeholder="Post text"
+							placeholder={t("Post text")}
 							onChange={event => change({text: event.target.value})}
 							onKeyDown={event => {
 								if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void save();
@@ -510,18 +508,16 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 						/>
 					</Field>
 					<p className={styles.counter} data-over={text.length > limit || undefined}>
-						{text.length} of {limit}
+						{t("{length} of {limit}", {length: text.length, limit})}
 					</p>
 					{textTrouble ? <FieldError>{textTrouble}</FieldError> : null}
 					<p className={app.muted}>
-						Use Telegram HTML: &lt;b&gt;bold&lt;/b&gt;, &lt;i&gt;italic&lt;/i&gt;, &lt;a
-						href=&quot;https://…&quot;&gt;link&lt;/a&gt;, &lt;tg-spoiler&gt;hidden text&lt;/tg-spoiler&gt;. Press
-						Enter for a new line.
+						{t("Use Telegram HTML: <b>bold</b>, <i>italic</i>, <a href=\"https://…\">link</a>, <tg-spoiler>hidden text</tg-spoiler>. Press Enter for a new line.")}
 					</p>
 				</div>
 
 				<div className={styles.part}>
-					<h3 className={styles.partTitle}>Media</h3>
+					<h3 className={styles.partTitle}>{t("Media")}</h3>
 					{content.media.length ? (
 						<ul className={styles.items}>
 							{content.media.map((item, index) => {
@@ -531,11 +527,11 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 										<Thumb file={file} />
 										<NativeSelect
 											className={styles.itemMain}
-											aria-label={`File ${index + 1}`}
+											aria-label={t("File {index}", {index: index + 1})}
 											value={item.attachmentId}
 											onChange={event => media(index, {attachmentId: event.target.value})}
 										>
-											{file ? null : <NativeSelectOption value={item.attachmentId}>File unavailable</NativeSelectOption>}
+											{file ? null : <NativeSelectOption value={item.attachmentId}>{t("File unavailable")}</NativeSelectOption>}
 											{files.map(option => (
 												<NativeSelectOption key={option.id} value={option.id}>
 													{option.fileName}, {fileSize(option.size)}
@@ -543,7 +539,7 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 											))}
 										</NativeSelect>
 										<NativeSelect
-											aria-label={`How to send file ${index + 1}`}
+											aria-label={t("How to send file {index}", {index: index + 1})}
 											value={item.kind}
 											disabled={published}
 											onChange={event => media(index, {kind: event.target.value as MediaKind})}
@@ -557,18 +553,18 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 										{spoilerKinds.includes(item.kind) ? (
 											<label className={styles.check}>
 												<Checkbox checked={item.spoiler} onCheckedChange={spoiler => media(index, {spoiler})} />
-												Hide
+												{t("Hide")}
 											</label>
 										) : null}
 										{published ? null : (
 											<span className={app.rowActions}>
-												<Button variant="ghost" size="icon-sm" aria-label="Move up" disabled={index === 0} onClick={() => move(index, -1)}>
+												<Button variant="ghost" size="icon-sm" aria-label={t("Move up")} disabled={index === 0} onClick={() => move(index, -1)}>
 													<ArrowUpIcon aria-hidden="true" strokeWidth={1.5} />
 												</Button>
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													aria-label="Move down"
+													aria-label={t("Move down")}
 													disabled={index === content.media.length - 1}
 													onClick={() => move(index, 1)}
 												>
@@ -577,7 +573,7 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													aria-label={`Remove file ${index + 1} from the post`}
+													aria-label={t("Remove file {index} from the post", {index: index + 1})}
 													onClick={() => change({media: content.media.filter((_, at) => at !== index)})}
 												>
 													<XIcon aria-hidden="true" strokeWidth={1.5} />
@@ -589,19 +585,19 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 							})}
 						</ul>
 					) : (
-						<p className={app.muted}>No media in the post.</p>
+						<p className={app.muted}>{t("No media in the post.")}</p>
 					)}
 					<div className={styles.actions}>
 						{!published && unused.length && content.media.length < MEDIA_LIMIT ? (
 							<NativeSelect
-								aria-label="Add an issue file"
+								aria-label={t("Add an issue file")}
 								value=""
 								onChange={event => {
 									const file = fileOf(event.target.value);
 									if (file) append(file);
 								}}
 							>
-								<NativeSelectOption value="">Add an issue file</NativeSelectOption>
+								<NativeSelectOption value="">{t("Add an issue file")}</NativeSelectOption>
 								{unused.map(file => (
 									<NativeSelectOption key={file.id} value={file.id}>
 										{file.fileName}, {fileSize(file.size)}
@@ -623,23 +619,22 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 						/>
 						<Button variant="outline" size="sm" disabled={uploading} aria-busy={uploading || undefined} onClick={() => upload.current?.click()}>
 							<UploadIcon aria-hidden="true" strokeWidth={1.5} />
-							{uploading ? "Uploading file" : "Upload file"}
+							{uploading ? t("Uploading file") : t("Upload file")}
 						</Button>
 					</div>
 					<p className={app.muted}>
-						Up to {MEDIA_LIMIT} issue files. Photos up to 10 MB, other files up to 50 MB. A post can have only one GIF
-						animation, and audio and documents form an album only with files of the same type.
+						{t("Up to {MEDIA_LIMIT} issue files. Photos up to 10 MB, other files up to 50 MB. A post can have only one GIF animation, and audio and documents form an album only with files of the same type.", {MEDIA_LIMIT})}
 					</p>
 				</div>
 
 				<div className={styles.part}>
-					<h3 className={styles.partTitle}>Link buttons</h3>
+					<h3 className={styles.partTitle}>{t("Link buttons")}</h3>
 					{content.media.length > 1 && buttons.length ? (
-						<p className={styles.error}>An album cannot have buttons: keep one file or remove the buttons.</p>
+						<p className={styles.error}>{t("An album cannot have buttons: keep one file or remove the buttons.")}</p>
 					) : null}
 					{buttons.map((row, rowIndex) => (
 						<div key={rowIndex} className={styles.part}>
-							<ul className={styles.items} aria-label={`Row ${rowIndex + 1}`}>
+							<ul className={styles.items} aria-label={t("Row {rowIndex}", {rowIndex: rowIndex + 1})}>
 								{row.map((button, index) => {
 									const put = (part: Partial<typeof button>) =>
 										setButtons(buttons.map((items, at) => (at === rowIndex ? items.map((item, place) => (place === index ? {...item, ...part} : item)) : items)));
@@ -647,15 +642,15 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 										<li key={index} className={styles.item}>
 											<Input
 												className={styles.itemMain}
-												aria-label={`Label of button ${index + 1} in row ${rowIndex + 1}`}
-												placeholder="Label"
+												aria-label={t("Label of button {index} in row {rowIndex}", {index: index + 1, rowIndex: rowIndex + 1})}
+												placeholder={t("Label##button")}
 												maxLength={64}
 												value={button.text}
 												onChange={event => put({text: event.target.value})}
 											/>
 											<Input
 												className={styles.itemMain}
-												aria-label={`Link of button ${index + 1} in row ${rowIndex + 1}`}
+												aria-label={t("Link of button {index} in row {rowIndex}", {index: index + 1, rowIndex: rowIndex + 1})}
 												placeholder="https://…"
 												type="url"
 												value={button.url}
@@ -664,7 +659,7 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 											<Button
 												variant="ghost"
 												size="icon-sm"
-												aria-label={`Remove button ${index + 1} from row ${rowIndex + 1}`}
+												aria-label={t("Remove button {index} from row {rowIndex}", {index: index + 1, rowIndex: rowIndex + 1})}
 												onClick={() =>
 													setButtons(
 														buttons
@@ -687,7 +682,7 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 										onClick={() => setButtons(buttons.map((items, at) => (at === rowIndex ? [...items, {text: "", url: ""}] : items)))}
 									>
 										<PlusIcon aria-hidden="true" strokeWidth={1.5} />
-										Button in this row
+										{t("Button in this row")}
 									</Button>
 								</div>
 							) : null}
@@ -697,28 +692,28 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 						<div>
 							<Button variant="outline" size="sm" onClick={() => setButtons([...buttons, [{text: "", url: ""}]])}>
 								<PlusIcon aria-hidden="true" strokeWidth={1.5} />
-								{buttons.length ? "New row of buttons" : "Add button"}
+								{buttons.length ? t("New row of buttons") : t("Add button")}
 							</Button>
 						</div>
 					) : null}
-					<p className={app.muted}>Links start with https:// or tg://. Up to {BUTTON_ROWS} rows, up to {ROW_BUTTONS} buttons in a row.</p>
+					<p className={app.muted}>{t("Links start with https:// or tg://. Up to {BUTTON_ROWS} rows, up to {ROW_BUTTONS} buttons in a row.", {BUTTON_ROWS, ROW_BUTTONS})}</p>
 				</div>
 
 				{published ? null : (
 					<div className={styles.part}>
-						<h3 className={styles.partTitle}>Poll</h3>
+						<h3 className={styles.partTitle}>{t("Poll")}</h3>
 						{poll ? (
 							<>
 								<Field>
-									<FieldLabel htmlFor={`${id}-question`}>Question</FieldLabel>
+									<FieldLabel htmlFor={`${id}-question`}>{t("Question")}</FieldLabel>
 									<Input id={`${id}-question`} maxLength={300} value={poll.question} onChange={event => setPoll({question: event.target.value})} />
 								</Field>
-								<ul className={styles.items} aria-label="Options">
+								<ul className={styles.items} aria-label={t("Options")}>
 									{poll.options.map((option, index) => (
 										<li key={index} className={styles.item}>
 											<Input
 												className={styles.itemMain}
-												aria-label={`Option ${index + 1}`}
+												aria-label={t("Option {index}", {index: index + 1})}
 												maxLength={100}
 												value={option}
 												onChange={event => setPoll({options: poll.options.map((item, at) => (at === index ? event.target.value : item))})}
@@ -726,7 +721,7 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 											<Button
 												variant="ghost"
 												size="icon-sm"
-												aria-label={`Remove option ${index + 1}`}
+												aria-label={t("Remove option {index}", {index: index + 1})}
 												disabled={poll.options.length <= 2}
 												onClick={() =>
 													setPoll({
@@ -744,21 +739,21 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 									<div>
 										<Button variant="ghost" size="sm" onClick={() => setPoll({options: [...poll.options, ""]})}>
 											<PlusIcon aria-hidden="true" strokeWidth={1.5} />
-											Option
+											{t("Option")}
 										</Button>
 									</div>
 								) : null}
 								<Field>
-									<FieldLabel htmlFor={`${id}-correct`}>Type</FieldLabel>
+									<FieldLabel htmlFor={`${id}-correct`}>{t("Type")}</FieldLabel>
 									<NativeSelect
 										id={`${id}-correct`}
 										value={poll.correct === null ? "" : String(poll.correct)}
 										onChange={event => setPoll(event.target.value ? {correct: Number(event.target.value), multiple: false} : {correct: null})}
 									>
-										<NativeSelectOption value="">Poll</NativeSelectOption>
+										<NativeSelectOption value="">{t("Poll")}</NativeSelectOption>
 										{poll.options.map((option, index) => (
 											<NativeSelectOption key={index} value={String(index)}>
-												Quiz, correct answer: {option || `option ${index + 1}`}
+												{t("Quiz, correct answer: {option}", {option: option || t("option {index}", {index: index + 1})})}
 											</NativeSelectOption>
 										))}
 									</NativeSelect>
@@ -766,11 +761,11 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 								{poll.correct === null ? (
 									<label className={styles.check}>
 										<Checkbox checked={poll.multiple} onCheckedChange={multiple => setPoll({multiple})} />
-										Allow several answers
+										{t("Allow several answers")}
 									</label>
 								) : (
 									<Field>
-										<FieldLabel htmlFor={`${id}-explanation`}>Explanation of the correct answer</FieldLabel>
+										<FieldLabel htmlFor={`${id}-explanation`}>{t("Explanation of the correct answer")}</FieldLabel>
 										<Input
 											id={`${id}-explanation`}
 											maxLength={200}
@@ -781,7 +776,7 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 								)}
 								<div>
 									<Button variant="ghost" size="sm" onClick={() => change({poll: null})}>
-										Remove poll
+										{t("Remove poll")}
 									</Button>
 								</div>
 							</>
@@ -793,54 +788,54 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 									onClick={() => change({poll: {question: "", options: ["", ""], multiple: false, correct: null, explanation: ""}})}
 								>
 									<PlusIcon aria-hidden="true" strokeWidth={1.5} />
-									Add poll
+									{t("Add poll")}
 								</Button>
 							</div>
 						)}
-						<p className={app.muted}>The poll goes out as a separate message after the post. Polls in channels are always anonymous.</p>
+						<p className={app.muted}>{t("The poll goes out as a separate message after the post. Polls in channels are always anonymous.")}</p>
 					</div>
 				)}
 
 				{published ? null : (
 					<div className={styles.part}>
-						<h3 className={styles.partTitle}>Sending</h3>
+						<h3 className={styles.partTitle}>{t("Sending")}</h3>
 						<div className={styles.checks}>
 							<label className={styles.check}>
 								<Checkbox checked={content.silent} onCheckedChange={silent => change({silent})} />
-								Send silently
+								{t("Send silently")}
 							</label>
 							<label className={styles.check}>
 								<Checkbox checked={content.protect} onCheckedChange={protect => change({protect})} />
-								Prevent forwarding and saving
+								{t("Prevent forwarding and saving")}
 							</label>
 							<label className={styles.check}>
 								<Checkbox checked={content.pin} onCheckedChange={pin => change({pin})} />
-								Pin
+								{t("Pin")}
 							</label>
 							{content.media.length ? (
 								<label className={styles.check}>
 									<Checkbox checked={content.captionAbove} onCheckedChange={captionAbove => change({captionAbove})} />
-									Caption above media
+									{t("Caption above media")}
 								</label>
 							) : null}
 						</div>
 						{content.media.length ? null : (
 							<Field>
-								<FieldLabel htmlFor={`${id}-preview`}>Preview of the first link</FieldLabel>
+								<FieldLabel htmlFor={`${id}-preview`}>{t("Preview of the first link")}</FieldLabel>
 								<NativeSelect
 									id={`${id}-preview`}
 									value={content.linkPreview}
 									onChange={event => change({linkPreview: event.target.value as PostContent["linkPreview"]})}
 								>
-									<NativeSelectOption value="auto">Below the text</NativeSelectOption>
-									<NativeSelectOption value="above">Above the text</NativeSelectOption>
-									<NativeSelectOption value="off">No preview</NativeSelectOption>
+									<NativeSelectOption value="auto">{t("Below the text")}</NativeSelectOption>
+									<NativeSelectOption value="above">{t("Above the text")}</NativeSelectOption>
+									<NativeSelectOption value="off">{t("No preview")}</NativeSelectOption>
 								</NativeSelect>
 							</Field>
 						)}
 						<div className={styles.channels} role="group" aria-labelledby={`${id}-channels`}>
 							<span id={`${id}-channels`} className={app.rowName}>
-								Channels
+								{t("Channels")}
 							</span>
 							{channels.length ? (
 								channels.map(channel => {
@@ -855,7 +850,7 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 												}
 											/>
 											{channelName(channel)}
-											{channel.state !== "ok" ? <span className={styles.error}>{channel.error || "the bot cannot post"}</span> : null}
+											{channel.state !== "ok" ? <span className={styles.error}>{channel.error || t("the bot cannot post")}</span> : null}
 										</label>
 									);
 								})
@@ -863,23 +858,23 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 								<p className={app.muted}>
 									{setup ? (
 										<>
-											No channels yet. Connect them in the <Link href={`/w/${ws.slug}/settings?tab=telegram`}>Telegram settings</Link>.
+											{rich("No channels yet. Connect them in the <a>Telegram settings</a>.", {a: text => <Link href={`/w/${ws.slug}/settings?tab=telegram`}>{text}</Link>})}
 										</>
 									) : (
-										"Loading channels…"
+										t("Loading channels…")
 									)}
 								</p>
 							)}
 						</div>
 						<Field>
-							<FieldLabel htmlFor={`${id}-when`}>When to publish</FieldLabel>
+							<FieldLabel htmlFor={`${id}-when`}>{t("When to publish")}</FieldLabel>
 							<Input id={`${id}-when`} type="datetime-local" value={when} onChange={event => setWhen(event.target.value)} />
 						</Field>
-						<p className={app.muted}>With no time, the post goes out as soon as it is accepted.</p>
+						<p className={app.muted}>{t("With no time, the post goes out as soon as it is accepted.")}</p>
 						{ws.isHuman ? (
 							<label className={styles.check}>
 								<Switch checked={autopublish} onCheckedChange={setAutopublish} />
-								An agent can publish this post without review
+								{t("An agent can publish this post without review")}
 							</label>
 						) : null}
 					</div>
@@ -888,10 +883,10 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 				{error ? <FieldError>{error}</FieldError> : null}
 				<div className={issue.formActions}>
 					<Button disabled={busy || uploading || Boolean(textTrouble)} aria-busy={busy || undefined} onClick={() => void save()}>
-						Save post
+						{t("Save post")}
 					</Button>
 					<Button variant="outline" onClick={onClose}>
-						Cancel
+						{t("Cancel")}
 					</Button>
 				</div>
 			</div>
@@ -960,7 +955,7 @@ function renderNodes(nodes: PostNode[]): ReactNode[] {
 	});
 }
 
-const clock = new Intl.DateTimeFormat("en-US", {hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
+const clock = perLanguage(locale => new Intl.DateTimeFormat(locale, {hour: "2-digit", minute: "2-digit", hourCycle: "h23"}));
 
 /** How the post will look in the channel: only Telegram's own tags are shown, as React elements. */
 export function PostPreview({content, channel, publishAt}: {content: PostContent; channel?: string; publishAt: string | null}) {
@@ -997,18 +992,18 @@ export function PostPreview({content, channel, publishAt}: {content: PostContent
 	));
 	const empty = !body && !shown.length && !content.poll;
 	return (
-		<div className={styles.preview} aria-label="How the post will look in the channel">
-			<p className={styles.previewLabel}>Preview</p>
+		<div className={styles.preview} aria-label={t("How the post will look in the channel")}>
+			<p className={styles.previewLabel}>{t("Preview")}</p>
 			{empty ? (
-				<p className={app.muted}>The post is empty.</p>
+				<p className={app.muted}>{t("The post is empty.")}</p>
 			) : body || shown.length ? (
 				<div className={styles.bubble}>
-					<p className={styles.channelName}>{channel || "Channel"}</p>
+					<p className={styles.channelName}>{channel || t("Channel")}</p>
 					{content.captionAbove ? body : null}
 					{visual}
 					{attached}
 					{content.captionAbove ? null : body}
-					<span className={styles.time}>{clock.format(publishAt ? new Date(publishAt) : new Date())}</span>
+					<span className={styles.time}>{clock().format(publishAt ? new Date(publishAt) : new Date())}</span>
 				</div>
 			) : null}
 			{content.buttons.length ? (
@@ -1018,11 +1013,11 @@ export function PostPreview({content, channel, publishAt}: {content: PostContent
 							{row.map((button, index) =>
 								safeLink(button.url) ? (
 									<a key={index} className={styles.keyboardButton} href={button.url} target="_blank" rel="noopener noreferrer">
-										{button.text || "Button"}
+										{button.text || t("Button")}
 									</a>
 								) : (
 									<span key={index} className={styles.keyboardButton}>
-										{button.text || "Button"}
+										{button.text || t("Button")}
 									</span>
 								)
 							)}
@@ -1033,8 +1028,8 @@ export function PostPreview({content, channel, publishAt}: {content: PostContent
 			{content.poll ? (
 				<div className={styles.bubble}>
 					<div className={styles.poll}>
-						<p className={styles.pollQuestion}>{content.poll.question || "Question"}</p>
-						<span className={app.muted}>{content.poll.correct === null ? "Anonymous poll" : "Anonymous quiz"}</span>
+						<p className={styles.pollQuestion}>{content.poll.question || t("Question")}</p>
+						<span className={app.muted}>{content.poll.correct === null ? t("Anonymous poll") : t("Anonymous quiz")}</span>
 						<ul className={styles.pollOptions}>
 							{content.poll.options.map((option, index) => (
 								<li key={index}>
@@ -1044,12 +1039,12 @@ export function PostPreview({content, channel, publishAt}: {content: PostContent
 										data-correct={content.poll?.correct === index || undefined}
 										aria-hidden="true"
 									/>
-									{option || `Option ${index + 1}`}
+									{option || t("Option {index}", {index: index + 1})}
 								</li>
 							))}
 						</ul>
 					</div>
-					<span className={styles.time}>{clock.format(publishAt ? new Date(publishAt) : new Date())}</span>
+					<span className={styles.time}>{clock().format(publishAt ? new Date(publishAt) : new Date())}</span>
 				</div>
 			) : null}
 		</div>

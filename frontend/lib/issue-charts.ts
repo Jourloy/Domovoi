@@ -1,14 +1,15 @@
 import type {IssueOutcome, WorkedIssue} from "./api";
+import {t} from "./language";
 
 /** The way of issues from agents to outcomes and the price of their quality: what to draw, apart from how. */
 
 /** In the order they stand in the chart. */
 export const outcomes: {id: IssueOutcome; label: string; one: string}[] = [
-	{id: "accepted", label: "Accepted at once", one: "Accepted at once"},
-	{id: "returned", label: "After sending back", one: "Accepted after sending back"},
-	{id: "waiting", label: "Waiting for an answer", one: "Waiting for an answer"},
-	{id: "open", label: "Not closed", one: "Not closed"},
-	{id: "canceled", label: "Canceled", one: "Canceled"},
+	{id: "accepted", get label() { return t("Accepted at once"); }, get one() { return t("Accepted at once"); }},
+	{id: "returned", get label() { return t("After sending back"); }, get one() { return t("Accepted after sending back"); }},
+	{id: "waiting", get label() { return t("Waiting for an answer"); }, get one() { return t("Waiting for an answer"); }},
+	{id: "open", get label() { return t("Not closed"); }, get one() { return t("Not closed"); }},
+	{id: "canceled", get label() { return t("Canceled"); }, get one() { return t("Canceled"); }},
 ];
 
 export type Node<Id = string> = {id: Id; name: string; count: number; y: number; height: number};

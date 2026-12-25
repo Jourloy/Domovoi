@@ -13,6 +13,7 @@ import {toast} from "@jourloy/00/ui/toast";
 import {api, errorText, type Project, type ProjectShipments, type Shipment, type ShipmentPlan, type ShipmentTarget} from "@/lib/api";
 import {osNames} from "@/lib/automation";
 import {ago, formatDateTime} from "@/lib/format";
+import {rich, t} from "@/lib/language";
 import {EXAMPLE, shipmentIssue, shipmentStates, targetNote, targetStates} from "@/lib/shipments";
 import {Confirm} from "./confirm";
 import {useCreateIssue, useIssuesChanged} from "./create-issue";
@@ -56,26 +57,26 @@ export function ShipmentsPage({projectId}: {projectId: string}) {
 	return (
 		<>
 			<PageHeader
-				title="Releases"
-				description="Computers build the same commit, each for its own system, and send the builds where the project's commands lead."
+				title={t("Releases")}
+				description={t("Computers build the same commit, each for its own system, and send the builds where the project's commands lead.")}
 				actions={
 					plan && !plan.error && ws.isOwner ? (
-						<Button disabled={busy} title={busy ? "A release is already running" : undefined} onClick={() => setChoosing(true)}>
+						<Button disabled={busy} title={busy ? t("A release is already running") : undefined} onClick={() => setChoosing(true)}>
 							<RocketIcon aria-hidden="true" strokeWidth={1.5} />
-							Release
+							{t("Release")}
 						</Button>
 					) : null
 				}
 			/>
 			{data === "loading" ? (
-				<div aria-busy="true" aria-label="Loading releases">
+				<div aria-busy="true" aria-label={t("Loading releases")}>
 					<Skeleton className={rows.skeleton} />
 				</div>
 			) : data === "failed" ? (
 				<>
-					<p className={app.muted}>Could not load the releases.</p>
+					<p className={app.muted}>{t("Could not load the releases.")}</p>
 					<Button variant="outline" className={stats.retry} onClick={() => void load()}>
-						Try again
+						{t("Try again")}
 					</Button>
 				</>
 			) : (
@@ -84,12 +85,11 @@ export function ShipmentsPage({projectId}: {projectId: string}) {
 						<Setup />
 					) : data.plan.error ? (
 						<p role="alert" className={app.muted}>
-							The file <code>.domovoi/release.json</code> in commit <CommitLink project={project} commit={data.plan.commit} /> has an
-							error. {data.plan.error}.
+							{rich("The file <code>.domovoi/release.json</code> in commit {commitLink} has an error. {error}.", {code: text => <code>{text}</code>, commitLink: <CommitLink project={project} commit={data.plan.commit} />, error: data.plan.error})}
 						</p>
 					) : data.shipments.length ? null : (
 						<p className={app.muted}>
-							No releases yet. The next one will be commit <CommitLink project={project} commit={data.plan.commit} />.
+							{rich("No releases yet. The next one will be commit {commitLink}.", {commitLink: <CommitLink project={project} commit={data.plan.commit} />})}
 						</p>
 					)}
 					<div>
@@ -117,19 +117,15 @@ export function ShipmentsPage({projectId}: {projectId: string}) {
 /** How to make the button work for a project that has no file. */
 function Setup() {
 	return (
-		<section className={app.stack} aria-label="How to set up releases">
+		<section className={app.stack} aria-label={t("How to set up releases")}>
 			<p className={app.muted}>
-				Releases are not set up yet. Add a <code>.domovoi/release.json</code> file to the project repository. It lists the
-				platforms, the computer system for each, and the commands that build and send the build. Then push the commit. The
-				“Release” button appears once the Domovoi app on a computer with the project folder reads the file.
+				{rich("Releases are not set up yet. Add a <code>.domovoi/release.json</code> file to the project repository. It lists the platforms, the computer system for each, and the commands that build and send the build. Then push the commit. The “Release” button appears once the Domovoi app on a computer with the project folder reads the file.", {code: text => <code>{text}</code>})}
 			</p>
-			<pre className={styles.code} tabIndex={0} aria-label="Example release.json file">
+			<pre className={styles.code} tabIndex={0} aria-label={t("Example release.json file")}>
 				{EXAMPLE}
 			</pre>
 			<p className={app.muted}>
-				In <code>channels</code>, list where releases can go, for example Steam branches. Do not put passwords or keys in the
-				file: sign in to SteamCMD or any other service on each computer yourself. Before the first run the app shows the
-				commands and asks for permission.
+				{rich("In <code>channels</code>, list where releases can go, for example Steam branches. Do not put passwords or keys in the file: sign in to SteamCMD or any other service on each computer yourself. Before the first run the app shows the commands and asks for permission.", {code: text => <code>{text}</code>})}
 			</p>
 		</section>
 	);
@@ -164,7 +160,7 @@ function ShipmentRow({
 	const failed = shipment.targets.filter(target => target.state === "failed");
 	const state = shipmentStates[shipment.state];
 	return (
-		<section className={styles.shipment} aria-label={`Release ${formatDateTime(shipment.createdAt)}`}>
+		<section className={styles.shipment} aria-label={t("Release {dateTime}", {dateTime: formatDateTime(shipment.createdAt)})}>
 			<div className={styles.head}>
 				<Badge variant={state.tone}>{state.label}</Badge>
 				<p className={`${stats.about} ${styles.about}`}>
@@ -181,14 +177,14 @@ function ShipmentRow({
 							<Confirm
 								trigger={
 									<Button variant="outline" size="sm" disabled={sending}>
-										Stop
+										{t("Stop")}
 									</Button>
 								}
-								title="Stop the release?"
-								description="The commands will be interrupted. What has already been sent stays in place. You can start the stopped platforms again."
-								action="Stop release"
+								title={t("Stop the release?")}
+								description={t("The commands will be interrupted. What has already been sent stays in place. You can start the stopped platforms again.")}
+								action={t("Stop release")}
 								onConfirm={() =>
-									void run(async () => onChange(await api.stopShipment(ws.slug, shipment.id)), "Could not stop the release.")
+									void run(async () => onChange(await api.stopShipment(ws.slug, shipment.id)), t("Could not stop the release."))
 								}
 							/>
 						) : null}
@@ -203,10 +199,10 @@ function ShipmentRow({
 											failed.map(async target => ({target, log: (await api.shipmentLog(ws.slug, shipment.id, target.id)).log}))
 										);
 										create({projectId: project.id, ...shipmentIssue(shipment, logs)});
-									}, "Could not read the log.")
+									}, t("Could not read the log."))
 								}
 							>
-								Create issue
+								{t("Create issue")}
 							</Button>
 						) : null}
 						{shipment.state === "failed" || shipment.state === "stopped" ? (
@@ -215,10 +211,10 @@ function ShipmentRow({
 								size="sm"
 								disabled={sending || busy}
 								onClick={() =>
-									void run(async () => onChange(await api.retryShipment(ws.slug, shipment.id)), "Could not retry the release.")
+									void run(async () => onChange(await api.retryShipment(ws.slug, shipment.id)), t("Could not retry the release."))
 								}
 							>
-								Try again
+								{t("Try again")}
 							</Button>
 						) : null}
 					</div>
@@ -237,7 +233,7 @@ function TargetRow({target, stopped, onLog}: {target: ShipmentTarget; stopped: b
 	const outputs = Object.entries(target.outputs);
 	// A check waits for platforms that will not be built until the release is tried again.
 	const idle = target.state === "waiting" && stopped;
-	const note = idle ? "Not started: some platforms are not ready." : targetNote(target);
+	const note = idle ? t("Not started: some platforms are not ready.") : targetNote(target);
 	return (
 		<li className={styles.target}>
 			<div className={rows.main}>
@@ -254,8 +250,8 @@ function TargetRow({target, stopped, onLog}: {target: ShipmentTarget; stopped: b
 				))}
 			</div>
 			{onLog && target.startedAt ? (
-				<Button variant="ghost" size="sm" aria-label={`Log: ${target.name}`} onClick={onLog}>
-					Log
+				<Button variant="ghost" size="sm" aria-label={t("Log: {name}", {name: target.name})} onClick={onLog}>
+					{t("Log")}
 				</Button>
 			) : null}
 		</li>
@@ -290,7 +286,7 @@ function ShipDialog({
 			onDone(await api.createShipment(ws.slug, project.id, {sha: plan.commit.sha, channel, targets: chosen}));
 			onClose();
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not start the release. Try again."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not start the release. Try again.")), type: "error"});
 			// The project may have a newer commit: the dialog shows it before the next try.
 			await onStale();
 			setSending(false);
@@ -298,18 +294,17 @@ function ShipDialog({
 	};
 	return (
 		<Dialog open onOpenChange={open => !open && onClose()}>
-			<DialogContent closeLabel="Close">
+			<DialogContent closeLabel={t("Close")}>
 				<DialogHeader>
-					<DialogTitle>Release “{project.name}”</DialogTitle>
+					<DialogTitle>{t("Release “{name}”", {name: project.name})}</DialogTitle>
 					<DialogDescription>
-						Latest pushed commit: <CommitLink project={project} commit={plan.commit} />,{" "}
-						{ago(plan.commit.at)}.
+						{rich("Latest pushed commit: {commitLink}, {ago}.", {commitLink: <CommitLink project={project} commit={plan.commit} />, ago: ago(plan.commit.at)})}
 					</DialogDescription>
 				</DialogHeader>
 				<form id={id} className={app.form} onSubmit={event => void submit(event)}>
 					{plan.channels.length ? (
 						<Field>
-							<FieldLabel htmlFor={`${id}-channel`}>Where to</FieldLabel>
+							<FieldLabel htmlFor={`${id}-channel`}>{t("Where to")}</FieldLabel>
 							<NativeSelect id={`${id}-channel`} value={channel ?? ""} onChange={event => setChannel(event.target.value)}>
 								{plan.channels.map(name => (
 									<NativeSelectOption key={name} value={name}>
@@ -320,7 +315,7 @@ function ShipDialog({
 						</Field>
 					) : null}
 					<fieldset className={styles.choices}>
-						<legend>Platforms</legend>
+						<legend>{t("Platforms")}</legend>
 						{builds.map(({name, os, computer}) => (
 							<label key={name} className={styles.choice} data-disabled={computer ? undefined : ""}>
 								<Checkbox
@@ -333,10 +328,10 @@ function ShipDialog({
 									<br />
 									<span className={rows.quiet}>
 										{!computer
-											? `No ${osNames[os]} computer has the project folder set in the Domovoi app.`
+											? t("No {o} computer has the project folder set in the Domovoi app.", {o: osNames[os]})
 											: computer.online
 												? computer.name
-												: `${computer.name} is offline: the build starts when it comes back`}
+												: t("{name} is offline: the build starts when it comes back", {name: computer.name})}
 									</span>
 								</span>
 							</label>
@@ -345,17 +340,17 @@ function ShipDialog({
 					{check ? (
 						<p className={app.muted}>
 							{check.computer
-								? `After all platforms: “${check.name}” on “${check.computer.name}”.`
-								: `The “${check.name}” step has no ${osNames[check.os]} computer, so the release cannot start.`}
+								? t("After all platforms: “{name}” on “{name2}”.", {name: check.name, name2: check.computer.name})
+								: t("The “{name}” step has no {o} computer, so the release cannot start.", {name: check.name, o: osNames[check.os]})}
 						</p>
 					) : null}
 				</form>
 				<DialogFooter>
 					<Button variant="outline" onClick={onClose}>
-						Cancel
+						{t("Cancel")}
 					</Button>
 					<Button type="submit" form={id} disabled={sending || !chosen.length || Boolean(check && !check.computer)}>
-						Release
+						{t("Release")}
 					</Button>
 				</DialogFooter>
 			</DialogContent>
@@ -374,16 +369,16 @@ function LogDialog({shipment, target, onClose}: {shipment: Shipment; target: Shi
 	}, [ws.slug, shipment.id, target.id]);
 	return (
 		<Dialog open onOpenChange={open => !open && onClose()}>
-			<DialogContent closeLabel="Close" className={styles.logDialog}>
+			<DialogContent closeLabel={t("Close")} className={styles.logDialog}>
 				<DialogHeader>
-					<DialogTitle>Log: {target.name}</DialogTitle>
-					<DialogDescription>The last lines the commands printed.</DialogDescription>
+					<DialogTitle>{t("Log: {name}", {name: target.name})}</DialogTitle>
+					<DialogDescription>{t("The last lines the commands printed.")}</DialogDescription>
 				</DialogHeader>
 				{log === null ? (
 					<Skeleton className={rows.skeleton} />
 				) : (
-					<pre className={`${styles.code} ${styles.log}`} tabIndex={0} aria-label="Command output">
-						{log || "Nothing yet."}
+					<pre className={`${styles.code} ${styles.log}`} tabIndex={0} aria-label={t("Command output")}>
+						{log || t("Nothing yet.")}
 					</pre>
 				)}
 			</DialogContent>

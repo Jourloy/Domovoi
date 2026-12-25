@@ -14,6 +14,7 @@ import {Field, FieldDescription, FieldError, FieldLabel} from "@jourloy/00/ui/fi
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {api, errorText, type Build} from "@/lib/api";
 import {buildAgents, buildRoles, type BuildRole} from "@/lib/builds";
+import {t} from "@/lib/language";
 import {canDraw} from "@/lib/models";
 import {useAutomation} from "./automation";
 import {announceIssuesChanged} from "./create-issue";
@@ -57,20 +58,19 @@ export function BuildAgentsDialog({
 			onSaved?.(saved.build);
 			onClose();
 		} catch (cause) {
-			setError(errorText(cause, "Could not replace the agents. Try again."));
+			setError(errorText(cause, t("Could not replace the agents. Try again.")));
 			setBusy(false);
 		}
 	};
 
 	return (
 		<Dialog open onOpenChange={next => (next ? null : onClose())}>
-			<DialogContent closeLabel="Close" className={app.createDialog}>
+			<DialogContent closeLabel={t("Close")} className={app.createDialog}>
 				<form className={app.createForm} onSubmit={submit}>
 					<DialogHeader>
-						<DialogTitle>Project agents</DialogTitle>
+						<DialogTitle>{t("Project agents")}</DialogTitle>
 						<DialogDescription>
-							If you replace an agent that is working now, the new one starts its stage over. Results of
-							finished stages are kept.
+							{t("If you replace an agent that is working now, the new one starts its stage over. Results of finished stages are kept.")}
 						</DialogDescription>
 					</DialogHeader>
 					<div className={styles.roles}>
@@ -87,8 +87,8 @@ export function BuildAgentsDialog({
 									>
 										{current ? (
 											<NativeSelectOption value={current}>
-												{ws.member(current)?.name ?? "Agent"}
-												{automation ? " (off)" : ""}
+												{ws.member(current)?.name ?? t("Agent")}
+												{automation ? t(" (off)") : ""}
 											</NativeSelectOption>
 										) : null}
 										{fits.map(agent => (
@@ -97,11 +97,10 @@ export function BuildAgentsDialog({
 											</NativeSelectOption>
 										))}
 									</NativeSelect>
-									{active ? <FieldDescription>This agent's stage is running now</FieldDescription> : null}
+									{active ? <FieldDescription>{t("This agent's stage is running now")}</FieldDescription> : null}
 									{draws && automation && fits.length < 2 ? (
 										<FieldDescription>
-											Only Codex and Antigravity can draw. To choose the other one, turn it on in the agent
-											settings.
+											{t("Only Codex and Antigravity can draw. To choose the other one, turn it on in the agent settings.")}
 										</FieldDescription>
 									) : null}
 								</Field>
@@ -111,14 +110,14 @@ export function BuildAgentsDialog({
 					{error ? <FieldError>{error}</FieldError> : null}
 					<DialogFooter>
 						<Button type="button" variant="outline" onClick={onClose}>
-							Cancel
+							{t("Cancel")}
 						</Button>
 						<Button
 							type="submit"
 							disabled={busy || !Object.keys(changes).length}
 							aria-busy={busy || undefined}
 						>
-							Replace agents
+							{t("Replace agents")}
 						</Button>
 					</DialogFooter>
 				</form>

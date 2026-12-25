@@ -1,6 +1,7 @@
 /* Statistics of games: what the numbers of the API mean and how they read. */
 import type {GamePlatform, StatPlatform, StatPoint} from "./api";
 import {formatDay} from "./format";
+import {perLanguage, t} from "./language";
 
 export type Metric = {
 	id: string;
@@ -13,52 +14,52 @@ export type Metric = {
 /** In the order of use: what the developer's key opens goes first on Steam, where most games are not out yet. */
 export const platformMetrics: Record<StatPlatform, Metric[]> = {
 	steam: [
-		{id: "wishlists", name: "On wishlists", kind: "total"},
-		{id: "wishlist_adds", name: "Wishlist additions", kind: "sum"},
-		{id: "wishlist_deletes", name: "Wishlist removals", kind: "sum"},
-		{id: "units", name: "Copies sold", kind: "sum"},
-		{id: "revenue", name: "Revenue", kind: "sum", unit: "usd"},
-		{id: "followers", name: "Followers", kind: "total"},
-		{id: "players", name: "Peak players", kind: "day"},
-		{id: "reviews", name: "Reviews", kind: "total"},
-		{id: "rating", name: "Positive reviews", kind: "day", unit: "percent"},
+		{id: "wishlists", get name() { return t("On wishlists"); }, kind: "total"},
+		{id: "wishlist_adds", get name() { return t("Wishlist additions"); }, kind: "sum"},
+		{id: "wishlist_deletes", get name() { return t("Wishlist removals"); }, kind: "sum"},
+		{id: "units", get name() { return t("Copies sold"); }, kind: "sum"},
+		{id: "revenue", get name() { return t("Revenue"); }, kind: "sum", unit: "usd"},
+		{id: "followers", get name() { return t("Followers"); }, kind: "total"},
+		{id: "players", get name() { return t("Peak players"); }, kind: "day"},
+		{id: "reviews", get name() { return t("Reviews"); }, kind: "total"},
+		{id: "rating", get name() { return t("Positive reviews"); }, kind: "day", unit: "percent"},
 	],
 	roblox: [
-		{id: "players", name: "Peak players", kind: "day"},
-		{id: "dau", name: "Daily players", kind: "day"},
-		{id: "visits", name: "Visits", kind: "total"},
-		{id: "revenue", name: "Revenue", kind: "sum", unit: "robux"},
-		{id: "retention_d1", name: "Day 1 retention", kind: "day", unit: "percent"},
-		{id: "retention_d7", name: "Day 7 retention", kind: "day", unit: "percent"},
-		{id: "session", name: "Average session", kind: "day", unit: "minutes"},
-		{id: "favorites", name: "Favorites", kind: "total"},
-		{id: "rating", name: "Positive ratings", kind: "day", unit: "percent"},
+		{id: "players", get name() { return t("Peak players"); }, kind: "day"},
+		{id: "dau", get name() { return t("Daily players"); }, kind: "day"},
+		{id: "visits", get name() { return t("Visits"); }, kind: "total"},
+		{id: "revenue", get name() { return t("Revenue"); }, kind: "sum", unit: "robux"},
+		{id: "retention_d1", get name() { return t("Day 1 retention"); }, kind: "day", unit: "percent"},
+		{id: "retention_d7", get name() { return t("Day 7 retention"); }, kind: "day", unit: "percent"},
+		{id: "session", get name() { return t("Average session"); }, kind: "day", unit: "minutes"},
+		{id: "favorites", get name() { return t("Favorites"); }, kind: "total"},
+		{id: "rating", get name() { return t("Positive ratings"); }, kind: "day", unit: "percent"},
 	],
 };
 
 export const collects = (platform: GamePlatform): platform is StatPlatform => platform in platformMetrics;
 
-const whole = new Intl.NumberFormat("en-US", {maximumFractionDigits: 0});
-const tenths = new Intl.NumberFormat("en-US", {maximumFractionDigits: 1});
-const compact = new Intl.NumberFormat("en-US", {notation: "compact", maximumFractionDigits: 1});
+const whole = perLanguage(locale => new Intl.NumberFormat(locale, {maximumFractionDigits: 0}));
+const tenths = perLanguage(locale => new Intl.NumberFormat(locale, {maximumFractionDigits: 1}));
+const compact = perLanguage(locale => new Intl.NumberFormat(locale, {notation: "compact", maximumFractionDigits: 1}));
 
 export function formatValue({unit}: Metric, value: number): string {
 	switch (unit) {
 		case "usd":
-			return `$${whole.format(value)}`;
+			return `$${whole().format(value)}`;
 		case "robux":
-			return `R$${whole.format(value)}`;
+			return t("R${whole}", {whole: whole().format(value)});
 		case "percent":
-			return `${tenths.format(value)}%`;
+			return `${tenths().format(value)}%`;
 		case "minutes":
-			return `${tenths.format(value)}\u00a0min`;
+			return t("{tenths}\u00a0min", {tenths: tenths().format(value)});
 		default:
-			return whole.format(value);
+			return whole().format(value);
 	}
 }
 
 /** For the axis: "1.2M". */
-export const formatTick = (value: number) => compact.format(value);
+export const formatTick = (value: number) => compact().format(value);
 
 /** The day that many days later (or earlier). */
 export function shiftDay(day: string, days: number): string {
@@ -74,11 +75,11 @@ export function summary(metric: Metric, points: StatPoint[], today: string): {va
 	const monthAgo = shiftDay(today, -30);
 	if (metric.kind === "sum") {
 		const sum = points.reduce((total, [day, value]) => (day >= monthAgo ? total + value : total), 0);
-		return {value: formatValue(metric, sum), note: "in 30 days"};
+		return {value: formatValue(metric, sum), note: t("in 30 days")};
 	}
 	const from = points.findLast(([day]) => day <= monthAgo) ?? points[0];
 	const change = last - from[1];
-	const period = from[0] <= monthAgo ? "in 30 days" : `since ${formatDay(from[0])}`;
+	const period = from[0] <= monthAgo ? t("in 30 days") : t("since {day}", {day: formatDay(from[0])});
 	return {
 		value: formatValue(metric, last),
 		note:
@@ -86,7 +87,7 @@ export function summary(metric: Metric, points: StatPoint[], today: string): {va
 				? formatDay(lastDay)
 				: change
 					? `${change > 0 ? "+" : "−"}${formatValue(metric, Math.abs(change))} ${period}`
-					: `No change ${period}`,
+					: t("No change {period}", {period}),
 	};
 }
 

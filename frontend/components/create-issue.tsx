@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {createContext, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode} from "react";
 import {Button} from "@jourloy/00/ui/button";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/ui/dialog";
@@ -10,10 +9,12 @@ import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Switch} from "@jourloy/00/ui/switch";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
+import {Link} from "@/components/navigation";
 import {ApiError, api, errorText, type IssueBrief, type IssueKind, type Label, type Priority, type Recurrence, type Status} from "@/lib/api";
 import {agentTrouble, workStatusOf} from "@/lib/automation";
 import {formatDay, today} from "@/lib/format";
 import {issueNames} from "@/lib/issues";
+import {rich, t} from "@/lib/language";
 import {isMeasured, measureTrouble} from "@/lib/measurements";
 import {modelPage} from "@/lib/models";
 import {projectChannels} from "@/lib/posts";
@@ -32,26 +33,26 @@ import draft from "./draft-files.module.css";
 type DraftKind = Exclude<IssueKind, "asset">;
 const draftKinds: Record<DraftKind, {title: string; placeholder: string; label?: string}> = {
 	task: {
-		title: "New issue",
-		placeholder: "What needs to be done and how to check it. Markdown works, and you can paste or drop files.",
+		get title() { return t("New issue"); },
+		get placeholder() { return t("What needs to be done and how to check it. Markdown works, and you can paste or drop files."); },
 	},
-	goal: {title: "New goal", label: "Expected result", placeholder: "How will you know the goal is reached?"},
+	goal: {get title() { return t("New goal"); }, get label() { return t("Expected result"); }, get placeholder() { return t("How will you know the goal is reached?"); }},
 	evaluation: {
-		title: "Project evaluation",
-		label: "What to evaluate",
-		placeholder: "Leave empty to evaluate the whole project, or say what to focus on.",
+		get title() { return t("Project evaluation"); },
+		get label() { return t("What to evaluate"); },
+		get placeholder() { return t("Leave empty to evaluate the whole project, or say what to focus on."); },
 	},
 	measurement: {
-		title: "Project measurement",
-		label: "Notes for the measurement",
-		placeholder: "Leave empty for a regular measurement, or say what the scenario should cover.",
+		get title() { return t("Project measurement"); },
+		get label() { return t("Notes for the measurement"); },
+		get placeholder() { return t("Leave empty for a regular measurement, or say what the scenario should cover."); },
 	},
-	video: {title: "New video", label: "Idea", placeholder: "What should the video show, and who is it for?"},
-	model: {title: "New 3D model", placeholder: "Describe the shape, size and style of the model. You can attach references."},
-	animation: {title: "New animation", placeholder: "Which model in the project should move, and how?"},
-	reference: {title: "New reference", placeholder: "What to draw and in what style. You can attach images."},
-	set: {title: "New asset set", placeholder: "Which assets are in the set, and what do they have in common?"},
-	post: {title: "New post", label: "What to write about", placeholder: "The topic, who the post is for, which images it needs. Markdown works."},
+	video: {get title() { return t("New video"); }, get label() { return t("Idea"); }, get placeholder() { return t("What should the video show, and who is it for?"); }},
+	model: {get title() { return t("New 3D model"); }, get placeholder() { return t("Describe the shape, size and style of the model. You can attach references."); }},
+	animation: {get title() { return t("New animation"); }, get placeholder() { return t("Which model in the project should move, and how?"); }},
+	reference: {get title() { return t("New reference"); }, get placeholder() { return t("What to draw and in what style. You can attach images."); }},
+	set: {get title() { return t("New asset set"); }, get placeholder() { return t("Which assets are in the set, and what do they have in common?"); }},
+	post: {get title() { return t("New post"); }, get label() { return t("What to write about"); }, get placeholder() { return t("The topic, who the post is for, which images it needs. Markdown works."); }},
 };
 
 /** What can come again on a schedule. */
@@ -149,7 +150,7 @@ export function CreateIssueProvider({children}: {children: ReactNode}) {
 		<CreateIssueContext.Provider value={open}>
 			{children}
 			<Dialog open={defaults !== null} onOpenChange={next => (next ? null : setDefaults(null))}>
-				<DialogContent closeLabel="Close" className={styles.createDialog}>
+				<DialogContent closeLabel={t("Close")} className={styles.createDialog}>
 					{defaults ? <CreateIssueForm defaults={defaults} onDone={() => setDefaults(null)} /> : null}
 				</DialogContent>
 			</Dialog>
@@ -228,10 +229,10 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 		project && automation?.projects.includes(project.id) && selected && (measure ? !untyped : settings?.criteria);
 	const trouble = byAgent && settings && project && selected
 		? !automation?.projects.includes(project.id)
-			? "Turn on the project in the agent settings."
+			? t("Turn on the project in the agent settings.")
 			: (measure ? measureTrouble : agentTrouble)(settings, selected.id, project.id)
 		: null;
-	const defaultTitle = !byAgent || !project ? "" : `${measure ? "Measure" : "Evaluate"} project “${project.name}”`;
+	const defaultTitle = !byAgent || !project ? "" : measure ? t("Measure project “{name}”", {name: project.name}) : t("Evaluate project “{name}”", {name: project.name});
 
 	const blocked = busy || drafts.uploading || (byAgent && !agentReady) || (staged && !project) || (post && !channels.length);
 	/** The next issue keeps the project and the other properties, but not what describes this one. */
@@ -250,11 +251,11 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 			return;
 		}
 		if (schedule && !schedule.startsOn) {
-			setError("Enter the start date.");
+			setError(t("Enter the start date."));
 			return;
 		}
 		if (schedule && drafts.files.length) {
-			setError("Recurring issues cannot have files. Remove them or choose “Does not repeat”.");
+			setError(t("Recurring issues cannot have files. Remove them or choose “Does not repeat”."));
 			return;
 		}
 		if (drafts.trouble) {
@@ -280,12 +281,12 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 				const made = issue && issue.id !== saved?.issue?.id ? issue : null;
 				announceIssuesChanged();
 				toast.add({
-					title: made ? `Issue ${made.identifier} created` : "Recurring issue saved",
+					title: made ? t("Issue {identifier} created", {identifier: made.identifier}) : t("Recurring issue saved"),
 					description: (
 						<>
-							{paused ? "The recurring issue is paused" : `Next scheduled issue: ${formatDay(nextOn)}`}
+							{paused ? t("The recurring issue is paused") : t("Next scheduled issue: {day}", {day: formatDay(nextOn)})}
 							<br />
-							<Link href={`/w/${ws.slug}/recurring`}>All recurring issues</Link>
+							<Link href={`/w/${ws.slug}/recurring`}>{t("All recurring issues")}</Link>
 						</>
 					),
 				});
@@ -335,23 +336,20 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 			}
 			announceIssuesChanged();
 			toast.add({
-				title: `${goal ? "Goal" : "Issue"} ${identifier} created`,
-				description: <Link href={`/w/${ws.slug}/${page}/${identifier}`}>{goal ? "Open goal" : "Open issue"}</Link>,
+				title: goal ? t("Goal {identifier} created", {identifier}) : t("Issue {identifier} created", {identifier}),
+				description: <Link href={`/w/${ws.slug}/${page}/${identifier}`}>{goal ? t("Open goal") : t("Open issue")}</Link>,
 			});
 			finish();
 		} catch (cause) {
 			if (staged && project && cause instanceof ApiError && cause.status === 409) {
-				const [section, name] = kind === "video" ? ["videos", "Videos"] : kind === "reference" ? ["references", "References"] : ["models", "3D models"];
+				const [section, name] = kind === "video" ? ["videos", t("Videos")] : kind === "reference" ? ["references", t("References")] : ["models", t("3D models")];
 				setError(
 					<>
-						First {kind === "reference" ? "choose an agent" : "set up the stages"} in{" "}
-						<Link href={`/w/${ws.slug}/${section}?project=${project.id}`} target="_blank" rel="noopener noreferrer">
-							“{name}”
-						</Link>.
+						{kind === "reference" ? rich("First choose an agent in <a>“{name}”</a>.", {a: text => <Link href={`/w/${ws.slug}/${section}?project=${project.id}`} target="_blank" rel="noopener noreferrer">{text}</Link>, name}) : rich("First set up the stages in <a>“{name}”</a>.", {a: text => <Link href={`/w/${ws.slug}/${section}?project=${project.id}`} target="_blank" rel="noopener noreferrer">{text}</Link>, name})}
 					</>
 				);
 			} else {
-				setError(errorText(cause, "Could not create the issue. Try again."));
+				setError(errorText(cause, t("Could not create the issue. Try again.")));
 			}
 		} finally {
 			setBusy(false);
@@ -361,31 +359,28 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 	return (
 		<form onSubmit={submit} onPaste={schedule ? undefined : drafts.onPaste} className={styles.createForm} noValidate>
 			<DialogHeader>
-				<DialogTitle>{saved ? "Edit recurring issue" : schedule ? "New recurring issue" : draftKinds[kind].title}</DialogTitle>
-				{saved ? <DialogDescription>Changes apply to upcoming issues. Existing ones stay as they are.</DialogDescription> : null}
-				{defaults.parent ? <DialogDescription>Sub-issue of {defaults.parent.identifier}</DialogDescription> : null}
+				<DialogTitle>{saved ? t("Edit recurring issue") : schedule ? t("New recurring issue") : draftKinds[kind].title}</DialogTitle>
+				{saved ? <DialogDescription>{t("Changes apply to upcoming issues. Existing ones stay as they are.")}</DialogDescription> : null}
+				{defaults.parent ? <DialogDescription>{t("Sub-issue of {identifier}", {identifier: defaults.parent.identifier})}</DialogDescription> : null}
 				{evaluate ? (
 					<DialogDescription>
-						The evaluator picks 3 to 8 criteria and starts one agent for each. Scores and explanations appear in the issue.
-						A good result is every score above 8 out of 10.
+						{t("The evaluator picks 3 to 8 criteria and starts one agent for each. Scores and explanations appear in the issue. A good result is every score above 8 out of 10.")}
 					</DialogDescription>
 				) : null}
 				{measure ? (
 					<DialogDescription>
-						The agent measures the metrics set for the project type: FPS and frame time for a game, load speed for a site,
-						startup and memory for an app. Domovoi compares them with the previous measurement.
-						{schedule ? " If something got worse, the bot writes to you in Telegram." : null}
+						{t("The agent measures the metrics set for the project type: FPS and frame time for a game, load speed for a site, startup and memory for an app. Domovoi compares them with the previous measurement.{part}", {part: schedule ? t(" If something got worse, the bot writes to you in Telegram.") : null})}
 					</DialogDescription>
 				) : null}
-				{goal ? <DialogDescription>Add steps after you create the goal. Mark it as reached when you have the result you need.</DialogDescription> : null}
-				{staged ? <DialogDescription>Save a draft in the project. Open it to start the work.</DialogDescription> : null}
+				{goal ? <DialogDescription>{t("Add steps after you create the goal. Mark it as reached when you have the result you need.")}</DialogDescription> : null}
+				{staged ? <DialogDescription>{t("Save a draft in the project. Open it to start the work.")}</DialogDescription> : null}
 				{post ? (
-					<DialogDescription>The agent writes the text and attaches images, and you review the post on the issue page.</DialogDescription>
+					<DialogDescription>{t("The agent writes the text and attaches images, and you review the post on the issue page.")}</DialogDescription>
 				) : null}
 			</DialogHeader>
 			{saved ? null : (
 				<Field>
-					<FieldLabel htmlFor={kindId}>Type</FieldLabel>
+					<FieldLabel htmlFor={kindId}>{t("Type")}</FieldLabel>
 					<NativeSelect id={kindId} value={kind} onChange={event => {
 						setKind(event.target.value as DraftKind);
 						setError(null);
@@ -401,12 +396,12 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 				</Field>
 			)}
 			<Field>
-				<FieldLabel htmlFor={titleId}>Title</FieldLabel>
+				<FieldLabel htmlFor={titleId}>{t("Title")}</FieldLabel>
 				<Input
 					ref={titleField}
 					id={titleId}
 					value={title}
-					placeholder={goal ? "Release a demo" : defaultTitle}
+					placeholder={goal ? t("Release a demo") : defaultTitle}
 					maxLength={255}
 					autoFocus
 					aria-invalid={error && !title.trim() && !defaultTitle ? true : undefined}
@@ -414,14 +409,14 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 				/>
 			</Field>
 			<Field>
-				<FieldLabel htmlFor={descriptionId}>{draftKinds[kind].label ?? "Description"}</FieldLabel>
+				<FieldLabel htmlFor={descriptionId}>{draftKinds[kind].label ?? t("Description")}</FieldLabel>
 				<Textarea
 					ref={drafts.field}
 					id={descriptionId}
 					className={drafts.dropping ? draft.dropping : undefined}
 					value={description}
 					rows={byAgent || goal ? 3 : 5}
-					placeholder={schedule && !measure ? "What needs to be done and how to check it. Markdown works." : draftKinds[kind].placeholder}
+					placeholder={schedule && !measure ? t("What needs to be done and how to check it. Markdown works.") : draftKinds[kind].placeholder}
 					onChange={event => setDescription(event.target.value)}
 					onKeyDown={event => {
 						if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void submit(event);
@@ -429,25 +424,21 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 				/>
 				{schedule && !drafts.files.length ? null : <DraftFiles drafts={drafts} />}
 			</Field>
-			{staged && !project ? <p className={styles.muted}>Choose a project with its stages set up.</p> : null}
+			{staged && !project ? <p className={styles.muted}>{t("Choose a project with its stages set up.")}</p> : null}
 			{post && !channels.length ? (
 				<p className={styles.muted}>
 					{!telegram && !telegramFailed ? (
-						"Loading Telegram channels…"
+						t("Loading Telegram channels…")
 					) : (
 						<>
-							Choose a project with a Telegram channel. Channels are linked to projects in the{" "}
-							<Link href={`/w/${ws.slug}/settings?tab=telegram`} onClick={onDone}>
-								Telegram settings
-							</Link>
-							.
+							{rich("Choose a project with a Telegram channel. Channels are linked to projects in the <a>Telegram settings</a>.", {a: text => <Link href={`/w/${ws.slug}/settings?tab=telegram`} onClick={onDone}>{text}</Link>})}
 						</>
 					)}
 				</p>
 			) : null}
 			{byAgent ? (
 				<Field>
-					<FieldLabel htmlFor={agentFieldId}>{measure ? "Who measures" : "Evaluator"}</FieldLabel>
+					<FieldLabel htmlFor={agentFieldId}>{measure ? t("Who measures") : t("Evaluator")}</FieldLabel>
 					{selected ? (
 						<NativeSelect id={agentFieldId} value={selected.id} onChange={event => setChosenAgent(event.target.value)}>
 							{agents.map(agent => (
@@ -455,22 +446,21 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 							))}
 						</NativeSelect>
 					) : null}
-					{!project ? <p className={styles.muted}>Choose a project in the issue properties.</p> : !settings ? (
-						<p className={styles.muted}>Loading agent settings…</p>
+					{!project ? <p className={styles.muted}>{t("Choose a project in the issue properties.")}</p> : !settings ? (
+						<p className={styles.muted}>{t("Loading agent settings…")}</p>
 					) : untyped ? (
 						<p className={styles.muted}>
-							Set the project type: game, site or app. It decides what to measure.{" "}
-							<Link href={`/w/${ws.slug}/projects/${project.id}`} onClick={onDone}>Open project</Link>
+							{rich("Set the project type: game, site or app. It decides what to measure. <a>Open project</a>", {a: text => <Link href={`/w/${ws.slug}/projects/${project.id}`} onClick={onDone}>{text}</Link>})}
 						</p>
-					) : evaluate && !settings.criteria ? <FieldError>Update the Domovoi server to evaluate projects.</FieldError> : !selected || trouble ? (
+					) : evaluate && !settings.criteria ? <FieldError>{t("Update the Domovoi server to evaluate projects.")}</FieldError> : !selected || trouble ? (
 						<p className={styles.muted}>
-							{trouble ?? "Turn on at least one agent."}{" "}
-							<Link href={`/w/${ws.slug}/settings?tab=agents`} onClick={onDone}>Agent settings</Link>
+							{trouble ?? t("Turn on at least one agent.")}{" "}
+							<Link href={`/w/${ws.slug}/settings?tab=agents`} onClick={onDone}>{t("Agent settings")}</Link>
 						</p>
 					) : null}
 				</Field>
 			) : null}
-			<div className={styles.chips} role="group" aria-label="Issue properties">
+			<div className={styles.chips} role="group" aria-label={t("Issue properties")}>
 				{staged ? null : (
 					<>
 						{status && !byAgent && !post ? (
@@ -530,14 +520,14 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 				{saved ? null : (
 					<div className={styles.createAnother}>
 						<Switch id={anotherId} checked={another} onCheckedChange={setAnother} />
-						<label htmlFor={anotherId}>Create another</label>
+						<label htmlFor={anotherId}>{t("Create another")}</label>
 					</div>
 				)}
 				<Button type="button" variant="outline" onClick={onDone}>
-					{another ? "Close" : "Cancel"}
+					{another ? t("Close") : t("Cancel")}
 				</Button>
 				<Button type="submit" disabled={blocked} aria-busy={busy || undefined}>
-					{drafts.uploading ? "Uploading files" : saved ? "Save recurring issue" : schedule ? "Create recurring issue" : goal ? "Create goal" : staged ? "Save draft" : post ? "Create post" : "Create issue"}
+					{drafts.uploading ? t("Uploading files") : saved ? t("Save recurring issue") : schedule ? t("Create recurring issue") : goal ? t("Create goal") : staged ? t("Save draft") : post ? t("Create post") : t("Create issue")}
 				</Button>
 			</DialogFooter>
 		</form>

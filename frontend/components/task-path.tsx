@@ -18,8 +18,9 @@ import {Input} from "@jourloy/00/ui/input";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {ToggleGroup, ToggleGroupItem} from "@jourloy/00/ui/toggle-group";
 import {api, type PathStep, type ReviewRule, type Status, type StepKind, type User} from "@/lib/api";
-import {count, startedStep} from "@/lib/format";
+import {startedStep} from "@/lib/format";
 import {scoreText} from "@/lib/issues";
+import {t} from "@/lib/language";
 import {StatusIcon, UserAvatar} from "./icons";
 import {useWorkspace} from "./workspace";
 import styles from "./task-path.module.css";
@@ -29,37 +30,37 @@ export type PathAgent = {id: string; user: User; enabled: boolean};
 const KINDS: {value: StepKind; label: string; hint: string}[] = [
 	{
 		value: "work",
-		label: "Work",
-		hint: "The agent does the issue by the project rules from CLAUDE.md or AGENTS.md: it writes code, checks it, merges the changes, and moves the issue on.",
+		get label() { return t("Work"); },
+		get hint() { return t("The agent does the issue by the project rules from CLAUDE.md or AGENTS.md: it writes code, checks it, merges the changes, and moves the issue on."); },
 	},
 	{
 		value: "groom",
-		label: "Grooming",
-		hint: "The agent completes the description and the way to check the result. If no questions are left, it marks whether the issue is light and moves it on; otherwise it asks them in a comment. It does not touch the code.",
+		get label() { return t("Grooming"); },
+		get hint() { return t("The agent completes the description and the way to check the result. If no questions are left, it marks whether the issue is light and moves it on; otherwise it asks them in a comment. It does not touch the code."); },
 	},
 	{
 		value: "council",
-		label: "Council",
-		hint: "The participants leave their opinions in comments one by one, then one agent sums up, adds the decision to the description, and moves the issue.",
+		get label() { return t("Council"); },
+		get hint() { return t("The participants leave their opinions in comments one by one, then one agent sums up, adds the decision to the description, and moves the issue."); },
 	},
 	{
 		value: "review",
-		label: "Evaluation",
-		hint: "The agent picks 3 to 8 criteria and scores each one separately. It sends work below the threshold back; without a threshold it only writes a report.",
+		get label() { return t("Evaluation"); },
+		get hint() { return t("The agent picks 3 to 8 criteria and scores each one separately. It sends work below the threshold back; without a threshold it only writes a report."); },
 	},
 ];
 export const kindName = (kind: StepKind) => KINDS.find(item => item.value === kind)?.label ?? kind;
 
 const RULES: {value: ReviewRule; label: string}[] = [
-	{value: "average", label: "Average score"},
-	{value: "minimum", label: "Every score"},
+	{value: "average", get label() { return t("Average score"); }},
+	{value: "minimum", get label() { return t("Every score"); }},
 ];
 
 /** When work passes the bar `bar`, in the words of the rule. */
 const passes = (rule: ReviewRule, bar: string) =>
-	rule === "minimum" ? `every score is at least ${bar}` : `average score is at least ${bar}`;
+	rule === "minimum" ? t("every score is at least {bar}", {bar}) : t("average score is at least {bar}", {bar});
 const fails = (rule: ReviewRule, bar: string) =>
-	rule === "minimum" ? `any score is below ${bar}` : `average score is below ${bar}`;
+	rule === "minimum" ? t("any score is below {bar}", {bar}) : t("average score is below {bar}", {bar});
 
 /** Agents take nothing from a finished or canceled status: there the path ends. */
 const isEnd = (status: Status) => status.type === "completed" || status.type === "canceled";
@@ -67,7 +68,7 @@ const isEnd = (status: Status) => status.type === "completed" || status.type ===
 function StatusChip({id}: {id: string | null}) {
 	const ws = useWorkspace();
 	const status = id ? ws.status(id) : undefined;
-	if (!status) return <span className={styles.chip}>deleted status</span>;
+	if (!status) return <span className={styles.chip}>{t("deleted status")}</span>;
 	return (
 		<span className={styles.chip}>
 			<StatusIcon type={status.type} step={startedStep(status, ws.statuses)} />
@@ -82,7 +83,7 @@ function Who({id}: {id: string}) {
 	return (
 		<span className={styles.who}>
 			<UserAvatar user={user} size="sm" />
-			{user?.name ?? "disconnected agent"}
+			{user?.name ?? t("disconnected agent")}
 		</span>
 	);
 }
@@ -104,25 +105,22 @@ function StepSummary({step, agents}: {step: PathStep; agents: PathAgent[]}) {
 		case "work":
 			lines = (
 				<>
-					{step.progressId ? next("during the work —", step.progressId) : null}
-					{next("after the check —", step.toId)}
+					{step.progressId ? next(t("during the work —"), step.progressId) : null}
+					{next(t("after the check —"), step.toId)}
 				</>
 			);
 			break;
 		case "groom":
-			lines = next("when no questions are left —", step.toId);
+			lines = next(t("when no questions are left —"), step.toId);
 			break;
 		case "council":
 			lines = (
 				<>
 					<span className={styles.note}>
-						Opinions:{" "}
-						{step.memberIds.map(id => ws.member(id)?.name ?? "disconnected agent").join(", ")}
+						{t("Opinions: {memberIds}", {memberIds: step.memberIds.map(id => ws.member(id)?.name ?? t("disconnected agent")).join(", ")})}
 					</span>
 					{next(
-						"summed up by " +
-							(ws.member(step.agentId)?.name ?? "disconnected agent") +
-							", then —",
+						t("summed up by {name}, then —", {name: ws.member(step.agentId)?.name ?? t("disconnected agent")}),
 						step.toId
 					)}
 				</>
@@ -132,8 +130,8 @@ function StepSummary({step, agents}: {step: PathStep; agents: PathAgent[]}) {
 			if (step.reviewThreshold === null) {
 				lines = (
 					<>
-						{next("after the report —", step.toId)}
-						<span className={styles.note}>No threshold: the evaluator only writes a report.</span>
+						{next(t("after the report —"), step.toId)}
+						<span className={styles.note}>{t("No threshold: the evaluator only writes a report.")}</span>
 					</>
 				);
 				break;
@@ -149,7 +147,7 @@ function StepSummary({step, agents}: {step: PathStep; agents: PathAgent[]}) {
 							{fails(step.reviewRule, bar)} —{" "}
 							{step.agentBack ? (
 								<>
-									an agent's work to its own status, a person's work to{" "}
+									{t("an agent's work to its own status, a person's work to")}{" "}
 									<StatusChip id={step.returnId} />
 								</>
 							) : (
@@ -159,8 +157,8 @@ function StepSummary({step, agents}: {step: PathStep; agents: PathAgent[]}) {
 					</span>
 					<span className={styles.note}>
 						{step.reviewReturns
-							? `At most ${count(step.reviewReturns, ["return", "returns"])} per issue, then a person decides.`
-							: "No returns: a person decides on work below the threshold right away."}
+							? t("At most {n} return per issue, then a person decides.|At most {n} returns per issue, then a person decides.", {n: step.reviewReturns})
+							: t("No returns: a person decides on work below the threshold right away.")}
 					</span>
 				</>
 			);
@@ -176,7 +174,7 @@ function StepSummary({step, agents}: {step: PathStep; agents: PathAgent[]}) {
 			<div className={styles.lines}>{lines}</div>
 			{off ? (
 				<p className={styles.warning}>
-					The agent of this step is turned off or disconnected: the step does not work until it is turned on.
+					{t("The agent of this step is turned off or disconnected: the step does not work until it is turned on.")}
 				</p>
 			) : null}
 		</div>
@@ -230,12 +228,12 @@ export function TaskPath({
 								) : (
 									<p className={styles.idle}>
 										{end
-											? "The path ends here."
+											? t("The path ends here.")
 											: working.has(status.id) && !reached.has(status.id)
-												? "The issue stays here while an agent works on it."
+												? t("The issue stays here while an agent works on it.")
 												: reached.has(status.id)
-													? "The issue waits for a person to move it on by hand."
-													: "Agents do not pick up issues here."}
+													? t("The issue waits for a person to move it on by hand.")
+													: t("Agents do not pick up issues here.")}
 									</p>
 								)}
 							</div>
@@ -247,7 +245,7 @@ export function TaskPath({
 												type="button"
 												variant="ghost"
 												size="icon-sm"
-												aria-label={`Edit the step in ${status.name}`}
+												aria-label={t("Edit the step in {name}", {name: status.name})}
 												onClick={() => setEditing(status)}
 											>
 												<PencilIcon aria-hidden="true" strokeWidth={1.5} />
@@ -256,7 +254,7 @@ export function TaskPath({
 												type="button"
 												variant="ghost"
 												size="icon-sm"
-												aria-label={`Remove the step from ${status.name}`}
+												aria-label={t("Remove the step from {name}", {name: status.name})}
 												onClick={() =>
 													onChange(steps.filter(item => item !== step))
 												}
@@ -272,7 +270,7 @@ export function TaskPath({
 											onClick={() => setEditing(status)}
 										>
 											<PlusIcon aria-hidden="true" strokeWidth={1.5} />
-											Step
+											{t("Step")}
 										</Button>
 									)}
 								</div>
@@ -324,7 +322,7 @@ function StatusSelect({
 				onChange={event => onChange(event.target.value || null)}
 			>
 				{none !== undefined || !value ? (
-					<NativeSelectOption value="">{none ?? "Choose a status"}</NativeSelectOption>
+					<NativeSelectOption value="">{none ?? t("Choose a status")}</NativeSelectOption>
 				) : null}
 				{statuses.map(status => (
 					<NativeSelectOption key={status.id} value={status.id}>
@@ -431,13 +429,13 @@ function StepDialog({
 		(draft.kind !== "council" || draft.memberIds.length > 0) &&
 		(draft.kind !== "review" || (Boolean(draft.returnId) && thresholdOk && returnsOk));
 	const nextLabel = {
-		groom: "Where to move after grooming",
-		work: "Where to move after the check",
-		council: "Where to move after the summary",
+		groom: t("Where to move after grooming"),
+		work: t("Where to move after the check"),
+		council: t("Where to move after the summary"),
 		review:
 			threshold === null || !thresholdOk
-				? "Where to move after the evaluation"
-				: `Where to move if ${passes(draft.reviewRule, thresholdText.trim())}`,
+				? t("Where to move after the evaluation")
+				: t("Where to move if {passes}", {passes: passes(draft.reviewRule, thresholdText.trim())}),
 	}[draft.kind];
 	// Any other status than the agent's own may be full of issues, and the agent would start on them at once.
 	const takesAll =
@@ -445,16 +443,16 @@ function StepDialog({
 
 	return (
 		<Dialog open onOpenChange={open => (open ? null : onClose())}>
-			<DialogContent className={styles.dialog} closeLabel="Close">
+			<DialogContent className={styles.dialog} closeLabel={t("Close")}>
 				<DialogHeader>
-					<DialogTitle>Step in {status.name}</DialogTitle>
+					<DialogTitle>{t("Step in {name}", {name: status.name})}</DialogTitle>
 					<DialogDescription>
-						What the agent does with an issue in this status and where it moves it next.
+						{t("What the agent does with an issue in this status and where it moves it next.")}
 					</DialogDescription>
 				</DialogHeader>
 				<div className={styles.dialogForm}>
 					<ToggleGroup
-						aria-label="What the agent does"
+						aria-label={t("What the agent does")}
 						variant="outline"
 						value={[draft.kind]}
 						onValueChange={([value]) => value && change({kind: value as StepKind})}
@@ -468,7 +466,7 @@ function StepDialog({
 					<p className={styles.hint}>{kind.hint}</p>
 					<Field>
 						<FieldLabel htmlFor={`${id}-agent`}>
-							{draft.kind === "council" ? "Who sums up" : "Agent"}
+							{draft.kind === "council" ? t("Who sums up") : t("Agent")}
 						</FieldLabel>
 						<NativeSelect
 							id={`${id}-agent`}
@@ -476,24 +474,24 @@ function StepDialog({
 							onChange={event => change({agentId: event.target.value})}
 						>
 							{draft.agentId ? null : (
-								<NativeSelectOption value="">Choose an agent</NativeSelectOption>
+								<NativeSelectOption value="">{t("Choose an agent")}</NativeSelectOption>
 							)}
 							{agents.map(item => (
 								<NativeSelectOption key={item.id} value={item.id}>
 									{item.user.name}
-									{item.enabled ? "" : " (off)"}
+									{item.enabled ? "" : t(" (off)")}
 								</NativeSelectOption>
 							))}
 						</NativeSelect>
 						{agent && !agent.enabled ? (
 							<FieldDescription>
-								The agent is off: the step will work once its “Picks up issues” setting is on.
+								{t("The agent is off: the step will work once its “Picks up issues” setting is on.")}
 							</FieldDescription>
 						) : null}
 					</Field>
 					{draft.kind === "council" ? (
 						<fieldset className={styles.members}>
-							<legend>Participants</legend>
+							<legend>{t("Participants")}</legend>
 							{agents.map(item => (
 								<label
 									key={item.id}
@@ -521,7 +519,7 @@ function StepDialog({
 					{draft.kind === "review" ? (
 						<div className={styles.bar}>
 							<Field>
-								<FieldLabel htmlFor={`${id}-rule`}>Compare with the threshold</FieldLabel>
+								<FieldLabel htmlFor={`${id}-rule`}>{t("Compare with the threshold")}</FieldLabel>
 								<NativeSelect
 									id={`${id}-rule`}
 									value={draft.reviewRule}
@@ -535,19 +533,19 @@ function StepDialog({
 								</NativeSelect>
 							</Field>
 							<Field>
-								<FieldLabel htmlFor={`${id}-threshold`}>Threshold</FieldLabel>
+								<FieldLabel htmlFor={`${id}-threshold`}>{t("Threshold")}</FieldLabel>
 								<Input
 									id={`${id}-threshold`}
 									inputMode="decimal"
 									value={thresholdText}
-									placeholder="Never send back"
+									placeholder={t("Never send back")}
 									aria-invalid={!thresholdOk || undefined}
 									onChange={event => setThresholdText(event.target.value)}
 								/>
-								{thresholdOk ? null : <FieldError>From 0.1 to 10.</FieldError>}
+								{thresholdOk ? null : <FieldError>{t("From 0.1 to 10.")}</FieldError>}
 							</Field>
 							<Field>
-								<FieldLabel htmlFor={`${id}-returns`}>Maximum returns</FieldLabel>
+								<FieldLabel htmlFor={`${id}-returns`}>{t("Maximum returns")}</FieldLabel>
 								<Input
 									id={`${id}-returns`}
 									type="number"
@@ -557,26 +555,22 @@ function StepDialog({
 									aria-invalid={!returnsOk || undefined}
 									onChange={event => setReturnsText(event.target.value)}
 								/>
-								{returnsOk ? null : <FieldError>A whole number from 0 to 100.</FieldError>}
+								{returnsOk ? null : <FieldError>{t("A whole number from 0 to 100.")}</FieldError>}
 							</Field>
 							<FieldDescription className={styles.barNote}>
-								{draft.reviewRule === "minimum"
-									? "Work goes back if any score is below the threshold."
-									: "Work goes back if the average score is below the threshold."}{" "}
-								When the returns run out, a person decides. With an empty threshold the evaluator only writes
-								a report.
+								{draft.reviewRule === "minimum" ? t("Work goes back if any score is below the threshold. When the returns run out, a person decides. With an empty threshold the evaluator only writes a report.") : t("Work goes back if the average score is below the threshold. When the returns run out, a person decides. With an empty threshold the evaluator only writes a report.")}
 							</FieldDescription>
 						</div>
 					) : null}
 					{draft.kind === "work" ? (
 						<StatusSelect
-							label="While the agent works"
+							label={t("While the agent works")}
 							value={draft.progressId}
 							statuses={progress}
-							none={`Keep in ${status.name}`}
+							none={t("Keep in {name}", {name: status.name})}
 							note={
 								<FieldDescription>
-									The app moves the issue here when the agent starts.
+									{t("The app moves the issue here when the agent starts.")}
 								</FieldDescription>
 							}
 							onChange={progressId => change({progressId})}
@@ -596,13 +590,13 @@ function StepDialog({
 									checked={draft.agentBack}
 									onCheckedChange={agentBack => change({agentBack})}
 								/>
-								Return an agent's work below the threshold to the status of its work step
+								{t("Return an agent's work below the threshold to the status of its work step")}
 							</label>
 							<StatusSelect
 								label={
 									draft.agentBack
-										? "Where to return a person's work"
-										: "Where to return work below the threshold"
+										? t("Where to return a person's work")
+										: t("Where to return work below the threshold")
 								}
 								value={draft.returnId}
 								statuses={others}
@@ -616,7 +610,7 @@ function StepDialog({
 				</div>
 				<DialogFooter>
 					<Button type="button" variant="outline" onClick={onClose}>
-						Cancel
+						{t("Cancel")}
 					</Button>
 					<Button
 						type="button"
@@ -630,7 +624,7 @@ function StepDialog({
 							onClose();
 						}}
 					>
-						Done
+						{t("Done")}
 					</Button>
 				</DialogFooter>
 			</DialogContent>
@@ -663,8 +657,7 @@ function TakesAll({name, status, projects}: {name: string; status: Status; proje
 	}, [ws.slug, status.id, projectKey]);
 	return (
 		<p className={styles.warning} role="status">
-			{name} will take every issue in {status.name}.
-			{count === null ? null : ` The projects on this path have ${count} there now.`}
+			{t("{name} will take every issue in {name2}.{part}", {name, name2: status.name, part: count === null ? null : t(" The projects on this path have {count} there now.", {count})})}
 		</p>
 	);
 }

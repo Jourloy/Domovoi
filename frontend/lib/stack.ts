@@ -1,3 +1,5 @@
+import {t} from "./language";
+
 /*
  * What projects are made with. The API checks the same names (`backend/src/projects.rs` of the project) and returns
  * languages in this order: a new one is added in both places.
@@ -8,17 +10,17 @@ export const engineNames = {
 	godot: "Godot",
 	unity: "Unity",
 	unreal: "Unreal Engine",
-	roblox: "Roblox Studio",
-	gamemaker: "GameMaker",
-	construct: "Construct",
-	defold: "Defold",
-	cocos: "Cocos Creator",
-	bevy: "Bevy",
-	phaser: "Phaser",
+	get roblox() { return t("Roblox Studio"); },
+	get gamemaker() { return t("GameMaker"); },
+	get construct() { return t("Construct"); },
+	get defold() { return t("Defold"); },
+	get cocos() { return t("Cocos Creator"); },
+	get bevy() { return t("Bevy"); },
+	get phaser() { return t("Phaser"); },
 	three_js: "three.js",
-	renpy: "Ren’Py",
-	rpg_maker: "RPG Maker",
-	custom: "Custom engine",
+	get renpy() { return t("Ren’Py"); },
+	get rpg_maker() { return t("RPG Maker"); },
+	get custom() { return t("Custom engine"); },
 };
 export type GameEngine = keyof typeof engineNames;
 
@@ -27,20 +29,20 @@ export const frameworkNames = {
 	next_js: "Next.js",
 	react: "React",
 	vue: "Vue",
-	nuxt: "Nuxt",
+	get nuxt() { return t("Nuxt"); },
 	svelte: "Svelte",
-	angular: "Angular",
-	astro: "Astro",
+	get angular() { return t("Angular"); },
+	get astro() { return t("Astro"); },
 	flutter: "Flutter",
-	react_native: "React Native",
+	get react_native() { return t("React Native"); },
 	electron: "Electron",
-	tauri: "Tauri",
-	swiftui: "SwiftUI",
-	jetpack_compose: "Jetpack Compose",
-	django: "Django",
-	laravel: "Laravel",
-	rails: "Ruby on Rails",
-	wordpress: "WordPress",
+	get tauri() { return t("Tauri"); },
+	get swiftui() { return t("SwiftUI"); },
+	get jetpack_compose() { return t("Jetpack Compose"); },
+	get django() { return t("Django"); },
+	get laravel() { return t("Laravel"); },
+	get rails() { return t("Ruby on Rails"); },
+	get wordpress() { return t("WordPress"); },
 };
 export type Framework = keyof typeof frameworkNames;
 
@@ -53,15 +55,15 @@ export const languageNames = {
 	c_sharp: "C#",
 	cpp: "C++",
 	c: "C",
-	java: "Java",
+	get java() { return t("Java"); },
 	kotlin: "Kotlin",
 	swift: "Swift",
-	dart: "Dart",
-	gdscript: "GDScript",
-	luau: "Luau",
-	lua: "Lua",
+	get dart() { return t("Dart"); },
+	get gdscript() { return t("GDScript"); },
+	get luau() { return t("Luau"); },
+	get lua() { return t("Lua"); },
 	php: "PHP",
-	ruby: "Ruby",
-	elixir: "Elixir",
+	get ruby() { return t("Ruby"); },
+	get elixir() { return t("Elixir"); },
 };
 export type Language = keyof typeof languageNames;

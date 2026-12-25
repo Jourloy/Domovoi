@@ -3,38 +3,39 @@
 import {useEffect, useRef, useState, type PointerEvent} from "react";
 import {useAtmosphereMotion} from "@jourloy/00/components";
 import {atmosphereDropGroupProps, atmosphereDropProps} from "@jourloy/00/components/AtmosphereMerge";
+import {t} from "@/lib/language";
 import {AgentMark} from "./agent-mark";
 import styles from "./landing-hero.module.css";
 
 const issues = [
 	{
 		id: "DOM-42",
-		title: "Fix duplicate receipts",
-		body: "Send one receipt per payment, even after a retry.",
-		reply: "Checkout and the payment webhook both sent receipts. Now only the webhook sends one. I added a test for retries.",
-		result: "In Review",
+		get title() { return t("Fix duplicate receipts"); },
+		get body() { return t("Send one receipt per payment, even after a retry."); },
+		get reply() { return t("Checkout and the payment webhook both sent receipts. Now only the webhook sends one. I added a test for retries."); },
+		get result() { return t("In Review"); },
 		tone: "green",
 	},
 	{
 		id: "DOM-41",
-		title: "Filter reports by date",
-		body: "Filter orders by date across time zones.",
-		reply: "Should the date range use the viewer’s time zone or the store’s? The same order can fall on different days.",
-		result: "Waiting for your answer",
+		get title() { return t("Filter reports by date"); },
+		get body() { return t("Filter orders by date across time zones."); },
+		get reply() { return t("Should the date range use the viewer’s time zone or the store’s? The same order can fall on different days."); },
+		get result() { return t("Waiting for your answer"); },
 		tone: "pink",
 	},
 	{
 		id: "DOM-39",
-		title: "Export orders as CSV",
-		body: "Keep names with commas in one CSV column.",
-		reply: "I tested an order with a comma in the customer’s name. The export now quotes that field, so the columns line up.",
-		result: "In Review",
+		get title() { return t("Export orders as CSV"); },
+		get body() { return t("Keep names with commas in one CSV column."); },
+		get reply() { return t("I tested an order with a comma in the customer’s name. The export now quotes that field, so the columns line up."); },
+		get result() { return t("In Review"); },
 		tone: "green",
 	},
 ] as const;
 
 const crew = [
-	{mark: "claude", name: "Claude"},
+	{mark: "claude", get name() { return t("Claude"); }},
 	{mark: "codex", name: "Codex"},
 	{mark: "antigravity", name: "Antigravity"},
 ] as const;
@@ -111,7 +112,7 @@ export function AssignStage() {
 				<ul>
 					{issues.map((issue, index) => {
 						const entry = work[index];
-						const state = !entry ? "Todo" : entry.done ? issue.result : "In Progress";
+						const state = !entry ? t("Todo") : entry.done ? issue.result : t("In Progress");
 						return (
 							<li
 								key={issue.id}
@@ -127,7 +128,7 @@ export function AssignStage() {
 								</div>
 								<h2>{issue.title}</h2>
 								<p aria-live="polite">
-									{!entry ? issue.body : entry.done ? issue.reply : `You moved the issue to ${crew[entry.agent].name}.`}
+									{!entry ? issue.body : entry.done ? issue.reply : t("You moved the issue to {name}.", {name: crew[entry.agent].name})}
 								</p>
 							</li>
 						);
@@ -144,7 +145,7 @@ export function AssignStage() {
 							className={styles.agent}
 							data-home={agent}
 							data-issue={at < 0 ? undefined : at}
-							aria-label={at < 0 ? `Give an issue to ${name}` : `Take ${issues[at].id} back from ${name}`}
+							aria-label={at < 0 ? t("Give an issue to {name}", {name}) : t("Take {id} back from {name}", {id: issues[at].id, name})}
 							title={name}
 							style={held ? {transform: `translate(${drag.x}px, ${drag.y}px)`} : undefined}
 							onPointerDown={event => {
@@ -165,7 +166,7 @@ export function AssignStage() {
 					);
 				})}
 			</div>
-			<p className={styles.hint}>Drop an agent on an issue, or press it.</p>
+			<p className={styles.hint}>{t("Drop an agent on an issue, or press it.")}</p>
 		</>
 	);
 }

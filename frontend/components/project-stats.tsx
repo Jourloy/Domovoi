@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {ChevronDownIcon, SlidersHorizontalIcon, UnplugIcon} from "lucide-react";
 import {useCallback, useEffect, useId, useState, type FormEvent} from "react";
 import {Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis} from "recharts";
@@ -13,8 +12,10 @@ import {Field, FieldDescription, FieldError, FieldLabel} from "@jourloy/00/ui/fi
 import {Input} from "@jourloy/00/ui/input";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@jourloy/00/ui/table";
 import {toast} from "@jourloy/00/ui/toast";
+import {Link} from "@/components/navigation";
 import {api, errorText, type ClosedIssue, type Project, type ProjectStats as Stats, type ReleaseMarker, type StatPlatform, type StatSource} from "@/lib/api";
-import {ago, count, formatDateTime, formatDay, gamePlatformNames} from "@/lib/format";
+import {ago, formatDateTime, formatDay, gamePlatformNames} from "@/lib/format";
+import {inside, t} from "@/lib/language";
 import {collects, everyDay, formatTick, formatValue, platformMetrics, summary, type Metric} from "@/lib/stats";
 import {platformNames} from "@/lib/videos";
 import {Confirm} from "./confirm";
@@ -25,18 +26,16 @@ import styles from "./project-stats.module.css";
 
 const texts: Record<StatPlatform, {open: string; gamePlaceholder: string; keyName: string; keyHelp: string}> = {
 	steam: {
-		open: "Enter the game's Steam page to see players, reviews, and followers. A publisher key adds wishlists, sales, and revenue.",
+		get open() { return t("Enter the game's Steam page to see players, reviews, and followers. A publisher key adds wishlists, sales, and revenue."); },
 		gamePlaceholder: "https://store.steampowered.com/app/…",
-		keyName: "Financial API Group key",
-		keyHelp:
-			"Needed for wishlists, sales, and revenue. In Steamworks, open Users & Permissions → Manage Groups, create a Financial API Group, and copy its Web API key.",
+		get keyName() { return t("Financial API Group key"); },
+		get keyHelp() { return t("Needed for wishlists, sales, and revenue. In Steamworks, open Users & Permissions → Manage Groups, create a Financial API Group, and copy its Web API key."); },
 	},
 	roblox: {
-		open: "Enter the game's Roblox page to see players, visits, favorites, and ratings. An Open Cloud key adds audience, revenue, retention, and session length.",
+		get open() { return t("Enter the game's Roblox page to see players, visits, favorites, and ratings. An Open Cloud key adds audience, revenue, retention, and session length."); },
 		gamePlaceholder: "https://www.roblox.com/games/…",
-		keyName: "Open Cloud key",
-		keyHelp:
-			"Needed for audience, revenue, retention, and session length. In Creator Dashboard, open API Keys, create a key with the universe-analytics system, and choose the game and the universe.analytics:read permission.",
+		get keyName() { return t("Open Cloud key"); },
+		get keyHelp() { return t("Needed for audience, revenue, retention, and session length. In Creator Dashboard, open API Keys, create a key with the universe-analytics system, and choose the game and the universe.analytics:read permission."); },
 	},
 };
 
@@ -71,7 +70,7 @@ export function ProjectStats({project}: {project: Project}) {
 			await api.disconnectStats(ws.slug, project.id, platform);
 			await load();
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not disconnect the statistics."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not disconnect the statistics.")), type: "error"});
 		}
 	};
 
@@ -79,11 +78,11 @@ export function ProjectStats({project}: {project: Project}) {
 		return (
 			<section className={styles.stats} aria-labelledby="project-stats">
 				<h2 id="project-stats" className={app.h2}>
-					Statistics
+					{t("Statistics")}
 				</h2>
-				<p className={app.muted}>Could not load the statistics.</p>
+				<p className={app.muted}>{t("Could not load the statistics.")}</p>
 				<Button variant="outline" className={styles.retry} onClick={() => void load()}>
-					Try again
+					{t("Try again")}
 				</Button>
 			</section>
 		);
@@ -152,23 +151,23 @@ function PlatformStats({
 		<section className={styles.stats} aria-labelledby={`${id}-title`}>
 			<div className={styles.head}>
 				<h2 id={`${id}-title`} className={app.h2}>
-					{name} statistics
+					{t("{name} statistics", {name})}
 				</h2>
 				{source ? (
 					<p className={styles.about}>
 						<a href={source.url} target="_blank" rel="noreferrer">
 							{/* Roblox gives this instead of the name while the game is closed. */}
-							{source.name === "[TITLE UNAVAILABLE]" ? "Game page" : source.name}
+							{source.name === "[TITLE UNAVAILABLE]" ? t("Game page") : source.name}
 						</a>
 						{source.collectedAt ? (
 							<>
-								{" · updated "}
+								{t("· updated")}{" "}
 								<time dateTime={source.collectedAt} title={formatDateTime(source.collectedAt)}>
 									{ago(source.collectedAt)}
 								</time>
 							</>
 						) : source.error ? null : (
-							" · collecting the first data"
+							t(" · collecting the first data")
 						)}
 					</p>
 				) : null}
@@ -181,17 +180,17 @@ function PlatformStats({
 							aria-controls={metric ? `${id}-details` : undefined}
 							onClick={() => setOpened(metric ? null : known[0].id)}
 						>
-							Details
+							{t("Details")}
 							<ChevronDownIcon aria-hidden="true" strokeWidth={1.5} />
 						</Button>
 					) : null}
 					{source ? (
-						<Button variant="ghost" size="icon" aria-label={`Configure ${name}`} title="Configure" onClick={onEdit}>
+						<Button variant="ghost" size="icon" aria-label={t("Configure {name}", {name})} title={t("Configure")} onClick={onEdit}>
 							<SlidersHorizontalIcon aria-hidden="true" strokeWidth={1.5} />
 						</Button>
 					) : (
-						<Button variant="outline" aria-label={`Connect ${name}`} onClick={onEdit}>
-							Connect
+						<Button variant="outline" aria-label={t("Connect {name}", {name})} onClick={onEdit}>
+							{t("Connect")}
 						</Button>
 					)}
 				</div>
@@ -200,13 +199,13 @@ function PlatformStats({
 			{source?.error ? (
 				<p className={styles.warning} role="status">
 					{source.error === "key"
-						? `${name} does not accept the saved key. Enter a new one in the settings.`
-						: `${name} did not return all the data. Domovoi will try again within an hour.`}
+						? t("{name} does not accept the saved key. Enter a new one in the settings.", {name})
+						: t("{name} did not return all the data. Domovoi will try again within an hour.", {name})}
 				</p>
 			) : null}
 			{known.length ? (
 				<div className={styles.panel}>
-					<div className={styles.metrics} role="group" aria-label={`${name} metrics`}>
+					<div className={styles.metrics} role="group" aria-label={t("{name} metrics", {name})}>
 						{known.map((item, index) => {
 							const {value, note} = summary(item, metrics[item.id], today);
 							const open = item.id === metric?.id;
@@ -243,7 +242,7 @@ function PlatformStats({
 					) : null}
 				</div>
 			) : source?.collectedAt ? (
-				<p className={app.muted}>No data about the game yet.</p>
+				<p className={app.muted}>{t("No data about the game yet.")}</p>
 			) : null}
 		</section>
 	);
@@ -295,13 +294,13 @@ function MetricChart({
 	const doneDays = days.map(({day}) => ({day, closed: done.get(day)?.length ?? 0}));
 	const issues = [...done.values()].flat();
 	const busiest = Math.max(...doneDays.map(item => item.closed));
-	if (days.length < 2) return <p className={app.muted}>The chart will appear when there is data for two days.</p>;
+	if (days.length < 2) return <p className={app.muted}>{t("The chart will appear when there is data for two days.")}</p>;
 
 	const Plot = metric.kind === "sum" ? BarChart : LineChart;
-	const label = `${platform}: ${metric.name.toLowerCase()} by day`;
+	const label = t("{platform}: {name} by day", {platform, name: inside(metric.name)});
 	return (
 		<figure className={styles.figure}>
-			<figcaption className={styles.caption}>{metric.name} by day</figcaption>
+			<figcaption className={styles.caption}>{t("{name} by day", {name: metric.name})}</figcaption>
 			<ChartContainer config={{value: {label: metric.name, color: "var(--chart-1)"}}} className={styles.chart}>
 				<Plot accessibilityLayer syncId={syncId} aria-label={label} data={days} margin={{top: 8, right: 24, left: 0, bottom: 0}}>
 					<CartesianGrid vertical={false} />
@@ -367,10 +366,10 @@ function MetricChart({
 				</Plot>
 			</ChartContainer>
 			{issues.length ? (
-				<ChartContainer config={{closed: {label: "Issues closed", color: "var(--a00-muted)"}}} className={styles.lane}>
+				<ChartContainer config={{closed: {label: t("Issues closed"), color: "var(--a00-muted)"}}} className={styles.lane}>
 					<BarChart
 						syncId={syncId}
-						aria-label="Issues closed by day"
+						aria-label={t("Issues closed by day")}
 						data={doneDays}
 						margin={{top: 4, right: 24, left: 0, bottom: 0}}
 					>
@@ -395,19 +394,19 @@ function MetricChart({
 					{reached.length ? (
 						<li>
 							<span className={styles.reached} aria-hidden="true" />
-							Goal reached
+							{t("Goal reached")}
 						</li>
 					) : null}
 					{issues.length ? (
 						<li>
 							<span className={styles.closed} aria-hidden="true" />
-							Closed issues
+							{t("Closed issues")}
 						</li>
 					) : null}
 					{events.length ? (
 						<li>
 							<span className={styles.published} aria-hidden="true" />
-							Video published
+							{t("Video published")}
 						</li>
 					) : null}
 				</ul>
@@ -416,7 +415,7 @@ function MetricChart({
 				<Collapsible>
 					<CollapsibleTrigger className={styles.more}>
 						<ChevronDownIcon aria-hidden="true" size={16} strokeWidth={1.5} />
-						Goals reached in this period ({reached.length})
+						{t("Goals reached in this period ({length})", {length: reached.length})}
 					</CollapsibleTrigger>
 					<CollapsibleContent>
 						<ul className={app.rows}>
@@ -436,7 +435,7 @@ function MetricChart({
 				<Collapsible>
 					<CollapsibleTrigger className={styles.more}>
 						<ChevronDownIcon aria-hidden="true" size={16} strokeWidth={1.5} />
-						Issues closed in this period ({issues.length})
+						{t("Issues closed in this period ({length})", {length: issues.length})}
 					</CollapsibleTrigger>
 					<CollapsibleContent>
 						<ul className={`${app.rows} ${styles.values}`}>
@@ -456,7 +455,7 @@ function MetricChart({
 				<Collapsible>
 					<CollapsibleTrigger className={styles.more}>
 						<ChevronDownIcon aria-hidden="true" size={16} strokeWidth={1.5} />
-						Videos published in this period ({events.length})
+						{t("Videos published in this period ({length})", {length: events.length})}
 					</CollapsibleTrigger>
 					<CollapsibleContent>
 						<ul className={app.rows}>
@@ -473,14 +472,14 @@ function MetricChart({
 			<Collapsible>
 				<CollapsibleTrigger className={styles.more}>
 					<ChevronDownIcon aria-hidden="true" size={16} strokeWidth={1.5} />
-					Values by day
+					{t("Values by day")}
 				</CollapsibleTrigger>
 				<CollapsibleContent>
 					<div className={styles.values}>
 						<Table aria-label={label}>
 							<TableHeader>
 								<TableRow>
-									<TableHead>Day</TableHead>
+									<TableHead>{t("Day")}</TableHead>
 									<TableHead numeric>{metric.name}</TableHead>
 								</TableRow>
 							</TableHeader>
@@ -488,7 +487,7 @@ function MetricChart({
 								{days.toReversed().map(({day, value}) => (
 									<TableRow key={day}>
 										<TableCell>{formatDay(day)}</TableCell>
-										<TableCell numeric>{value === null ? "No data" : formatValue(metric, value)}</TableCell>
+										<TableCell numeric>{value === null ? t("No data") : formatValue(metric, value)}</TableCell>
 									</TableRow>
 								))}
 							</TableBody>
@@ -509,20 +508,20 @@ function DayEvents({day, videos, issues, goals}: {day: string; videos: ReleaseMa
 		<span className={styles.events}>
 			<span>{formatDay(day)}</span>
 			{goals.map(item => (
-				<span key={item.identifier}>Goal reached: {item.title}</span>
+				<span key={item.identifier}>{t("Goal reached: {title}", {title: item.title})}</span>
 			))}
 			{videos.map((item, index) => (
 				<span key={index}>
-					Video: {item.name}, {item.channel ?? platformNames[item.platform]}
+					{t("Video: {name}, {channel}", {name: item.name, channel: item.channel ?? platformNames[item.platform]})}
 				</span>
 			))}
 			{issues.length ? (
 				<span>
-					Closed: {count(issues.length, ["issue", "issues"])}
+					{t("Closed: {n} issue|Closed: {n} issues", {n: issues.length})}
 					{issues.slice(0, NAMED).map(item => (
 						<span key={item.identifier}>{item.title}</span>
 					))}
-					{more > 0 ? <span>and {more} more</span> : null}
+					{more > 0 ? <span>{t("and {more} more", {more})}</span> : null}
 				</span>
 			) : null}
 		</span>
@@ -563,20 +562,20 @@ function ConnectDialog({
 			const change = forget ? {key: null} : key.trim() ? {key: key.trim()} : {};
 			onSaved(await api.connectStats(ws.slug, project.id, platform, {game, ...change}));
 		} catch (cause) {
-			setError(errorText(cause, "Could not save. Try again."));
+			setError(errorText(cause, t("Could not save. Try again.")));
 			setBusy(false);
 		}
 	};
 
 	return (
 		<Dialog open onOpenChange={next => (next ? null : onClose())}>
-			<DialogContent className={app.createDialog} closeLabel="Close">
+			<DialogContent className={app.createDialog} closeLabel={t("Close")}>
 				<form className={app.createForm} onSubmit={submit} noValidate>
 					<DialogHeader>
-						<DialogTitle>{gamePlatformNames[platform]} statistics</DialogTitle>
+						<DialogTitle>{t("{gamePlatform} statistics", {gamePlatform: gamePlatformNames[platform]})}</DialogTitle>
 					</DialogHeader>
 					<Field>
-						<FieldLabel htmlFor={`${id}-game`}>Game page</FieldLabel>
+						<FieldLabel htmlFor={`${id}-game`}>{t("Game page")}</FieldLabel>
 						<Input
 							id={`${id}-game`}
 							value={game}
@@ -586,31 +585,31 @@ function ConnectDialog({
 							onChange={event => setGame(event.target.value)}
 						/>
 						{source ? (
-							<FieldDescription>If you enter another game, the metrics and the key of the previous one are deleted.</FieldDescription>
+							<FieldDescription>{t("If you enter another game, the metrics and the key of the previous one are deleted.")}</FieldDescription>
 						) : null}
 					</Field>
 					{keysAllowed ? (
 						<Field>
-							<FieldLabel htmlFor={`${id}-key`}>{text.keyName}, optional</FieldLabel>
+							<FieldLabel htmlFor={`${id}-key`}>{t("{keyName}, optional", {keyName: text.keyName})}</FieldLabel>
 							<Input
 								id={`${id}-key`}
 								type="password"
 								value={key}
-								placeholder={source?.hasKey ? "Key saved. Enter a new one to replace it" : undefined}
+								placeholder={source?.hasKey ? t("Key saved. Enter a new one to replace it") : undefined}
 								autoComplete="new-password"
 								disabled={forget}
 								aria-describedby={`${id}-key-help`}
 								onChange={event => setKey(event.target.value)}
 							/>
 							<FieldDescription id={`${id}-key-help`}>
-								{text.keyHelp} The key is stored encrypted, and every member of the workspace can see the metrics.
+								{t("{keyHelp} The key is stored encrypted, and every member of the workspace can see the metrics.", {keyHelp: text.keyHelp})}
 							</FieldDescription>
 						</Field>
 					) : null}
 					{source?.hasKey ? (
 						<label className={styles.forget} htmlFor={`${id}-forget`}>
 							<Checkbox id={`${id}-forget`} checked={forget} onCheckedChange={setForget} />
-							Delete the saved key
+							{t("Delete the saved key")}
 						</label>
 					) : null}
 					{error ? <FieldError>{error}</FieldError> : null}
@@ -620,20 +619,20 @@ function ConnectDialog({
 								trigger={
 									<Button type="button" variant="ghost" className={styles.disconnect}>
 										<UnplugIcon aria-hidden="true" strokeWidth={1.5} />
-										Disconnect
+										{t("Disconnect")}
 									</Button>
 								}
-								title={`Disconnect ${gamePlatformNames[platform]} statistics?`}
-								description="The collected metrics and the saved key will be deleted. This cannot be undone."
-								action="Disconnect"
+								title={t("Disconnect {gamePlatform} statistics?", {gamePlatform: gamePlatformNames[platform]})}
+								description={t("The collected metrics and the saved key will be deleted. This cannot be undone.")}
+								action={t("Disconnect")}
 								onConfirm={onDisconnect}
 							/>
 						) : null}
 						<Button type="button" variant="outline" onClick={onClose}>
-							Cancel
+							{t("Cancel")}
 						</Button>
 						<Button type="submit" disabled={busy || !game.trim()} aria-busy={busy || undefined}>
-							{source ? "Save" : "Connect"}
+							{source ? t("Save") : t("Connect")}
 						</Button>
 					</DialogFooter>
 				</form>

@@ -6,6 +6,7 @@ import {Button} from "@jourloy/00/ui/button";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {Popover, PopoverContent, PopoverTrigger} from "@jourloy/00/ui/popover";
 import {ableComputers, computersOf, requirementsOf} from "@/lib/automation";
+import {t} from "@/lib/language";
 import {useAutomation} from "./automation";
 import styles from "./pickers.module.css";
 
@@ -19,17 +20,17 @@ export function RequirementsPicker({
 	onChange: (requires: string[]) => void;
 	layout?: "row" | "chip";
 }) {
-	const text = value.length ? value.join(", ") : "Any computer";
+	const text = value.length ? value.join(", ") : t("Any computer");
 	return (
 		<Popover>
 			<PopoverTrigger
 				render={<Button variant={layout === "chip" ? "outline" : "ghost"} size="sm" className={styles[layout]} />}
-				aria-label={`Computer: ${text}`}
+				aria-label={t("Computer: {text}", {text})}
 			>
 				<MonitorIcon aria-hidden="true" size={16} strokeWidth={1.5} />
 				<span className={styles.text}>{text}</span>
 			</PopoverTrigger>
-			<PopoverContent aria-label="What the computer must have" className={styles.popover}>
+			<PopoverContent aria-label={t("What the computer must have")} className={styles.popover}>
 				<RequirementOptions value={value} onChange={onChange} />
 			</PopoverContent>
 		</Popover>
@@ -57,19 +58,19 @@ function RequirementOptions({value, onChange}: Omit<Parameters<typeof Requiremen
 								<Checkbox id={`${id}-${name}`} checked={isChosen(name)} onCheckedChange={on => toggle(name, on)} />
 								<span className={styles.blocker}>
 									{name}{" "}
-									<span className={styles.owners}>{computers.map(item => item.name).join(", ") || "no computer"}</span>
+									<span className={styles.owners}>{computers.map(item => item.name).join(", ") || t("no computer")}</span>
 								</span>
 							</label>
 						</li>
 					))}
 				</ul>
 			) : (
-				<p className={styles.hint}>Loading computers…</p>
+				<p className={styles.hint}>{t("Loading computers…")}</p>
 			)}
 			<p className={styles.hint}>
 				{state && !known.length
-					? "No computers yet. Install the Domovoi app on one and sign in."
-					: "Only agents on a computer that has everything selected work on the issue. Tags are added in the agent settings."}
+					? t("No computers yet. Install the Domovoi app on one and sign in.")
+					: t("Only agents on a computer that has everything selected work on the issue. Tags are added in the agent settings.")}
 			</p>
 		</>
 	);
@@ -83,5 +84,5 @@ export function RequirementsTrouble({requires, projectId}: {requires: string[]; 
 function Trouble({requires, projectId}: {requires: string[]; projectId: string}) {
 	const [state] = useAutomation();
 	if (!state?.automation?.projects.includes(projectId) || ableComputers(state, projectId, requires).length) return null;
-	return <p className={styles.trouble}>No computer of the project has this, so the issue waits.</p>;
+	return <p className={styles.trouble}>{t("No computer of the project has this, so the issue waits.")}</p>;
 }

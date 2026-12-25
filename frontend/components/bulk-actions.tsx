@@ -12,6 +12,7 @@ import {
 import type {Issue} from "@/lib/api";
 import {priorityNames, priorityOrder, startedStep} from "@/lib/format";
 import type {BulkChange} from "@/lib/issues";
+import {t} from "@/lib/language";
 import {PriorityIcon, StatusIcon, UserAvatar} from "./icons";
 import {LabelMark} from "./label";
 import {useWorkspace} from "./workspace";
@@ -55,7 +56,7 @@ export function BulkMenuItems({
 	);
 	return (
 		<>
-			<Sub label={statusId ? "Move all to status" : "Status"} glyph={<CircleDashedIcon {...icon} />}>
+			<Sub label={statusId ? t("Move all to status") : t("Status")} glyph={<CircleDashedIcon {...icon} />}>
 				{ws.statuses
 					.filter(status => status.id !== statusId)
 					.map(status =>
@@ -69,7 +70,7 @@ export function BulkMenuItems({
 						)
 					)}
 			</Sub>
-			<Sub label="Priority" glyph={<SignalIcon {...icon} />}>
+			<Sub label={t("Priority")} glyph={<SignalIcon {...icon} />}>
 				{priorityOrder.map(priority =>
 					item(
 						String(priority),
@@ -81,8 +82,8 @@ export function BulkMenuItems({
 					)
 				)}
 			</Sub>
-			<Sub label="Assignee" glyph={<UserIcon {...icon} />}>
-				{item("none", {assigneeId: null}, "No assignee")}
+			<Sub label={t("Assignee")} glyph={<UserIcon {...icon} />}>
+				{item("none", {assigneeId: null}, t("No assignee"))}
 				{people.length ? <DropdownMenuSeparator /> : null}
 				{people.map(member =>
 					item(
@@ -90,7 +91,7 @@ export function BulkMenuItems({
 						{assigneeId: member.id},
 						<>
 							<UserAvatar user={member} size="sm" />
-							{member.name || "No name"}
+							{member.name || t("No name")}
 						</>
 					)
 				)}
@@ -101,13 +102,13 @@ export function BulkMenuItems({
 						{assigneeId: member.id},
 						<>
 							<UserAvatar user={member} size="sm" />
-							{member.name} · agent
+							{t("{name} · agent", {name: member.name})}
 						</>
 					)
 				)}
 			</Sub>
 			{ws.labels.length ? (
-				<Sub label="Add label" glyph={<TagIcon {...icon} />}>
+				<Sub label={t("Add label")} glyph={<TagIcon {...icon} />}>
 					{ws.labels.map(label =>
 						item(
 							label.id,
@@ -121,7 +122,7 @@ export function BulkMenuItems({
 				</Sub>
 			) : null}
 			{labelsOn.length ? (
-				<Sub label="Remove label" glyph={<TagsIcon {...icon} />}>
+				<Sub label={t("Remove label")} glyph={<TagsIcon {...icon} />}>
 					{labelsOn.map(label =>
 						item(
 							label.id,
@@ -135,8 +136,8 @@ export function BulkMenuItems({
 				</Sub>
 			) : null}
 			{ws.projects.length ? (
-				<Sub label="Project" glyph={<FolderIcon {...icon} />}>
-					{item("none", {projectId: null}, "No project")}
+				<Sub label={t("Project")} glyph={<FolderIcon {...icon} />}>
+					{item("none", {projectId: null}, t("No project"))}
 					<DropdownMenuSeparator />
 					{ws.projects.map(project =>
 						item(

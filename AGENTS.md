@@ -8,11 +8,22 @@ A Linear-like issue tracker and a tray agent that hands issues to local agents.
 - `telegram/` — the service that publishes posts to Telegram.
 - `frontend/packages/00` — a copy of the design system `@jourloy/00` from `~/coding/jourloy/design-system/packages/00`
   for independent builds. Change shared components in the design system and refresh the copy
-  (`frontend/README.md`). Its default labels are Russian, so the site passes its own English ones.
+  (`frontend/README.md`). Its default labels are Russian, so the site passes its own ones.
 - `selfhost/` — installation on a server of one's own: compose, installer, update, release of the images.
 
-Everything in the project is in English: the interface, messages of the API and the bot, comments, documentation, commits.
+Everything in the project is written in English: the interface, messages of the API and the bot, comments, documentation, commits.
 Russian stays only where people or old data may bring it in: parsers of agents' reports, transliteration, language names.
+
+The site and the app are shown in seven languages: en, ru, es, pt-BR, zh, de, fr. The English text in the code is the key of its
+translations: `t("Delete {n} issue?|Delete {n} issues?", {n})`, `rich` for a text with elements in it. A new or changed text needs
+a translation in every language: `npm run texts` in `frontend/` (`locales/*.json`) or in `desktop/` (`src/languages/*.json`) adds
+the missing keys, `npm test` fails while one is empty. Messages of the API are such keys too (`E::…` in `backend/src`), and so are
+the names in `measures.json` and `criteria.json` and the notes of the app about releases and test builds: after changing one run
+`npm run texts` in `frontend/`. On the site call `t` while drawing, not when a module loads: a list of names has getters. Pages are
+in `frontend/app/[lang]`, the address begins with the language (`/ru/w/acme`), but the code writes addresses without it: links and
+the router come from `components/navigation.tsx`. An address without a language is redirected to the visitor's own
+(`frontend/proxy.ts`), so the API, the bot and the app give out such ones. The bot, the emails, the prompts of agents, their logs
+and the guides are in English only.
 
 The API contract is `docs/api.md`. It changes in one commit with both sides: the backend and the site or the tray app.
 Before changing the API, check the routes in `backend/src/lib.rs` and the client of the site.

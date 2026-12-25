@@ -8,6 +8,7 @@ import {Input} from "@jourloy/00/ui/input";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Spinner} from "@jourloy/00/ui/spinner";
 import {api, errorText, type Integration, type Project} from "@/lib/api";
+import {rich, t} from "@/lib/language";
 import {Confirm} from "./confirm";
 import {useWorkspace} from "./workspace";
 import app from "./app.module.css";
@@ -36,7 +37,7 @@ export function IntegrationDialog({project, onClose}: {project: Project; onClose
 				setInput(integration ?? {name: "", origin: "", agentId: enabled[0]?.id ?? ""});
 				setSaved(integration);
 			},
-			cause => {if (live) setError(errorText(cause, "Could not load the settings."));},
+			cause => {if (live) setError(errorText(cause, t("Could not load the settings.")));},
 		);
 		return () => {live = false;};
 	}, [project.id, ws.slug]);
@@ -47,7 +48,7 @@ export function IntegrationDialog({project, onClose}: {project: Project; onClose
 		try {
 			await work();
 		} catch (cause) {
-			setError(errorText(cause, "Could not save the settings."));
+			setError(errorText(cause, t("Could not save the settings.")));
 		} finally {
 			setBusy(false);
 		}
@@ -67,52 +68,51 @@ export function IntegrationDialog({project, onClose}: {project: Project; onClose
 
 	return (
 		<Dialog open onOpenChange={open => {if (!open) onClose();}}>
-			<DialogContent closeLabel="Close" className={app.createDialog}>
+			<DialogContent closeLabel={t("Close")} className={app.createDialog}>
 				<DialogHeader>
-					<DialogTitle>Integration</DialogTitle>
+					<DialogTitle>{t("Integration")}</DialogTitle>
 					<DialogDescription>
-						Your service sends orders, and an agent does them on the computer of the “{project.name}” project one at a time, outside
-						the common queue. Pauses and the daily limit still apply. <a href={DOCS} target="_blank" rel="noreferrer">How to make an integration</a>
+						{rich("Your service sends orders, and an agent does them on the computer of the “{name}” project one at a time, outside the common queue. Pauses and the daily limit still apply. <a>How to make an integration</a>", {name: project.name, a: text => <a href={DOCS} target="_blank" rel="noreferrer">{text}</a>})}
 					</DialogDescription>
 				</DialogHeader>
-				{saved === undefined ? !error && <div className={styles.loading}><Spinner aria-label="Loading" /></div> : (
+				{saved === undefined ? !error && <div className={styles.loading}><Spinner aria-label={t("Loading")} /></div> : (
 					<div className={styles.body}>
 						<Field>
-							<FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
-							<Input id={`${id}-name`} value={input.name} placeholder="my-shop" maxLength={40} autoComplete="off" spellCheck={false}
+							<FieldLabel htmlFor={`${id}-name`}>{t("Name##of a thing")}</FieldLabel>
+							<Input id={`${id}-name`} value={input.name} placeholder={"my-shop"} maxLength={40} autoComplete="off" spellCheck={false}
 								onChange={event => setInput({...input, name: event.target.value})} />
 							<FieldDescription>
-								The handler’s folder on the computer has the same name. The app opens its place: Settings → Integrations.
+								{t("The handler’s folder on the computer has the same name. The app opens its place: Settings → Integrations.")}
 							</FieldDescription>
 						</Field>
 						<Field>
-							<FieldLabel htmlFor={`${id}-origin`}>Service address</FieldLabel>
+							<FieldLabel htmlFor={`${id}-origin`}>{t("Service address")}</FieldLabel>
 							<Input id={`${id}-origin`} type="url" value={input.origin} placeholder="https://example.com" autoComplete="off"
 								onChange={event => setInput({...input, origin: event.target.value})} />
 						</Field>
 						<Field>
-							<FieldLabel htmlFor={`${id}-agent`}>Agent</FieldLabel>
+							<FieldLabel htmlFor={`${id}-agent`}>{t("Agent")}</FieldLabel>
 							<NativeSelect id={`${id}-agent`} value={input.agentId} onChange={event => setInput({...input, agentId: event.target.value})}>
 								{agents.map(agent => <NativeSelectOption key={agent.id} value={agent.id}>{agent.name}</NativeSelectOption>)}
 							</NativeSelect>
-							{agents.length === 0 && <FieldDescription>Turn on an agent and the project in the agent settings.</FieldDescription>}
+							{agents.length === 0 && <FieldDescription>{t("Turn on an agent and the project in the agent settings.")}</FieldDescription>}
 						</Field>
 						{token && <Field>
-							<FieldLabel>Project key</FieldLabel>
+							<FieldLabel>{t("Project key")}</FieldLabel>
 							<code className={app.secret}>{token}</code>
-							<FieldDescription>Save it on the service’s server. It is shown only now.</FieldDescription>
+							<FieldDescription>{t("Save it on the service’s server. It is shown only now.")}</FieldDescription>
 						</Field>}
 					</div>
 				)}
 				{error && <p role="alert">{error}</p>}
 				<DialogFooter>
 					{saved ? <>
-						<Confirm trigger={<Button variant="ghost" className={styles.off} disabled={busy}>Disconnect</Button>} title="Disconnect the integration?"
-							description="New orders will stop coming, and the ones that wait will stay on hold." action="Disconnect" onConfirm={() => void disconnect()} />
-						<Confirm trigger={<Button variant="outline" disabled={!ready}>Save with a new key</Button>} title="Replace the project key?"
-							description="The old key will stop accepting orders at once." action="Replace" onConfirm={() => void connect()} />
-					</> : saved === null && <Button disabled={!ready} onClick={() => void connect()}>Connect</Button>}
-					<Button variant="outline" onClick={onClose}>Close</Button>
+						<Confirm trigger={<Button variant="ghost" className={styles.off} disabled={busy}>{t("Disconnect")}</Button>} title={t("Disconnect the integration?")}
+							description={t("New orders will stop coming, and the ones that wait will stay on hold.")} action={t("Disconnect")} onConfirm={() => void disconnect()} />
+						<Confirm trigger={<Button variant="outline" disabled={!ready}>{t("Save with a new key")}</Button>} title={t("Replace the project key?")}
+							description={t("The old key will stop accepting orders at once.")} action={t("Replace")} onConfirm={() => void connect()} />
+					</> : saved === null && <Button disabled={!ready} onClick={() => void connect()}>{t("Connect")}</Button>}
+					<Button variant="outline" onClick={onClose}>{t("Close")}</Button>
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>

@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import {useRouter} from "next/navigation";
 import {CheckIcon, Maximize2Icon, PencilIcon, PlusIcon, RotateCcwIcon, Trash2Icon, XIcon} from "lucide-react";
 import {Fragment, useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode} from "react";
 import {Button} from "@jourloy/00/ui/button";
@@ -12,6 +10,7 @@ import {Input} from "@jourloy/00/ui/input";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
+import {Link, useRouter} from "@/components/navigation";
 import {
 	ApiError,
 	api,
@@ -28,6 +27,7 @@ import {
 import {workStatusOf} from "@/lib/automation";
 import {ago, formatDateTime, formatDay, priorityNames, startedStep} from "@/lib/format";
 import {issueKind, issueNames, issuePage, openBlockers, readReport, reportNames} from "@/lib/issues";
+import {rich, t} from "@/lib/language";
 import {modelStageNames} from "@/lib/models";
 import {scheduleText} from "@/lib/recurrences";
 import {runKindNames} from "@/lib/runs";
@@ -131,7 +131,7 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 				announceIssuesChanged();
 				return true;
 			} catch (cause) {
-				toast.add({title: errorText(cause, "Could not change the issue."), type: "error"});
+				toast.add({title: errorText(cause, t("Could not change the issue.")), type: "error"});
 				return false;
 			}
 		},
@@ -140,7 +140,7 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 
 	if (state === "loading" || ownPage || (buildProject && !panel)) {
 		return (
-			<div className={styles.skeleton} aria-busy="true" aria-label="Loading issue">
+			<div className={styles.skeleton} aria-busy="true" aria-label={t("Loading issue")}>
 				<Skeleton className={styles.skeletonTitle} />
 				<Skeleton className={styles.skeletonBody} />
 			</div>
@@ -150,15 +150,15 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 		return (
 			<Empty>
 				<EmptyHeader>
-					<EmptyTitle>{state === "missing" ? "Issue not found" : "Could not load the issue"}</EmptyTitle>
+					<EmptyTitle>{state === "missing" ? t("Issue not found") : t("Could not load the issue")}</EmptyTitle>
 					<EmptyDescription>
-						{state === "missing" ? "It was deleted, or the number is wrong." : "The service did not respond. The issue has not changed."}
+						{state === "missing" ? t("It was deleted, or the number is wrong.") : t("The service did not respond. The issue has not changed.")}
 					</EmptyDescription>
 				</EmptyHeader>
 				<EmptyContent>
-					{state === "failed" ? <Button onClick={() => void load()}>Try again</Button> : null}
+					{state === "failed" ? <Button onClick={() => void load()}>{t("Try again")}</Button> : null}
 					<Button variant="outline" nativeButton={false} render={<Link href={`/w/${ws.slug}/my`} />}>
-						Go to my issues
+						{t("Go to my issues")}
 					</Button>
 				</EmptyContent>
 			</Empty>
@@ -175,7 +175,7 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 	const completed = ws.statuses.find(status => status.type === "completed");
 	const latest = kind === "evaluation" ? comments.findLast(comment => comment.evaluation) : null;
 	const report = latest && readReport(latest);
-	const removeLabel = goal ? "Delete goal" : "Delete issue";
+	const removeLabel = goal ? t("Delete goal") : t("Delete issue");
 	const remove = (
 		<ConfirmDeleteIssue
 			identifier={issue.identifier}
@@ -191,17 +191,17 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 	);
 
 	const crumbs = (
-		<nav className={styles.crumbs} aria-label="Breadcrumbs">
-			<Link href={`/w/${ws.slug}/issues`}>Issues</Link>
+		<nav className={styles.crumbs} aria-label={t("Breadcrumbs")}>
+			<Link href={`/w/${ws.slug}/issues`}>{t("Issues")}</Link>
 			<span aria-hidden="true">/</span>
 			<span>{issue.identifier}</span>
-			{kind === "evaluation" || kind === "measurement" || kind === "post" ? <span>· {issueNames[kind]}</span> : goal ? <span>· Goal</span> : null}
-			{!panel ? <a href="#properties" className={styles.jump}>Properties</a> : null}
+			{kind === "evaluation" || kind === "measurement" || kind === "post" ? <span>· {issueNames[kind]}</span> : goal ? <span>{t("· Goal")}</span> : null}
+			{!panel ? <a href="#properties" className={styles.jump}>{t("Properties")}</a> : null}
 			{issue.parent ? (
 				<>
 					<span aria-hidden="true">·</span>
 					<span>
-						sub-issue of{" "}
+						{t("sub-issue of")}{" "}
 						<Link href={`/w/${ws.slug}/issue/${issue.parent.identifier}`}>
 							{issue.parent.identifier} {issue.parent.title}
 						</Link>
@@ -212,7 +212,7 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 				<>
 					<span aria-hidden="true">·</span>
 					<span>
-						blocked by{" "}
+						{t("blocked by")}{" "}
 						{blockers.map((blocker, index) => (
 							<Fragment key={blocker.id}>
 								{index ? ", " : null}
@@ -228,7 +228,7 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 	);
 	const properties = (
 		<dl className={panel ? styles.propsRow : styles.props}>
-			<dt>Status</dt>
+			<dt>{t("Status")}</dt>
 			<dd>
 				<StatusPicker
 					statuses={ws.statuses}
@@ -236,23 +236,23 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 					onChange={status => void patch({statusId: status.id})}
 				/>
 			</dd>
-			<dt>Priority</dt>
+			<dt>{t("Priority")}</dt>
 			<dd>
 				<PriorityPicker value={issue.priority} onChange={priority => void patch({priority})} />
 			</dd>
 			{typeof issue.light === "boolean" ? (
 				<>
-					<dt>Load</dt>
-					<dd className={styles.load} title="An agent sets the load on the computer during triage or before it starts work">
-						{issue.light ? <LightMark /> : "Normal"}
+					<dt>{t("Load")}</dt>
+					<dd className={styles.load} title={t("An agent sets the load on the computer during triage or before it starts work")}>
+						{issue.light ? <LightMark /> : t("Normal")}
 					</dd>
 				</>
 			) : null}
-			<dt>Assignee</dt>
+			<dt>{t("Assignee")}</dt>
 			<dd>
 				<AssigneePicker members={ws.members} value={issue.assignee} onChange={assigneeId => void patch({assigneeId})} />
 			</dd>
-			<dt>Labels</dt>
+			<dt>{t("Labels")}</dt>
 			<dd>
 				<LabelsPicker
 					labels={ws.labels}
@@ -265,13 +265,13 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 					}}
 				/>
 			</dd>
-			<dt>Project</dt>
+			<dt>{t("Project")}</dt>
 			<dd>
 				<ProjectPicker projects={ws.projects} value={project} onChange={projectId => void patch({projectId})} />
 			</dd>
 			{goal ? null : (
 				<>
-					<dt>Waits for</dt>
+					<dt>{t("Waits for")}</dt>
 					<dd>
 						<BlockersPicker
 							value={issue.blockedBy ?? []}
@@ -283,7 +283,7 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 					{/* An older API does not know them. */}
 					{issue.requires ? (
 						<>
-							<dt>Computer</dt>
+							<dt>{t("Computer")}</dt>
 							<dd>
 								<RequirementsPicker value={issue.requires} onChange={requires => void patch({requires})} />
 								<RequirementsTrouble requires={issue.requires} projectId={issue.project?.id ?? null} />
@@ -292,13 +292,13 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 					) : null}
 				</>
 			)}
-			<dt>Due date</dt>
+			<dt>{t("Due date")}</dt>
 			<dd>
 				<DueDatePicker value={issue.dueDate} onChange={dueDate => void patch({dueDate})} />
 			</dd>
 			{issue.recurrence ? (
 				<>
-					<dt>Recurring</dt>
+					<dt>{t("Recurring")}</dt>
 					<dd>
 						<Link href={`/w/${ws.slug}/recurring`} className={styles.repeat}>
 							{scheduleText(issue.recurrence.schedule)}
@@ -320,14 +320,14 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 							<Button
 								variant="ghost"
 								size="icon-sm"
-								aria-label="Open full screen"
-								title="Open full screen"
+								aria-label={t("Open full screen")}
+								title={t("Open full screen")}
 								nativeButton={false}
 								render={<Link href={`/w/${ws.slug}/issue/${issue.identifier}`} />}
 							>
 								<Maximize2Icon aria-hidden="true" strokeWidth={1.5} />
 							</Button>
-							<Button variant="ghost" size="icon-sm" aria-label="Close issue" title="Close" onClick={onClose}>
+							<Button variant="ghost" size="icon-sm" aria-label={t("Close issue")} title={t("Close")} onClick={onClose}>
 								<XIcon aria-hidden="true" strokeWidth={1.5} />
 							</Button>
 						</div>
@@ -345,19 +345,19 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 						) : null}
 					</Question>
 				) : null}
-				<TitleEditor label={goal ? "Goal title" : "Issue title"} title={issue.title} onSave={title => patch({title})} />
+				<TitleEditor label={goal ? t("Goal title") : t("Issue title")} title={issue.title} onSave={title => patch({title})} />
 				{panel ? properties : null}
 				{goal ? (
-					<section className={styles.goal} aria-label="Goal progress">
+					<section className={styles.goal} aria-label={t("Goal progress")}>
 						<div className={styles.goalState}>
 							<IssueMark kind="goal" />
-							{issue.status.type === "completed" ? "Goal reached" : issue.status.type === "canceled" ? "Goal canceled" : "Active goal"}
+							{issue.status.type === "completed" ? t("Goal reached") : issue.status.type === "canceled" ? t("Goal canceled") : t("Active goal")}
 						</div>
 						<GoalSteps progress={issue.goalProgress} />
 						{completed && issue.status.type !== "completed" && issue.status.type !== "canceled" ? (
 							<Button size="sm" variant="outline" onClick={() => void patch({statusId: completed.id})}>
 								<CheckIcon aria-hidden="true" strokeWidth={1.5} />
-								Mark as reached
+								{t("Mark as reached")}
 							</Button>
 						) : null}
 					</section>
@@ -365,32 +365,31 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 				{report && latest ? (
 					<section className={styles.section} aria-labelledby="report-title" id="report">
 						<div className={styles.sectionHeader}>
-							<h2 id="report-title" className={styles.h2}>Evaluation results</h2>
+							<h2 id="report-title" className={styles.h2}>{t("Evaluation results")}</h2>
 							<a href={`#comment-${latest.id}`} className={styles.muted}>
-								{latest.author.name || "Evaluator"} · {formatDateTime(latest.createdAt)}
+								{latest.author.name || t("Evaluator")} · {formatDateTime(latest.createdAt)}
 							</a>
 						</div>
 						<ReportCards report={report} />
 					</section>
 				) : kind === "evaluation" && !latest ? (
-					<p className={styles.muted}>Scores and explanations for each criterion will appear here once the evaluator sends the report.</p>
+					<p className={styles.muted}>{t("Scores and explanations for each criterion will appear here once the evaluator sends the report.")}</p>
 				) : null}
 				{kind === "measurement" && project ? (
 					<p className={styles.muted}>
-						The agent measures the project metrics and compares them with the previous measurement. The numbers stay in{" "}
-						<Link href={`/w/${ws.slug}/measurements/${project.id}`}>“Measurements”</Link> even if you delete the issue.
+						{rich("The agent measures the project metrics and compares them with the previous measurement. The numbers stay in <a>“Measurements”</a> even if you delete the issue.", {a: text => <Link href={`/w/${ws.slug}/measurements/${project.id}`}>{text}</Link>})}
 					</p>
 				) : null}
 				<TextEditor
 					identifier={issue.identifier}
 					text={issue.description}
 					words={{
-						label: goal ? "Expected result" : "Issue description",
-						empty: goal ? "Describe how to check the result." : kind === "evaluation" ? "Evaluation of the whole project" : kind === "measurement" ? "Regular measurement of the listed metrics" : "No description yet.",
-						add: goal ? "Describe the result" : "Add description",
-						edit: "Edit description",
-						save: "Save description",
-						placeholder: goal ? "How will you know the goal is reached?" : "What needs to be done and how to check it. Markdown works.",
+						label: goal ? t("Expected result") : t("Issue description"),
+						empty: goal ? t("Describe how to check the result.") : kind === "evaluation" ? t("Evaluation of the whole project") : kind === "measurement" ? t("Regular measurement of the listed metrics") : t("No description yet."),
+						add: goal ? t("Describe the result") : t("Add description"),
+						edit: t("Edit description"),
+						save: t("Save description"),
+						placeholder: goal ? t("How will you know the goal is reached?") : t("What needs to be done and how to check it. Markdown works."),
 					}}
 					onSave={description => patch({description})}
 				/>
@@ -400,7 +399,7 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 				<section className={styles.section} aria-labelledby="subissues-title">
 					<div className={styles.sectionHeader}>
 						<h2 id="subissues-title" className={styles.h2}>
-							{goal ? "Steps to the goal" : "Sub-issues"}
+							{goal ? t("Steps to the goal") : t("Sub-issues")}
 						</h2>
 						<Button
 							variant="outline"
@@ -412,7 +411,7 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 							}
 						>
 							<PlusIcon aria-hidden="true" strokeWidth={1.5} />
-							{goal ? "Add step" : "Add sub-issue"}
+							{goal ? t("Add step") : t("Add sub-issue")}
 						</Button>
 					</div>
 					{children.length ? (
@@ -430,7 +429,7 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 							))}
 						</ul>
 					) : (
-						<p className={styles.muted}>{goal ? "Add the first step. Every step also appears in the issue list." : "No sub-issues."}</p>
+						<p className={styles.muted}>{goal ? t("Add the first step. Every step also appears in the issue list.") : t("No sub-issues.")}</p>
 					)}
 				</section>
 
@@ -439,25 +438,16 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 					comments={comments}
 					activity={activity}
 					onChanged={load}
-					created={goal ? "goal created" : "issue created"}
+					created={goal ? t("goal created") : t("issue created")}
 					featuredReport={report ? latest?.id : undefined}
 				/>
 			</article>
 
 			{panel ? null : (
-				<aside id="properties" className={styles.side} aria-label="Issue properties">
+				<aside id="properties" className={styles.side} aria-label={t("Issue properties")}>
 					{properties}
 					<p className={styles.facts}>
-						Created by {issue.creator.name || "a member"}
-						{issue.creator.kind === "app" ? " (agent)" : ""}{" "}
-						<time dateTime={issue.createdAt} title={formatDateTime(issue.createdAt)}>
-							{ago(issue.createdAt)}
-						</time>
-						, updated{" "}
-						<time dateTime={issue.updatedAt} title={formatDateTime(issue.updatedAt)}>
-							{ago(issue.updatedAt)}
-						</time>
-						.
+						{issue.creator.kind === "app" ? rich("Created by {name} (agent) <time>{ago}</time>, updated <time2>{ago2}</time2>.", {name: issue.creator.name || t("a member"), time: text => <time dateTime={issue.createdAt} title={formatDateTime(issue.createdAt)}>{text}</time>, ago: ago(issue.createdAt), time2: text => <time dateTime={issue.updatedAt} title={formatDateTime(issue.updatedAt)}>{text}</time>, ago2: ago(issue.updatedAt)}) : rich("Created by {name} <time>{ago}</time>, updated <time2>{ago2}</time2>.", {name: issue.creator.name || t("a member"), time: text => <time dateTime={issue.createdAt} title={formatDateTime(issue.createdAt)}>{text}</time>, ago: ago(issue.createdAt), time2: text => <time dateTime={issue.updatedAt} title={formatDateTime(issue.updatedAt)}>{text}</time>, ago2: ago(issue.updatedAt)})}
 					</p>
 					{remove}
 				</aside>
@@ -481,7 +471,7 @@ function PassOn({issue, from, onPass}: {issue: Issue; from: string; onPass: (sta
 	if (!others.length) return null;
 	return (
 		<DropdownMenu>
-			<DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>Replace agent</DropdownMenuTrigger>
+			<DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>{t("Replace agent")}</DropdownMenuTrigger>
 			<DropdownMenuContent align="end">
 				{others.map(({agent, statusId}) => (
 					<DropdownMenuItem key={agent.id} onClick={() => onPass(statusId)}>
@@ -512,7 +502,7 @@ export function Question({
 			await api.retryStopped(ws.slug, [question.issueId]);
 			announceIssuesChanged();
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not start the agent again."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not start the agent again.")), type: "error"});
 		} finally {
 			setRetrying(false);
 		}
@@ -522,7 +512,7 @@ export function Question({
 			await api.dismissQuestion(ws.slug, identifier);
 			announceIssuesChanged();
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not dismiss the question."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not dismiss the question.")), type: "error"});
 		}
 	};
 	return (
@@ -530,23 +520,22 @@ export function Question({
 			<WaitingIcon />
 			<p>
 				<strong id="question-title">
-					{question.author.name || "An agent"} {question.retry ? "has stopped." : "is waiting for your answer."}
+					{question.author.name || t("An agent")} {question.retry ? t("has stopped.") : t("is waiting for your answer.")}
 				</strong>{" "}
 				{question.retry ? (
 					<>
-						Retry when the cause is fixed, or reply under its comment to tell it more.{" "}
-						<Link href={`/w/${ws.slug}/now`}>All stopped agents</Link>
+						{rich("Retry when the cause is fixed, or reply under its comment to tell it more. <a>All stopped agents</a>", {a: text => <Link href={`/w/${ws.slug}/now`}>{text}</Link>})}
 					</>
 				) : question.parentId ? (
-					"Mention the agent with @ in your reply."
+					t("Mention the agent with @ in your reply.")
 				) : (
-					"Reply under the question, or mention the agent with @ in a new comment."
+					t("Reply under the question, or mention the agent with @ in a new comment.")
 				)}
 			</p>
 			{question.retry && ws.isHuman ? (
 				<Button size="sm" disabled={retrying} aria-busy={retrying || undefined} onClick={() => void retry()}>
 					<RotateCcwIcon aria-hidden="true" strokeWidth={1.5} />
-					{retrying ? "Retrying" : "Retry"}
+					{retrying ? t("Retrying") : t("Retry")}
 				</Button>
 			) : null}
 			<Button
@@ -555,11 +544,11 @@ export function Question({
 				nativeButton={false}
 				render={<a href={`#comment-${question.id}`} />}
 			>
-				{question.retry ? "Go to comment" : "Go to question"}
+				{question.retry ? t("Go to comment") : t("Go to question")}
 			</Button>
 			{children}
 			<Button variant="outline" size="sm" onClick={() => void dismiss()}>
-				No answer needed
+				{t("No answer needed")}
 			</Button>
 		</section>
 	);
@@ -608,10 +597,10 @@ export function TitleEditor({
 					}}
 				/>
 				<Button type="submit">
-					Save
+					{t("Save")}
 				</Button>
 				<Button type="button" variant="outline" onClick={() => setEditing(false)}>
-					Cancel
+					{t("Cancel")}
 				</Button>
 			</form>
 		);
@@ -624,7 +613,7 @@ export function TitleEditor({
 			<Button
 				variant="ghost"
 				size="icon"
-				aria-label="Edit title"
+				aria-label={t("Edit title")}
 				onClick={() => {
 					setValue(title);
 					setEditing(true);
@@ -697,10 +686,10 @@ function TextForm({
 			{error ? <FieldError>{error}</FieldError> : null}
 			<div className={styles.formActions}>
 				<Button disabled={blocked} aria-busy={busy || undefined} onClick={() => void save()}>
-					{drafts.uploading ? "Uploading files" : saveLabel}
+					{drafts.uploading ? t("Uploading files") : saveLabel}
 				</Button>
 				<Button variant="outline" onClick={onClose}>
-					Cancel
+					{t("Cancel")}
 				</Button>
 			</div>
 		</div>
@@ -748,7 +737,7 @@ export function TextEditor({
 }
 
 /** Of videos and 3D models: the stages that share a key are the ones nothing moves to. */
-const allStageNames: Record<string, string> = {...stageNames, ...modelStageNames};
+const stageName = (stage: string) => ({...stageNames, ...modelStageNames} as Record<string, string>)[stage] ?? stage;
 
 function activityText(entry: Activity, created: string): string {
 	const day = (value: string | null) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? formatDay(value) : value);
@@ -757,39 +746,39 @@ function activityText(entry: Activity, created: string): string {
 			? `${name}: ${show(entry.from)} → ${show(entry.to)}`
 			: entry.to
 				? `${name}: ${show(entry.to)}`
-				: `${name} removed`;
+				: `${name}: —`;
 	const priority = (value: string) => priorityNames[Number(value) as Priority] ?? value;
 	switch (entry.kind) {
 		case "created":
 			return created;
 		case "title":
-			return `title: “${entry.from ?? ""}” → “${entry.to ?? ""}”`;
+			return t("title: “{from}” → “{to}”", {from: entry.from ?? "", to: entry.to ?? ""});
 		case "description":
-			return "description changed";
+			return t("description changed");
 		case "status":
-			return change("status");
+			return change(t("status"));
 		case "priority":
-			return change("priority", priority);
+			return change(t("priority"), priority);
 		case "assignee":
-			return entry.to ? `assignee: ${entry.to}` : "assignee removed";
+			return entry.to ? t("assignee: {to}", {to: entry.to}) : t("assignee removed");
 		case "labels":
-			return entry.to ? `labels: ${entry.to}` : "labels removed";
+			return entry.to ? t("labels: {to}", {to: entry.to}) : t("labels removed");
 		case "project":
-			return entry.to ? `project: ${entry.to}` : "removed from the project";
+			return entry.to ? t("project: {to}", {to: entry.to}) : t("removed from the project");
 		case "parent":
-			return entry.to ? `sub-issue of ${entry.to}` : "no longer a sub-issue";
+			return entry.to ? t("sub-issue of {to}", {to: entry.to}) : t("no longer a sub-issue");
 		case "due_date":
-			return entry.to ? `due date: ${day(entry.to)}` : "due date removed";
+			return entry.to ? t("due date: {day}", {day: day(entry.to)}) : t("due date removed");
 		case "stage":
-			return `stage: ${allStageNames[entry.to ?? ""] ?? entry.to}`;
+			return t("stage: {name}", {name: stageName(entry.to ?? "")});
 		case "version":
-			return `version ${entry.to} uploaded`;
+			return t("version {to} uploaded", {to: entry.to});
 		case "light":
-			return entry.to === "light" ? "load: light" : "load: normal";
+			return entry.to === "light" ? t("load: light") : t("load: normal");
 		case "blockers":
-			return entry.to ? `blocked by ${entry.to}` : "no longer blocked by other issues";
+			return entry.to ? t("blocked by {to}", {to: entry.to}) : t("no longer blocked by other issues");
 		case "requires":
-			return entry.to ? `computer: ${entry.to}` : "computer: any";
+			return entry.to ? t("computer: {to}", {to: entry.to}) : t("computer: any");
 	}
 }
 
@@ -800,7 +789,7 @@ export function Discussion({
 	comments,
 	activity,
 	onChanged,
-	created = "issue created",
+	created = t("issue created"),
 	folded = false,
 	newestFirst = false,
 	featuredReport,
@@ -851,7 +840,7 @@ export function Discussion({
 	return (
 		<section className={styles.section} aria-labelledby="discussion-title">
 			<h2 id="discussion-title" className={newestFirst ? styles.srOnly : styles.h2}>
-				Discussion
+				{t("Discussion")}
 			</h2>
 			{newestFirst ? composer : null}
 			<ol className={styles.timeline}>
@@ -860,7 +849,7 @@ export function Discussion({
 						<li key={item.activity.id} className={styles.event}>
 							<UserAvatar user={item.activity.actor} size="sm" />
 							<span>
-								<strong>{item.activity.actor.name || "Member"}</strong> · {activityText(item.activity, created)} ·{" "}
+								<strong>{item.activity.actor.name || t("Member")}</strong> · {activityText(item.activity, created)} ·{" "}
 								<time dateTime={item.activity.createdAt} title={formatDateTime(item.activity.createdAt)}>
 									{ago(item.activity.createdAt)}
 								</time>
@@ -870,7 +859,7 @@ export function Discussion({
 						<li key={item.run.id} className={`${styles.event} ${styles.runEvent}`}>
 							<UserAvatar user={item.run.agent} size="sm" />
 							<span>
-								<strong>{item.run.agent.name || "Agent"}</strong> · {(runKindNames[item.run.kind] ?? "Run").toLowerCase()} ·{" "}
+								<strong>{item.run.agent.name || t("Agent")}</strong> · {(runKindNames[item.run.kind] ?? t("Run")).toLowerCase()} ·{" "}
 								<time dateTime={item.run.endedAt} title={formatDateTime(item.run.endedAt)}>
 									{ago(item.run.endedAt)}
 								</time>
@@ -939,7 +928,7 @@ function CommentItem({
 			await onChanged();
 			return true;
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not save the comment."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not save the comment.")), type: "error"});
 			return false;
 		}
 	};
@@ -948,7 +937,7 @@ function CommentItem({
 			await api.deleteComment(ws.slug, comment.id);
 			await onChanged();
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not delete the comment."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not delete the comment.")), type: "error"});
 		}
 	};
 
@@ -956,33 +945,33 @@ function CommentItem({
 		<CommentSurface look={look} className={`${reply ? styles.reply : ""} ${asks ? waiting.waiting : ""}`} id={`comment-${comment.id}`}>
 			<div className={styles.commentHead}>
 				<UserAvatar user={comment.author} size="sm" />
-				<strong>{comment.author.name || "Member"}</strong>
-				{comment.author.kind === "app" ? <span className={styles.agentTag}>agent</span> : null}
+				<strong>{comment.author.name || t("Member")}</strong>
+				{comment.author.kind === "app" ? <span className={styles.agentTag}>{t("agent")}</span> : null}
 				<time dateTime={comment.createdAt} title={formatDateTime(comment.createdAt)} className={styles.muted}>
 					{ago(comment.createdAt)}
 				</time>
-				{comment.editedAt ? <span className={styles.muted}>· edited</span> : null}
-				{asks ? <span className={styles.asks}>waiting for an answer</span> : null}
+				{comment.editedAt ? <span className={styles.muted}>{t("· edited")}</span> : null}
+				{asks ? <span className={styles.asks}>{t("waiting for an answer")}</span> : null}
 				<span className={styles.commentActions}>
 					{own && !editing ? (
 						<Button variant="ghost" size="xs" onClick={() => setEditing(true)}>
-							Edit
+							{t("Edit")}
 						</Button>
 					) : null}
 					{own || ws.isOwner ? (
 						<Confirm
 							trigger={
 								<Button variant="ghost" size="xs">
-									Delete
+									{t("Delete")}
 								</Button>
 							}
-							title="Delete comment?"
+							title={t("Delete comment?")}
 							description={
 								reply
-									? "The comment will be deleted for good."
-									: "The comment and its replies will be deleted for good."
+									? t("The comment will be deleted for good.")
+									: t("The comment and its replies will be deleted for good.")
 							}
-							action="Delete"
+							action={t("Delete")}
 							onConfirm={() => void remove()}
 						/>
 					) : null}
@@ -992,8 +981,8 @@ function CommentItem({
 				<TextForm
 					identifier={issue.identifier}
 					text={comment.body}
-					label="Comment text"
-					save="Save"
+					label={t("Comment text")}
+					save={t("Save")}
 					rows={4}
 					required
 					onSave={save}
@@ -1001,14 +990,14 @@ function CommentItem({
 				/>
 			) : report ? (
 				<>
-					{featured ? <a href="#report">Go to the evaluation results</a> : (
+					{featured ? <a href="#report">{t("Go to the evaluation results")}</a> : (
 						<>
 							<strong>{reportNames[report.kind]}</strong>
 							<ReportCards report={report} />
 						</>
 					)}
 					<details className={styles.original}>
-						<summary>Original report</summary>
+						<summary>{t("Original report")}</summary>
 						<Markdown text={comment.body} tone="reply" mentions={comment.mentions?.map(agent => agent.name)} />
 					</details>
 				</>
@@ -1038,7 +1027,7 @@ function CommentForm({
 }) {
 	const ws = useWorkspace();
 	const parentId = parent?.id;
-	const replyLabel = parent?.author.kind === "app" ? "Reply to the agent" : "Reply";
+	const replyLabel = parent?.author.kind === "app" ? t("Reply to the agent") : t("Reply");
 	const hasAgents = ws.members.some(member => member.kind === "app");
 	const [open, setOpen] = useState(!compact);
 	const [body, setBody] = useState("");
@@ -1058,7 +1047,7 @@ function CommentForm({
 			if (compact) setOpen(false);
 			await onSent();
 		} catch (cause) {
-			setError(errorText(cause, "Could not send the comment. Your text is kept, try again."));
+			setError(errorText(cause, t("Could not send the comment. Your text is kept, try again.")));
 		} finally {
 			setBusy(false);
 		}
@@ -1072,7 +1061,7 @@ function CommentForm({
 				className={parentId ? styles.replyButton : styles.foldedForm}
 				onClick={() => setOpen(true)}
 			>
-				{parentId ? replyLabel : "Write a comment"}
+				{parentId ? replyLabel : t("Write a comment")}
 			</Button>
 		);
 	}
@@ -1087,7 +1076,7 @@ function CommentForm({
 			}}
 		>
 			<label htmlFor={id} className={styles.srOnly}>
-				{parentId ? "Reply in thread" : "New comment"}
+				{parentId ? t("Reply in thread") : t("New comment")}
 			</label>
 			<MentionTextarea
 				field={drafts.field}
@@ -1096,7 +1085,7 @@ function CommentForm({
 				value={body}
 				rows={compact ? 3 : 4}
 				autoFocus={compact}
-				placeholder={`${parentId ? "Reply in thread" : "Comment"}. Markdown works${hasAgents ? ", @ calls an agent" : ""}.`}
+				placeholder={parentId ? hasAgents ? t("Reply in thread. Markdown works, @ calls an agent.") : t("Reply in thread. Markdown works.") : hasAgents ? t("Comment. Markdown works, @ calls an agent.") : t("Comment. Markdown works.")}
 				onValueChange={setBody}
 				onKeyDown={event => {
 					if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void send();
@@ -1106,11 +1095,11 @@ function CommentForm({
 			{error ? <FieldError>{error}</FieldError> : null}
 			<div className={styles.formActions}>
 				<Button type="submit" disabled={busy || drafts.uploading || !body.trim()} aria-busy={busy || undefined}>
-					{drafts.uploading ? "Uploading files" : parentId ? replyLabel : "Send"}
+					{drafts.uploading ? t("Uploading files") : parentId ? replyLabel : t("Send")}
 				</Button>
 				{compact ? (
 					<Button type="button" variant="outline" onClick={() => setOpen(false)}>
-						Cancel
+						{t("Cancel")}
 					</Button>
 				) : null}
 			</div>

@@ -9,6 +9,7 @@ import {ToggleGroup, ToggleGroupItem} from "@jourloy/00/ui/toggle-group";
 import {toast} from "@jourloy/00/ui/toast";
 import {errorText} from "@/lib/api";
 import {portraits, themes, thumbnail, type Appearance} from "@/lib/appearance";
+import {t} from "@/lib/language";
 import {CommentSurface, Landscape} from "./comment-surface";
 import {PersonMark} from "./person-mark";
 import {useAppearance, useWorkspace} from "./workspace";
@@ -33,7 +34,7 @@ export function AppearanceSettings() {
 
 	const upload = async (file: File) => {
 		if (!formats.includes(file.type) || file.size > 10 * 1024 * 1024) {
-			setUploadError("Choose a JPG, PNG, or WebP up to 10 MB.");
+			setUploadError(t("Choose a JPG, PNG, or WebP up to 10 MB."));
 			return;
 		}
 		setBusy(true);
@@ -42,7 +43,7 @@ export function AppearanceSettings() {
 			const avatar = await thumbnail(file);
 			setDraft({...look, avatar});
 		} catch {
-			setUploadError("Could not open the image. Choose another file.");
+			setUploadError(t("Could not open the image. Choose another file."));
 		} finally {
 			setBusy(false);
 		}
@@ -54,9 +55,9 @@ export function AppearanceSettings() {
 		try {
 			await saveAppearance(look);
 			setDraft(null);
-			toast.add({title: "Appearance saved"});
+			toast.add({title: t("Appearance saved")});
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not save the appearance. Try again."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not save the appearance. Try again.")), type: "error"});
 		} finally {
 			setBusy(false);
 		}
@@ -66,7 +67,7 @@ export function AppearanceSettings() {
 		<div className={styles.editor} aria-busy={busy}>
 			<section className={styles.section} aria-labelledby="avatar-title">
 				<h3 id="avatar-title" className={app.h3}>
-					Avatar
+					{t("Avatar")}
 				</h3>
 				<div className={styles.upload}>
 					<span className={styles.current}>
@@ -86,14 +87,14 @@ export function AppearanceSettings() {
 						/>
 						<Button variant="outline" disabled={busy} onClick={() => input.current?.click()}>
 							<ImageUpIcon aria-hidden="true" strokeWidth={1.5} />
-							Upload photo
+							{t("Upload photo")}
 						</Button>
-						<p className={app.muted}>JPG, PNG, or WebP up to 10&nbsp;MB. It is cropped to a centered square.</p>
+						<p className={app.muted}>{t("JPG, PNG, or WebP up to 10\u00a0MB. It is cropped to a centered square.")}</p>
 						{uploadError ? <FieldError role="alert">{uploadError}</FieldError> : null}
 					</div>
 				</div>
 				<ToggleGroup
-					aria-label="Ready-made portraits"
+					aria-label={t("Ready-made portraits")}
 					variant="outline"
 					disabled={busy}
 					value={look.avatar.startsWith("data:") ? [] : [look.avatar]}
@@ -111,16 +112,16 @@ export function AppearanceSettings() {
 					))}
 					<ToggleGroupItem value="auto" className={styles.portrait}>
 						<PersonMark id={viewer.id} size={32} preview="auto" />
-						Original
+						{t("Original")}
 					</ToggleGroupItem>
 				</ToggleGroup>
 			</section>
 			<section className={styles.section} aria-labelledby="comments-title">
 				<h3 id="comments-title" className={app.h3}>
-					Comments
+					{t("Comments")}
 				</h3>
 				<ToggleGroup<Appearance["theme"]>
-					aria-label="Comment background"
+					aria-label={t("Comment background")}
 					className={styles.themes}
 					variant="outline"
 					disabled={busy}
@@ -140,26 +141,26 @@ export function AppearanceSettings() {
 						disabled={busy || look.theme === "plain"}
 						onCheckedChange={animated => setDraft({...look, animated})}
 					/>
-					Animate the background
+					{t("Animate the background")}
 				</label>
-				<div className={issue.thread} role="group" aria-label="Sample comment">
+				<div className={issue.thread} role="group" aria-label={t("Sample comment")}>
 					<CommentSurface look={look}>
 						<div className={issue.commentHead}>
 							<PersonMark id={viewer.id} preview={look.avatar} />
 							<strong>{viewer.name}</strong>
-							<span className={issue.muted}>now</span>
+							<span className={issue.muted}>{t("now")}</span>
 						</div>
-						<div className={markdown.markdown}>The mockup is ready. Could you look at the new version?</div>
+						<div className={markdown.markdown}>{t("The mockup is ready. Could you look at the new version?")}</div>
 					</CommentSurface>
 				</div>
 			</section>
 			<div className={styles.footer}>
 				<p className={app.muted}>
-					The avatar and background change in every workspace, including earlier comments and replies.
+					{t("The avatar and background change in every workspace, including earlier comments and replies.")}
 				</p>
 				<div className={styles.actions}>
 					<Button disabled={!changed || busy} onClick={() => void save()}>
-						Save appearance
+						{t("Save appearance")}
 					</Button>
 					{changed ? (
 						<Button
@@ -170,7 +171,7 @@ export function AppearanceSettings() {
 								setDraft(null);
 							}}
 						>
-							Cancel
+							{t("Cancel")}
 						</Button>
 					) : null}
 				</div>

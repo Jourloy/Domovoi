@@ -1,33 +1,30 @@
 "use client";
 
-import Link from "next/link";
-import {useRouter} from "next/navigation";
 import {useEffect, useRef, useState, type ReactNode} from "react";
 import {Button} from "@jourloy/00/ui/button";
+import {Link, useRouter} from "@/components/navigation";
 import {api, errorText, refreshSession, type LoginService, type ServiceInvite} from "@/lib/api";
 import styles from "@/components/app.module.css";
+import {rich, t} from "@/lib/language";
 
 type Invited = {access: string; keep: ReactNode};
 
 // Meshy has no invitations: its sign-in returns through the owner's Domovoi app (see the API's MESHY_REDIRECT_URI).
 const providers: Record<LoginService, {name: string; title: string; forbidden?: string}> & {tripo: {invite: Invited}} = {
 	tripo: {
-		name: "Tripo",
-		title: "Tripo Studio",
-		forbidden: "Tripo rejected the sign-in. Allow cookies in the browser and sign in again in one tab.",
+		get name() { return t("Tripo"); },
+		get title() { return t("Tripo Studio"); },
+		get forbidden() { return t("Tripo rejected the sign-in. Allow cookies in the browser and sign in again in one tab."); },
 		invite: {
-			access:
-				"The workspace owner will be able to let agents view, download, upload, create, and change " +
-				"models in your account, and check tasks. Paid operations spend your Tripo credits.",
-			keep: (
+			get access() { return t("The workspace owner will be able to let agents view, download, upload, create, and change models in your account, and check tasks. Paid operations spend your Tripo credits."); },
+			get keep() { return (
 				<>
-					Access stays after you close this tab. You can revoke it in Tripo under{" "}
-					<a href="https://auth.tripo3d.ai/oauth/apps?locale=en" target="_blank" rel="noreferrer">Authorized apps</a>.
+					{rich("Access stays after you close this tab. You can revoke it in Tripo under <a>Authorized apps</a>.", {a: text => <a href="https://auth.tripo3d.ai/oauth/apps?locale=en" target="_blank" rel="noreferrer">{text}</a>})}
 				</>
-			),
+			); },
 		},
 	},
-	meshy: {name: "Meshy", title: "Meshy"},
+	meshy: {get name() { return t("Meshy"); }, get title() { return t("Meshy"); }},
 };
 
 /** The page the provider returns to after sign-in, for the owner or for an invited account holder. */
@@ -52,25 +49,25 @@ export function LoginCallback({service}: {service: LoginService}) {
 		sessionStorage.removeItem(key);
 		sessionStorage.removeItem(guestKey);
 		if (!state || (!slug && !proof)) {
-			setError("Could not verify the sign-in. Start connecting again and finish in the same tab.");
+			setError(t("Could not verify the sign-in. Start connecting again and finish in the same tab."));
 			return;
 		}
 		const path = slug ? "/w/" + encodeURIComponent(slug) + "/settings?tab=services" : "";
 		setBack(path);
 		if (!code || params.has("error")) {
-			const message = forbidden && params.get("error") === "request_forbidden" ? forbidden : "Connection canceled.";
-			setError(proof ? message + " Ask for a new link." : message);
+			const message = forbidden && params.get("error") === "request_forbidden" ? forbidden : t("Connection canceled.");
+			setError(proof ? `${message} ${t("Ask for a new link.")}` : message);
 			return;
 		}
 		if (proof) {
 			api.loginGuestConnect(service, proof, state, code)
 				.then(() => setConnected(true))
-				.catch(cause => setError(errorText(cause, `Could not connect ${name}. Ask for a new link.`)));
+				.catch(cause => setError(errorText(cause, t("Could not connect {name}. Ask for a new link.", {name}))));
 		} else if (slug) {
 			refreshSession()
 				.then(() => api.loginConnect(slug, service, state, code))
 				.then(() => router.replace(path + "&setup=" + service))
-				.catch(cause => setError(errorText(cause, `Could not connect ${name}.`)));
+				.catch(cause => setError(errorText(cause, t("Could not connect {name}.", {name}))));
 		}
 	}, [router, service, name, forbidden]);
 	return (
@@ -80,16 +77,14 @@ export function LoginCallback({service}: {service: LoginService}) {
 				{error ? (
 					<>
 						<p role="alert">{error}</p>
-						{back && <Link href={back}>Back to Domovoi</Link>}
+						{back && <Link href={back}>{t("Back to Domovoi")}</Link>}
 					</>
 				) : connected ? (
 					<p role="status">
-						Account connected. Ask the workspace owner to refresh the list of services,
-						set limits, and choose agents.
-						You can close this tab.
+						{t("Account connected. Ask the workspace owner to refresh the list of services, set limits, and choose agents. You can close this tab.")}
 					</p>
 				) : (
-					<p role="status">Connecting {name}…</p>
+					<p role="status">{t("Connecting {name}…", {name})}</p>
 				)}
 			</section>
 		</main>
@@ -108,12 +103,12 @@ export function LoginInvite({service}: {service: "tripo"}) {
 		token.current = location.hash.slice(1);
 		history.replaceState(history.state, "", location.pathname);
 		if (!token.current) {
-			setError("Open the full link from the invite.");
+			setError(t("Open the full link from the invite."));
 			return;
 		}
 		api.loginPreview(service, token.current)
 			.then(setInfo)
-			.catch(cause => setError(errorText(cause, "Could not check the invite. Open the link again.")));
+			.catch(cause => setError(errorText(cause, t("Could not check the invite. Open the link again."))));
 	}, [service]);
 
 	const connect = async () => {
@@ -123,33 +118,33 @@ export function LoginInvite({service}: {service: "tripo"}) {
 			sessionStorage.setItem(`domovoi:${service}-guest:${state}`, proof);
 			window.location.assign(url);
 		} catch (cause) {
-			setError(errorText(cause, `Could not open ${name}. Ask for a new link.`));
+			setError(errorText(cause, t("Could not open {name}. Ask for a new link.", {name})));
 		}
 	};
 
 	return (
 		<main className={styles.center}>
-			<title>{`${name} invite · Domovoi`}</title>
+			<title>{t("{name} invite · Domovoi", {name})}</title>
 			<section className={styles.form}>
-				<h1 className={styles.h2}>Connect your {name} account</h1>
+				<h1 className={styles.h2}>{t("Connect your {name} account", {name})}</h1>
 				{error ? (
 					<p role="alert">{error}</p>
 				) : info ? (
 					<>
 						<p className={styles.rowName}>
-							Domovoi workspace: <strong>{info.name}</strong> ({info.slug}).
-							{info.owner && <> Invited by {info.owner}.</>}
+							{rich("Domovoi workspace: <b>{name}</b> ({slug}).", {b: text => <strong>{text}</strong>, name: info.name, slug: info.slug})}
+							{info.owner && <> {t("Invited by {owner}.", {owner: info.owner})}</>}
 						</p>
 						<p>{access}</p>
 						<p className={styles.muted}>
-							{keep} If you agree, sign in to {name} and confirm access in this tab.
+							{keep} {t("If you agree, sign in to {name} and confirm access in this tab.", {name})}
 						</p>
 						<div>
-							<Button disabled={busy} onClick={() => void connect()}>Sign in to {name}</Button>
+							<Button disabled={busy} onClick={() => void connect()}>{t("Sign in to {name}", {name})}</Button>
 						</div>
 					</>
 				) : (
-					<p role="status">Checking the invite…</p>
+					<p role="status">{t("Checking the invite…")}</p>
 				)}
 			</section>
 		</main>

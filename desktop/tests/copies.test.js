@@ -136,7 +136,7 @@ test("the owner's edits and commits are never overwritten, and the owner is told
   assert.equal(apart.built(), '1');
   apart.push('2');
   assert.equal(await apart.look(), 'failed');
-  assert.match(apart.copies.status.f.text, /1 commits are only here, 1 only there/);
+  assert.match(apart.copies.status.f.text, /commits only here 1, only there 1/);
   assert.equal(apart.game(), '1');
 });
 

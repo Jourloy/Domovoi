@@ -1,6 +1,6 @@
 "use client";
 
-import {useRouter, useSearchParams} from "next/navigation";
+import {useSearchParams} from "next/navigation";
 import {useCallback, useEffect, useId, useState, type FormEvent} from "react";
 import {Button} from "@jourloy/00/ui/button";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
@@ -11,9 +11,11 @@ import {Progress, ProgressLabel, ProgressValue} from "@jourloy/00/ui/progress";
 import {Spinner} from "@jourloy/00/ui/spinner";
 import {toast} from "@jourloy/00/ui/toast";
 import {ToggleGroup, ToggleGroupItem} from "@jourloy/00/ui/toggle-group";
+import {useRouter} from "@/components/navigation";
 import {api, errorText} from "@/lib/api";
 import {billingPeriods, gigabytes, largerPlans, planPrice, type Billing, type BillingInterval, type Plan} from "@/lib/billing";
 import {formatDate} from "@/lib/format";
+import {locale, t} from "@/lib/language";
 import {SERVER_GUIDE} from "@/lib/releases";
 import styles from "./app.module.css";
 import own from "./plan-settings.module.css";
@@ -47,28 +49,25 @@ function Checkout({plan, intervalMonths, current, onClose}: Offer & {
 			});
 			window.location.assign(url);
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not create the payment. You were not charged, try again."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not create the payment. You were not charged, try again.")), type: "error"});
 			setBusy(false);
 		}
 	};
 
 	return (
 		<Dialog open onOpenChange={open => (open ? null : onClose())}>
-			<DialogContent closeLabel="Close">
+			<DialogContent closeLabel={t("Close")}>
 				<DialogHeader>
 					<DialogTitle>
-						{plan.name} plan, {planPrice(price)} for {period.label}
+						{t("{name} plan, {planPrice} for {label}", {name: plan.name, planPrice: planPrice(price), label: period.label})}
 					</DialogTitle>
 					<DialogDescription>
-						You pay on a separate payment page.{" "}
-						{current
-							? "The new plan starts right after the payment, and the previous one is no longer charged. What is left of it is not refunded or counted toward the price."
-							: "The plan starts right after the payment."}
+						{current ? t("You pay on a separate payment page. The new plan starts right after the payment, and the previous one is no longer charged. What is left of it is not refunded or counted toward the price.") : t("You pay on a separate payment page. The plan starts right after the payment.")}
 					</DialogDescription>
 				</DialogHeader>
 				<form id={id} className={styles.stack} onSubmit={event => void pay(event)}>
 					<Field>
-						<FieldLabel htmlFor={`${id}-email`}>Email for the receipt</FieldLabel>
+						<FieldLabel htmlFor={`${id}-email`}>{t("Email for the receipt")}</FieldLabel>
 						<Input
 							id={`${id}-email`}
 							type="email"
@@ -80,15 +79,15 @@ function Checkout({plan, intervalMonths, current, onClose}: Offer & {
 					</Field>
 					<label className={own.consent}>
 						<Checkbox required checked={accepted} onCheckedChange={setAccepted} />
-						I agree to be charged {planPrice(price)} every {period.days} days until I turn off renewal
+						{t("I agree to be charged {planPrice} every {days} days until I turn off renewal", {planPrice: planPrice(price), days: period.days})}
 					</label>
 				</form>
 				<DialogFooter>
 					<Button variant="outline" onClick={onClose}>
-						Cancel
+						{t("Cancel")}
 					</Button>
 					<Button type="submit" form={id} disabled={busy || !accepted} aria-busy={busy || undefined}>
-						Continue to payment
+						{t("Continue to payment")}
 					</Button>
 				</DialogFooter>
 			</DialogContent>
@@ -140,9 +139,9 @@ export function PlanSettings() {
 		try {
 			await api.stopRenewal();
 			await load();
-			toast.add({title: "Renewal turned off"});
+			toast.add({title: t("Renewal turned off")});
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not turn off renewal. Try again."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not turn off renewal. Try again.")), type: "error"});
 		} finally {
 			setBusy(false);
 		}
@@ -151,16 +150,16 @@ export function PlanSettings() {
 	if (!billing) {
 		return failed ? (
 			<div className={styles.stack}>
-				<p className={styles.muted}>Could not load the plan.</p>
+				<p className={styles.muted}>{t("Could not load the plan.")}</p>
 				<div>
 					<Button variant="outline" onClick={() => void load()}>
-						Try again
+						{t("Try again")}
 					</Button>
 				</div>
 			</div>
 		) : (
 			<p className={styles.muted} role="status">
-				<Spinner aria-hidden="true" /> Loading the plan
+				<Spinner aria-hidden="true" />{" "}{t("Loading the plan")}
 			</p>
 		);
 	}
@@ -174,46 +173,45 @@ export function PlanSettings() {
 	return (
 		<section className={`${styles.stack} ${own.section}`} aria-labelledby="plan-title">
 			<h2 id="plan-title" className={styles.h2}>
-				{plan.name} plan
+				{t("{name} plan", {name: plan.name})}
 			</h2>
 			{waiting ? (
 				<p className={styles.muted} role="status">
 					{late ? (
-						"The payment is not confirmed yet. If you were charged, the plan will turn on by itself when the payment is confirmed."
+						t("The payment is not confirmed yet. If you were charged, the plan will turn on by itself when the payment is confirmed.")
 					) : (
 						<>
-							<Spinner aria-hidden="true" /> Waiting for the payment to be confirmed
+							<Spinner aria-hidden="true" />{" "}{t("Waiting for the payment to be confirmed")}
 						</>
 					)}
 				</p>
 			) : null}
-			{payment === "failed" ? <p className={styles.muted}>The payment failed, and your plan has not changed.</p> : null}
+			{payment === "failed" ? <p className={styles.muted}>{t("The payment failed, and your plan has not changed.")}</p> : null}
 			{subscription ? (
 				<p className={styles.muted}>
 					{subscription.renews
-						? `On ${formatDate(subscription.paidUntil)} you will be charged ${planPrice(subscription.price, subscription.currency)} for the next ${billingPeriods[activeMonths].days} days. Receipts go to ${subscription.email}.`
-						: `Active until ${formatDate(subscription.paidUntil)}, with no further charges. After that the free plan starts: your issues and files will stay, but you will not be able to add new ones over its limits.`}
+						? t("On {date} you will be charged {planPrice} for the next {days} days. Receipts go to {email}.", {date: formatDate(subscription.paidUntil), planPrice: planPrice(subscription.price, subscription.currency), days: billingPeriods[activeMonths].days, email: subscription.email})
+						: t("Active until {date}, with no further charges. After that the free plan starts: your issues and files will stay, but you will not be able to add new ones over its limits.", {date: formatDate(subscription.paidUntil)})}
 				</p>
 			) : null}
 			<div className={own.usage}>
-				<Progress locale="en-US" value={Math.min(100, (usage.storage / plan.storage) * 100)}>
-					<ProgressLabel>Files</ProgressLabel>
-					<ProgressValue>{() => `${gigabytes(usage.storage)} of ${gigabytes(plan.storage)}`}</ProgressValue>
+				<Progress locale={locale()} value={Math.min(100, (usage.storage / plan.storage) * 100)}>
+					<ProgressLabel>{t("Files")}</ProgressLabel>
+					<ProgressValue>{() => t("{gigabytes} of {gigabytes2}", {gigabytes: gigabytes(usage.storage), gigabytes2: gigabytes(plan.storage)})}</ProgressValue>
 				</Progress>
 				{plan.issues === null ? null : (
-					<Progress locale="en-US" value={Math.min(100, (usage.issues / plan.issues) * 100)}>
-						<ProgressLabel>Issues</ProgressLabel>
-						<ProgressValue>{() => `${usage.issues} of ${plan.issues}`}</ProgressValue>
+					<Progress locale={locale()} value={Math.min(100, (usage.issues / plan.issues) * 100)}>
+						<ProgressLabel>{t("Issues")}</ProgressLabel>
+						<ProgressValue>{() => t("{issues} of {issues2}", {issues: usage.issues, issues2: plan.issues})}</ProgressValue>
 					</Progress>
 				)}
 				<p className={styles.muted}>
-					One plan covers all workspaces you created. Archived files take up space, archived issues do not count.
-					{ws.isOwner ? "" : " The workspace open now is paid for by its owner."}
+					{ws.isOwner ? t("One plan covers all workspaces you created. Archived files take up space, archived issues do not count.") : t("One plan covers all workspaces you created. Archived files take up space, archived issues do not count. The workspace open now is paid for by its owner.")}
 				</p>
 			</div>
 			{plans.some(item => item.yearPrice) ? (
 				<ToggleGroup
-					aria-label="Billing period"
+					aria-label={t("Billing period")}
 					variant="outline"
 					value={[String(intervalMonths)]}
 					onValueChange={([value]) => value && setSelected(Number(value) as BillingInterval)}
@@ -232,51 +230,51 @@ export function PlanSettings() {
 						<p className={own.price}>
 							{item.price ? (
 								<>
-									{planPrice(item[period.price])} <span>for {period.label}</span>
+									{planPrice(item[period.price])} <span>{t("for {label}", {label: period.label})}</span>
 								</>
 							) : (
 								planPrice(0)
 							)}
 						</p>
 						<ul>
-							<li>{gigabytes(item.storage)} for files</li>
-							<li>{item.issues === null ? "Unlimited issues" : `Up to ${item.issues} issues`}</li>
+							<li>{t("{gigabytes} for files", {gigabytes: gigabytes(item.storage)})}</li>
+							<li>{item.issues === null ? t("Unlimited issues") : t("Up to {issues} issues", {issues: item.issues})}</li>
 						</ul>
 						<div className={own.action}>
 							{item.id === plan.id ? (
-								<span className={styles.muted}>Your plan</span>
+								<span className={styles.muted}>{t("Your plan")}</span>
 							) : billing.available && larger.includes(item) ? (
-								<Button onClick={() => setBuying({plan: item, intervalMonths})}>Upgrade</Button>
+								<Button onClick={() => setBuying({plan: item, intervalMonths})}>{t("Upgrade")}</Button>
 							) : null}
 						</div>
 					</li>
 				))}
 				<li className={own.plan}>
-					<h3 className={styles.h3}>Your own server</h3>
+					<h3 className={styles.h3}>{t("Your own server")}</h3>
 					<p className={own.price}>{planPrice(0)}</p>
 					<ul>
-						<li>As much space for files as your disk has</li>
-						<li>Unlimited issues</li>
+						<li>{t("As much space for files as your disk has")}</li>
+						<li>{t("Unlimited issues")}</li>
 					</ul>
 					<div className={own.action}>
 						<Button variant="outline" nativeButton={false} render={<a href={SERVER_GUIDE} target="_blank" rel="noopener" />}>
-							How to install
+							{t("How to install")}
 						</Button>
 					</div>
 				</li>
 			</ul>
-			{billing.available || !larger.length ? null : <p className={styles.muted}>Payment is not available yet.</p>}
+			{billing.available || !larger.length ? null : <p className={styles.muted}>{t("Payment is not available yet.")}</p>}
 			{subscription?.renews ? (
 				<div>
 					<Confirm
 						trigger={
 							<Button variant="outline" disabled={busy} aria-busy={busy || undefined}>
-								Turn off renewal
+								{t("Turn off renewal")}
 							</Button>
 						}
-						title="Turn off renewal?"
-						description={`The ${plan.name} plan stays until ${formatDate(subscription.paidUntil)}, then the free one starts. You can choose this plan again after that date.`}
-						action="Turn off"
+						title={t("Turn off renewal?")}
+						description={t("The {name} plan stays until {date}, then the free one starts. You can choose this plan again after that date.", {name: plan.name, date: formatDate(subscription.paidUntil)})}
+						action={t("Turn off")}
 						onConfirm={() => void stop()}
 					/>
 				</div>

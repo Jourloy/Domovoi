@@ -9,6 +9,7 @@ import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@jo
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import type {ModelVersion} from "@/lib/api";
 import {ago, fileSize, formatDateTime} from "@/lib/format";
+import {t} from "@/lib/language";
 import {versionContents} from "@/lib/models";
 import {useAttachments} from "./attachments";
 import {UserAvatar} from "./icons";
@@ -30,31 +31,31 @@ export function Versions({
 }) {
 	const attachments = useAttachments();
 	const {media, files, text} = versionContents(shown.body, attachments ?? []);
-	const items = versions.map(version => ({value: version.id, label: `Version ${version.number}`}));
+	const items = versions.map(version => ({value: version.id, label: t("Version {number}", {number: version.number})}));
 
 	return (
 		<div className={styles.version}>
 			<div className={styles.toolbar}>
 				{items.length > 1 ? (
 					<Select items={items} value={shown.id} onValueChange={id => id && onSelect(id)}>
-						<SelectTrigger size="sm" aria-label="Version" className={styles.picker}>
+						<SelectTrigger size="sm" aria-label={t("Version")} className={styles.picker}>
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent align="start" alignItemWithTrigger={false}>
 							{items.map(({value, label}, index) => (
 								<SelectItem key={value} value={value}>
 									{label}
-									{index === 0 ? " · latest" : ""}
+									{index === 0 ? t(" · latest") : ""}
 								</SelectItem>
 							))}
 						</SelectContent>
 					</Select>
 				) : (
-					<strong>Version {shown.number}</strong>
+					<strong>{t("Version {number}", {number: shown.number})}</strong>
 				)}
 				<span className={styles.byline}>
 					<UserAvatar user={shown.author} size="sm" />
-					{shown.author.name || "Member"}
+					{shown.author.name || t("Member")}
 					<time dateTime={shown.createdAt} title={formatDateTime(shown.createdAt)}>
 						{ago(shown.createdAt)}
 					</time>
@@ -63,7 +64,7 @@ export function Versions({
 					<DropdownMenu>
 						<DropdownMenuTrigger render={<Button size="sm" variant="ghost" />} className={styles.download}>
 							<DownloadIcon aria-hidden="true" strokeWidth={1.5} />
-							Download
+							{t("Download")}
 							<ChevronDownIcon aria-hidden="true" strokeWidth={1.5} />
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="end">
@@ -77,7 +78,7 @@ export function Versions({
 				) : null}
 			</div>
 			{!attachments ? (
-				<Skeleton className={styles.preview} aria-label="Loading version files" />
+				<Skeleton className={styles.preview} aria-label={t("Loading version files")} />
 			) : media.length ? (
 				<>
 					<Gallery key={shown.id} media={media} active={active} />
@@ -85,9 +86,9 @@ export function Versions({
 						<Collapsible key={`text-${shown.id}`} defaultOpen={shown.stage !== "modeling" && shown.stage !== "animating"}>
 							<CollapsibleTrigger className={styles.disclosure}>
 								<ChevronDownIcon aria-hidden="true" size={16} strokeWidth={1.5} />
-								{shown.stage === "finding" ? "Model file" :
-									shown.stage === "motion_references" ? "Motion by frame" :
-									shown.stage === "references" ? (sharedStyle ? "Set style" : "Model sheet") : "Version description"}
+								{shown.stage === "finding" ? t("Model file") :
+									shown.stage === "motion_references" ? t("Motion by frame") :
+									shown.stage === "references" ? (sharedStyle ? t("Set style") : t("Model sheet")) : t("Version description")}
 							</CollapsibleTrigger>
 							<CollapsibleContent>
 								<Markdown text={text} />
@@ -118,7 +119,7 @@ function Gallery({media, active}: {media: ReturnType<typeof versionContents>["me
 		}
 	};
 	return (
-		<figure className={styles.gallery} aria-label="Version preview">
+		<figure className={styles.gallery} aria-label={t("Version preview")}>
 			<div className={styles.preview}>
 				{current.video ? (
 					<video
@@ -139,13 +140,13 @@ function Gallery({media, active}: {media: ReturnType<typeof versionContents>["me
 			<figcaption className={styles.caption}>
 				{media.length > 1 ? (
 					<>
-						<Button variant="ghost" size="icon-sm" aria-label="Previous frame" onClick={() => move(-1)}>
+						<Button variant="ghost" size="icon-sm" aria-label={t("Previous frame")} onClick={() => move(-1)}>
 							<ChevronLeftIcon aria-hidden="true" strokeWidth={1.5} />
 						</Button>
 						<span>
 							{index + 1} / {media.length}
 						</span>
-						<Button variant="ghost" size="icon-sm" aria-label="Next frame" onClick={() => move(1)}>
+						<Button variant="ghost" size="icon-sm" aria-label={t("Next frame")} onClick={() => move(1)}>
 							<ChevronRightIcon aria-hidden="true" strokeWidth={1.5} />
 						</Button>
 					</>
@@ -157,14 +158,14 @@ function Gallery({media, active}: {media: ReturnType<typeof versionContents>["me
 					variant="ghost"
 					size="icon-sm"
 					nativeButton={false}
-					aria-label="Open the original in a new tab"
+					aria-label={t("Open the original in a new tab")}
 					render={<a href={current.url} target="_blank" rel="noopener noreferrer" />}
 				>
 					<ArrowUpRightIcon aria-hidden="true" strokeWidth={1.5} />
 				</Button>
 			</figcaption>
 			{media.length > 1 ? (
-				<div ref={thumbs} className={styles.thumbs} role="group" aria-label="Images and videos">
+				<div ref={thumbs} className={styles.thumbs} role="group" aria-label={t("Images and videos")}>
 					{media.map((item, place) => (
 						<button
 							key={item.id}

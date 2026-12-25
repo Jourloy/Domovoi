@@ -1,6 +1,7 @@
 import {AtmosphereIcon} from "@jourloy/00/components/AtmosphereIcon";
 import type {Economics} from "@/lib/analyses";
 import {assumedNote, estimate, threshold} from "@/lib/analysis-report";
+import {locale, rich, t} from "@/lib/language";
 import app from "./app.module.css";
 import styles from "./analysis-economics.module.css";
 
@@ -8,7 +9,7 @@ export function Earnings({model, full = false}: {model?: Economics; full?: boole
 	const heading = (
 		<h2 className={app.h3}>
 			<AtmosphereIcon name="payment" size={32} />
-			Revenue and profit in the first 12 months
+			{t("Revenue and profit in the first 12 months")}
 		</h2>
 	);
 	if (!model || "missing" in model)
@@ -17,13 +18,13 @@ export function Earnings({model, full = false}: {model?: Economics; full?: boole
 				{heading}
 				<p className={app.muted}>
 					{model?.missing ??
-						"This report has no estimate. It needs a price, a sales volume, and costs."}
+						t("This report has no estimate. It needs a price, a sales volume, and costs.")}
 				</p>
-				<p>To get rough figures, update the Domovoi app and run the analysis again.</p>
+				<p>{t("To get rough figures, update the Domovoi app and run the analysis again.")}</p>
 			</section>
 		);
 	const {scenarios, breakEven} = estimate(model);
-	const money = new Intl.NumberFormat("en-US", {
+	const money = new Intl.NumberFormat(locale(), {
 		style: "currency",
 		currency: model.currency,
 		minimumFractionDigits: 0,
@@ -31,9 +32,9 @@ export function Earnings({model, full = false}: {model?: Economics; full?: boole
 	}).format;
 	const note = assumedNote(model);
 	const inputs = [
-		{key: "price", label: "Price", value: model.price},
-		{key: "unitCost", label: "Cost per unit", value: model.unitCost},
-		{key: "fixedCosts", label: "Fixed costs, launch included", value: model.fixedCosts},
+		{key: "price", label: t("Price"), value: model.price},
+		{key: "unitCost", label: t("Cost per unit"), value: model.unitCost},
+		{key: "fixedCosts", label: t("Fixed costs, launch included"), value: model.fixedCosts},
 	] as const;
 	const min = Math.min(0, ...scenarios.map(s => s.profit));
 	const range = Math.max(...scenarios.map(s => s.revenue)) - min;
@@ -61,24 +62,22 @@ export function Earnings({model, full = false}: {model?: Economics; full?: boole
 				{scenarios.map(({label, volume, revenue, expenses, profit}) => (
 					<div className={styles.scenario} key={label}>
 						<strong>{label}</strong>
-						<span>Sales: {volume.toLocaleString("en-US")}</span>
+						<span>{t("Sales: {volume}", {volume: volume.toLocaleString(locale())})}</span>
 						<div>
-							Revenue <b>{money(revenue)}</b>
-							{bar(revenue)}
+							{rich("Revenue <b>{money}</b>{bar}", {b: text => <b>{text}</b>, money: money(revenue), bar: bar(revenue)})}
 						</div>
 						<div className={styles.profit} data-loss={profit < 0}>
-							Profit before tax <b>{money(profit)}</b>
-							{bar(profit)}
+							{rich("Profit before tax <b>{money}</b>{bar}", {b: text => <b>{text}</b>, money: money(profit), bar: bar(profit)})}
 						</div>
 						<div>
-							Costs <b>{money(expenses)}</b>
+							{t("Costs")}{" "}<b>{money(expenses)}</b>
 						</div>
 					</div>
 				))}
 			</div>
 			<dl className={styles.inputs}>
 				<div>
-					<dt>Unit of sale</dt>
+					<dt>{t("Unit of sale")}</dt>
 					<dd>{model.unit}</dd>
 				</div>
 				{inputs.map(({key, label, value}) => (
@@ -86,13 +85,13 @@ export function Earnings({model, full = false}: {model?: Economics; full?: boole
 						<dt>{label}</dt>
 						<dd>
 							{money(value)}
-							{model.assumed?.includes(key) && <small>assumption</small>}
+							{model.assumed?.includes(key) && <small>{t("assumption")}</small>}
 						</dd>
 					</div>
 				))}
 			</dl>
 			<details open={full}>
-				<summary>How the scenarios are calculated</summary>
+				<summary>{t("How the scenarios are calculated")}</summary>
 				<p>{model.assumptions}</p>
 				{model.sources.map(({url, title, detail}, i) => (
 					<p key={i}>

@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import {useRouter, useSearchParams} from "next/navigation";
+import {useSearchParams} from "next/navigation";
 import {ArrowLeftIcon, ArrowRightIcon} from "lucide-react";
 import {useEffect, useRef, useState, type ClipboardEvent, type FormEvent} from "react";
 import {AtmosphereIcon} from "@jourloy/00/components/AtmosphereIcon";
@@ -12,6 +11,7 @@ import {Field, FieldDescription, FieldError, FieldLabel} from "@jourloy/00/ui/fi
 import {Input} from "@jourloy/00/ui/input";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Textarea} from "@jourloy/00/ui/textarea";
+import {Link, useRouter} from "@/components/navigation";
 import {api, errorText, type ProjectType} from "@/lib/api";
 import {
 	analysisFileLimit,
@@ -29,6 +29,7 @@ import {
 	type AnalysisMode,
 } from "@/lib/analyses";
 import {projectStateNames, projectTypeNames, projectTypeOrder} from "@/lib/format";
+import {locale, rich, t} from "@/lib/language";
 import {Availability, FromAnalysis} from "./analyses";
 import {AnalysisArt} from "./analysis-art";
 import {useAutomation} from "./automation";
@@ -42,24 +43,23 @@ import wizard from "./project-wizard.module.css";
 
 const planIcons = ["review", "analytics", "layers"] as const;
 const descriptions = {
-	market: "Find a niche. Agents compare competitors, study reviews and show what the audience is missing.",
-	idea: "Check your idea. Agents study demand, find similar projects and check the name.",
-	decision:
-		"Decide whether to change a project. Agents compare both options and suggest how to test the conclusion.",
+	get market() { return t("Find a niche. Agents compare competitors, study reviews and show what the audience is missing."); },
+	get idea() { return t("Check your idea. Agents study demand, find similar projects and check the name."); },
+	get decision() { return t("Decide whether to change a project. Agents compare both options and suggest how to test the conclusion."); },
 };
 const products = {
-	game: {icon: "gamepad", detail: "Games for PC, consoles and phones"},
-	app: {icon: "devices", detail: "Mobile and desktop apps"},
-	site: {icon: "globe", detail: "Websites, directories and web services"},
-	other: {icon: "project", detail: "Courses, services and other products"},
+	game: {icon: "gamepad", get detail() { return t("Games for PC, consoles and phones"); }},
+	app: {icon: "devices", get detail() { return t("Mobile and desktop apps"); }},
+	site: {icon: "globe", get detail() { return t("Websites, directories and web services"); }},
+	other: {icon: "project", get detail() { return t("Courses, services and other products"); }},
 } as const;
 
 function TextCount({count}: {count: number}) {
 	const excess = count - analysisTextLimit;
 	return excess > 0 ? (
-		<FieldError>The limit is 20,000 characters. Over by {excess.toLocaleString("en-US")}.</FieldError>
+		<FieldError>{t("The limit is 20,000 characters. Over by {excess}.", {excess: excess.toLocaleString(locale())})}</FieldError>
 	) : (
-		<FieldDescription>{count.toLocaleString("en-US")} / 20,000</FieldDescription>
+		<FieldDescription>{count.toLocaleString(locale())} / 20,000</FieldDescription>
 	);
 }
 
@@ -93,7 +93,7 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 	const [choice, setChoice] = useState("");
 	// An agent switched off since it was chosen falls back to any agent.
 	const agentId = agents.some(agent => agent.id === choice) ? choice : "";
-	const phases = ["Analysis", decision ? "Project" : "Type", "Request", "Start"];
+	const phases = [t("Analysis"), decision ? t("Project") : t("Type"), t("Request"), t("Start")];
 	const [change, setChange] = useState(previous?.change ?? "");
 	const [current, setCurrent] = useState(previous?.current ?? "");
 	const research = initial?.mode === "market" ? initial : undefined;
@@ -133,7 +133,7 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 	const domainInput = custom ?? domainLabel(name);
 	const domain = domainInput.trim();
 	const domainCheck = domain
-		? ` Agents will check domains in the .com, .ru, .net, .app and ${type === "game" ? ".game" : ".dev"}.`
+		? type === "game" ? t(" Agents will check domains in the .com, .ru, .net, .app and .game.") : t(" Agents will check domains in the .com, .ru, .net, .app and .dev.")
 		: "";
 	const invalidDomain = !validDomainLabel(domain);
 
@@ -146,18 +146,18 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 	const game = project?.type === "game";
 	const plan = decision
 		? [
-				"What problem the change solves, what is already known and which assumptions are worth testing.",
-				`What ${game ? "players gain and lose in their first and later games" : "users gain and lose"}. How much effort each option takes.`,
-				"What is best to do now, and which signs after the test tell you to keep or drop the change.",
+				t("What problem the change solves, what is already known and which assumptions are worth testing."),
+				game ? t("What players gain and lose in their first and later games. How much effort each option takes.") : t("What users gain and lose. How much effort each option takes."),
+				t("What is best to do now, and which signs after the test tell you to keep or drop the change."),
 			]
 		: [
 				market
 					? category.metrics
-					: `Exact and similar names, other projects and trademarks.${domainCheck}`,
+					: t("Exact and similar names, other projects and trademarks.{domainCheck}", {domainCheck}),
 				market
-					? `What ${category.audience} value, what they complain about and how often they mention each strength.`
+					? t("What {audience} value, what they complain about and how often they mention each strength.", {audience: category.audience})
 					: profiles[type].market,
-				"Where there is less competition, how to stand out and how to test demand. If there is enough data, agents estimate first-year profit.",
+				t("Where there is less competition, how to stand out and how to test demand. If there is enough data, agents estimate first-year profit."),
 			];
 
 	function paste(event: ClipboardEvent<HTMLFormElement>) {
@@ -214,7 +214,7 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 			setError(
 				errorText(
 					cause,
-					"Could not confirm that the analysis started. Check the list of reports before sending it again."
+					t("Could not confirm that the analysis started. Check the list of reports before sending it again.")
 				)
 			);
 			setBusy(false);
@@ -249,28 +249,28 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 				...products[value],
 				select: () => setType(value),
 			}));
-	const subject = decision ? (project?.name ?? "Project unavailable") : projectTypeNames[type];
+	const subject = decision ? (project?.name ?? t("Project unavailable")) : projectTypeNames[type];
 	const title = [
-		"What do you want to find out?",
-		decision ? "Choose a project" : "What do you want to create?",
-		{market: "Which market should agents study?", idea: "Describe your idea", decision: "What do you want to change?"}[mode],
+		t("What do you want to find out?"),
+		decision ? t("Choose a project") : t("What do you want to create?"),
+		{market: t("Which market should agents study?"), idea: t("Describe your idea"), decision: t("What do you want to change?")}[mode],
 	][step];
 	const lead = [
-		"Working through a decision needs a project. You can study a market or an idea without one.",
+		t("Working through a decision needs a project. You can study a market or an idea without one."),
 		decision
-			? "Agents will use the description and details from the project."
-			: `${modes[mode]}. The product type decides where agents look for data and what they compare.`,
-		`${modes[mode]} · ${subject}${initial ? ". The previous report will not change." : ""}`,
+			? t("Agents will use the description and details from the project.")
+			: t("{mode}. The product type decides where agents look for data and what they compare.", {mode: modes[mode]}),
+		`${modes[mode]} · ${subject}${initial ? `. ${t("The previous report will not change.")}` : ""}`,
 	][step];
 
 	return (
 		<div className={styles.page}>
-			<nav className={wizard.steps} aria-label="Analysis steps">
+			<nav className={wizard.steps} aria-label={t("Analysis steps")}>
 				<Link
 					className={wizard.back}
 					href={`/w/${slug}/analysis${from ? "/" + from : ""}${fromNiche ? "#niche-" + source.niche : ""}`}
 				>
-					<ArrowLeftIcon aria-hidden="true" size={16} /> {from ? "Back to report" : "All reports"}
+					<ArrowLeftIcon aria-hidden="true" size={16} /> {from ? t("Back to report") : t("All reports")}
 				</Link>
 				<ol>
 					{phases.map((label, i) => {
@@ -289,7 +289,7 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 								{i < step ? (
 									<button type="button" disabled={busy} onClick={() => go(i)}>
 										{content}
-										<span className={app.srOnly}> — go back</span>
+										<span className={app.srOnly}> {t("— go back")}</span>
 									</button>
 								) : (
 									<span>{content}</span>
@@ -341,13 +341,11 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 					<>
 						{decision && !projects.length ? (
 							<p>
-								There are no projects here yet.{" "}
-								<Link href={`/w/${slug}/projects`}>Create a project</Link> to work
-								through a decision.
+								{rich("There are no projects here yet. <a>Create a project</a> to work through a decision.", {a: text => <Link href={`/w/${slug}/projects`}>{text}</Link>})}
 							</p>
 						) : null}
 						{decision && projectId && !project && projects.length ? (
-							<p className={styles.notice}>The previous project is unavailable. Choose another one.</p>
+							<p className={styles.notice}>{t("The previous project is unavailable. Choose another one.")}</p>
 						) : null}
 						<div className={`${wizard.fields} ${styles.types}`}>
 							{choices.map(item => (
@@ -368,7 +366,7 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 						</div>
 						<div className={`${wizard.actions} ${styles.actions}`}>
 							<Button variant="outline" onClick={() => go(0)}>
-								<ArrowLeftIcon aria-hidden="true" /> Back
+								<ArrowLeftIcon aria-hidden="true" />{" "}{t("Back")}
 							</Button>
 						</div>
 					</>
@@ -381,13 +379,13 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 									<>
 										{project?.description ? (
 											<details className={styles.brief}>
-												<summary>Project description</summary>
+												<summary>{t("Project description")}</summary>
 												<p>{project.description}</p>
 											</details>
 										) : null}
 										<Field>
 											<FieldLabel htmlFor="analysis-change">
-												What you propose
+												{t("What you propose")}
 											</FieldLabel>
 											<Textarea
 												id="analysis-change"
@@ -399,15 +397,15 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 												onChange={e => setChange(e.target.value)}
 												placeholder={
 													game
-														? "Should every game use one permanent map?"
-														: "What do you want to change in the project, and why?"
+														? t("Should every game use one permanent map?")
+														: t("What do you want to change in the project, and why?")
 												}
 											/>
 											<TextCount count={lengths.change} />
 										</Field>
 										<Field>
 											<FieldLabel htmlFor="analysis-current">
-												How it works now
+												{t("How it works now")}
 											</FieldLabel>
 											<Textarea
 												id="analysis-current"
@@ -418,21 +416,20 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 												onChange={e => setCurrent(e.target.value)}
 												placeholder={
 													game
-														? "At the start of each game, the world is generated from a new seed."
-														: "What does the user do, and what difficulties do they run into?"
+														? t("At the start of each game, the world is generated from a new seed.")
+														: t("What does the user do, and what difficulties do they run into?")
 												}
 											/>
 											<TextCount count={lengths.current} />
 											<FieldDescription>
-												Optional. Add details that the project description does not
-												have.
+												{t("Optional. Add details that the project description does not have.")}
 											</FieldDescription>
 										</Field>
 									</>
 								) : market ? (
 									<>
 										<Field>
-											<FieldLabel htmlFor="analysis-topic">Area</FieldLabel>
+											<FieldLabel htmlFor="analysis-topic">{t("Area")}</FieldLabel>
 											<Input
 												id="analysis-topic"
 												required
@@ -444,7 +441,7 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 											/>
 										</Field>
 										<Field>
-											<FieldLabel htmlFor="analysis-platform">Platform</FieldLabel>
+											<FieldLabel htmlFor="analysis-platform">{t("Platform")}</FieldLabel>
 											<Input
 												id="analysis-platform"
 												disabled={busy}
@@ -460,7 +457,7 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 												))}
 											</datalist>
 											<FieldDescription>
-												Leave this empty to compare several platforms.
+												{t("Leave this empty to compare several platforms.")}
 											</FieldDescription>
 										</Field>
 									</>
@@ -468,13 +465,12 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 									<>
 										{fromNiche ? (
 											<FieldDescription>
-												The name of the niche is filled in for the check. You can replace it with
-												your own.
+												{t("The name of the niche is filled in for the check. You can replace it with your own.")}
 											</FieldDescription>
 										) : null}
 										<div className={styles.pair}>
 											<Field>
-												<FieldLabel htmlFor="analysis-name">Name</FieldLabel>
+												<FieldLabel htmlFor="analysis-name">{t("Name##of a thing")}</FieldLabel>
 												<Input
 													id="analysis-name"
 													required
@@ -486,14 +482,14 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 											</Field>
 											<Field>
 												<FieldLabel htmlFor="analysis-domain">
-													Domain name (optional)
+													{t("Domain name (optional)")}
 												</FieldLabel>
 												<Input
 													id="analysis-domain"
 													disabled={busy}
 													maxLength={63}
 													value={domainInput}
-													placeholder="Latin letters, without .com"
+													placeholder={t("Latin letters, without .com")}
 													autoCapitalize="none"
 													aria-invalid={invalidDomain}
 													aria-describedby={
@@ -507,12 +503,11 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 										</div>
 										{invalidDomain ? (
 											<FieldError id="domain-help">
-												Enter Latin letters or digits. Hyphens are allowed only
-												inside the name.
+												{t("Enter Latin letters or digits. Hyphens are allowed only inside the name.")}
 											</FieldError>
 										) : null}
 										<Field>
-											<FieldLabel htmlFor="analysis-idea">Idea</FieldLabel>
+											<FieldLabel htmlFor="analysis-idea">{t("Idea")}</FieldLabel>
 											<Textarea
 												id="analysis-idea"
 												rows={5}
@@ -530,12 +525,12 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 								<Field>
 									<FieldLabel htmlFor={`analysis-focus-${mode}`}>
 										{decision
-											? "What matters in the choice"
+											? t("What matters in the choice")
 											: market
 												? type === "game"
-													? "Genre, audience and constraints"
-													: "Audience and constraints"
-												: "Audience, market and constraints"}
+													? t("Genre, audience and constraints")
+													: t("Audience and constraints")
+												: t("Audience, market and constraints")}
 									</FieldLabel>
 									<Textarea
 										className={styles.focus}
@@ -548,8 +543,8 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 										placeholder={
 											decision
 												? game
-													? "I want new players to find their feet faster and friends to have a reason to come back."
-													: "The goal, the constraints or what must not be lost"
+													? t("I want new players to find their feet faster and friends to have a reason to come back.")
+													: t("The goal, the constraints or what must not be lost")
 												: market
 													? category.focus
 													: profiles[type].focus
@@ -558,13 +553,13 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 									<TextCount count={lengths.focus} />
 									<FieldDescription>
 										{decision
-											? "Optional. Agents will compare the options by these criteria."
-											: "To estimate profit, agents can use the price and currency, sales volume, first-year costs including launch, and the cost per sale. Add what you know."}
+											? t("Optional. Agents will compare the options by these criteria.")
+											: t("To estimate profit, agents can use the price and currency, sales volume, first-year costs including launch, and the cost per sale. Add what you know.")}
 									</FieldDescription>
 								</Field>
 								{agents.length ? (
 									<Field>
-										<FieldLabel htmlFor="analysis-agent">Agent</FieldLabel>
+										<FieldLabel htmlFor="analysis-agent">{t("Agent")}</FieldLabel>
 										<NativeSelect
 											id="analysis-agent"
 											disabled={busy}
@@ -572,17 +567,16 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 											onChange={event => setChoice(event.target.value)}
 										>
 											<NativeSelectOption value="">
-												Any available
+												{t("Any available")}
 											</NativeSelectOption>
 											{agents.map(agent => (
 												<NativeSelectOption key={agent.id} value={agent.id}>
-													{member(agent.id)?.name ?? "Agent"}
+													{member(agent.id)?.name ?? t("Agent")}
 												</NativeSelectOption>
 											))}
 										</NativeSelect>
 										<FieldDescription>
-											The chosen agent does every stage. If you do not choose one, the stages
-											are split between the enabled agents.
+											{t("The chosen agent does every stage. If you do not choose one, the stages are split between the enabled agents.")}
 										</FieldDescription>
 									</Field>
 								) : null}
@@ -591,13 +585,11 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 								className={drafts.dropping ? draft.dropping : undefined}
 								disabled={busy}
 							>
-								<legend className={app.srOnly}>Attachments</legend>
+								<legend className={app.srOnly}>{t("Attachments")}</legend>
 								<DraftFiles drafts={drafts} />
 								{drafts.limitError ? <FieldError>{drafts.limitError}</FieldError> : null}
 								<FieldDescription>
-									Up to {analysisFileLimit} files, 500 MB each. You can drag them
-									here or paste them from the clipboard. Agents and workspace members
-									will see the files.
+									{t("Up to {analysisFileLimit} files, 500 MB each. You can drag them here or paste them from the clipboard. Agents and workspace members will see the files.", {analysisFileLimit})}
 								</FieldDescription>
 							</fieldset>
 							<Availability
@@ -608,10 +600,7 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 								projectId={decision ? projectId : null}
 							/>
 							<p className={app.muted}>
-								{decision
-									? "Agents get the project details and your request. They search with general keywords. Access to the project files is not needed."
-									: `Agents use ${market ? "keywords" : "the name and keywords"} to search public sources.`}{" "}
-								Do not include confidential data. Workspace members will see the report.
+								{decision ? t("Agents get the project details and your request. They search with general keywords. Access to the project files is not needed. Do not include confidential data. Workspace members will see the report.") : market ? t("Agents use keywords to search public sources. Do not include confidential data. Workspace members will see the report.") : t("Agents use the name and keywords to search public sources. Do not include confidential data. Workspace members will see the report.")}
 							</p>
 							{drafts.trouble || error ? (
 								<FieldError>{drafts.trouble || error}</FieldError>
@@ -624,19 +613,19 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 									onClick={() => go(1)}
 								>
 									<ArrowLeftIcon aria-hidden="true" />
-									Back
+									{t("Back")}
 								</Button>
 								<Button type="submit" disabled={blocked || !ready}>
 									{drafts.uploading
-										? "Uploading files…"
+										? t("Uploading files…")
 										: busy
-											? "Sending…"
-											: "Start analysis"}
+											? t("Sending…")
+											: t("Start analysis")}
 									<ArrowRightIcon aria-hidden="true" />
 								</Button>
 							</div>
 						</form>
-						<AtmosphereWindow title="What agents will check" bodyClassName={styles.plan} padded>
+						<AtmosphereWindow title={t("What agents will check")} bodyClassName={styles.plan} padded>
 							{Object.values(analysisSteps[mode]).map((label, index) => (
 								<div key={label}>
 									<AtmosphereIcon name={planIcons[index]} size={32} />
@@ -645,8 +634,7 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 								</div>
 							))}
 							<p className={app.muted}>
-								Each analysis creates a separate report. Finished reports stay in the list
-								unchanged.
+								{t("Each analysis creates a separate report. Finished reports stay in the list unchanged.")}
 							</p>
 						</AtmosphereWindow>
 					</div>

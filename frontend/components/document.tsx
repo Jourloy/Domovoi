@@ -1,12 +1,13 @@
 "use client";
 
-import {usePathname} from "next/navigation";
 import type {ReactNode} from "react";
+import {usePathname} from "@/components/navigation";
+import type {Language} from "@/lib/language/list";
 
-export function Document({children}: {children: ReactNode}) {
+export function Document({language, children}: {language: Language; children: ReactNode}) {
 	const landing = usePathname() === "/";
 	return (
-		<html lang="en" data-a00-card-material="paper" data-domovoi-app={landing ? undefined : ""} suppressHydrationWarning>
+		<html lang={language} data-a00-card-material="paper" data-domovoi-app={landing ? undefined : ""} suppressHydrationWarning>
 			{children}
 		</html>
 	);

@@ -1,10 +1,11 @@
+
 /* Files of a text that is still being written. Until it is saved the text names them by number, "attachment:1"; then
    `withIds` puts in the ids the API gave. */
 
 /** What shows the file in a text; a name cannot break out of it. */
 export function fileMarkdown(key: number, name: string, type: string): string {
 	const label = name.replace(/[\\[\]*`<]/g, "\\$&");
-	return `${/^(image|video|audio)\//.test(type) ? "!" : ""}[${label}](attachment:${key})`;
+	return /^(image|video|audio)\//.test(type) ? `![${label}](attachment:${key})` : `[${label}](attachment:${key})`;
 }
 
 /** Puts the blocks in place of the selection, each in its own paragraph, and the caret after them. */

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {CalendarClockIcon, ChevronDownIcon, GaugeIcon, PinIcon, PinOffIcon, PlusIcon, Trash2Icon} from "lucide-react";
 import {useCallback, useEffect, useId, useState} from "react";
 import {CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis} from "recharts";
@@ -14,6 +13,7 @@ import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@jourloy/00/ui/table";
 import {toast} from "@jourloy/00/ui/toast";
+import {Link} from "@/components/navigation";
 import {
 	api,
 	errorText,
@@ -24,7 +24,8 @@ import {
 	type Project,
 	type ProjectMeasurements,
 } from "@/lib/api";
-import {ago, count, formatDateTime, formatDay} from "@/lib/format";
+import {ago, formatDateTime, formatDay} from "@/lib/format";
+import {rich, t} from "@/lib/language";
 import {
 	changeText,
 	chartScale,
@@ -63,29 +64,28 @@ export function MeasurementsPage() {
 	return (
 		<>
 			<PageHeader
-				title="Measurements"
-				description="Speed, memory and size of your projects: what has changed since the last time."
+				title={t("Measurements")}
+				description={t("Speed, memory and size of your projects: what has changed since the last time.")}
 				actions={
 					<Button onClick={() => create({kind: "measurement"})}>
 						<PlusIcon aria-hidden="true" strokeWidth={1.5} />
-						New measurement
+						{t("New measurement")}
 					</Button>
 				}
 			/>
-			<section aria-label="Projects with measurements">
+			<section aria-label={t("Projects with measurements")}>
 				<PagedList
 					load={load}
 					empty={
 						<Empty>
 							<EmptyHeader>
-								<EmptyTitle>No measurements yet</EmptyTitle>
+								<EmptyTitle>{t("No measurements yet")}</EmptyTitle>
 								<EmptyDescription>
-									An agent will measure the metrics of a game, site or app. After the second measurement you will see what got better and what
-									got worse. Measurements can repeat on a schedule.
+									{t("An agent will measure the metrics of a game, site or app. After the second measurement you will see what got better and what got worse. Measurements can repeat on a schedule.")}
 								</EmptyDescription>
 							</EmptyHeader>
 							<EmptyContent>
-								<Button onClick={() => create({kind: "measurement"})}>Run the first measurement</Button>
+								<Button onClick={() => create({kind: "measurement"})}>{t("Run the first measurement")}</Button>
 							</EmptyContent>
 						</Empty>
 					}
@@ -115,29 +115,29 @@ function ProjectRow({item: {projectId, count: total, last, schedule}}: {item: Me
 					{project.name}
 				</Link>
 				<span className={styles.quiet}>
-					{last ? `${count(total, ["measurement", "measurements"])}, last ${ago(last.createdAt)}` : "No measurements yet"}
+					{last ? t("{n} measurement, last {ago}|{n} measurements, last {ago}", {n: total, ago: ago(last.createdAt)}) : t("No measurements yet")}
 				</span>
 			</div>
 			<div className={styles.verdicts}>
 				{last?.worse.length ? (
 					<>
-						<Badge variant="destructive">Worse: {last.worse.length}</Badge>
-						<span className={styles.quiet}>{last.worse.join("; ")}</span>
+						<Badge variant="destructive">{t("Worse: {length}", {length: last.worse.length})}</Badge>
+						<span className={styles.quiet}>{last.worse.map(name => t(name)).join("; ")}</span>
 					</>
 				) : null}
 				{last?.better.length ? (
 					<>
-						<Badge variant="success">Better: {last.better.length}</Badge>
-						<span className={styles.quiet}>{last.better.join("; ")}</span>
+						<Badge variant="success">{t("Better: {length}", {length: last.better.length})}</Badge>
+						<span className={styles.quiet}>{last.better.map(name => t(name)).join("; ")}</span>
 					</>
 				) : null}
 				{last && !last.worse.length && !last.better.length ? (
-					<span className={styles.quiet}>{total > 1 ? "No changes" : "Nothing to compare with yet"}</span>
+					<span className={styles.quiet}>{total > 1 ? t("No changes") : t("Nothing to compare with yet")}</span>
 				) : null}
-				{last?.searching ? <span className={styles.quiet}>The agent is looking for the commit</span> : null}
+				{last?.searching ? <span className={styles.quiet}>{t("The agent is looking for the commit")}</span> : null}
 			</div>
 			<span className={styles.quiet}>
-				{!schedule ? "No schedule" : schedule.paused ? "Schedule paused" : scheduleText(schedule.schedule)}
+				{!schedule ? t("No schedule") : schedule.paused ? t("Schedule paused") : scheduleText(schedule.schedule)}
 			</span>
 		</li>
 	);
@@ -165,12 +165,12 @@ export function ProjectMeasurementsPage({id}: {id: string}) {
 		return (
 			<Empty>
 				<EmptyHeader>
-					<EmptyTitle>Project not found</EmptyTitle>
-					<EmptyDescription>It was deleted or archived, or the link is wrong.</EmptyDescription>
+					<EmptyTitle>{t("Project not found")}</EmptyTitle>
+					<EmptyDescription>{t("It was deleted or archived, or the link is wrong.")}</EmptyDescription>
 				</EmptyHeader>
 				<EmptyContent>
 					<Button variant="outline" nativeButton={false} render={<Link href={`/w/${ws.slug}/measurements`} />}>
-						All measurements
+						{t("All measurements")}
 					</Button>
 				</EmptyContent>
 			</Empty>
@@ -179,9 +179,9 @@ export function ProjectMeasurementsPage({id}: {id: string}) {
 	const loaded = typeof data === "object" ? data : null;
 	return (
 		<>
-			<title>{`Measurements · ${project.name} · Domovoi`}</title>
-			<nav className={issue.crumbs} aria-label="Path to the project's measurements">
-				<Link href={`/w/${ws.slug}/measurements`}>Measurements</Link>
+			<title>{t("Measurements · {name} · Domovoi", {name: project.name})}</title>
+			<nav className={issue.crumbs} aria-label={t("Path to the project's measurements")}>
+				<Link href={`/w/${ws.slug}/measurements`}>{t("Measurements")}</Link>
 				<span aria-hidden="true">/</span>
 				<Link href={`/w/${ws.slug}/projects/${id}`}>{project.name}</Link>
 			</nav>
@@ -191,27 +191,26 @@ export function ProjectMeasurementsPage({id}: {id: string}) {
 				actions={loaded && isMeasured(project.type) ? <Actions project={project} data={loaded} /> : null}
 			/>
 			{data === "loading" ? (
-				<div aria-busy="true" aria-label="Loading measurements">
+				<div aria-busy="true" aria-label={t("Loading measurements")}>
 					<Skeleton className={styles.skeleton} />
 				</div>
 			) : data === "failed" ? (
 				<>
-					<p className={app.muted}>Could not load the measurements.</p>
+					<p className={app.muted}>{t("Could not load the measurements.")}</p>
 					<Button variant="outline" className={stats.retry} onClick={() => void load()}>
-						Try again
+						{t("Try again")}
 					</Button>
 				</>
 			) : !isMeasured(project.type) ? (
 				<p className={app.muted}>
-					Set the project type <Link href={`/w/${ws.slug}/projects/${id}`}>in the project settings</Link>: game, site or app. It
-					decides what to measure.
+					{rich("Set the project type <a>in the project settings</a>: game, site or app. It decides what to measure.", {a: text => <Link href={`/w/${ws.slug}/projects/${id}`}>{text}</Link>})}
 				</p>
 			) : data.measurements.length ? (
 				<Lines project={project} data={data} onChange={setData} />
 			) : (
 				<>
 					<p className={app.muted}>
-						No measurements yet. An agent will write a script with a fixed scenario, save it in the project repository and measure:
+						{t("No measurements yet. An agent will write a script with a fixed scenario, save it in the project repository and measure:")}
 					</p>
 					<ul className={styles.list}>
 						{data.metrics.map(metric => (
@@ -225,9 +224,9 @@ export function ProjectMeasurementsPage({id}: {id: string}) {
 }
 
 function ScheduleLine({data: {schedule}}: {data: ProjectMeasurements}) {
-	if (!schedule) return "No schedule";
-	if (schedule.paused) return `${scheduleText(schedule.schedule)}, now paused`;
-	return `${scheduleText(schedule.schedule)} · next on ${formatDay(schedule.nextOn)} · the bot will write to you in Telegram if something gets worse`;
+	if (!schedule) return t("No schedule");
+	if (schedule.paused) return t("{scheduleText}, now paused", {scheduleText: scheduleText(schedule.schedule)});
+	return t("{scheduleText} · next on {day} · the bot will write to you in Telegram if something gets worse", {scheduleText: scheduleText(schedule.schedule), day: formatDay(schedule.nextOn)});
 }
 
 function Actions({project, data: {schedule}}: {project: Project; data: ProjectMeasurements}) {
@@ -241,11 +240,11 @@ function Actions({project, data: {schedule}}: {project: Project; data: ProjectMe
 				}
 			>
 				<CalendarClockIcon aria-hidden="true" strokeWidth={1.5} />
-				{schedule ? "Schedule" : "Turn on schedule"}
+				{schedule ? t("Schedule") : t("Turn on schedule")}
 			</Button>
 			<Button onClick={() => create({projectId: project.id, kind: "measurement"})}>
 				<GaugeIcon aria-hidden="true" strokeWidth={1.5} />
-				Run measurement
+				{t("Run measurement")}
 			</Button>
 		</>
 	);
@@ -276,7 +275,7 @@ function Lines({
 		<>
 			{lines.length > 1 ? (
 				<Field className={styles.line}>
-					<FieldLabel htmlFor={`${id}-line`}>Series</FieldLabel>
+					<FieldLabel htmlFor={`${id}-line`}>{t("Series")}</FieldLabel>
 					<NativeSelect id={`${id}-line`} value={line.id} onChange={event => setChosen(event.target.value)}>
 						{lines.map(item => (
 							<NativeSelectOption key={item.id} value={item.id}>
@@ -284,13 +283,13 @@ function Lines({
 							</NativeSelectOption>
 						))}
 					</NativeSelect>
-					<p className={app.muted}>Numbers are compared only within a series: one scenario on one computer.</p>
+					<p className={app.muted}>{t("Numbers are compared only within a series: one scenario on one computer.")}</p>
 				</Field>
 			) : null}
 			<section className={stats.stats} aria-labelledby={`${id}-last`}>
 				<div className={stats.head}>
 					<h2 id={`${id}-last`} className={app.h2}>
-						Last measurement
+						{t("Last measurement")}
 					</h2>
 					<p className={stats.about}>
 						<time dateTime={last.createdAt} title={formatDateTime(last.createdAt)}>
@@ -298,11 +297,11 @@ function Lines({
 						</time>
 						{" · "}
 						<CommitLink project={project} commit={last.commit} />
-						{last.finishedAt ? null : " · the agent is looking for the commit that made it worse"}
+						{last.finishedAt ? null : t(" · the agent is looking for the commit that made it worse")}
 					</p>
 				</div>
 				<div className={stats.panel}>
-					<div className={stats.metrics} role="group" aria-label="Metrics">
+					<div className={stats.metrics} role="group" aria-label={t("Metrics")}>
 						{taken.map(item => {
 							const now = last.values[item.id];
 							const open = item.id === metric.id;
@@ -341,7 +340,7 @@ function Lines({
 					<ul className={styles.list}>
 						{skipped.map(item => (
 							<li key={item.id}>
-								{item.name} — not measured: {last.skipped[item.id]}
+								{t("{name} — not measured: {skipped}", {name: item.name, skipped: last.skipped[item.id]})}
 							</li>
 						))}
 					</ul>
@@ -352,7 +351,7 @@ function Lines({
 				<Collapsible>
 					<CollapsibleTrigger className={stats.more}>
 						<ChevronDownIcon aria-hidden="true" size={16} strokeWidth={1.5} />
-						How the measurement works
+						{t("How the measurement works")}
 					</CollapsibleTrigger>
 					<CollapsibleContent>
 						<Markdown text={data.method} />
@@ -403,10 +402,10 @@ function MetricDetails({
 	});
 	const ticks = chartTicks([...points.map(({value}) => value), ...(base ? [base.value] : [])]);
 	const at = new Map(points.map(point => [point.id, point.item]));
-	const label = `${metric.name} by measurement`;
+	const label = t("{name} by measurement", {name: metric.name});
 	const compared = [
-		{name: "Previous measurement", against: now?.before},
-		{name: "Baseline measurement", against: now?.baseline},
+		{name: t("Previous measurement"), against: now?.before},
+		{name: t("Baseline measurement"), against: now?.baseline},
 	];
 	const worse = now?.before?.verdict === "worse" || now?.baseline?.verdict === "worse";
 
@@ -417,12 +416,12 @@ function MetricDetails({
 					{label}
 					<span className={stats.note}>
 						{" · "}
-						{metric.better === "higher" ? "higher is better" : "lower is better"}
-						{base && points.length > 1 ? " · dashed line: baseline" : null}
+						{metric.better === "higher" ? t("higher is better") : t("lower is better")}
+						{base && points.length > 1 ? t(" · dashed line: baseline") : null}
 					</span>
 				</figcaption>
 				{points.length < 2 ? (
-					<p className={app.muted}>The chart appears after the second measurement.</p>
+					<p className={app.muted}>{t("The chart appears after the second measurement.")}</p>
 				) : (
 					<ChartContainer config={{value: {label: metric.name, color: "var(--chart-1)"}}} className={stats.chart}>
 						<LineChart accessibilityLayer aria-label={label} data={points} margin={{top: 16, right: 24, left: 0, bottom: 0}}>
@@ -488,31 +487,31 @@ function MetricDetails({
 				<p className={styles.culprit}>
 					{culprit.commit ? (
 						<>
-							The likely cause is commit <CommitLink project={project} commit={culprit.commit} />
+							{t("The likely cause is commit")}{" "}<CommitLink project={project} commit={culprit.commit} />
 						</>
 					) : (
-						`Commit not found: ${culprit.note}`
+						t("Commit not found: {note}", {note: culprit.note})
 					)}
 				</p>
 			) : null}
 			{worse ? (
 				<Button variant="outline" className={stats.retry} onClick={() => create({projectId: project.id, ...issueAbout(metric, last)})}>
-					Create an issue to fix it
+					{t("Create an issue to fix it")}
 				</Button>
 			) : null}
 			<Collapsible>
 				<CollapsibleTrigger className={stats.more}>
 					<ChevronDownIcon aria-hidden="true" size={16} strokeWidth={1.5} />
-					All values
+					{t("All values")}
 				</CollapsibleTrigger>
 				<CollapsibleContent>
 					<div className={stats.values}>
 						<Table aria-label={label}>
 							<TableHeader>
 								<TableRow>
-									<TableHead>Measurement</TableHead>
-									<TableHead numeric>Median</TableHead>
-									<TableHead numeric>Range</TableHead>
+									<TableHead>{t("Measurement")}</TableHead>
+									<TableHead numeric>{t("Median")}</TableHead>
+									<TableHead numeric>{t("Range")}</TableHead>
 								</TableRow>
 							</TableHeader>
 							<TableBody>
@@ -521,7 +520,7 @@ function MetricDetails({
 									return (
 										<TableRow key={item.id}>
 											<TableCell>{formatDateTime(item.createdAt)}</TableCell>
-											<TableCell numeric>{taken ? formatMeasured(metric, taken.value) : "Not measured"}</TableCell>
+											<TableCell numeric>{taken ? formatMeasured(metric, taken.value) : t("Not measured")}</TableCell>
 											<TableCell numeric>{taken ? `${formatNumber(taken.low)}–${formatNumber(taken.high)}` : "—"}</TableCell>
 										</TableRow>
 									);
@@ -564,11 +563,10 @@ function History({
 	return (
 		<section className={stats.stats} aria-labelledby="measurement-history">
 			<h2 id="measurement-history" className={app.h2}>
-				History
+				{t("History")}
 			</h2>
 			<p className={app.muted}>
-				Each measurement is compared with the previous one and with the baseline. Set as the baseline the one you want to count changes from,
-				for example the last release.
+				{t("Each measurement is compared with the previous one and with the baseline. Set as the baseline the one you want to count changes from, for example the last release.")}
 			</p>
 			<ul className={styles.rows}>
 				{items.toReversed().map(item => {
@@ -580,18 +578,18 @@ function History({
 							<div className={styles.main}>
 								<span className={styles.when}>
 									{when}
-									{pinned ? <Badge variant="outline">Baseline</Badge> : null}
+									{pinned ? <Badge variant="outline">{t("Baseline")}</Badge> : null}
 								</span>
 								<span className={styles.quiet}>
 									<CommitLink project={project} commit={item.commit} />
 								</span>
-								{item.scenarioNote ? <span className={styles.quiet}>New scenario: {item.scenarioNote}</span> : null}
+								{item.scenarioNote ? <span className={styles.quiet}>{t("New scenario: {scenarioNote}", {scenarioNote: item.scenarioNote})}</span> : null}
 							</div>
 							<div className={styles.verdicts}>
-								{worse ? <Badge variant="destructive">Worse: {worse}</Badge> : null}
-								{better ? <Badge variant="success">Better: {better}</Badge> : null}
+								{worse ? <Badge variant="destructive">{t("Worse: {worse}", {worse})}</Badge> : null}
+								{better ? <Badge variant="success">{t("Better: {better}", {better})}</Badge> : null}
 								{worse || better ? null : (
-									<span className={styles.quiet}>{item === items[0] ? "First in the series" : "No changes"}</span>
+									<span className={styles.quiet}>{item === items[0] ? t("First in the series") : t("No changes")}</span>
 								)}
 							</div>
 							<span className={styles.quiet}>
@@ -608,10 +606,10 @@ function History({
 									variant="ghost"
 									size="icon"
 									disabled={busy}
-									aria-label={pinned ? `Do not use measurement ${when} as the baseline` : `Set measurement ${when} as the baseline`}
-									title={pinned ? "Do not use as the baseline" : "Set as the baseline"}
+									aria-label={pinned ? t("Do not use measurement {when} as the baseline", {when}) : t("Set measurement {when} as the baseline", {when})}
+									title={pinned ? t("Do not use as the baseline") : t("Set as the baseline")}
 									onClick={() =>
-										void run(api.setBaseline(ws.slug, project.id, pinned ? null : item.id), "Could not change the baseline.")
+										void run(api.setBaseline(ws.slug, project.id, pinned ? null : item.id), t("Could not change the baseline."))
 									}
 								>
 									{pinned ? <PinOffIcon aria-hidden="true" strokeWidth={1.5} /> : <PinIcon aria-hidden="true" strokeWidth={1.5} />}
@@ -619,14 +617,14 @@ function History({
 								{item.finishedAt ? (
 									<Confirm
 										trigger={
-											<Button variant="ghost" size="icon" disabled={busy} aria-label={`Delete measurement ${when}`} title="Delete measurement">
+											<Button variant="ghost" size="icon" disabled={busy} aria-label={t("Delete measurement {when}", {when})} title={t("Delete measurement")}>
 												<Trash2Icon aria-hidden="true" strokeWidth={1.5} />
 											</Button>
 										}
-										title={`Delete measurement ${when}?`}
-										description="Its numbers will disappear from the charts, and the next measurement will be compared with an earlier one. This cannot be undone."
-										action="Delete measurement"
-										onConfirm={() => void run(api.deleteMeasurement(ws.slug, project.id, item.id), "Could not delete the measurement.")}
+										title={t("Delete measurement {when}?", {when})}
+										description={t("Its numbers will disappear from the charts, and the next measurement will be compared with an earlier one. This cannot be undone.")}
+										action={t("Delete measurement")}
+										onConfirm={() => void run(api.deleteMeasurement(ws.slug, project.id, item.id), t("Could not delete the measurement."))}
 									/>
 								) : null}
 							</div>

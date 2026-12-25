@@ -1,20 +1,21 @@
 import {ExternalLinkIcon} from "lucide-react";
 import type {IssueRun} from "@/lib/api";
 import {count, formatDateTime} from "@/lib/format";
+import {perLanguage, t} from "@/lib/language";
 import {changedFiles, formatDuration, formatTokens} from "@/lib/runs";
 import styles from "./run-outcome.module.css";
 
-const number = new Intl.NumberFormat("en-US");
+const number = perLanguage(locale => new Intl.NumberFormat(locale));
 
 function Lines({added, deleted}: {added: number | null; deleted: number | null}) {
-	if (added === null && deleted === null) return <span className={styles.lines}>not text</span>;
+	if (added === null && deleted === null) return <span className={styles.lines}>{t("not text")}</span>;
 	return (
 		<span className={styles.lines}>
 			<span className={styles.added} aria-label={count(added ?? 0, ["line added", "lines added"])}>
-				+{number.format(added ?? 0)}
+				+{number().format(added ?? 0)}
 			</span>{" "}
 			<span className={styles.deleted} aria-label={count(deleted ?? 0, ["line deleted", "lines deleted"])}>
-				−{number.format(deleted ?? 0)}
+				−{number().format(deleted ?? 0)}
 			</span>
 		</span>
 	);
@@ -27,18 +28,18 @@ export function RunOutcome({run}: {run: IssueRun}) {
 	const repos = new Set(commits.map(commit => commit.repo)).size > 1;
 	const facts = (
 		<>
-			<span className={run.ok ? undefined : styles.failed}>{run.ok ? "Run" : "Run not finished"}</span>
+			<span className={run.ok ? undefined : styles.failed}>{run.ok ? t("Run") : t("Run not finished")}</span>
 			<span title={`${formatDateTime(run.startedAt)} — ${formatDateTime(run.endedAt)}`}>
 				{formatDuration(new Date(run.endedAt).getTime() - new Date(run.startedAt).getTime())}
 			</span>
-			{run.tokens ? <span title={count(run.tokens, ["token", "tokens"])}>{formatTokens(run.tokens)} tokens</span> : null}
+			{run.tokens ? <span title={count(run.tokens, ["token", "tokens"])}>{t("{tokens} tokens", {tokens: formatTokens(run.tokens)})}</span> : null}
 		</>
 	);
 	if (!commits.length) {
 		return (
 			<p className={styles.facts}>
 				{facts}
-				{run.commits ? <span>no commits</span> : null}
+				{run.commits ? <span>{t("no commits")}</span> : null}
 			</p>
 		);
 	}
@@ -53,7 +54,7 @@ export function RunOutcome({run}: {run: IssueRun}) {
 				</span>
 			</summary>
 			<div className={styles.details}>
-				<h3>Commits</h3>
+				<h3>{t("Commits")}</h3>
 				<ul>
 					{commits.map(commit => (
 						<li key={commit.sha}>
@@ -61,11 +62,11 @@ export function RunOutcome({run}: {run: IssueRun}) {
 							<span className={styles.name}>
 								{commit.url ? (
 									<a href={commit.url} target="_blank" rel="noreferrer">
-										{commit.subject || "Untitled"}
-										<ExternalLinkIcon aria-label="(opens on GitHub)" strokeWidth={1.5} />
+										{commit.subject || t("Untitled")}
+										<ExternalLinkIcon aria-label={t("(opens on GitHub)")} strokeWidth={1.5} />
 									</a>
 								) : (
-									commit.subject || "Untitled"
+									commit.subject || t("Untitled")
 								)}
 								{repos ? <span className={styles.repo}> · {commit.repo}</span> : null}
 							</span>
@@ -73,7 +74,7 @@ export function RunOutcome({run}: {run: IssueRun}) {
 						</li>
 					))}
 				</ul>
-				<h3>Changed files</h3>
+				<h3>{t("Changed files")}</h3>
 				<ul>
 					{files.map(file => (
 						<li key={`${file.repo}/${file.path}`}>
@@ -82,7 +83,7 @@ export function RunOutcome({run}: {run: IssueRun}) {
 						</li>
 					))}
 				</ul>
-				{hidden ? <p>The list is cut short: {count(hidden, ["more file is", "more files are"])} not shown.</p> : null}
+				{hidden ? <p>{t("The list is cut short: {n} more file is not shown.|The list is cut short: {n} more files are not shown.", {n: hidden})}</p> : null}
 			</div>
 		</details>
 	);

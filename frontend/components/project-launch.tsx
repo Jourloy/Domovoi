@@ -18,6 +18,7 @@ import type {BuildStage, Member} from "@/lib/api";
 import {buildStageNames} from "@/lib/builds";
 import {count} from "@/lib/format";
 import type {LabelLook} from "@/lib/labels";
+import {t} from "@/lib/language";
 import {UserAvatar} from "./icons";
 import {LabelMark} from "./label";
 import app from "./app.module.css";
@@ -134,16 +135,16 @@ export function ProjectLaunch({
 				</div>
 				<p className={styles.kicker} role="status">
 					{!shown || state === "pending"
-						? "Creating the project"
+						? t("Creating the project")
 						: state === "done"
-							? "Project created"
-							: "Project not created"}
+							? t("Project created")
+							: t("Project not created")}
 				</p>
 				<h1 id={titleId} className={`${app.h1} ${styles.title}`}>
 					<AtmosphereTypewriter text={name} delay={300} />
 				</h1>
 				{stack.length ? (
-					<ul className={styles.stack} aria-label="Stack">
+					<ul className={styles.stack} aria-label={t("Stack")}>
 						{stack.map((item, place) => (
 							<li key={item} style={{"--place": place} as CSSProperties}>
 								<Badge variant="outline">{item}</Badge>
@@ -154,12 +155,12 @@ export function ProjectLaunch({
 			</div>
 
 			<AtmosphereWindow
-				title="Build plan"
+				title={t("Build plan")}
 				titleAside={count(stages.length, ["stage", "stages"])}
 				className={styles.plan}
 				footer={
 					<span className={styles.planFooter}>
-						{finished ? "The agent of the first stage starts" : "The stages go in order"}
+						{finished ? t("The agent of the first stage starts") : t("The stages go in order")}
 					</span>
 				}
 			>
@@ -192,13 +193,13 @@ export function ProjectLaunch({
 											<span key={id} className={styles.agent}>
 												<UserAvatar user={agent ?? null} size="lg" />
 												<span className={styles.agentName}>
-													{agent?.name ?? "Agent"}
+													{agent?.name ?? t("Agent")}
 												</span>
 											</span>
 										);
 									})
 								) : (
-									<span className={styles.you}>Your decision</span>
+									<span className={styles.you}>{t("Your decision")}</span>
 								)}
 							</span>
 						</li>
@@ -210,13 +211,13 @@ export function ProjectLaunch({
 				{!shown ? null : state === "pending" ? (
 					<p className={styles.waiting}>
 						<Spinner size={16} aria-hidden="true" />
-						Saving the project…
+						{t("Saving the project…")}
 					</p>
 				) : state === "done" ? (
 					<>
 						<p className={app.muted}>{note}</p>
 						<Button size="lg" onClick={onOpen} autoFocus>
-							Open project
+							{t("Open project")}
 							<ArrowRightIcon aria-hidden="true" strokeWidth={1.5} />
 						</Button>
 					</>
@@ -225,7 +226,7 @@ export function ProjectLaunch({
 						<FieldError>{error}</FieldError>
 						<Button variant="outline" onClick={onBack} autoFocus>
 							<ArrowLeftIcon aria-hidden="true" strokeWidth={1.5} />
-							Back to setup
+							{t("Back to setup")}
 						</Button>
 					</>
 				)}

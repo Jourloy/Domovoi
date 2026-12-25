@@ -10,7 +10,7 @@ without a time are `YYYY-MM-DD`, record ids are UUIDs. An error:
 { "code": "not_found", "message": "Issue not found." }
 ```
 
-`message` is English text for the interface, without technical details. Codes: `unauthorized` (401), `plan_limit` (402,
+`message` is English text for the interface, without technical details; the site shows its translation, found by the text itself. Codes: `unauthorized` (401), `plan_limit` (402,
 "Plans and payment"), `forbidden` (403), `not_found` (404), `bad_request` (400), `conflict` (409), `too_large` (413),
 `too_many_requests` (429), `internal` (500).
 

@@ -10,23 +10,24 @@ import {
 	DropdownMenuTrigger,
 	type DropdownMenuTriggerProps,
 } from "@jourloy/00/ui/dropdown-menu";
+import {t} from "@/lib/language";
 
 const modes = [
-	{value: "system", label: "System", Icon: MonitorIcon},
-	{value: "light", label: "Light", Icon: SunIcon},
-	{value: "dark", label: "Dark", Icon: MoonIcon},
+	{value: "system", get label() { return t("System"); }, Icon: MonitorIcon},
+	{value: "light", get label() { return t("Light##theme"); }, Icon: SunIcon},
+	{value: "dark", get label() { return t("Dark"); }, Icon: MoonIcon},
 ];
 
 export function ThemeMenu({children, ...trigger}: DropdownMenuTriggerProps) {
 	const {theme, setTheme} = useTheme();
 	return (
 		<DropdownMenu>
-			<DropdownMenuTrigger {...trigger} aria-label="Theme" title="Theme">
+			<DropdownMenuTrigger {...trigger} aria-label={t("Theme")} title={t("Theme")}>
 				<SunMoonIcon size={18} aria-hidden="true" />
 				{children}
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="end">
-				<DropdownMenuRadioGroup aria-label="Theme" value={theme} onValueChange={setTheme}>
+				<DropdownMenuRadioGroup aria-label={t("Theme")} value={theme} onValueChange={setTheme}>
 					{modes.map(({value, label, Icon}) => (
 						<DropdownMenuRadioItem key={value} value={value} closeOnClick>
 							<Icon aria-hidden="true" />

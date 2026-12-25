@@ -1,13 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import {PauseIcon, PlayIcon, PlusIcon, Trash2Icon} from "lucide-react";
 import {useCallback, useState} from "react";
 import {Button} from "@jourloy/00/ui/button";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
 import {toast} from "@jourloy/00/ui/toast";
+import {Link} from "@/components/navigation";
 import {api, errorText, type Recurrence} from "@/lib/api";
 import {formatDay} from "@/lib/format";
+import {t} from "@/lib/language";
 import {scheduleText} from "@/lib/recurrences";
 import {Confirm} from "./confirm";
 import {announceIssuesChanged, useCreateIssue} from "./create-issue";
@@ -31,29 +32,28 @@ export function RecurrencesPage() {
 	return (
 		<>
 			<PageHeader
-				title="Recurring"
-				description="Issues that Domovoi creates on its own on a schedule."
+				title={t("Recurring")}
+				description={t("Issues that Domovoi creates on its own on a schedule.")}
 				actions={
 					<Button onClick={() => create({repeat: "week"})}>
 						<PlusIcon aria-hidden="true" strokeWidth={1.5} />
-						New recurring issue
+						{t("New recurring issue")}
 					</Button>
 				}
 			/>
-			<section aria-label="Recurring issues">
+			<section aria-label={t("Recurring issues")}>
 				<PagedList
 					load={load}
 					empty={
 						<Empty>
 							<EmptyHeader>
-								<EmptyTitle>No recurring issues yet</EmptyTitle>
+								<EmptyTitle>{t("No recurring issues yet")}</EmptyTitle>
 								<EmptyDescription>
-									Set one up for regular work. For example, updating dependencies every week or going
-									through Steam reviews on Mondays.
+									{t("Set one up for regular work. For example, updating dependencies every week or going through Steam reviews on Mondays.")}
 								</EmptyDescription>
 							</EmptyHeader>
 							<EmptyContent>
-								<Button onClick={() => create({repeat: "week"})}>Create recurring issue</Button>
+								<Button onClick={() => create({repeat: "week"})}>{t("Create recurring issue")}</Button>
 							</EmptyContent>
 						</Empty>
 					}
@@ -90,7 +90,7 @@ function Row({recurrence}: {recurrence: Recurrence}) {
 			setBusy(false);
 		}
 	};
-	const pauseLabel = paused ? `Resume: ${title}` : `Pause: ${title}`;
+	const pauseLabel = paused ? t("Resume: {title}", {title}) : t("Pause: {title}", {title});
 
 	return (
 		<li className={styles.row}>
@@ -109,33 +109,33 @@ function Row({recurrence}: {recurrence: Recurrence}) {
 						<span className={styles.quiet}>{issue.status.name}</span>
 					</>
 				) : (
-					<span className={styles.quiet}>No issues yet</span>
+					<span className={styles.quiet}>{t("No issues yet")}</span>
 				)}
 			</div>
-			<span className={`${styles.next} ${styles.quiet}`}>{paused ? "Paused" : `Next ${formatDay(nextOn)}`}</span>
+			<span className={`${styles.next} ${styles.quiet}`}>{paused ? t("Paused") : t("Next {day}", {day: formatDay(nextOn)})}</span>
 			<div className={styles.actions}>
 				<Button
 					variant="ghost"
 					size="icon"
 					aria-label={pauseLabel}
-					title={paused ? "Resume" : "Pause"}
+					title={paused ? t("Resume") : t("Pause")}
 					disabled={busy}
 					onClick={() =>
-						void run(() => api.saveRecurrence(ws.slug, id, {...recurrence, paused: !paused}), "Could not change the recurring issue.")
+						void run(() => api.saveRecurrence(ws.slug, id, {...recurrence, paused: !paused}), t("Could not change the recurring issue."))
 					}
 				>
 					{paused ? <PlayIcon aria-hidden="true" strokeWidth={1.5} /> : <PauseIcon aria-hidden="true" strokeWidth={1.5} />}
 				</Button>
 				<Confirm
 					trigger={
-						<Button variant="ghost" size="icon" aria-label={`Delete recurring issue: ${title}`} title="Delete recurring issue" disabled={busy}>
+						<Button variant="ghost" size="icon" aria-label={t("Delete recurring issue: {title}", {title})} title={t("Delete recurring issue")} disabled={busy}>
 							<Trash2Icon aria-hidden="true" strokeWidth={1.5} />
 						</Button>
 					}
-					title={`Delete the recurring issue “${title}”?`}
-					description="No new issues will be created on this schedule. The ones already created will stay."
-					action="Delete recurring issue"
-					onConfirm={() => void run(() => api.deleteRecurrence(ws.slug, id), "Could not delete the recurring issue.")}
+					title={t("Delete the recurring issue “{title}”?", {title})}
+					description={t("No new issues will be created on this schedule. The ones already created will stay.")}
+					action={t("Delete recurring issue")}
+					onConfirm={() => void run(() => api.deleteRecurrence(ws.slug, id), t("Could not delete the recurring issue."))}
 				/>
 			</div>
 		</li>

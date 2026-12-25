@@ -6,6 +6,7 @@ import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, Di
 import {FieldError} from "@jourloy/00/ui/field";
 import {api, errorText, type ReferenceWorkflow} from "@/lib/api";
 import {computerOf, reportOf} from "@/lib/automation";
+import {t} from "@/lib/language";
 import {canDraw} from "@/lib/models";
 import {useAutomation} from "./automation";
 import {ModelSelect} from "./model-workflow";
@@ -51,47 +52,47 @@ export function ReferenceAgentDialog({
 			const input = {...draft, files: files.map(file => file.id)};
 			onSaved((await api.saveReferenceWorkflow(ws.slug, projectId, input)).workflow);
 		} catch (cause) {
-			setError(errorText(cause, "Could not save the settings. Try again."));
+			setError(errorText(cause, t("Could not save the settings. Try again.")));
 			setBusy(false);
 		}
 	};
 
 	return (
 		<Dialog open onOpenChange={next => (next ? null : onClose())}>
-			<DialogContent closeLabel="Close" className={app.createDialog}>
+			<DialogContent closeLabel={t("Close")} className={app.createDialog}>
 				<form className={app.createForm} onSubmit={submit}>
 					<DialogHeader>
-						<DialogTitle>Reference agent</DialogTitle>
+						<DialogTitle>{t("Reference agent")}</DialogTitle>
 						<DialogDescription>
-							Draws the references in this section. The agent that draws references for 3D models is set in the model stages.
+							{t("Draws the references in this section. The agent that draws references for 3D models is set in the model stages.")}
 						</DialogDescription>
 					</DialogHeader>
 					<div>
 						<div className={styles.stageHead}>
-							<span className={styles.stageName}>Who draws</span>
+							<span className={styles.stageName}>{t("Who draws")}</span>
 							<AssigneePicker
 								members={artists}
 								value={assigneeId ? (ws.member(assigneeId) ?? null) : null}
 								onChange={next => setDraft(current => ({...current, assigneeId: next, model: ""}))}
 								layout="chip"
-								title="Reference agent"
-								none="No agent selected"
+								title={t("Reference agent")}
+								none={t("No agent selected")}
 							/>
 							{assigneeId ? (
 								<ModelSelect
 									models={reportOf(automation && computerOf(automation, projectId), assigneeId)?.models ?? []}
-									name="Reference agent"
+									name={t("Reference agent")}
 									value={model}
 									onChange={next => setDraft(current => ({...current, model: next}))}
 								/>
 							) : null}
 						</div>
 						{artists.length ? null : (
-							<p className={app.muted}>Only Codex and Antigravity (Gemini) can draw. Connect one of them in the settings.</p>
+							<p className={app.muted}>{t("Only Codex and Antigravity (Gemini) can draw. Connect one of them in the settings.")}</p>
 						)}
 						<StageSetup
-							name="References"
-							hint="For example: project style, palette, where to find finished drawings as examples"
+							name={t("References")}
+							hint={t("For example: project style, palette, where to find finished drawings as examples")}
 							instructions={instructions}
 							files={files}
 							uploads={uploads}
@@ -101,16 +102,16 @@ export function ReferenceAgentDialog({
 					</div>
 					{workflow ? (
 						<p className={app.muted}>
-							This applies to all references in this section. If you replace an agent that is already drawing, the new one starts over.
+							{t("This applies to all references in this section. If you replace an agent that is already drawing, the new one starts over.")}
 						</p>
 					) : null}
 					{error ? <FieldError>{error}</FieldError> : null}
 					<DialogFooter>
 						<Button type="button" variant="outline" onClick={onClose}>
-							Cancel
+							{t("Cancel")}
 						</Button>
 						<Button type="submit" disabled={busy || uploads.length > 0} aria-busy={busy || undefined}>
-							{uploads.length ? "Uploading files" : "Save"}
+							{uploads.length ? t("Uploading files") : t("Save")}
 						</Button>
 					</DialogFooter>
 				</form>

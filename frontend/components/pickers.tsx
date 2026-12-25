@@ -18,6 +18,7 @@ import {Input} from "@jourloy/00/ui/input";
 import {Popover, PopoverContent, PopoverTrigger} from "@jourloy/00/ui/popover";
 import type {Label, Member, Priority, Project, Status, User} from "@/lib/api";
 import {formatDay, priorityNames, priorityOrder, startedStep} from "@/lib/format";
+import {locale, t} from "@/lib/language";
 import type {RepeatUnit} from "@/lib/recurrences";
 import {LabelMark, ProjectMark} from "./label";
 import {PriorityIcon, StatusIcon, UserAvatar} from "./icons";
@@ -77,7 +78,7 @@ export function StatusPicker({
 }) {
 	return (
 		<DropdownMenu>
-			<Trigger label={`Status: ${value.name}`} layout={layout}>
+			<Trigger label={t("Status: {name}", {name: value.name})} layout={layout}>
 				<StatusIcon type={value.type} name={value.name} step={startedStep(value, statuses)} />
 				<span className={layout === "icon" ? styles.srOnly : styles.text}>{value.name}</span>
 			</Trigger>
@@ -118,7 +119,7 @@ export function PriorityPicker({
 }) {
 	return (
 		<DropdownMenu>
-			<Trigger label={`Priority: ${priorityNames[value]}`} layout={layout}>
+			<Trigger label={t("Priority: {priority}", {priority: priorityNames[value]})} layout={layout}>
 				<PriorityIcon priority={value} />
 				<span className={layout === "icon" ? styles.srOnly : styles.text}>{priorityNames[value]}</span>
 			</Trigger>
@@ -133,7 +134,7 @@ export function AssigneeOptions({
 	members,
 	value,
 	onChange,
-	none = "No assignee",
+	none = t("No assignee"),
 }: {
 	members: Member[];
 	value: User | null;
@@ -155,14 +156,14 @@ export function AssigneeOptions({
 			{people.map(member => (
 				<DropdownMenuRadioItem closeOnClick key={member.id} value={member.id}>
 					<UserAvatar user={member} size="sm" />
-					{member.name || "No name"}
+					{member.name || t("No name")}
 				</DropdownMenuRadioItem>
 			))}
 			{agents.length ? <DropdownMenuSeparator /> : null}
 			{agents.map(member => (
 				<DropdownMenuRadioItem closeOnClick key={member.id} value={member.id}>
 					<UserAvatar user={member} size="sm" />
-					{member.name} · agent
+					{t("{name} · agent", {name: member.name})}
 				</DropdownMenuRadioItem>
 			))}
 		</DropdownMenuRadioGroup>
@@ -174,8 +175,8 @@ export function AssigneePicker({
 	value,
 	onChange,
 	layout = "row",
-	title = "Assignee",
-	none = "No assignee",
+	title = t("Assignee"),
+	none = t("No assignee"),
 }: {
 	members: Member[];
 	value: User | null;
@@ -216,7 +217,7 @@ export function ProjectOptions({
 				if (next !== (value?.id ?? null)) onChange(next);
 			}}
 		>
-			<DropdownMenuRadioItem closeOnClick value={NONE}>No project</DropdownMenuRadioItem>
+			<DropdownMenuRadioItem closeOnClick value={NONE}>{t("No project")}</DropdownMenuRadioItem>
 			{projects.length ? <DropdownMenuSeparator /> : null}
 			{projects.map(project => (
 				<DropdownMenuRadioItem closeOnClick key={project.id} value={project.id}>
@@ -239,10 +240,10 @@ export function ProjectPicker({
 	onChange: (projectId: string | null) => void;
 	layout?: Layout;
 }) {
-	const text = value ? value.name : "No project";
+	const text = value ? value.name : t("No project");
 	return (
 		<DropdownMenu>
-			<Trigger label={`Project: ${text}`} layout={layout}>
+			<Trigger label={t("Project: {text}", {text})} layout={layout}>
 				{value ? <ProjectMark id={value.id} /> : <FolderIcon aria-hidden="true" size={16} strokeWidth={1.5} />}
 				<span className={layout === "icon" ? styles.srOnly : styles.text}>{text}</span>
 			</Trigger>
@@ -274,7 +275,7 @@ export function LabelsPicker({
 	const needle = query.trim().toLowerCase();
 	const shown = labels.filter(label => label.name.toLowerCase().includes(needle));
 	const exact = labels.some(label => label.name.toLowerCase() === needle);
-	const text = value.length ? value.map(label => label.name).join(", ") : "No labels";
+	const text = value.length ? value.map(label => label.name).join(", ") : t("No labels");
 
 	const toggle = (labelId: string, on: boolean) => {
 		const next = new Set(chosen);
@@ -299,7 +300,7 @@ export function LabelsPicker({
 		<Popover>
 			<PopoverTrigger
 				render={<Button variant={layout === "chip" ? "outline" : "ghost"} size="sm" className={styles[layout]} />}
-				aria-label={`Labels: ${text}`}
+				aria-label={t("Labels: {text}", {text})}
 			>
 				{value.length ? null : <TagIcon aria-hidden="true" size={16} strokeWidth={1.5} />}
 				<span className={layout === "icon" ? styles.srOnly : styles.text}>
@@ -312,7 +313,7 @@ export function LabelsPicker({
 						: text}
 				</span>
 			</PopoverTrigger>
-			<PopoverContent aria-label="Labels" className={styles.popover}>
+			<PopoverContent aria-label={t("Labels")} className={styles.popover}>
 				<form
 					className={styles.labelForm}
 					onSubmit={event => {
@@ -321,8 +322,8 @@ export function LabelsPicker({
 					}}
 				>
 					<Input
-						aria-label="Find or create a label"
-						placeholder="Find or create"
+						aria-label={t("Find or create a label")}
+						placeholder={t("Find or create")}
 						value={query}
 						maxLength={40}
 						onChange={event => setQuery(event.target.value)}
@@ -345,16 +346,16 @@ export function LabelsPicker({
 				</ul>
 				{needle && !exact ? (
 					<Button variant="outline" size="sm" disabled={busy} onClick={() => void create()}>
-						Create label “{query.trim()}”
+						{t("Create label “{query}”", {query: query.trim()})}
 					</Button>
 				) : null}
-				{!needle && labels.length === 0 ? <p className={styles.hint}>No labels yet. Enter a name to create the first one.</p> : null}
+				{!needle && labels.length === 0 ? <p className={styles.hint}>{t("No labels yet. Enter a name to create the first one.")}</p> : null}
 			</PopoverContent>
 		</Popover>
 	);
 }
 
-const repeatNames: Record<RepeatUnit, string> = {day: "Daily", week: "Weekly", month: "Monthly"};
+const repeatNames: Record<RepeatUnit, string> = {get day() { return t("Daily"); }, get week() { return t("Weekly"); }, get month() { return t("Monthly"); }};
 
 /** Whether a new issue comes again; the rest of the schedule is in `RepeatFields`. */
 export function RepeatPicker({
@@ -367,10 +368,10 @@ export function RepeatPicker({
 	/** A recurring issue stays one: it is paused or deleted in its list. */
 	required?: boolean;
 }) {
-	const text = value ? repeatNames[value] : "Does not repeat";
+	const text = value ? repeatNames[value] : t("Does not repeat");
 	return (
 		<DropdownMenu>
-			<Trigger label={`Repeats: ${text}`} layout="chip">
+			<Trigger label={t("Repeats: {text}", {text})} layout="chip">
 				<RepeatIcon aria-hidden="true" size={16} strokeWidth={1.5} />
 				<span className={styles.text}>{text}</span>
 			</Trigger>
@@ -382,7 +383,7 @@ export function RepeatPicker({
 						if (unit !== value) onChange(unit);
 					}}
 				>
-					{required ? null : <DropdownMenuRadioItem closeOnClick value={NONE}>Does not repeat</DropdownMenuRadioItem>}
+					{required ? null : <DropdownMenuRadioItem closeOnClick value={NONE}>{t("Does not repeat")}</DropdownMenuRadioItem>}
 					{(Object.keys(repeatNames) as RepeatUnit[]).map(unit => (
 						<DropdownMenuRadioItem closeOnClick key={unit} value={unit}>{repeatNames[unit]}</DropdownMenuRadioItem>
 					))}
@@ -402,7 +403,7 @@ export function DueDatePicker({
 	layout?: Layout;
 }) {
 	const [open, setOpen] = useState(false);
-	const text = value ? formatDay(value) : "No due date";
+	const text = value ? formatDay(value) : t("No due date");
 	const date = value ? parsePickerDate(value) : undefined;
 	const choose = (day: string | null) => {
 		setOpen(false);
@@ -412,14 +413,14 @@ export function DueDatePicker({
 		<Popover open={open} onOpenChange={setOpen}>
 			<PopoverTrigger
 				render={<Button variant={layout === "chip" ? "outline" : "ghost"} size="sm" className={styles[layout]} />}
-				aria-label={`Due date: ${text}`}
+				aria-label={t("Due date: {text}", {text})}
 			>
 				<CalendarIcon aria-hidden="true" size={16} strokeWidth={1.5} />
 				<span className={styles.text}>{text}</span>
 			</PopoverTrigger>
-			<PopoverContent align="start" aria-label="Due date" className={styles.calendar}>
+			<PopoverContent align="start" aria-label={t("Due date")} className={styles.calendar}>
 				<Calendar
-					locale={{code: "en-US"}}
+					locale={{code: locale()}}
 					mode="single"
 					required
 					autoFocus
@@ -429,7 +430,7 @@ export function DueDatePicker({
 				/>
 				{value ? (
 					<Button variant="outline" size="sm" onClick={() => choose(null)}>
-						Remove due date
+						{t("Remove due date")}
 					</Button>
 				) : null}
 			</PopoverContent>

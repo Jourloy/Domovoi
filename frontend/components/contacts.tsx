@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import {useRouter} from "next/navigation";
 import {PlusIcon, Trash2Icon, XIcon} from "lucide-react";
 import {useCallback, useEffect, useId, useState, type FormEvent} from "react";
 import {Button} from "@jourloy/00/ui/button";
@@ -13,9 +11,11 @@ import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
+import {Link, useRouter} from "@/components/navigation";
 import {ApiError, api, errorText, type Contact, type Project} from "@/lib/api";
 import {channelNames, linkChannels, type Channel, type LinkChannel} from "@/lib/channels";
 import {ago, count, formatDateTime} from "@/lib/format";
+import {rich, t} from "@/lib/language";
 import {ChannelAddress, ChannelMark} from "./channel";
 import {Confirm} from "./confirm";
 import {ConversationList, NewConversation} from "./conversations";
@@ -48,32 +48,32 @@ export function ContactsPage({projectId}: {projectId: string}) {
 	return (
 		<>
 			<PageHeader
-				title="Contacts"
-				description="A contact shows only the conversations of this project."
+				title={t("Contacts")}
+				description={t("A contact shows only the conversations of this project.")}
 				actions={
 					<Button onClick={() => setCreating(true)}>
 						<PlusIcon aria-hidden="true" strokeWidth={1.5} />
-						New contact
+						{t("New contact")}
 					</Button>
 				}
 			/>
-			<section className={list.view} aria-label="Contacts">
-				<SearchField label="Name, company, email or username" value={query} onChange={setQuery} />
+			<section className={list.view} aria-label={t("Contacts")}>
+				<SearchField label={t("Name, company, email or username")} value={query} onChange={setQuery} />
 				<PagedList
 					load={load}
 					empty={
 						<Empty>
 							<EmptyHeader>
-								<EmptyTitle>{q ? "Nothing found" : "No contacts yet"}</EmptyTitle>
+								<EmptyTitle>{q ? t("Nothing found") : t("No contacts yet")}</EmptyTitle>
 								<EmptyDescription>
 									{q
-										? "Check the search or add a new contact."
-										: "Add a contact yourself or ask an agent to add one to this project."}
+										? t("Check the search or add a new contact.")
+										: t("Add a contact yourself or ask an agent to add one to this project.")}
 								</EmptyDescription>
 							</EmptyHeader>
 							{q ? null : (
 								<EmptyContent>
-									<Button onClick={() => setCreating(true)}>Create contact</Button>
+									<Button onClick={() => setCreating(true)}>{t("Create contact")}</Button>
 								</EmptyContent>
 							)}
 						</Empty>
@@ -97,7 +97,7 @@ export function ContactsPage({projectId}: {projectId: string}) {
 									<span className={styles.quiet}>
 										{contact.conversationCount
 											? count(contact.conversationCount, ["conversation", "conversations"])
-											: "No conversations yet"}
+											: t("No conversations yet")}
 										{contact.lastMessageAt ? (
 											<>
 												,{" "}
@@ -139,7 +139,7 @@ function ContactDialog({
 }) {
 	return (
 		<Dialog open={open} onOpenChange={next => (next ? null : onClose())}>
-			<DialogContent closeLabel="Close" className={app.createDialog}>
+			<DialogContent closeLabel={t("Close")} className={app.createDialog}>
 				{open ? <ContactForm projectId={projectId} contact={contact} onClose={onClose} onSaved={onSaved} /> : null}
 			</DialogContent>
 		</Dialog>
@@ -173,7 +173,7 @@ function ContactForm({
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
 		if (!name.trim()) {
-			setError("Enter the name of the contact.");
+			setError(t("Enter the name of the contact."));
 			return;
 		}
 		const input = {name, organization, email: email.trim() || null, links: links.filter(link => link.value.trim()), note};
@@ -187,7 +187,7 @@ function ContactForm({
 			onClose();
 			onSaved(saved.contact);
 		} catch (cause) {
-			setError(errorText(cause, "Could not save the contact. Try again."));
+			setError(errorText(cause, t("Could not save the contact. Try again.")));
 			setBusy(false);
 		}
 	};
@@ -195,11 +195,11 @@ function ContactForm({
 	return (
 		<form onSubmit={submit} className={app.createForm} noValidate>
 			<DialogHeader>
-				<DialogTitle>{contact ? "Edit contact" : "New contact"}</DialogTitle>
-				{contact ? <DialogDescription>The changes will show in every project with this contact.</DialogDescription> : null}
+				<DialogTitle>{contact ? t("Edit contact") : t("New contact")}</DialogTitle>
+				{contact ? <DialogDescription>{t("The changes will show in every project with this contact.")}</DialogDescription> : null}
 			</DialogHeader>
 			<Field>
-				<FieldLabel htmlFor={`${id}-name`}>Name</FieldLabel>
+				<FieldLabel htmlFor={`${id}-name`}>{t("Name")}</FieldLabel>
 				<Input
 					id={`${id}-name`}
 					value={name}
@@ -210,7 +210,7 @@ function ContactForm({
 				/>
 			</Field>
 			<Field>
-				<FieldLabel htmlFor={`${id}-organization`}>Company or project</FieldLabel>
+				<FieldLabel htmlFor={`${id}-organization`}>{t("Company or project")}</FieldLabel>
 				<Input
 					id={`${id}-organization`}
 					value={organization}
@@ -219,19 +219,19 @@ function ContactForm({
 				/>
 			</Field>
 			<Field>
-				<FieldLabel htmlFor={`${id}-email`}>Email</FieldLabel>
+				<FieldLabel htmlFor={`${id}-email`}>{t("Email")}</FieldLabel>
 				<Input id={`${id}-email`} type="email" value={email} maxLength={254} onChange={event => setEmail(event.target.value)} />
 				{contact ? null : (
-					<FieldDescription>If the workspace already has this email, the existing contact is added to the project. Its details do not change.</FieldDescription>
+					<FieldDescription>{t("If the workspace already has this email, the existing contact is added to the project. Its details do not change.")}</FieldDescription>
 				)}
 			</Field>
 			<fieldset className={styles.links}>
-				<legend className={styles.legend}>Social networks, phone and website</legend>
+				<legend className={styles.legend}>{t("Social networks, phone and website")}</legend>
 				{links.map((link, index) => (
 					// The rows have no ids, and the fields take all of their state from the list.
 					<div key={index} className={styles.link}>
 						<NativeSelect
-							aria-label={`Where, row ${index + 1}`}
+							aria-label={t("Where, row {index}", {index: index + 1})}
 							value={link.channel}
 							onChange={event => change(index, {channel: event.target.value as LinkChannel})}
 						>
@@ -242,8 +242,8 @@ function ContactForm({
 							))}
 						</NativeSelect>
 						<Input
-							aria-label={`${channelNames[link.channel]}: username, number or link`}
-							placeholder="Username, number or link"
+							aria-label={t("{channel}: username, number or link", {channel: channelNames[link.channel]})}
+							placeholder={t("Username, number or link")}
 							value={link.value}
 							maxLength={300}
 							onChange={event => change(index, {value: event.target.value})}
@@ -252,7 +252,7 @@ function ContactForm({
 							type="button"
 							variant="ghost"
 							size="icon"
-							aria-label={`Remove: ${channelNames[link.channel]}`}
+							aria-label={t("Remove: {channel}", {channel: channelNames[link.channel]})}
 							onClick={() => setLinks(current => current.filter((_, at) => at !== index))}
 						>
 							<XIcon aria-hidden="true" strokeWidth={1.5} />
@@ -272,24 +272,24 @@ function ContactForm({
 						}
 					>
 						<PlusIcon aria-hidden="true" strokeWidth={1.5} />
-						Add row
+						{t("Add row")}
 					</Button>
 				) : null}
 			</fieldset>
 			<Field>
-				<FieldLabel htmlFor={`${id}-note`}>Note</FieldLabel>
+				<FieldLabel htmlFor={`${id}-note`}>{t("Note")}</FieldLabel>
 				<Textarea id={`${id}-note`} rows={4} value={note} maxLength={10_000} onChange={event => setNote(event.target.value)} />
 				<FieldDescription>
-					What they write about, who their audience is, why the project interests them. Workspace members and agents see the note.
+					{t("What they write about, who their audience is, why the project interests them. Workspace members and agents see the note.")}
 				</FieldDescription>
 			</Field>
 			{error ? <FieldError>{error}</FieldError> : null}
 			<DialogFooter>
 				<Button type="button" variant="outline" onClick={onClose}>
-					Cancel
+					{t("Cancel")}
 				</Button>
 				<Button type="submit" disabled={busy} aria-busy={busy || undefined}>
-					{contact ? "Save contact" : "Create contact"}
+					{contact ? t("Save contact") : t("Create contact")}
 				</Button>
 			</DialogFooter>
 		</form>
@@ -333,13 +333,13 @@ export function ContactPage({id, project}: {id: string; project: Project}) {
 			await api.unlinkContact(ws.slug, projectId, id);
 			router.replace(`/w/${ws.slug}/contacts?project=${projectId}`);
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not remove the contact from the project."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not remove the contact from the project.")), type: "error"});
 		}
 	};
 
 	if (contact === null) {
 		return (
-			<div className={issue.skeleton} aria-busy="true" aria-label="Loading the contact">
+			<div className={issue.skeleton} aria-busy="true" aria-label={t("Loading the contact")}>
 				<Skeleton className={issue.skeletonTitle} />
 				<Skeleton className={issue.skeletonBody} />
 			</div>
@@ -349,15 +349,15 @@ export function ContactPage({id, project}: {id: string; project: Project}) {
 		return (
 			<Empty>
 				<EmptyHeader>
-					<EmptyTitle>{contact === "missing" ? "Contact not found" : "Could not load the contact"}</EmptyTitle>
+					<EmptyTitle>{contact === "missing" ? t("Contact not found") : t("Could not load the contact")}</EmptyTitle>
 					<EmptyDescription>
-						{contact === "missing" ? "It was deleted, or the link is wrong." : "The server did not respond. The contact has not changed."}
+						{contact === "missing" ? t("It was deleted, or the link is wrong.") : t("The server did not respond. The contact has not changed.")}
 					</EmptyDescription>
 				</EmptyHeader>
 				<EmptyContent>
-					{contact === "failed" ? <Button onClick={load}>Try again</Button> : null}
+					{contact === "failed" ? <Button onClick={load}>{t("Try again")}</Button> : null}
 					<Button variant="outline" nativeButton={false} render={<Link href={`/w/${ws.slug}/contacts?project=${projectId}`} />}>
-						Back to contacts
+						{t("Back to contacts")}
 					</Button>
 				</EmptyContent>
 			</Empty>
@@ -372,13 +372,13 @@ export function ContactPage({id, project}: {id: string; project: Project}) {
 	return (
 		<div className={issue.layout}>
 			<article className={issue.main} aria-labelledby="contact-title">
-				<nav className={issue.crumbs} aria-label="Path">
+				<nav className={issue.crumbs} aria-label={t("Path")}>
 					<Link href={`/w/${ws.slug}/projects/${projectId}`}>
 						<ProjectMark id={projectId} /> {project.name}
 					</Link>
 					<span aria-hidden="true">/</span>
-					<Link href={`/w/${ws.slug}/contacts?project=${projectId}`}>Contacts</Link>
-					<a href="#properties" className={issue.jump}>How to reach them</a>
+					<Link href={`/w/${ws.slug}/contacts?project=${projectId}`}>{t("Contacts")}</Link>
+					<a href="#properties" className={issue.jump}>{t("How to reach them")}</a>
 				</nav>
 				<div className={app.headerText}>
 					<h1 id="contact-title" className={app.h1}>
@@ -390,23 +390,23 @@ export function ContactPage({id, project}: {id: string; project: Project}) {
 				<section className={issue.section} aria-labelledby="conversations-title">
 					<div className={issue.sectionHeader}>
 						<h2 id="conversations-title" className={issue.h2}>
-							Conversations
+							{t("Conversations")}
 						</h2>
 						<Button onClick={() => setWriting(true)}>
 							<PlusIcon aria-hidden="true" strokeWidth={1.5} />
-							New conversation
+							{t("New conversation")}
 						</Button>
 					</div>
 					<PagedList
 						load={loadConversations}
-						empty={<p className={issue.muted}>No conversations with this contact yet.</p>}
+						empty={<p className={issue.muted}>{t("No conversations with this contact yet.")}</p>}
 					>
 						{conversations => <ConversationList conversations={conversations} withContact={false} />}
 					</PagedList>
 				</section>
 			</article>
 
-			<aside id="properties" className={issue.side} aria-label="How to reach them">
+			<aside id="properties" className={issue.side} aria-label={t("How to reach them")}>
 				{addresses.length ? (
 					<ul className={styles.addresses}>
 						{addresses.map((address, index) => (
@@ -417,30 +417,25 @@ export function ContactPage({id, project}: {id: string; project: Project}) {
 						))}
 					</ul>
 				) : (
-					<p className={issue.muted}>No email or social networks.</p>
+					<p className={issue.muted}>{t("No email or social networks.")}</p>
 				)}
 				<p className={issue.facts}>
-					Creator: {contact.creator.name || "member"}
-					{contact.creator.kind === "app" ? " (agent)" : ""}. Created{" "}
-					<time dateTime={contact.createdAt} title={formatDateTime(contact.createdAt)}>
-						{ago(contact.createdAt)}
-					</time>
-					.
+					{contact.creator.kind === "app" ? rich("Creator: {name} (agent). Created <time>{ago}</time>.", {name: contact.creator.name || t("member"), time: text => <time dateTime={contact.createdAt} title={formatDateTime(contact.createdAt)}>{text}</time>, ago: ago(contact.createdAt)}) : rich("Creator: {name}. Created <time>{ago}</time>.", {name: contact.creator.name || t("member"), time: text => <time dateTime={contact.createdAt} title={formatDateTime(contact.createdAt)}>{text}</time>, ago: ago(contact.createdAt)})}
 				</p>
 				<div className={styles.sideActions}>
 					<Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-						Edit
+						{t("Edit")}
 					</Button>
 					<Confirm
 						trigger={
 							<Button variant="ghost" size="sm" className={issue.danger}>
 								<Trash2Icon aria-hidden="true" strokeWidth={1.5} />
-								Remove from project
+								{t("Remove from project")}
 							</Button>
 						}
-						title={`Remove the contact “${contact.name}” from the project?`}
-						description="The conversations with them in this project will be deleted forever. The shared contact and the conversations in other projects will stay."
-						action="Remove from project"
+						title={t("Remove the contact “{name}” from the project?", {name: contact.name})}
+						description={t("The conversations with them in this project will be deleted forever. The shared contact and the conversations in other projects will stay.")}
+						action={t("Remove from project")}
 						onConfirm={() => void remove()}
 					/>
 				</div>

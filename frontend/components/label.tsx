@@ -7,6 +7,7 @@ import {Popover, PopoverContent, PopoverTrigger} from "@jourloy/00/ui/popover";
 import {ToggleGroup, ToggleGroupItem} from "@jourloy/00/ui/toggle-group";
 import type {Label} from "@/lib/api";
 import {labelColors, labelGrids, labelIcons, type LabelColor, type LabelIcon, type LabelLook} from "@/lib/labels";
+import {t} from "@/lib/language";
 import {useWorkspace} from "./workspace";
 import styles from "./label.module.css";
 
@@ -71,12 +72,12 @@ export function LabelLookPicker({
 }) {
 	return (
 		<Popover>
-			<PopoverTrigger render={<Button variant="outline" size="icon" />} aria-label={label} title="Color and icon">
+			<PopoverTrigger render={<Button variant="outline" size="icon" />} aria-label={label} title={t("Color and icon")}>
 				<LabelMark {...value} />
 			</PopoverTrigger>
 			<PopoverContent align="start" aria-label={label} className={styles.popover}>
 				<ToggleGroup<LabelColor>
-					aria-label="Color"
+					aria-label={t("Color")}
 					size="sm"
 					className={styles.colors}
 					value={[value.color]}
@@ -95,7 +96,7 @@ export function LabelLookPicker({
 					))}
 				</ToggleGroup>
 				<ToggleGroup<LabelIcon>
-					aria-label="Icon"
+					aria-label={t("Icon")}
 					size="sm"
 					className={styles.icons}
 					value={[value.icon]}

@@ -1,14 +1,17 @@
 import {ArrowUpIcon} from "lucide-react";
-import Link from "next/link";
 import {AtmosphereFooter} from "@jourloy/00/components/AtmosphereFooter";
-import {atmosphereDropGroupProps, atmosphereSkyProps} from "@jourloy/00/components/AtmosphereMerge";
+import {atmosphereDropGroupProps, atmosphereDropProps, atmosphereSkyProps} from "@jourloy/00/components/AtmosphereMerge";
+import {Link} from "@/components/navigation";
+import {t} from "@/lib/language";
 import {REPOSITORY, type Release} from "@/lib/releases";
 import {PRODUCT_NAME} from "@/lib/format";
 import {AgentMark} from "./agent-mark";
 import {ProductMark} from "./icons";
 import {MotionToggle} from "./landing-controls";
+import {LanguageMenu} from "./language-menu";
 import {LandingWord} from "./landing-word";
 import styles from "./landing-footer.module.css";
+import landing from "./landing.module.css";
 
 const EMAIL = "hello@jourloy.com";
 
@@ -21,76 +24,77 @@ export function LandingFooter({release}: {release: Release | null}) {
 			<AtmosphereFooter
 				className={styles.footer}
 				classNames={{grid: styles.grid, brandMark: styles.mark, bottom: styles.bottom, content: styles.extra}}
-				brand={{name: PRODUCT_NAME, mark: <ProductMark size={32} />, href: "/#top", ariaLabel: `${PRODUCT_NAME}, back to top`}}
-				description="An issue tracker for people and coding agents, with a desktop app that runs the agents in your project folders."
+				brand={{name: PRODUCT_NAME, mark: <ProductMark size={32} />, href: "/#top", ariaLabel: t("Domovoi, back to top")}}
+				description={t("An issue tracker for people and coding agents, with a desktop app that runs the agents in your project folders.")}
 				support={{
-					title: "Contact",
-					description: "Questions, bugs and ideas about Domovoi.",
+					title: t("Contact##us"),
+					description: t("Questions, bugs and ideas about Domovoi."),
 					links: [{href: `mailto:${EMAIL}`, label: EMAIL, emphasis: true}],
 				}}
 				groups={[
 					{
 						id: "product",
-						title: "Product",
+						title: t("Product"),
 						links: [
-							{href: "/#demo", label: "Give an issue to an agent"},
-							{href: "/#workflow", label: "How it works"},
-							{href: "/#night", label: "The night shift"},
-							{href: "/#council", label: "Council"},
-							{href: "/#work", label: "Kinds of work"},
-							{href: "/#compare", label: "Model comparison"},
-							{href: "/#more", label: "All features"},
+							{href: "/#demo", label: t("Give an issue to an agent")},
+							{href: "/#workflow", label: t("How it works")},
+							{href: "/#night", label: t("The night shift")},
+							{href: "/#council", label: t("Council")},
+							{href: "/#work", label: t("Kinds of work")},
+							{href: "/#compare", label: t("Model comparison")},
+							{href: "/#more", label: t("All features")},
 						],
 					},
 					{
 						id: "app",
-						title: "Desktop app",
+						title: t("Desktop app"),
 						links: [
-							{href: "/#desktop", label: "Screens"},
-							{href: "/#slots", label: "Heavy slots"},
-							{href: "/#mcp", label: "MCP server"},
-							{href: "/#data", label: "Where your data lives"},
+							{href: "/#desktop", label: t("Screens")},
+							{href: "/#slots", label: t("Heavy slots")},
+							{href: "/#mcp", label: t("MCP server")},
+							{href: "/#data", label: t("Where your data lives")},
 						],
 					},
 					{
 						id: "downloads",
-						title: "Download",
+						title: t("Download"),
 						links: release?.downloads.map(({name, hint, href}) => ({href, label: `${name}, ${hint}`})),
 					},
 					{
 						id: "resources",
-						title: "Resources",
+						title: t("Resources"),
 						links: [
-							{href: "/#faq", label: "Questions"},
-							{href: "/#own-server", label: "Your own server"},
+							{href: "/#faq", label: t("Questions")},
+							{href: "/#own-server", label: t("Your own server")},
 							outside(REPOSITORY, "GitHub"),
-							outside("https://code.claude.com/docs", "Claude Code docs"),
-							outside("https://developers.openai.com/codex", "Codex docs"),
-							outside("https://antigravity.google/docs", "Antigravity docs"),
+							outside("https://code.claude.com/docs", t("Claude Code docs")),
+							outside("https://developers.openai.com/codex", t("Codex docs")),
+							outside("https://antigravity.google/docs", t("Antigravity docs")),
 						],
 					},
 					{
 						id: "account",
-						title: "Account",
+						title: t("Account"),
 						links: [
-							{href: "/login", label: "Sign in"},
-							{href: "/login", label: "Create a workspace"},
-							outside("https://jourloy.com", "Made by Jourloy"),
+							{href: "/login", label: t("Sign in")},
+							{href: "/login", label: t("Create a workspace")},
+							outside("https://jourloy.com", t("Made by Jourloy")),
 						],
 					},
 				]}
-				copyright={`© ${new Date().getFullYear()} Jourloy${release ? ` · ${PRODUCT_NAME} ${release.version}` : ""}`}
+				copyright={release ? `© ${new Date().getFullYear()} Jourloy · Domovoi ${release.version}` : `© ${new Date().getFullYear()} Jourloy`}
 				bottomContent={
 					<div {...atmosphereDropGroupProps(26)} className={styles.controls}>
 						<Link href="/#top">
-							Back to top <ArrowUpIcon size={16} aria-hidden="true" />
+							{t("Back to top")}{" "}<ArrowUpIcon size={16} aria-hidden="true" />
 						</Link>
+						<LanguageMenu {...atmosphereDropProps()} className={landing.round} />
 						<MotionToggle />
 					</div>
 				}
 			>
 				<div className={styles.works}>
-					<p>Works with</p>
+					<p>{t("Works with")}</p>
 					<ul>
 						<li>
 							<AgentMark mark="claude" /> Claude Code
@@ -102,7 +106,7 @@ export function LandingFooter({release}: {release: Release | null}) {
 							<AgentMark mark="antigravity" /> Antigravity
 						</li>
 					</ul>
-					<p>These are products of Anthropic, OpenAI and Google. You use them under your own accounts.</p>
+					<p>{t("These are products of Anthropic, OpenAI and Google. You use them under your own accounts.")}</p>
 				</div>
 			</AtmosphereFooter>
 		</div>

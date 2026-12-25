@@ -32,7 +32,7 @@
 .rung {
 	position: relative;
 	display: grid;
-	grid-template-columns: 32px minmax(0, 1fr) minmax(0, 200px) 88px;
+	grid-template-columns: 32px minmax(0, 1fr) minmax(0, 200px) 144px;
 	align-items: start;
 	gap: 8px 16px;
 	padding: 16px;

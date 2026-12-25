@@ -25,11 +25,11 @@ const autoUpdater = Object.assign(new EventEmitter(), {
   quitAndInstall: () => did.push('install'),
 });
 const nothing = () => new Proxy(function () {}, { get: (_, key) => (key === Symbol.toPrimitive ? () => '' : key === 'then' ? undefined : nothing()), apply: nothing, construct: nothing });
-const app = Object.assign(new EventEmitter(), { isPackaged: true, requestSingleInstanceLock: () => true, getPath: () => dir, getVersion: () => '0.8.0', setAppUserModelId() {}, whenReady: async () => {}, quit() {} });
+const app = Object.assign(new EventEmitter(), { isPackaged: true, requestSingleInstanceLock: () => true, getPath: () => dir, getVersion: () => '0.8.0', getPreferredSystemLanguages: () => ['en-US'], setAppUserModelId() {}, whenReady: async () => {}, quit() {} });
 const handlers = {};
 const electron = {
   app,
-  ipcMain: { handle: (name, handler) => (handlers[name] = handler) },
+  ipcMain: { on() {}, handle: (name, handler) => (handlers[name] = handler) },
   nativeTheme: {},
   powerMonitor: new EventEmitter(),
   safeStorage: { encryptStringAsync: async (text) => Buffer.from(text), decryptStringAsync: async (sealed) => ({ result: sealed.toString() }) },

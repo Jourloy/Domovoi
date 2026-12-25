@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {
 	CheckCheckIcon,
 	ChevronDownIcon,
@@ -40,9 +39,11 @@ import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@j
 import {Input} from "@jourloy/00/ui/input";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {toast} from "@jourloy/00/ui/toast";
+import {Link} from "@/components/navigation";
 import {api, errorText, type BatchFailure, type Issue, type IssueFilter, type IssueKind, type IssuePatch, type Status, type StatusType} from "@/lib/api";
 import {ago, count, formatDay, listOrder, mergeStatuses, priorityNames, priorityOrder, sameStatus, startedStep, today, type StartedStep} from "@/lib/format";
 import {bulkPatches, issueGroups, issueKind, issueNames, issuePage, openBlockers, scoreSummary, scoreTone, type BulkChange} from "@/lib/issues";
+import {t} from "@/lib/language";
 import {modelStageNames} from "@/lib/models";
 import {stageNames} from "@/lib/videos";
 import {Attachments} from "./attachments";
@@ -64,7 +65,6 @@ type Filters = {kind: IssueKind[]; assignee: string[]; priority: number[]; label
 const noFilters: Filters = {kind: [], assignee: [], priority: [], label: [], project: []};
 const DRAG_TYPE = "application/x-domovoi-issue";
 const icon = {"aria-hidden": true, size: 16, strokeWidth: 1.5} as const;
-const issuesWord = ["issue", "issues"] as [string, string];
 
 /** Saved filters of a page, or none when they were never saved or no longer read. */
 function savedFilters(key: string | undefined): Filters {
@@ -173,9 +173,9 @@ export function IssuesView({
 	const groups = useMemo<Group[]>(() => {
 		const {waiting, unseen, goals, regular: list} = issueGroups(visible ?? []);
 		const first: Group[] = [];
-		if (waiting.length) first.push({key: "waiting", name: "Waiting for your answer", issues: waiting});
-		if (unseen.length) first.push({key: "unseen", name: "Done, not seen", issues: unseen});
-		if (goals.length) first.push({key: "goals", name: "Active goals", issues: goals});
+		if (waiting.length) first.push({key: "waiting", name: t("Waiting for your answer"), issues: waiting});
+		if (unseen.length) first.push({key: "unseen", name: t("Done, not seen"), issues: unseen});
+		if (goals.length) first.push({key: "goals", name: t("Active goals"), issues: goals});
 		const statuses = mergeStatuses([...ws.statuses, ...list.map(issue => issue.status)]);
 		return [
 			...first,
@@ -205,7 +205,7 @@ export function IssuesView({
 		try {
 			await api.seeIssues(ws.slug, ids);
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not mark the issues as seen."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not mark the issues as seen.")), type: "error"});
 			void load();
 		}
 	};
@@ -217,7 +217,7 @@ export function IssuesView({
 				setIssues(current => current?.map(item => (item.id === updated.id ? changed(item, updated) : item)) ?? current);
 				announceIssuesChanged();
 			} catch (cause) {
-				toast.add({title: errorText(cause, "Could not change the issue."), type: "error"});
+				toast.add({title: errorText(cause, t("Could not change the issue.")), type: "error"});
 			}
 		},
 		[ws.slug]
@@ -268,9 +268,9 @@ export function IssuesView({
 
 	const bulk = async (list: Issue[], change: BulkChange) => {
 		const {patches, locked} = bulkPatches(list, change);
-		const note = locked ? `Videos and 3D models change this on their own pages and were left as they are: ${locked}.` : undefined;
+		const note = locked ? t("Videos and 3D models change this on their own pages and were left as they are: {locked}.", {locked}) : undefined;
 		if (!patches.length) {
-			toast.add({title: locked ? "These issues change on their own pages" : "Nothing to change: the issues already have this value"});
+			toast.add({title: locked ? t("These issues change on their own pages") : t("Nothing to change: the issues already have this value")});
 			return;
 		}
 		let updated: Issue[];
@@ -280,7 +280,7 @@ export function IssuesView({
 				update: patches.map(({issue, patch}) => ({identifier: issue.identifier, ...patch})),
 			}));
 		} catch (cause) {
-			toast.add({title: `Could not change ${count(patches.length, issuesWord)}`, description: errorText(cause, "Try again."), type: "error"});
+			toast.add({title: t("Could not change {n} issue|Could not change {n} issues", {n: patches.length}), description: errorText(cause, t("Try again.")), type: "error"});
 			return;
 		}
 		const byId = new Map(updated.map(issue => [issue.id, issue]));
@@ -289,11 +289,11 @@ export function IssuesView({
 		toast.add(
 			failed.length
 				? {
-						title: `Could not change ${count(failed.length, issuesWord)}`,
-						description: `${failed[0].identifier}: ${failed[0].message} Others changed: ${updated.length}.`,
+						title: t("Could not change {n} issue|Could not change {n} issues", {n: failed.length}),
+						description: t("{identifier}: {message} Others changed: {length}.", {identifier: failed[0].identifier, message: failed[0].message, length: updated.length}),
 						type: "error",
 					}
-				: {title: `${count(updated.length, issuesWord)} changed`, description: note}
+				: {title: t("{n} issue changed|{n} issues changed", {n: updated.length}), description: note}
 		);
 	};
 
@@ -302,7 +302,7 @@ export function IssuesView({
 		try {
 			failures = await deleteIssues(ws.slug, list.map(issue => issue.identifier));
 		} catch (cause) {
-			toast.add({title: `Could not delete ${count(list.length, issuesWord)}`, description: errorText(cause, "Try again."), type: "error"});
+			toast.add({title: t("Could not delete {n} issue|Could not delete {n} issues", {n: list.length}), description: errorText(cause, t("Try again.")), type: "error"});
 			return;
 		}
 		choose(list, false);
@@ -310,11 +310,11 @@ export function IssuesView({
 		toast.add(
 			failures.length
 				? {
-						title: `Could not delete ${count(failures.length, issuesWord)}`,
-						description: `${failures[0].identifier}: ${failures[0].message} Others deleted: ${list.length - failures.length}.`,
+						title: t("Could not delete {n} issue|Could not delete {n} issues", {n: failures.length}),
+						description: t("{identifier}: {message} Others deleted: {length}.", {identifier: failures[0].identifier, message: failures[0].message, length: list.length - failures.length}),
 						type: "error",
 					}
-				: {title: `${count(list.length, issuesWord)} deleted`}
+				: {title: t("{n} issue deleted|{n} issues deleted", {n: list.length})}
 		);
 	};
 
@@ -347,17 +347,17 @@ export function IssuesView({
 	};
 
 	return (
-		<section className={styles.view} aria-label="Issues">
+		<section className={styles.view} aria-label={t("Issues")}>
 			<div className={styles.toolbar}>
 				<Button onClick={() => create(defaults)}>
 					<PlusIcon aria-hidden="true" strokeWidth={1.5} />
-					New issue
+					{t("New issue")}
 				</Button>
 				<div className={styles.search}>
 					<SearchIcon aria-hidden="true" size={16} strokeWidth={1.5} className={styles.searchIcon} />
 					<Input
-						aria-label="Search by title or number"
-						placeholder="Search by title or number"
+						aria-label={t("Search by title or number")}
+						placeholder={t("Search by title or number")}
 						value={query}
 						onChange={event => setQuery(event.target.value)}
 						className={styles.searchInput}
@@ -365,7 +365,7 @@ export function IssuesView({
 				</div>
 				<Button variant="outline" onClick={() => create({...defaults, kind: "goal"})}>
 					<IssueMark kind="goal" />
-					New goal
+					{t("New goal")}
 				</Button>
 				<FilterMenu filters={filters} setFilters={changeFilters} hide={hide} />
 				{filtered ? (
@@ -377,22 +377,22 @@ export function IssuesView({
 						}}
 					>
 						<XIcon aria-hidden="true" strokeWidth={1.5} />
-						Clear
+						{t("Clear")}
 					</Button>
 				) : null}
 				<p className={styles.summary} role="status">
-					{issues === null ? "Loading issues" : count(total, issuesWord)}
+					{issues === null ? t("Loading issues") : count(total, ["issue", "issues"])}
 				</p>
 			</div>
 
 			{failed && issues === null ? (
 				<Empty>
 					<EmptyHeader>
-						<EmptyTitle>Could not load the issues</EmptyTitle>
-						<EmptyDescription>The service did not respond. Your issues are unchanged.</EmptyDescription>
+						<EmptyTitle>{t("Could not load the issues")}</EmptyTitle>
+						<EmptyDescription>{t("The service did not respond. Your issues are unchanged.")}</EmptyDescription>
 					</EmptyHeader>
 					<EmptyContent>
-						<Button onClick={() => void load()}>Try again</Button>
+						<Button onClick={() => void load()}>{t("Try again")}</Button>
 					</EmptyContent>
 				</Empty>
 			) : issues === null ? (
@@ -404,12 +404,12 @@ export function IssuesView({
 			) : total === 0 ? (
 				<Empty>
 					<EmptyHeader>
-						<EmptyTitle>{filtered ? "No results" : emptyTitle}</EmptyTitle>
-						<EmptyDescription>{filtered ? "Change the search or the filters." : emptyText}</EmptyDescription>
+						<EmptyTitle>{filtered ? t("No results") : emptyTitle}</EmptyTitle>
+						<EmptyDescription>{filtered ? t("Change the search or the filters.") : emptyText}</EmptyDescription>
 					</EmptyHeader>
 					{filtered ? null : (
 						<EmptyContent>
-							<Button onClick={() => create(defaults)}>Create issue</Button>
+							<Button onClick={() => create(defaults)}>{t("Create issue")}</Button>
 						</EmptyContent>
 					)}
 				</Empty>
@@ -474,7 +474,7 @@ export function IssuesView({
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													aria-label={`New issue in ${group.name}`}
+													aria-label={t("New issue in {name}", {name: group.name})}
 													onClick={() => create({...defaults, statusId: group.status?.id})}
 												>
 													<PlusIcon aria-hidden="true" strokeWidth={1.5} />
@@ -484,36 +484,36 @@ export function IssuesView({
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													aria-label="Mark all as seen"
-													title="Mark all as seen"
+													aria-label={t("Mark all as seen")}
+													title={t("Mark all as seen")}
 													onClick={() => void seeAll(group.issues)}
 												>
 													<CheckCheckIcon aria-hidden="true" strokeWidth={1.5} />
 												</Button>
 											) : null}
 										</ContextMenuTrigger>
-										<ContextMenuContent aria-label={`Actions for ${group.name}`}>
+										<ContextMenuContent aria-label={t("Actions for {name}", {name: group.name})}>
 											{status ? (
 												<ContextMenuItem onClick={() => create({...defaults, statusId: status.id})}>
 													<PlusIcon {...icon} />
-													New issue
+													{t("New issue")}
 												</ContextMenuItem>
 											) : null}
 											{group.issues.length && groupChosen < group.issues.length ? (
 												<ContextMenuItem onClick={() => choose(group.issues, true)}>
 													<ListChecksIcon {...icon} />
-													Select all issues
+													{t("Select all issues")}
 												</ContextMenuItem>
 											) : null}
 											{groupChosen ? (
 												<ContextMenuItem onClick={() => choose(group.issues, false)}>
 													<SquareIcon {...icon} />
-													Clear selection
+													{t("Clear selection")}
 												</ContextMenuItem>
 											) : null}
 											<ContextMenuItem onClick={() => toggleGroup(closedKey)}>
 												{open ? <ChevronsDownUpIcon {...icon} /> : <ChevronsUpDownIcon {...icon} />}
-												{open ? "Collapse" : "Expand"}
+												{open ? t("Collapse") : t("Expand")}
 											</ContextMenuItem>
 											{group.issues.length ? (
 												<>
@@ -526,7 +526,7 @@ export function IssuesView({
 													<ContextMenuSeparator />
 													<ContextMenuItem variant="destructive" onClick={() => setRemoving(group.issues)}>
 														<Trash2Icon {...icon} />
-														Delete all issues
+														{t("Delete all issues")}
 													</ContextMenuItem>
 												</>
 											) : null}
@@ -555,11 +555,11 @@ export function IssuesView({
 								);
 							})}
 						{selecting ? (
-							<div className={styles.selection} role="toolbar" aria-label="Selected issues">
-								<span className={styles.selectionCount}>{count(chosen.length, issuesWord)} selected</span>
+							<div className={styles.selection} role="toolbar" aria-label={t("Selected issues")}>
+								<span className={styles.selectionCount}>{t("{n} issue selected|{n} issues selected", {n: chosen.length})}</span>
 								<DropdownMenu>
 									<DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
-										Edit
+										{t("Edit")}
 										<ChevronDownIcon aria-hidden="true" strokeWidth={1.5} />
 									</DropdownMenuTrigger>
 									<DropdownMenuContent>
@@ -568,9 +568,9 @@ export function IssuesView({
 								</DropdownMenu>
 								<Button variant="ghost" size="sm" onClick={() => setRemoving(chosen)}>
 									<Trash2Icon aria-hidden="true" strokeWidth={1.5} />
-									Delete
+									{t("Delete")}
 								</Button>
-								<Button variant="ghost" size="icon-sm" aria-label="Clear selection" title="Clear selection (Esc)" onClick={() => setSelected(new Set())}>
+								<Button variant="ghost" size="icon-sm" aria-label={t("Clear selection")} title={t("Clear selection (Esc)")} onClick={() => setSelected(new Set())}>
 									<XIcon aria-hidden="true" strokeWidth={1.5} />
 								</Button>
 							</div>
@@ -588,9 +588,9 @@ export function IssuesView({
 			<Confirm
 				open={removing !== null}
 				onOpenChange={next => (next ? null : setRemoving(null))}
-				title={`Delete ${count(removing?.length ?? 0, issuesWord)}?`}
-				description="The issues, their comments, files, and history will be gone for good. Sub-issues and goal steps will stay but lose their parent."
-				action="Delete"
+				title={t("Delete {n} issue?|Delete {n} issues?", {n: removing?.length ?? 0})}
+				description={t("The issues, their comments, files, and history will be gone for good. Sub-issues and goal steps will stay but lose their parent.")}
+				action={t("Delete")}
 				onConfirm={() => {
 					if (removing) void removeMany(removing);
 					setRemoving(null);
@@ -628,11 +628,11 @@ function FilterMenu({
 		<DropdownMenu>
 			<DropdownMenuTrigger render={<Button variant="outline" />}>
 				<ListFilterIcon aria-hidden="true" strokeWidth={1.5} />
-				{selected ? `Filter · ${selected}` : "Filter"}
+				{selected ? t("Filter · {selected}", {selected}) : t("Filter")}
 			</DropdownMenuTrigger>
 			<DropdownMenuContent>
 				{sub(
-					"Type",
+					t("Type"),
 					filters.kind.length,
 					(Object.keys(issueNames) as IssueKind[]).map(kind => (
 						<DropdownMenuCheckboxItem
@@ -649,7 +649,7 @@ function FilterMenu({
 				{hide.includes("assignee")
 					? null
 					: sub(
-							"Assignee",
+							t("Assignee"),
 							filters.assignee.length,
 							<>
 								<DropdownMenuCheckboxItem
@@ -657,7 +657,7 @@ function FilterMenu({
 									checked={filters.assignee.includes("none")}
 									onCheckedChange={on => toggle("assignee", "none", on)}
 								>
-									No assignee
+									{t("No assignee")}
 								</DropdownMenuCheckboxItem>
 								<DropdownMenuSeparator />
 								{ws.members.map(member => (
@@ -668,13 +668,13 @@ function FilterMenu({
 										onCheckedChange={on => toggle("assignee", member.id, on)}
 									>
 										<UserAvatar user={member} size="sm" />
-										{member.name || "No name"}
+										{member.name || t("No name")}
 									</DropdownMenuCheckboxItem>
 								))}
 							</>
 						)}
 				{sub(
-					"Priority",
+					t("Priority"),
 					filters.priority.length,
 					priorityOrder.map(priority => (
 						<DropdownMenuCheckboxItem
@@ -690,7 +690,7 @@ function FilterMenu({
 				)}
 				{ws.labels.length
 					? sub(
-							"Label",
+							t("Label"),
 							filters.label.length,
 							ws.labels.map(label => (
 								<DropdownMenuCheckboxItem
@@ -708,7 +708,7 @@ function FilterMenu({
 				{hide.includes("project") || ws.projects.length === 0
 					? null
 					: sub(
-							"Project",
+							t("Project"),
 							filters.project.length,
 							<>
 								<DropdownMenuCheckboxItem
@@ -716,7 +716,7 @@ function FilterMenu({
 									checked={filters.project.includes("none")}
 									onCheckedChange={on => toggle("project", "none", on)}
 								>
-									No project
+									{t("No project")}
 								</DropdownMenuCheckboxItem>
 								<DropdownMenuSeparator />
 								{ws.projects.map(project => (
@@ -740,8 +740,8 @@ function FilterMenu({
 function Due({day}: {day: string}) {
 	const late = day < today();
 	return (
-		<span className={late ? styles.dueLate : styles.due} title={late ? "Past due" : "Due date"}>
-			{late ? "Overdue · " : ""}
+		<span className={late ? styles.dueLate : styles.due} title={late ? t("Past due") : t("Due date")}>
+			{late ? t("Overdue · ") : ""}
 			{formatDay(day)}
 		</span>
 	);
@@ -791,9 +791,9 @@ const IssueRow = memo(function IssueRow({
 	const movable = page === "issue";
 	const kind = issueKind(issue);
 	const stage = issue.video ? stageNames[issue.video.stage]
-		: issue.model?.stage === "saved" && (kind === "asset" || kind === "set") ? "Saved"
-		: issue.model?.stage === "saved" && kind === "reference" ? "Ready"
-		: issue.model?.stage === "animating" ? "Creating motion"
+		: issue.model?.stage === "saved" && (kind === "asset" || kind === "set") ? t("Saved")
+		: issue.model?.stage === "saved" && kind === "reference" ? t("Ready")
+		: issue.model?.stage === "animating" ? t("Creating motion")
 		: issue.model ? modelStageNames[issue.model.stage] : null;
 	const summary = issue.scores?.length ? scoreSummary(issue.scores) : null;
 	const blockers = openBlockers(issue);
@@ -824,7 +824,7 @@ const IssueRow = memo(function IssueRow({
 				<Checkbox
 					className={styles.check}
 					checked={checked}
-					aria-label={`Select ${issue.identifier}`}
+					aria-label={t("Select {identifier}", {identifier: issue.identifier})}
 					onClick={event => onCheck(group, issue.id, !checked, event.shiftKey)}
 				/>
 			</span>
@@ -847,7 +847,7 @@ const IssueRow = memo(function IssueRow({
 					{kind === "goal" || group === "unseen" ? <span>{issue.status.name}</span> : null}
 					{summary ? (
 						<span className={styles.score} data-tone={scoreTone(summary.lowest)}>
-							{summary.average} of 10 · {summary.passed ? "Good result" : "Needs work"}
+							{summary.passed ? t("{average} of 10 · Good result", {average: summary.average}) : t("{average} of 10 · Needs work", {average: summary.average})}
 						</span>
 					) : null}
 					<span className={styles.identifier}>{issue.identifier}</span>
@@ -856,13 +856,13 @@ const IssueRow = memo(function IssueRow({
 							<ProjectMark id={issue.project.id} /> {issue.project.name}
 						</span>
 					) : null}
-					{blockers.length ? <span>Waiting for {blockers.map(item => item.identifier).join(", ")}</span> : null}
+					{blockers.length ? <span>{t("Waiting for {blockers}", {blockers: blockers.map(item => item.identifier).join(", ")})}</span> : null}
 					{issue.light ? <LightMark /> : null}
 					{issue.dueDate ? <Due day={issue.dueDate} /> : null}
 				</span>
 				{kind === "goal" ? <GoalSteps progress={issue.goalProgress} /> : null}
 			</span>
-			{issue.assignee ? <UserAvatar user={issue.assignee} size="sm" /> : <span className={styles.nobody} title="No assignee" />}
+			{issue.assignee ? <UserAvatar user={issue.assignee} size="sm" /> : <span className={styles.nobody} title={t("No assignee")} />}
 			<time className={styles.updated} dateTime={issue.updatedAt}>
 				{ago(issue.updatedAt)}
 			</time>

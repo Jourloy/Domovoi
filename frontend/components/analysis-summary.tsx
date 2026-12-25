@@ -1,10 +1,10 @@
-import Link from "next/link";
 import {useEffect, useId, useState, type ReactNode} from "react";
 import {ArrowRightIcon, ChevronDownIcon, DownloadIcon} from "lucide-react";
 import {AtmosphereIcon} from "@jourloy/00/components/AtmosphereIcon";
 import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
 import {Button} from "@jourloy/00/ui/button";
 import {Tabs, TabsContent, TabsList, TabsTrigger} from "@jourloy/00/ui/tabs";
+import {Link} from "@/components/navigation";
 import {
 	analysisSteps,
 	markets,
@@ -29,6 +29,7 @@ import {
 	type Chart,
 	type ResultData,
 } from "@/lib/analysis-report";
+import {inside, locale, t} from "@/lib/language";
 import {Competitors} from "./analysis-competitors";
 import {Earnings} from "./analysis-economics";
 import app from "./app.module.css";
@@ -39,7 +40,7 @@ function download(data: ResultData) {
 	const blob = new Blob([reportMarkdown(data)], {type: "text/markdown;charset=utf-8"});
 	const link = document.createElement("a");
 	link.href = URL.createObjectURL(blob);
-	link.download = `${reportTitle(data.brief).replace(/[\\/:*?"<>|]/g, "-")} — ${data.brief.mode ? modes[data.brief.mode].toLowerCase() : "analysis"}.md`;
+	link.download = `${reportTitle(data.brief).replace(/[\\/:*?"<>|]/g, "-")} — ${data.brief.mode ? inside(modes[data.brief.mode]) : t("analysis")}.md`;
 	link.click();
 	window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
@@ -86,9 +87,9 @@ function peaksChart(competitors: AnalysisReport["market"]["competitors"]) {
 	const rows = gamePeaks(competitors);
 	if (rows.length < 2) return null;
 	return {
-		title: "Peak online players",
+		title: t("Peak online players"),
 		rows,
-		note: `Most players in the 30 days before the measurement · ${rows.length} of ${competitors.length} games`,
+		note: t("Most players in the 30 days before the measurement · {length} of {length2} games", {length: rows.length, length2: competitors.length}),
 	};
 }
 
@@ -97,8 +98,8 @@ function marketChart({preferences}: MarketReport, brief: AnalysisBrief) {
 	if (!ranked.length) return null;
 	return {
 		percent: true,
-		title: `What ${markets[brief.type].audience} value`,
-		note: `Share of reviews that praise each quality. Reviews in total: ${preferences.reviews.length}.`,
+		title: t("What {audience} value", {audience: markets[brief.type].audience}),
+		note: t("Share of reviews that praise each quality. Reviews in total: {length}.", {length: preferences.reviews.length}),
 		rows: ranked.map(({label, hits, share}) => ({
 			name: label,
 			value: share * 100,
@@ -122,7 +123,7 @@ function MarketChart({rows, title, note, percent}: Chart) {
 					<summary>
 						{row.name}
 						<strong>
-							{percent ? `${Math.round(row.value)} %` : row.value.toLocaleString("en-US")}
+							{percent ? `${Math.round(row.value)} %` : row.value.toLocaleString(locale())}
 						</strong>
 						<ChevronDownIcon size={16} aria-hidden="true" />
 						<span className={styles.track} aria-hidden="true">
@@ -152,7 +153,7 @@ export function CheckIdea({
 			nativeButton={false}
 			render={<Link href={`${newAnalysis}&niche=${index}`} />}
 		>
-			Test the idea
+			{t("Test the idea")}
 			<span className={app.srOnly}> — {title}</span>
 			<ArrowRightIcon aria-hidden="true" />
 		</Button>
@@ -177,16 +178,16 @@ function Demand({market}: {market: AnalysisReport["market"] | MarketReport["land
 		<section aria-labelledby="demand-title" className={styles.facts}>
 			<h2 id="demand-title" className={app.h3}>
 				<AtmosphereIcon name="review" size={32} />
-				Audience and demand
+				{t("Audience and demand")}
 			</h2>
 			<p>
-				<b>Who it is for.</b> {excerpt(market.audience)}
+				<b>{t("Who it is for.")}</b> {excerpt(market.audience)}
 			</p>
 			<p>
-				<b>What is known about demand.</b> {excerpt(market.demand, 2)}
+				<b>{t("What is known about demand.")}</b> {excerpt(market.demand, 2)}
 			</p>
 			<p>
-				<b>What the audience is missing.</b> {excerpt(market.gap, 2)}
+				<b>{t("What the audience is missing.")}</b> {excerpt(market.gap, 2)}
 			</p>
 		</section>
 	);
@@ -197,7 +198,7 @@ function Naming({naming}: {naming: AnalysisReport["naming"]}) {
 		<section aria-labelledby="naming-title" className={styles.facts}>
 			<h2 id="naming-title" className={app.h3}>
 				<AtmosphereIcon name="review" size={32} />
-				Name
+				{t("Name##of a thing")}
 			</h2>
 			<p>{excerpt(naming.summary, 2)}</p>
 			{naming.domains.length > 0 && (
@@ -235,31 +236,31 @@ function ResearchSummary({
 	const activity = study ? activityChart(report.landscape) : null;
 	return (
 		<article className={styles.summary}>
-			<AtmosphereWindow title="Analysis result" bodyClassName={styles.overview}>
+			<AtmosphereWindow title={t("Analysis result")} bodyClassName={styles.overview}>
 				<div className={styles.lead}>
 					<p>{highlights?.takeaway ?? excerpt(strategy.recommendation, 2)}</p>
 					<div>
-						<strong>First step</strong>
+						<strong>{t("First step")}</strong>
 						<p>{highlights?.nextStep ?? excerpt(strategy.firstStep)}</p>
 					</div>
 					<p className={app.muted}>
-						<b>Confidence in the conclusions.</b>{" "}
+						<b>{t("Confidence in the conclusions.")}</b>{" "}
 						{highlights?.confidence ?? excerpt(strategy.confidence)}
 					</p>
 				</div>
 				<div className={styles.gauges}>
-					{"naming" in report && <Gauge title="Name" verdict={report.naming.verdict} />}
-					<Gauge title="Niche" verdict={market.verdict} />
+					{"naming" in report && <Gauge title={t("Name##of a thing")} verdict={report.naming.verdict} />}
+					<Gauge title={t("Niche")} verdict={market.verdict} />
 					{coverage && (
 						<div className={styles.gauge}>
-							<span>Products examined</span>
+							<span>{t("Products examined")}</span>
 							<b className={styles.examined}>
-								{coverage.examined.toLocaleString("en-US")}
+								{coverage.examined.toLocaleString(locale())}
 							</b>
 							<strong>
 								{coverage.total === null
-									? "Market size unknown"
-									: `of ${coverage.total.toLocaleString("en-US")}`}
+									? t("Market size unknown")
+									: t("of {total}", {total: coverage.total.toLocaleString(locale())})}
 							</strong>
 						</div>
 					)}
@@ -284,14 +285,14 @@ function ResearchSummary({
 							<p>{excerpt(item.change)}</p>
 							{study && (
 								<p>
-									<b>Why it is easier to start here.</b> {excerpt(item.reason)}
+									<b>{t("Why it is easier to start here.")}</b> {excerpt(item.reason)}
 								</p>
 							)}
 							<p>
-								<b>Costs and risks.</b> {excerpt(item.risk, 2)}
+								<b>{t("Costs and risks.")}</b> {excerpt(item.risk, 2)}
 							</p>
 							<p>
-								<b>How to test.</b> {excerpt(item.test, 2)}
+								<b>{t("How to test.")}</b> {excerpt(item.test, 2)}
 							</p>
 							{study && (
 								<CheckIdea newAnalysis={newAnalysis} index={i} title={item.title} />
@@ -309,7 +310,7 @@ function DecisionSummary({report, change}: {report: DecisionReport; change: stri
 	const {highlights} = conclusion;
 	return (
 		<article className={styles.summary}>
-			<AtmosphereWindow title="Recommendation" bodyClassName={styles.overview}>
+			<AtmosphereWindow title={t("Recommendation")} bodyClassName={styles.overview}>
 				<div className={styles.lead}>
 					<p>{decisions[conclusion.verdict]}</p>
 					<div>
@@ -317,21 +318,21 @@ function DecisionSummary({report, change}: {report: DecisionReport; change: stri
 						<p>{highlights?.takeaway ?? excerpt(conclusion.recommendation, 2)}</p>
 					</div>
 					<p className={app.muted}>
-						<b>Confidence in the conclusion.</b>{" "}
+						<b>{t("Confidence in the conclusion.")}</b>{" "}
 						{highlights?.confidence ?? excerpt(conclusion.confidence)}
 					</p>
 				</div>
 				<div className={styles.criteria}>
 					<div>
-						<strong>How to test</strong>
+						<strong>{t("How to test")}</strong>
 						<p>{highlights?.nextStep ?? excerpt(conclusion.experiment)}</p>
 					</div>
 					<div>
-						<strong>When to change</strong>
+						<strong>{t("When to change")}</strong>
 						<p>{excerpt(conclusion.adoptIf)}</p>
 					</div>
 					<div>
-						<strong>When to stop</strong>
+						<strong>{t("When to stop")}</strong>
 						<p>{excerpt(conclusion.stopIf)}</p>
 					</div>
 				</div>
@@ -340,37 +341,37 @@ function DecisionSummary({report, change}: {report: DecisionReport; change: stri
 				<section aria-labelledby="options-title">
 					<h2 id="options-title" className={app.h3}>
 						<AtmosphereIcon name="layers" size={32} />
-						Comparison of options
+						{t("Comparison of options")}
 					</h2>
 					{[comparison.current, comparison.proposed].map((item, i) => (
 						<Detail key={i} index={i} title={i === 0 ? decisions.keep : decisions.change}>
 							<p>
-								<b>Pros.</b> {excerpt(item.benefit)}
+								<b>{t("Pros.")}</b> {excerpt(item.benefit)}
 							</p>
 							<p>
-								<b>Cons.</b> {excerpt(item.drawback)}
+								<b>{t("Cons.")}</b> {excerpt(item.drawback)}
 							</p>
 							<p>
-								<b>Costs and risks.</b> {excerpt(item.cost)}
+								<b>{t("Costs and risks.")}</b> {excerpt(item.cost)}
 							</p>
 						</Detail>
 					))}
-					<Detail title="The case against the recommendation">
+					<Detail title={t("The case against the recommendation")}>
 						<p>{excerpt(conclusion.counterargument, 2)}</p>
 					</Detail>
 				</section>
 				<section aria-labelledby="impact-title">
 					<h2 id="impact-title" className={app.h3}>
 						<AtmosphereIcon name="review" size={32} />
-						Who the change affects
+						{t("Who the change affects")}
 					</h2>
 					{comparison.impact.map((item, i) => (
 						<Detail key={i} index={i} title={item.audience}>
 							<p>
-								<b>Now.</b> {excerpt(item.current)}
+								<b>{t("Now.")}</b> {excerpt(item.current)}
 							</p>
 							<p>
-								<b>After the change.</b> {excerpt(item.proposed)}
+								<b>{t("After the change.")}</b> {excerpt(item.proposed)}
 							</p>
 						</Detail>
 					))}
@@ -415,13 +416,13 @@ export function ReportTabs({
 			}}
 		>
 			<div className={styles.toolbar}>
-				<TabsList variant="line" aria-label="Report view">
-					<TabsTrigger value="summary">For people</TabsTrigger>
-					<TabsTrigger value="full">For AI</TabsTrigger>
+				<TabsList variant="line" aria-label={t("Report view")}>
+					<TabsTrigger value="summary">{t("For people")}</TabsTrigger>
+					<TabsTrigger value="full">{t("For AI")}</TabsTrigger>
 				</TabsList>
 				<Button variant="outline" onClick={() => download(data)}>
 					<DownloadIcon aria-hidden="true" />
-					Download Markdown
+					{t("Download Markdown")}
 				</Button>
 			</div>
 			<TabsContent value="summary">

@@ -1,11 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import {useCallback, useEffect, useState} from "react";
 import {Button} from "@jourloy/00/ui/button";
 import {FieldError} from "@jourloy/00/ui/field";
+import {Link} from "@/components/navigation";
 import {api, errorText, type Build, type Comment} from "@/lib/api";
 import {buildActivity, buildStageNames, buildSteps} from "@/lib/builds";
+import {t} from "@/lib/language";
 import {modelStageNames} from "@/lib/models";
 import {Attachments, AttachmentView} from "./attachments";
 import {BuildAgentsDialog} from "./build-agents";
@@ -40,7 +41,7 @@ export function ProjectBuild({identifier, projectId}: {identifier: string; proje
 			setComments(comments);
 			setLoadError("");
 		} catch (cause) {
-			setLoadError(errorText(cause, "Could not load the project stages."));
+			setLoadError(errorText(cause, t("Could not load the project stages.")));
 		}
 	}, [ws.slug, identifier]);
 	useEffect(() => void load(), [load]);
@@ -55,7 +56,7 @@ export function ProjectBuild({identifier, projectId}: {identifier: string; proje
 			announceIssuesChanged();
 			return true;
 		} catch (cause) {
-			setError(errorText(cause, "Could not send your decision. Try again."));
+			setError(errorText(cause, t("Could not send your decision. Try again.")));
 			await load();
 			return false;
 		} finally {
@@ -70,7 +71,7 @@ export function ProjectBuild({identifier, projectId}: {identifier: string; proje
 			<div className={app.stack}>
 				<FieldError>{loadError}</FieldError>
 				<Button variant="outline" onClick={() => void load()}>
-					Try again
+					{t("Try again")}
 				</Button>
 			</div>
 		) : null;
@@ -90,7 +91,7 @@ export function ProjectBuild({identifier, projectId}: {identifier: string; proje
 		<Attachments identifier={identifier}>
 			{build.scope ? (
 				<details className={styles.details}>
-					<summary>Scope of work</summary>
+					<summary>{t("Scope of work")}</summary>
 					<p className={styles.scope}>{build.scope}</p>
 				</details>
 			) : null}
@@ -107,16 +108,16 @@ export function ProjectBuild({identifier, projectId}: {identifier: string; proje
 					) : null}
 					{stage === "worker" ? (
 						<span>
-							{build.results.length + 1} of {build.taskWorkers.length}
+							{t("{length} of {length2}", {length: build.results.length + 1, length2: build.taskWorkers.length})}
 						</span>
 					) : null}
 					{ws.isHuman && stage !== "done" ? (
 						<Button variant="outline" size="sm" className={styles.replace} onClick={() => setReplacing(true)}>
-							Replace agents
+							{t("Replace agents")}
 						</Button>
 					) : null}
 				</div>
-				<StageBar label="Project creation" steps={steps} current={current} />
+				<StageBar label={t("Project creation")} steps={steps} current={current} />
 				{discussing ? (
 					<MarketReview
 						key={build.revision}
@@ -141,7 +142,7 @@ export function ProjectBuild({identifier, projectId}: {identifier: string; proje
 					<>
 						<div className={styles.gallery}>
 							{build.referenceIds.map((id, i) => (
-								<AttachmentView key={id} id={id} caption={`Reference ${i + 1}`} />
+								<AttachmentView key={id} id={id} caption={t("Reference {i}", {i: i + 1})} />
 							))}
 						</div>
 						{ws.isHuman ? (
@@ -149,13 +150,13 @@ export function ProjectBuild({identifier, projectId}: {identifier: string; proje
 								<Review
 									key={build.revision}
 									identifier={identifier}
-									placeholder="What should change in the drawings? If they look right, leave this empty."
+									placeholder={t("What should change in the drawings? If they look right, leave this empty.")}
 									busy={busy}
 									onAccept={() => void decide(build, "approve")}
 									onReturn={note => decide(build, "revise", note)}
 								/>
 								<div className={styles.own}>
-									<p className={app.muted}>Not happy with the drawings? Replace them with your own files.</p>
+									<p className={app.muted}>{t("Not happy with the drawings? Replace them with your own files.")}</p>
 									<ReplaceReferences
 										identifier={identifier}
 										busy={busy}
@@ -169,13 +170,13 @@ export function ProjectBuild({identifier, projectId}: {identifier: string; proje
 				) : null}
 				{stage === "review" && build.returns >= 2 && build.questionId && ws.isHuman ? (
 					<Button variant="outline" disabled={busy} onClick={() => void decide(build, "approve")}>
-						Go on to the demo recording
+						{t("Go on to the demo recording")}
 					</Button>
 				) : null}
 				{!discussing && (error || loadError) ? <FieldError>{error || loadError}</FieldError> : null}
 				{models.length ? (
 					<details className={styles.details} open>
-						<summary>3D models · {models.length}</summary>
+						<summary>{t("3D models · {length}", {length: models.length})}</summary>
 						{models.map(model => (
 							<Link
 								key={model.identifier}
@@ -184,7 +185,7 @@ export function ProjectBuild({identifier, projectId}: {identifier: string; proje
 							>
 								{model.title}
 								<span>
-									{model.questionId ? "Needs an answer" : modelStageNames[model.stage]}
+									{model.questionId ? t("Needs an answer") : modelStageNames[model.stage]}
 								</span>
 							</Link>
 						))}
@@ -193,7 +194,7 @@ export function ProjectBuild({identifier, projectId}: {identifier: string; proje
 				{discussion.length ? (
 					<details className={styles.details} open={Boolean(build.questionId)}>
 						<summary>
-							{build.questionId ? "An agent is waiting for your answer" : comments.some(item => item.evaluation) ? "Build evaluation and comments" : "Comments"}
+							{build.questionId ? t("An agent is waiting for your answer") : comments.some(item => item.evaluation) ? t("Build evaluation and comments") : t("Comments")}
 						</summary>
 						<Discussion
 							issue={build}

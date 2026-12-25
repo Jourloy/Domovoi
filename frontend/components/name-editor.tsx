@@ -4,6 +4,7 @@ import {useEffect, useId, useState, type FormEvent} from "react";
 import {Button} from "@jourloy/00/ui/button";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
+import {t} from "@/lib/language";
 import styles from "./app.module.css";
 
 /** A name that is saved by a button once it differs from the stored one. */
@@ -45,7 +46,7 @@ export function NameEditor({
 			</Field>
 			{changed ? (
 				<Button type="submit" variant="outline" disabled={busy} aria-busy={busy || undefined}>
-					Save
+					{t("Save")}
 				</Button>
 			) : null}
 		</form>

@@ -20,6 +20,26 @@ npm run build
 The local port is 3036. The site needs only the Domovoi API and PostgreSQL; how to run them locally is described in the
 project's README. Stop the dev server when you are done checking.
 
+## Languages
+
+Every page has its language first in the address: `/en/login`, `/ru/w/acme/issues`, `/pt-BR`. There are `en`, `ru`, `es`, `pt-BR`,
+`zh`, `de` and `fr` (`lib/language/list.ts`). An address without a language is redirected to the one read last (the cookie
+`domovoi_language`), otherwise to the language of the browser, otherwise to English (`proxy.ts`).
+
+The English text is written in the code and is the key of its translations in `locales/`:
+
+```tsx
+t("Delete {n} issue?|Delete {n} issues?", {n}); // the forms for a number, as many as the language has
+rich("See the <a>guide</a>.", {a: text => <Link href="/guide">{text}</Link>});
+```
+
+After changing texts run `npm run texts`: it adds the new ones to every language with an empty translation and removes the ones no
+longer used. `npm test` checks that nothing is left empty and that values, elements and forms are in place.
+`npm run texts -- list` prints the texts with the places they are used in. Messages of the API are translated by the same files.
+
+A page loads only the texts of its own language. To add a language, extend `lib/language/list.ts` and `translate.ts`, add its file
+to `locales/`, to `translated` in `scripts/texts.mjs` and a component to `components/languages/`.
+
 ## Design system
 
 The site builds from a committed copy of `@jourloy/00` in `packages/00`.

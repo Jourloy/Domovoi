@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import {useRouter} from "next/navigation";
 import {CalendarIcon, EllipsisIcon, ExternalLinkIcon, PencilIcon, PlusIcon, Trash2Icon} from "lucide-react";
 import {useCallback, useEffect, useId, useMemo, useState, type ComponentProps, type FormEvent, type ReactNode} from "react";
 import {Badge, type BadgeProps} from "@jourloy/00/ui/badge";
@@ -16,6 +14,7 @@ import {Input} from "@jourloy/00/ui/input";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@jourloy/00/ui/select";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
+import {Link, useRouter} from "@/components/navigation";
 import {
 	api,
 	errorText,
@@ -26,7 +25,6 @@ import {
 	type ProjectType,
 } from "@/lib/api";
 import {
-	count,
 	formatDay,
 	gamePlatformNames,
 	gamePlatformOrder,
@@ -39,6 +37,7 @@ import {brief} from "@/lib/brief";
 import {buildStageNames} from "@/lib/builds";
 import type {ProjectDraft} from "@/lib/analyses";
 import {defaultProjectLook, type LabelLook} from "@/lib/labels";
+import {locale, t} from "@/lib/language";
 import {isMeasured} from "@/lib/measurements";
 import {showProjectSections} from "@/lib/routes";
 import {engineNames, frameworkNames, languageNames, type Framework, type GameEngine, type Language} from "@/lib/stack";
@@ -76,13 +75,13 @@ function useFreshProjects() {
 }
 
 const options = <T extends string>(names: Record<T, string>, order = Object.keys(names) as T[]) =>
-	order.map(value => ({value, label: names[value] as ReactNode}));
+	order.map(value => ({value, get label(): ReactNode { return names[value]; }}));
 
 const stateOptions = options(projectStateNames, projectStateOrder);
-const typeOptions = [{value: null, label: "Not set"}, ...options(projectTypeNames, projectTypeOrder)];
+const typeOptions = [{value: null, get label() { return t("Not set"); }}, ...options(projectTypeNames, projectTypeOrder)];
 const platformOptions = options(gamePlatformNames, gamePlatformOrder);
-const engineOptions = [{value: null, label: "Not set"}, ...options(engineNames)];
-const frameworkOptions = [{value: null, label: "Not set"}, ...options(frameworkNames)];
+const engineOptions = [{value: null, get label() { return t("Not set"); }}, ...options(engineNames)];
+const frameworkOptions = [{value: null, get label() { return t("Not set"); }}, ...options(frameworkNames)];
 const languageOptions = options(languageNames);
 
 /** A property of the project to choose from a list; with `multiple`, several values of it. */
@@ -102,7 +101,7 @@ function SelectField<Value, Multiple extends boolean | undefined = false>({
 			<FieldLabel htmlFor={id}>{label}</FieldLabel>
 			<Select<Value, Multiple> items={items} {...props}>
 				<SelectTrigger id={id}>
-					<SelectValue placeholder="Not set" />
+					<SelectValue placeholder={t("Not set")} />
 				</SelectTrigger>
 				<SelectContent alignItemWithTrigger={false} className={own.options}>
 					{items.map(item => (
@@ -157,7 +156,7 @@ export function ProjectDialog({
 	const game = type === "game";
 	const software = type === "app" || type === "site";
 	const leads = [
-		{value: null, label: "Not set"},
+		{value: null, label: t("Not set")},
 		...ws.members
 			.filter(member => member.kind === "human")
 			.map(member => ({
@@ -165,7 +164,7 @@ export function ProjectDialog({
 				label: (
 					<span className={own.leadOption}>
 						<UserAvatar user={member} size="sm" />
-						<span className={own.badgeText}>{member.name || "No name"}</span>
+						<span className={own.badgeText}>{member.name || t("No name")}</span>
 					</span>
 				),
 			})),
@@ -174,11 +173,11 @@ export function ProjectDialog({
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
 		if (!name.trim()) {
-			setError("Enter the project name.");
+			setError(t("Enter the project name."));
 			return;
 		}
 		if (wrongDate) {
-			setError("Enter the target date as YYYY-MM-DD or leave it empty.");
+			setError(t("Enter the target date as YYYY-MM-DD or leave it empty."));
 			return;
 		}
 		setBusy(true);
@@ -204,7 +203,7 @@ export function ProjectDialog({
 			await ws.reload();
 			onSaved(result.project);
 		} catch (cause) {
-			setError(errorText(cause, "Could not save the project. Try again."));
+			setError(errorText(cause, t("Could not save the project. Try again.")));
 		} finally {
 			setBusy(false);
 		}
@@ -216,21 +215,21 @@ export function ProjectDialog({
 			await ws.reload();
 			router.replace(`/w/${ws.slug}/projects`);
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not delete the project."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not delete the project.")), type: "error"});
 		}
 	};
 
 	return (
 		<Dialog open={open} onOpenChange={next => (next ? null : onClose())}>
-			<DialogContent closeLabel="Close" className={styles.createDialog}>
+			<DialogContent closeLabel={t("Close")} className={styles.createDialog}>
 				<DialogHeader>
-					<DialogTitle>{project ? "Edit project" : "New project"}</DialogTitle>
+					<DialogTitle>{project ? t("Edit project") : t("New project")}</DialogTitle>
 				</DialogHeader>
 				<form id={formId} className={styles.createForm} onSubmit={submit} noValidate>
 					{!project && !initial ? (
 						<RadioGroup
 							className={own.choices}
-							aria-label="How to create the project"
+							aria-label={t("How to create the project")}
 							value="plain"
 							onValueChange={value => {
 								if (value === "agents") router.push(`/w/${ws.slug}/projects/new`);
@@ -238,22 +237,22 @@ export function ProjectDialog({
 						>
 							<label>
 								<RadioGroupItem value="plain" />
-								Regular project
+								{t("Regular project")}
 							</label>
 							<label>
 								<RadioGroupItem value="agents" />
-								With agents
+								{t("With agents")}
 							</label>
 						</RadioGroup>
 					) : null}
 					<div className={own.nameRow}>
 						<LabelLookPicker
-							label="Project color and icon"
+							label={t("Project color and icon")}
 							value={look}
 							onChange={change => setLook(current => ({...current, ...change}))}
 						/>
 						<Field>
-							<FieldLabel htmlFor={nameId}>Name</FieldLabel>
+							<FieldLabel htmlFor={nameId}>{t("Name##of a thing")}</FieldLabel>
 							<Input
 								id={nameId}
 								value={name}
@@ -264,29 +263,29 @@ export function ProjectDialog({
 						</Field>
 					</div>
 					<Field>
-						<FieldLabel htmlFor={descriptionId}>Description</FieldLabel>
+						<FieldLabel htmlFor={descriptionId}>{t("Description")}</FieldLabel>
 						<Textarea
 							id={descriptionId}
 							className={initial ? own.reportBrief : undefined}
 							value={description}
 							rows={5}
 							maxLength={10000}
-							placeholder="The goal of the project and what it includes. Markdown is supported."
+							placeholder={t("The goal of the project and what it includes. Markdown is supported.")}
 							onChange={event => setDescription(event.target.value)}
 						/>
 					</Field>
-					<div className={own.properties} role="group" aria-label="Project properties">
-						<SelectField label="State" items={stateOptions} value={state} onValueChange={next => next && setState(next)} />
-						<SelectField label="Lead" items={leads} value={leadId} onValueChange={setLeadId} />
+					<div className={own.properties} role="group" aria-label={t("Project properties")}>
+						<SelectField label={t("State")} items={stateOptions} value={state} onValueChange={next => next && setState(next)} />
+						<SelectField label={t("Lead")} items={leads} value={leadId} onValueChange={setLeadId} />
 						<Field>
-							<FieldLabel htmlFor={dateId}>Target date</FieldLabel>
+							<FieldLabel htmlFor={dateId}>{t("Target date")}</FieldLabel>
 							<DatePickerInput
-								locale={{code: "en-US"}}
+								locale={{code: locale()}}
 								formatDate={toIsoDate}
 								parseDate={parseTypedDate}
-								placeholder="YYYY-MM-DD"
-								buttonLabel="Choose a date"
-								popupLabel="Choose a date"
+								placeholder={t("YYYY-MM-DD")}
+								buttonLabel={t("Choose a date")}
+								popupLabel={t("Choose a date")}
 								id={dateId}
 								className={own.date}
 								value={targetDate ? parsePickerDate(targetDate) : undefined}
@@ -297,24 +296,24 @@ export function ProjectDialog({
 								onInvalidText={() => setWrongDate(true)}
 							/>
 						</Field>
-						<SelectField label="Type" items={typeOptions} value={type} onValueChange={setType} />
-						{game ? <SelectField label="Engine" items={engineOptions} value={engine} onValueChange={setEngine} /> : null}
+						<SelectField label={t("Type")} items={typeOptions} value={type} onValueChange={setType} />
+						{game ? <SelectField label={t("Engine")} items={engineOptions} value={engine} onValueChange={setEngine} /> : null}
 						{software ? (
-							<SelectField label="Framework" items={frameworkOptions} value={framework} onValueChange={setFramework} />
+							<SelectField label={t("Framework")} items={frameworkOptions} value={framework} onValueChange={setFramework} />
 						) : null}
 						<SelectField
 							multiple
-							label="Languages"
+							label={t("Languages")}
 							className={type ? undefined : own.wide}
 							items={languageOptions}
 							value={languages}
 							onValueChange={setLanguages}
 						/>
 						{game ? (
-							<SelectField multiple label="Platforms" items={platformOptions} value={platforms} onValueChange={setPlatforms} />
+							<SelectField multiple label={t("Platforms")} items={platformOptions} value={platforms} onValueChange={setPlatforms} />
 						) : null}
 						<Field className={game ? own.wide : own.full}>
-							<FieldLabel htmlFor={repositoryId}>Repository</FieldLabel>
+							<FieldLabel htmlFor={repositoryId}>{t("Repository")}</FieldLabel>
 							<Input
 								id={repositoryId}
 								type="url"
@@ -333,17 +332,17 @@ export function ProjectDialog({
 							trigger={
 								<Button type="button" variant="ghost" className={own.remove}>
 									<Trash2Icon aria-hidden="true" strokeWidth={1.5} />
-									Delete
+									{t("Delete")}
 								</Button>
 							}
-							title={`Delete the project “${project.name}”?`}
-							description="All issues, videos and 3D models of the project, their discussions and files, and its conversations and recurring issues will be deleted forever with it. Contacts and analysis reports will stay in the workspace."
-							action="Delete project"
+							title={t("Delete the project “{name}”?", {name: project.name})}
+							description={t("All issues, videos and 3D models of the project, their discussions and files, and its conversations and recurring issues will be deleted forever with it. Contacts and analysis reports will stay in the workspace.")}
+							action={t("Delete project")}
 							onConfirm={() => void remove(project)}
 						/>
 					) : null}
 					<Button type="button" variant="outline" onClick={onClose}>
-						Cancel
+						{t("Cancel")}
 					</Button>
 					<Button
 						type="submit"
@@ -351,7 +350,7 @@ export function ProjectDialog({
 						disabled={busy}
 						aria-busy={busy || undefined}
 					>
-						{project ? "Save" : "Create project"}
+						{project ? t("Save") : t("Create project")}
 					</Button>
 				</DialogFooter>
 			</DialogContent>
@@ -368,23 +367,23 @@ export function ProjectsPage() {
 	return (
 		<>
 			<PageHeader
-				title="Projects"
-				description="A project groups issues around one goal."
+				title={t("Projects")}
+				description={t("A project groups issues around one goal.")}
 				actions={
 					<Button onClick={() => setCreating(true)}>
 						<PlusIcon aria-hidden="true" strokeWidth={1.5} />
-						New project
+						{t("New project")}
 					</Button>
 				}
 			/>
 			{ws.projects.length === 0 ? (
 				<Empty>
 					<EmptyHeader>
-						<EmptyTitle>No projects yet</EmptyTitle>
-						<EmptyDescription>Create a project to follow a group of issues and its target date.</EmptyDescription>
+						<EmptyTitle>{t("No projects yet")}</EmptyTitle>
+						<EmptyDescription>{t("Create a project to follow a group of issues and its target date.")}</EmptyDescription>
 					</EmptyHeader>
 					<EmptyContent>
-						<Button onClick={() => setCreating(true)}>Create project</Button>
+						<Button onClick={() => setCreating(true)}>{t("Create project")}</Button>
 					</EmptyContent>
 				</Empty>
 			) : (
@@ -402,9 +401,9 @@ export function ProjectsPage() {
 							</Badge>
 							<span className={own.lead}>
 								<UserAvatar user={project.lead} size="sm" />
-								{project.lead?.name ?? "No lead"}
+								{project.lead?.name ?? t("No lead")}
 							</span>
-							<span className={own.target}>{project.targetDate ? `by ${formatDay(project.targetDate)}` : "No target date"}</span>
+							<span className={own.target}>{project.targetDate ? t("by {day}", {day: formatDay(project.targetDate)}) : t("No target date")}</span>
 						</li>
 					))}
 				</ul>
@@ -440,10 +439,10 @@ function ProjectDescription({text}: {text: string}) {
 		<div className={own.description}>
 			{preview ? <p className={own.preview}>{preview}</p> : null}
 			<Dialog>
-				<DialogTrigger render={<Button variant="outline" size="sm" />}>Full description</DialogTrigger>
-				<DialogContent closeLabel="Close" className={`${styles.createDialog} ${own.descriptionDialog}`}>
+				<DialogTrigger render={<Button variant="outline" size="sm" />}>{t("Full description")}</DialogTrigger>
+				<DialogContent closeLabel={t("Close")} className={`${styles.createDialog} ${own.descriptionDialog}`}>
 					<DialogHeader>
-						<DialogTitle id={titleId}>Project description</DialogTitle>
+						<DialogTitle id={titleId}>{t("Project description")}</DialogTitle>
 					</DialogHeader>
 					{/* Focusable, so the keyboard scrolls it and the focus does not jump to a link far below. */}
 					<div className={own.descriptionText} role="region" aria-labelledby={titleId} tabIndex={0}>
@@ -474,12 +473,12 @@ export function ProjectPage({id}: {id: string}) {
 		return (
 			<Empty>
 				<EmptyHeader>
-					<EmptyTitle>Project not found</EmptyTitle>
-					<EmptyDescription>It was deleted or archived, or the link is wrong.</EmptyDescription>
+					<EmptyTitle>{t("Project not found")}</EmptyTitle>
+					<EmptyDescription>{t("It was deleted or archived, or the link is wrong.")}</EmptyDescription>
 				</EmptyHeader>
 				<EmptyContent>
 					<Button variant="outline" nativeButton={false} render={<Link href={`/w/${ws.slug}/projects`} />}>
-						All projects
+						{t("All projects")}
 					</Button>
 				</EmptyContent>
 			</Empty>
@@ -491,12 +490,12 @@ export function ProjectPage({id}: {id: string}) {
 			await api.archiveProject(ws.slug, project.id);
 			router.replace(`/w/${ws.slug}/projects`);
 			toast.add({
-				title: "Project archived",
-				description: <Link href={`/w/${ws.slug}/archive`}>Open archive</Link>,
+				title: t("Project archived"),
+				description: <Link href={`/w/${ws.slug}/archive`}>{t("Open archive")}</Link>,
 			});
 			await ws.reload().catch(() => {});
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not archive the project."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not archive the project.")), type: "error"});
 		}
 	};
 
@@ -515,12 +514,12 @@ export function ProjectPage({id}: {id: string}) {
 				}
 				actions={
 					<>
-						<Button variant="ghost" size="icon" aria-label="Edit project" title="Edit" onClick={() => setEditing(true)}>
+						<Button variant="ghost" size="icon" aria-label={t("Edit project")} title={t("Edit")} onClick={() => setEditing(true)}>
 							<PencilIcon aria-hidden="true" strokeWidth={1.5} />
 						</Button>
 						<DropdownMenu>
 							<DropdownMenuTrigger
-								render={<Button variant="ghost" size="icon" aria-label="More project actions" title="More" />}
+								render={<Button variant="ghost" size="icon" aria-label={t("More project actions")} title={t("More")} />}
 							>
 								<EllipsisIcon aria-hidden="true" strokeWidth={1.5} />
 							</DropdownMenuTrigger>
@@ -528,38 +527,38 @@ export function ProjectPage({id}: {id: string}) {
 								{ready ? (
 									<>
 										<DropdownMenuItem onClick={() => create({projectId: project.id, kind: "evaluation"})}>
-											Evaluate project
+											{t("Evaluate project")}
 										</DropdownMenuItem>
 										{isMeasured(project.type) ? (
 											<>
 												<DropdownMenuItem onClick={() => create({projectId: project.id, kind: "measurement"})}>
-													Measure project
+													{t("Measure project")}
 												</DropdownMenuItem>
 												<DropdownMenuLinkItem render={<Link href={`/w/${ws.slug}/measurements/${project.id}`} />}>
-													Project measurements
+													{t("Project measurements")}
 												</DropdownMenuLinkItem>
 											</>
 										) : null}
 										<DropdownMenuLinkItem render={<Link href={`/w/${ws.slug}/test-builds?project=${project.id}`} />}>
-											Test builds
+											{t("Test builds")}
 										</DropdownMenuLinkItem>
 										<DropdownMenuLinkItem render={<Link href={`/w/${ws.slug}/shipments?project=${project.id}`} />}>
-											Project releases
+											{t("Project releases")}
 										</DropdownMenuLinkItem>
-										<DropdownMenuItem onClick={() => setIntake(true)}>Bug intake</DropdownMenuItem>
-										{ws.isOwner && <DropdownMenuItem onClick={() => setIntegration(true)}>Integration</DropdownMenuItem>}
+										<DropdownMenuItem onClick={() => setIntake(true)}>{t("Bug intake")}</DropdownMenuItem>
+										{ws.isOwner && <DropdownMenuItem onClick={() => setIntegration(true)}>{t("Integration")}</DropdownMenuItem>}
 									</>
 								) : null}
-								{ws.isOwner && <DropdownMenuItem onClick={() => setRules(true)}>Rules for agents</DropdownMenuItem>}
-								<DropdownMenuItem onClick={() => setArchiving(true)}>Archive</DropdownMenuItem>
+								{ws.isOwner && <DropdownMenuItem onClick={() => setRules(true)}>{t("Rules for agents")}</DropdownMenuItem>}
+								<DropdownMenuItem onClick={() => setArchiving(true)}>{t("Archive##verb")}</DropdownMenuItem>
 							</DropdownMenuContent>
 						</DropdownMenu>
 						<Confirm
 							open={archiving}
 							onOpenChange={setArchiving}
-							title={`Archive the project “${project.name}”?`}
-							description={`Its issues, videos, 3D models, conversations and recurring issues will be hidden with it, and agents will stop. You can restore the project within ${count(ws.workspace.archive.deleteAfter, ["day", "days"])}. After that it will be deleted forever with all its files.`}
-							action="Archive"
+							title={t("Archive the project “{name}”?", {name: project.name})}
+							description={t("Its issues, videos, 3D models, conversations and recurring issues will be hidden with it, and agents will stop. You can restore the project within {n} day. After that it will be deleted forever with all its files.|Its issues, videos, 3D models, conversations and recurring issues will be hidden with it, and agents will stop. You can restore the project within {n} days. After that it will be deleted forever with all its files.", {n: ws.workspace.archive.deleteAfter})}
+							action={t("Archive##verb")}
 							onConfirm={() => void archive()}
 						/>
 					</>
@@ -567,45 +566,45 @@ export function ProjectPage({id}: {id: string}) {
 			/>
 			{ready ? (
 				<div className={own.summary}>
-					<div className={own.badges} role="group" aria-label="Project properties">
-						<Badge variant={stateTones[project.state]} title="State">
+					<div className={own.badges} role="group" aria-label={t("Project properties")}>
+						<Badge variant={stateTones[project.state]} title={t("State")}>
 							{projectStateNames[project.state]}
 						</Badge>
 						{project.type ? (
-							<Badge variant="secondary" title="Type">
+							<Badge variant="secondary" title={t("Type")}>
 								{projectTypeNames[project.type]}
 							</Badge>
 						) : null}
 						{project.platforms.map(platform => (
-							<Badge key={platform} variant="secondary" title="Platform">
+							<Badge key={platform} variant="secondary" title={t("Platform")}>
 								{gamePlatformNames[platform]}
 							</Badge>
 						))}
 						{project.engine ? (
-							<Badge variant="secondary" title="Engine">
+							<Badge variant="secondary" title={t("Engine")}>
 								{engineNames[project.engine]}
 							</Badge>
 						) : null}
 						{project.framework ? (
-							<Badge variant="secondary" title="Framework">
+							<Badge variant="secondary" title={t("Framework")}>
 								{frameworkNames[project.framework]}
 							</Badge>
 						) : null}
 						{project.languages.map(language => (
-							<Badge key={language} variant="secondary" title="Programming language">
+							<Badge key={language} variant="secondary" title={t("Programming language")}>
 								{languageNames[language]}
 							</Badge>
 						))}
 						{project.lead ? (
-							<Badge variant="secondary" title="Lead" className={own.person}>
+							<Badge variant="secondary" title={t("Lead")} className={own.person}>
 								<UserAvatar user={project.lead} size="sm" />
 								<span className={own.badgeText}>{project.lead.name}</span>
 							</Badge>
 						) : null}
 						{project.targetDate ? (
-							<Badge variant="secondary" title="Target date">
+							<Badge variant="secondary" title={t("Target date")}>
 								<CalendarIcon aria-hidden="true" data-icon="inline-start" />
-								by {formatDay(project.targetDate)}
+								{t("by {day}", {day: formatDay(project.targetDate)})}
 							</Badge>
 						) : null}
 						{project.repository ? (
@@ -614,7 +613,7 @@ export function ProjectPage({id}: {id: string}) {
 								title={project.repository}
 								render={<a href={project.repository} target="_blank" rel="noopener noreferrer" />}
 							>
-								Repository
+								{t("Repository")}
 								<ExternalLinkIcon aria-hidden="true" data-icon="inline-end" />
 							</Badge>
 						) : null}
@@ -634,14 +633,14 @@ export function ProjectPage({id}: {id: string}) {
 					<ProjectStats project={project} />
 					<ProjectAssessments key={project.id} projectId={project.id} />
 					<ProjectVideos project={project} />
-					<h2 className={styles.h2}>Project issues</h2>
+					<h2 className={styles.h2}>{t("Project issues")}</h2>
 					<IssuesView
 						filter={filter}
 						defaults={{projectId: project.id}}
 						hide={["project"]}
 						storageKey={`domovoi:issue-filters:${project.id}`}
-						emptyTitle="No issues in this project yet"
-						emptyText="Create an issue, or add an existing one to the project on its page."
+						emptyTitle={t("No issues in this project yet")}
+						emptyText={t("Create an issue, or add an existing one to the project on its page.")}
 					/>
 				</>
 			) : null}

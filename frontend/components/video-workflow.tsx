@@ -1,11 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import {ChevronRightIcon} from "lucide-react";
 import {useId, useState, type FormEvent} from "react";
 import {AtmosphereIcon} from "@jourloy/00/components/AtmosphereIcon";
 import {Button} from "@jourloy/00/ui/button";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
+import {Link} from "@/components/navigation";
+import {t} from "@/lib/language";
 import {channelLabel, useYoutubeChannels} from "./youtube-channels";
 import {Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/ui/dialog";
 import {FieldError} from "@jourloy/00/ui/field";
@@ -22,13 +23,13 @@ import app from "./app.module.css";
 import styles from "./videos.module.css";
 
 const hints: Record<WorkStage, string> = {
-	brief: "For example: tone of the videos, length, what not to show",
-	brief_review: "For example: what a brief must have and when to send it back",
-	production: "For example: frame format, where the source files are, font and music",
-	video_check: "Which scenes, titles and sound requirements to check",
-	review: "What to look at before accepting",
-	localization: "For example: what to use for voice-over, what not to translate, which hashtags",
-	publication: "For example: which accounts and which tags",
+	get brief() { return t("For example: tone of the videos, length, what not to show"); },
+	get brief_review() { return t("For example: what a brief must have and when to send it back"); },
+	get production() { return t("For example: frame format, where the source files are, font and music"); },
+	get video_check() { return t("Which scenes, titles and sound requirements to check"); },
+	get review() { return t("What to look at before accepting"); },
+	get localization() { return t("For example: what to use for voice-over, what not to translate, which hashtags"); },
+	get publication() { return t("For example: which accounts and which tags"); },
 };
 
 export function ProjectVideos({project}: {project: Project}) {
@@ -40,7 +41,7 @@ export function ProjectVideos({project}: {project: Project}) {
 				<section className={styles.projectVideos} aria-labelledby="project-videos">
 					<h2 id="project-videos" className={app.h2}>
 						<Link href={`/w/${ws.slug}/videos?project=${project.id}`} className={styles.sectionLink}>
-							Videos
+							{t("Videos")}
 							<ChevronRightIcon aria-hidden="true" strokeWidth={1.5} />
 						</Link>
 					</h2>
@@ -107,17 +108,17 @@ export function VideoWorkflowDialog({
 			const input = {platforms, channelIds, stages: stages.map(item => ({...item, files: item.files.map(file => file.id)}))};
 			onSaved((await api.saveVideoWorkflow(ws.slug, projectId, input)).workflow);
 		} catch (cause) {
-			setError(errorText(cause, "Could not save the stages. Try again."));
+			setError(errorText(cause, t("Could not save the stages. Try again.")));
 			setBusy(false);
 		}
 	};
 
 	return (
 		<Dialog open onOpenChange={next => (next ? null : onClose())}>
-			<DialogContent closeLabel="Close" className={app.createDialog}>
+			<DialogContent closeLabel={t("Close")} className={app.createDialog}>
 				<form className={app.createForm} onSubmit={submit} noValidate>
 					<DialogHeader>
-						<DialogTitle>Video stages</DialogTitle>
+						<DialogTitle>{t("Video stages")}</DialogTitle>
 					</DialogHeader>
 					<VideoRoute
 						enabled={enabled}
@@ -129,7 +130,7 @@ export function VideoWorkflowDialog({
 					<PlatformChoice value={platforms} onChange={setPlatforms} />
 					{platforms.includes("youtube") && youtube?.channels.length ? (
 						<fieldset className={styles.platforms}>
-							<legend>YouTube channels for new videos</legend>
+							<legend>{t("YouTube channels for new videos")}</legend>
 							{youtube.channels.map(channel => (
 								<label key={channel.id}>
 									<Checkbox
@@ -145,7 +146,7 @@ export function VideoWorkflowDialog({
 							))}
 						</fieldset>
 					) : null}
-					<ul className={styles.stageList} aria-label="Stages">
+					<ul className={styles.stageList} aria-label={t("Stages")}>
 						{stages.map(draft => (
 							<StageRow
 								key={draft.stage}
@@ -162,17 +163,16 @@ export function VideoWorkflowDialog({
 					</ul>
 					{workflow ? (
 						<p className={app.muted}>
-							This applies to all videos of the project. If you replace an agent that is already working, the new one starts
-							its stage over.
+							{t("This applies to all videos of the project. If you replace an agent that is already working, the new one starts its stage over.")}
 						</p>
 					) : null}
 					{error ? <FieldError>{error}</FieldError> : null}
 					<DialogFooter>
 						<Button type="button" variant="outline" onClick={onClose}>
-							Cancel
+							{t("Cancel")}
 						</Button>
 						<Button type="submit" disabled={busy || uploads.length > 0 || needsEvaluator} aria-busy={busy || undefined}>
-							{uploads.length ? "Uploading files" : "Save stages"}
+							{uploads.length ? t("Uploading files") : t("Save stages")}
 						</Button>
 					</DialogFooter>
 				</form>
@@ -219,7 +219,7 @@ function StageRow({
 				/>
 				<AtmosphereIcon name={stageIcons[stage]} size={16} motion="never" className={on ? undefined : styles.stageOff} />
 				<label htmlFor={`${id}-on`} className={styles.stageName}>
-					{evaluating ? "Brief evaluator" : name}
+					{evaluating ? t("Brief evaluator") : name}
 				</label>
 				{on ? (
 					<AssigneePicker
@@ -229,23 +229,21 @@ function StageRow({
 						value={assigneeId ? (ws.member(assigneeId) ?? null) : null}
 						onChange={next => onChange({assigneeId: next})}
 						layout="chip"
-						title={`${name}, assignee`}
-						none={stage === "video_check" ? "Choose an evaluator" : "Nobody assigned"}
+						title={t("{name}, assignee", {name})}
+						none={stage === "video_check" ? t("Choose an evaluator") : t("Nobody assigned")}
 					/>
 				) : (
-					<span className={app.muted}>{needsReview ? "Turn on “Filming and editing” and “Review”" : waits ? `Needs the “${waits}” stage` : "Off"}</span>
+					<span className={app.muted}>{needsReview ? t("Turn on “Filming and editing” and “Review”") : waits ? t("Needs the “{waits}” stage", {waits}) : t("Off")}</span>
 				)}
 			</div>
 			{on && stage === "video_check" ? (
 				<p className={app.muted}>
-					The evaluator checks the match with the brief, editing, picture, sound and file format.
-					If any score is below 9 out of 10, the video goes back to editing. After three returns the decision is yours.
+					{t("The evaluator checks the match with the brief, editing, picture, sound and file format. If any score is below 9 out of 10, the video goes back to editing. After three returns the decision is yours.")}
 				</p>
 			) : null}
 			{evaluating ? (
 				<p className={app.muted}>
-					Separate agents check the concept, opening and development, facts, timing and readiness for filming.
-					The brief moves on if every score is above 8 out of 10.
+					{t("Separate agents check the concept, opening and development, facts, timing and readiness for filming. The brief moves on if every score is above 8 out of 10.")}
 				</p>
 			) : null}
 			{on ? (

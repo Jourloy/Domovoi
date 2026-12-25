@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {useCallback, useEffect, useId, useState, type FormEvent} from "react";
 import {Badge} from "@jourloy/00/ui/badge";
 import {Button} from "@jourloy/00/ui/button";
@@ -10,9 +9,11 @@ import {Field, FieldDescription, FieldLabel} from "@jourloy/00/ui/field";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {toast} from "@jourloy/00/ui/toast";
+import {Link} from "@/components/navigation";
 import {api, errorText, type Project, type ProjectTestBuilds, type TestBuild, type TestBuildPlan, type TestBuildRule} from "@/lib/api";
 import {computersOf, osNames} from "@/lib/automation";
 import {ago, fileSize, formatDateTime, listOrder} from "@/lib/format";
+import {rich, t} from "@/lib/language";
 import {EXAMPLE, buildNote, buildStates, copyNote, isMoving, isOpen, latestBuilds} from "@/lib/test-builds";
 import {useAutomation} from "./automation";
 import {useIssuesChanged} from "./create-issue";
@@ -66,29 +67,29 @@ export function TestBuildsPage({projectId}: {projectId: string}) {
 	const plan = loaded?.plan;
 	const rule = loaded?.rule;
 	const ready = plan && !plan.error;
-	const start = (name: string) => void run(api.createTestBuild(ws.slug, projectId, name), "Could not start the build.");
+	const start = (name: string) => void run(api.createTestBuild(ws.slug, projectId, name), t("Could not start the build."));
 	return (
 		<>
 			<PageHeader
-				title="Test builds"
-				description="A computer builds the project when an issue comes to the status you choose. The result goes straight to your other computers over the local network."
+				title={t("Test builds")}
+				description={t("A computer builds the project when an issue comes to the status you choose. The result goes straight to your other computers over the local network.")}
 				actions={
 					ready && ws.isOwner ? (
 						<Button variant={rule ? "outline" : undefined} onClick={() => setEditing(true)}>
-							{rule ? "Change" : "Set up"}
+							{rule ? t("Change##verb") : t("Set up")}
 						</Button>
 					) : null
 				}
 			/>
 			{data === "loading" ? (
-				<div aria-busy="true" aria-label="Loading builds">
+				<div aria-busy="true" aria-label={t("Loading builds")}>
 					<Skeleton className={rows.skeleton} />
 				</div>
 			) : data === "failed" ? (
 				<>
-					<p className={app.muted}>Could not load the builds.</p>
+					<p className={app.muted}>{t("Could not load the builds.")}</p>
 					<Button variant="outline" className={stats.retry} onClick={() => void load()}>
-						Try again
+						{t("Try again")}
 					</Button>
 				</>
 			) : (
@@ -97,14 +98,13 @@ export function TestBuildsPage({projectId}: {projectId: string}) {
 						<Setup />
 					) : data.plan.error ? (
 						<p role="alert" className={app.muted}>
-							The file <code>.domovoi/build.json</code> in commit <CommitLink project={project} commit={data.plan.commit} /> has an
-							error. {data.plan.error}.
+							{rich("The file <code>.domovoi/build.json</code> in commit {commitLink} has an error. {error}.", {code: text => <code>{text}</code>, commitLink: <CommitLink project={project} commit={data.plan.commit} />, error: data.plan.error})}
 						</p>
 					) : data.rule ? (
 						<RuleRows rule={data.rule} plan={data.plan} builds={data.builds} onStart={ws.isOwner ? start : null} />
 					) : (
 						<p className={app.muted}>
-							{ws.isOwner ? "The project has a build file. Set up when to build and which computers get the result." : "An owner of the workspace has not set the builds up yet."}
+							{ws.isOwner ? t("The project has a build file. Set up when to build and which computers get the result.") : t("An owner of the workspace has not set the builds up yet.")}
 						</p>
 					)}
 					<div className={own.history}>
@@ -113,7 +113,7 @@ export function TestBuildsPage({projectId}: {projectId: string}) {
 								key={build.id}
 								build={build}
 								project={project}
-								onStop={ws.isOwner && isOpen(build) ? () => void run(api.stopTestBuild(ws.slug, build.id), "Could not stop the build.") : null}
+								onStop={ws.isOwner && isOpen(build) ? () => void run(api.stopTestBuild(ws.slug, build.id), t("Could not stop the build.")) : null}
 								onLog={ws.isOwner && build.startedAt ? () => setLog(build) : null}
 							/>
 						))}
@@ -131,18 +131,15 @@ export function TestBuildsPage({projectId}: {projectId: string}) {
 /** How to make builds work for a project that has no file. */
 function Setup() {
 	return (
-		<section className={app.stack} aria-label="How to set up test builds">
+		<section className={app.stack} aria-label={t("How to set up test builds")}>
 			<p className={app.muted}>
-				Test builds are not set up yet. Add a <code>.domovoi/build.json</code> file to the project repository and push it. It
-				lists the builds, the system of the computer that makes each one, its commands and the file or folder they make. The
-				settings appear here once the Domovoi app on a computer with the project folder reads the file.
+				{rich("Test builds are not set up yet. Add a <code>.domovoi/build.json</code> file to the project repository and push it. It lists the builds, the system of the computer that makes each one, its commands and the file or folder they make. The settings appear here once the Domovoi app on a computer with the project folder reads the file.", {code: text => <code>{text}</code>})}
 			</p>
-			<pre className={styles.code} tabIndex={0} aria-label="Example build.json file">
+			<pre className={styles.code} tabIndex={0} aria-label={t("Example build.json file")}>
 				{EXAMPLE}
 			</pre>
 			<p className={app.muted}>
-				Before the first build the app shows the commands and asks for permission. The result does not go through the server:
-				the computers hand it over directly, so they must be in the same network.
+				{t("Before the first build the app shows the commands and asks for permission. The result does not go through the server: the computers hand it over directly, so they must be in the same network.")}
 			</p>
 		</section>
 	);
@@ -165,9 +162,9 @@ function RuleRows({
 	const computers = automation ? computersOf(automation) : [];
 	const status = rule.statusId ? ws.status(rule.statusId) : null;
 	return (
-		<section className={app.stack} aria-label="What is built">
+		<section className={app.stack} aria-label={t("What is built")}>
 			<p className={app.muted}>
-				{status ? `Built when an issue comes to “${status.name}”, from the newest commit of the main branch.` : "Built only when you press the button, from the newest commit of the main branch."}
+				{status ? t("Built when an issue comes to “{name}”, from the newest commit of the main branch.", {name: status.name}) : t("Built only when you press the button, from the newest commit of the main branch.")}
 			</p>
 			<ul className={rows.rows}>
 				{Object.entries(rule.builds).map(([name, ids]) => {
@@ -180,16 +177,16 @@ function RuleRows({
 								<span className={rows.when}>{name}</span>
 								<span className={rows.quiet}>
 									{!target
-										? "The project file has no such build any more."
+										? t("The project file has no such build any more.")
 										: target.computers.length
-											? `Built by ${target.computers.map(item => item.name).join(" or ")}`
-											: `No ${osNames[target.os]} computer has the project folder set in the Domovoi app.`}
+											? t("Built by {computers}", {computers: target.computers.map(item => item.name).join(t(" or "))})
+											: t("No {o} computer has the project folder set in the Domovoi app.", {o: osNames[target.os]})}
 								</span>
 							</div>
-							<span className={rows.quiet}>{names.length ? `Goes to ${names.join(", ")}` : null}</span>
+							<span className={rows.quiet}>{names.length ? t("Goes to {names}", {names: names.join(", ")}) : null}</span>
 							{onStart && target ? (
-								<Button variant="outline" size="sm" disabled={waits || !target.computers.length} aria-label={`Build now: ${name}`} onClick={() => onStart(name)}>
-									Build now
+								<Button variant="outline" size="sm" disabled={waits || !target.computers.length} aria-label={t("Build now: {name}", {name})} onClick={() => onStart(name)}>
+									{t("Build now")}
 								</Button>
 							) : null}
 						</li>
@@ -230,12 +227,12 @@ function BuildRow({
 				<div className={styles.actions}>
 					{onLog ? (
 						<Button variant="ghost" size="sm" onClick={onLog}>
-							Log
+							{t("Log")}
 						</Button>
 					) : null}
 					{onStop ? (
 						<Button variant="outline" size="sm" onClick={onStop}>
-							Stop
+							{t("Stop")}
 						</Button>
 					) : null}
 				</div>
@@ -303,10 +300,10 @@ export function IssueBuilds({identifier}: {identifier: string}) {
 		<section className={issueStyles.section} aria-labelledby="builds-title">
 			<div className={issueStyles.sectionHeader}>
 				<h2 id="builds-title" className={issueStyles.h2}>
-					Test builds
+					{t("Test builds")}
 				</h2>
 				<Link href={`/w/${ws.slug}/test-builds?project=${builds[0].projectId}`} className={issueStyles.muted}>
-					All builds
+					{t("All builds")}
 				</Link>
 			</div>
 			{builds.map(build => (
@@ -357,22 +354,22 @@ function RuleDialog({
 			onDone(await api.setTestBuilds(ws.slug, project.id, {statusId: statusId || null, builds: Object.fromEntries(known.filter(([, ids]) => ids.length))}));
 			onClose();
 		} catch (cause) {
-			toast.add({title: errorText(cause, "Could not save the settings. Try again."), type: "error"});
+			toast.add({title: errorText(cause, t("Could not save the settings. Try again.")), type: "error"});
 			setSaving(false);
 		}
 	};
 	return (
 		<Dialog open onOpenChange={open => !open && onClose()}>
-			<DialogContent closeLabel="Close">
+			<DialogContent closeLabel={t("Close")}>
 				<DialogHeader>
-					<DialogTitle>Test builds of “{project.name}”</DialogTitle>
-					<DialogDescription>Choose when to build and which computers get each build. Without a computer a build is not made.</DialogDescription>
+					<DialogTitle>{t("Test builds of “{name}”", {name: project.name})}</DialogTitle>
+					<DialogDescription>{t("Choose when to build and which computers get each build. Without a computer a build is not made.")}</DialogDescription>
 				</DialogHeader>
 				<form id={id} className={app.form} onSubmit={event => void submit(event)}>
 					<Field>
-						<FieldLabel htmlFor={`${id}-status`}>Build when an issue comes to</FieldLabel>
+						<FieldLabel htmlFor={`${id}-status`}>{t("Build when an issue comes to")}</FieldLabel>
 						<NativeSelect id={`${id}-status`} value={statusId} disabled={!pushed && !statusId} onChange={event => setStatusId(event.target.value)}>
-							<NativeSelectOption value="">Only when I press “Build now”</NativeSelectOption>
+							<NativeSelectOption value="">{t("Only when I press “Build now”")}</NativeSelectOption>
 							{listOrder(ws.statuses)
 								.filter(status => status.type !== "canceled")
 								.map(status => (
@@ -383,16 +380,15 @@ function RuleDialog({
 						</NativeSelect>
 						{automation && !pushed ? (
 							<FieldDescription>
-								Builds take the main branch on the server. To build by status, turn on finishing work there for this project in{" "}
-								<Link href={`/w/${ws.slug}/settings?tab=agents`}>the agent settings</Link>.
+								{rich("Builds take the main branch on the server. To build by status, turn on finishing work there for this project in <a>the agent settings</a>.", {a: text => <Link href={`/w/${ws.slug}/settings?tab=agents`}>{text}</Link>})}
 							</FieldDescription>
 						) : null}
 					</Field>
 					{plan.builds.map(({name, os, computers: builders}) => (
 						<fieldset key={name} className={styles.choices}>
-							<legend>Send “{name}” to</legend>
+							<legend>{t("Send “{name}” to", {name})}</legend>
 							{builders.length ? null : (
-								<p className={app.muted}>No {osNames[os]} computer has the project folder set in the Domovoi app, so nobody can build it yet.</p>
+								<p className={app.muted}>{t("No {o} computer has the project folder set in the Domovoi app, so nobody can build it yet.", {o: osNames[os]})}</p>
 							)}
 							{computers.map(computer => (
 								<label key={computer.id} className={styles.choice}>
@@ -408,10 +404,10 @@ function RuleDialog({
 				</form>
 				<DialogFooter>
 					<Button variant="outline" onClick={onClose}>
-						Cancel
+						{t("Cancel")}
 					</Button>
 					<Button type="submit" form={id} disabled={saving || !automation}>
-						Save
+						{t("Save")}
 					</Button>
 				</DialogFooter>
 			</DialogContent>
@@ -430,16 +426,16 @@ function LogDialog({build, onClose}: {build: TestBuild; onClose: () => void}) {
 	}, [ws.slug, build.id]);
 	return (
 		<Dialog open onOpenChange={open => !open && onClose()}>
-			<DialogContent closeLabel="Close" className={styles.logDialog}>
+			<DialogContent closeLabel={t("Close")} className={styles.logDialog}>
 				<DialogHeader>
-					<DialogTitle>Log: {build.name}</DialogTitle>
-					<DialogDescription>The last lines the commands printed.</DialogDescription>
+					<DialogTitle>{t("Log: {name}", {name: build.name})}</DialogTitle>
+					<DialogDescription>{t("The last lines the commands printed.")}</DialogDescription>
 				</DialogHeader>
 				{log === null ? (
 					<Skeleton className={rows.skeleton} />
 				) : (
-					<pre className={`${styles.code} ${styles.log}`} tabIndex={0} aria-label="Command output">
-						{log || "Nothing yet."}
+					<pre className={`${styles.code} ${styles.log}`} tabIndex={0} aria-label={t("Command output")}>
+						{log || t("Nothing yet.")}
 					</pre>
 				)}
 			</DialogContent>

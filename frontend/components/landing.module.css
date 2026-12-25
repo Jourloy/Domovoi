@@ -200,11 +200,16 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 	.bar nav {
-		gap: 7px;
+		flex-wrap: wrap;
+		gap: 0 7px;
 		font-size: 14px;
 	}
 }
 @media (max-width: 560px) {
+	/* The switch of animations is in the footer too. */
+	.landing .barActions .round + .round {
+		display: none;
+	}
 	.landing .barActions .github {
 		width: 52px;
 		padding: 0;
@@ -219,7 +224,7 @@
 }
 /* Six links do not fit one line of a phone: Download leads to the same app. */
 @media (max-width: 480px) {
-	.bar nav a[href="/#desktop"] {
+	.bar nav a[href$="#desktop"] {
 		display: none;
 	}
 	.bar {

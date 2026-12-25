@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {SearchIcon} from "lucide-react";
 import {useCallback, useEffect, useState, type ReactNode} from "react";
 import {Button} from "@jourloy/00/ui/button";
@@ -9,11 +8,14 @@ import {Input} from "@jourloy/00/ui/input";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@jourloy/00/ui/table";
 import {Tabs, TabsContent, TabsList, TabsTrigger} from "@jourloy/00/ui/tabs";
+import {Link} from "@/components/navigation";
 import {api, type AdminOverview, type AdminPerson, type AdminWorkspace, type PersonRuns} from "@/lib/api";
-import {PRODUCT_NAME, ago, count, formatDate} from "@/lib/format";
+import {ago, formatDate} from "@/lib/format";
+import {perLanguage, rich, t} from "@/lib/language";
 import {homePath} from "@/lib/routes";
 import {formatDuration, formatTokens, periodStart, runKindNames, successShare, type Period} from "@/lib/runs";
 import {ProductMark} from "./icons";
+import {LanguageMenu} from "./language-menu";
 import {PageHeader} from "./page-header";
 import {Failed, NoRuns, PeriodPicker, RunTable, RunTotals, RunsSkeleton, useLoaded} from "./run-stats";
 import {useSession} from "./session";
@@ -27,7 +29,7 @@ const PAGE = 50;
 /** Where a person is blocked or made an admin. */
 const AUTH_CONSOLE = "https://auth.jourloy.com";
 
-const number = new Intl.NumberFormat("en-US");
+const number = perLanguage(locale => new Intl.NumberFormat(locale));
 
 function Overview() {
 	const [data, setData] = useState<AdminOverview | "failed" | null>(null);
@@ -43,21 +45,18 @@ function Overview() {
 	if (data === "failed") {
 		return (
 			<p className={styles.muted}>
-				Could not load the summary.{" "}
-				<Button variant="link" size="sm" onClick={load}>
-					Try again
-				</Button>
+				{rich("Could not load the summary. <button>Try again</button>", {button: text => <Button variant="link" size="sm" onClick={load}>{text}</Button>})}
 			</p>
 		);
 	}
 	const metrics = [
-		{label: "People", value: data.people, note: `+${number.format(data.newPeople)} in 7 days`},
-		{label: "Workspaces", value: data.workspaces, note: `+${number.format(data.newWorkspaces)} in 7 days`},
-		{label: "Issues", value: data.issues, note: `+${number.format(data.newIssues)} in 7 days`},
+		{label: t("People"), value: data.people, note: t("+{value} in 7 days", {value: number().format(data.newPeople)})},
+		{label: t("Workspaces"), value: data.workspaces, note: t("+{value} in 7 days", {value: number().format(data.newWorkspaces)})},
+		{label: t("Issues"), value: data.issues, note: t("+{value} in 7 days", {value: number().format(data.newIssues)})},
 		{
-			label: "Agents",
+			label: t("Agents"),
 			value: data.agents,
-			note: `${count(data.onlineComputers, ["computer", "computers"])} online`,
+			note: t("{n} computer online|{n} computers online", {n: data.onlineComputers}),
 		},
 	];
 	return (
@@ -65,7 +64,7 @@ function Overview() {
 			{metrics.map(({label, value, note}) => (
 				<div key={label} className={own.metric}>
 					<dt>{label}</dt>
-					<dd className={own.value}>{number.format(value)}</dd>
+					<dd className={own.value}>{number().format(value)}</dd>
 					<dd className={own.note}>{note}</dd>
 				</div>
 			))}
@@ -133,11 +132,11 @@ function Directory<T>({
 			{failed ? (
 				<Empty>
 					<EmptyHeader>
-						<EmptyTitle>Could not load the list</EmptyTitle>
-						<EmptyDescription>The server did not respond.</EmptyDescription>
+						<EmptyTitle>{t("Could not load the list")}</EmptyTitle>
+						<EmptyDescription>{t("The server did not respond.")}</EmptyDescription>
 					</EmptyHeader>
 					<EmptyContent>
-						<Button onClick={() => setRequest(last => ({...last}))}>Try again</Button>
+						<Button onClick={() => setRequest(last => ({...last}))}>{t("Try again")}</Button>
 					</EmptyContent>
 				</Empty>
 			) : data === null ? (
@@ -145,7 +144,7 @@ function Directory<T>({
 			) : data.items.length === 0 ? (
 				<Empty>
 					<EmptyHeader>
-						<EmptyTitle>Nothing found</EmptyTitle>
+						<EmptyTitle>{t("Nothing found")}</EmptyTitle>
 					</EmptyHeader>
 				</Empty>
 			) : (
@@ -158,7 +157,7 @@ function Directory<T>({
 					</Table>
 					<div className={own.pager}>
 						<p className={list.summary} role="status">
-							{number.format(offset + 1)}–{number.format(offset + data.items.length)} of {number.format(data.total)}
+							{t("{value}–{value2} of {value3}", {value: number().format(offset + 1), value2: number().format(offset + data.items.length), value3: number().format(data.total)})}
 						</p>
 						{data.total > PAGE ? (
 							<>
@@ -167,14 +166,14 @@ function Directory<T>({
 									disabled={offset === 0}
 									onClick={() => setRequest(last => ({...last, offset: last.offset - PAGE}))}
 								>
-									Back
+									{t("Back")}
 								</Button>
 								<Button
 									variant="outline"
 									disabled={offset + PAGE >= data.total}
 									onClick={() => setRequest(last => ({...last, offset: last.offset + PAGE}))}
 								>
-									Next
+									{t("Next")}
 								</Button>
 							</>
 						) : null}
@@ -194,12 +193,12 @@ function PersonRow({person}: {person: AdminPerson}) {
 	const {me} = useSession();
 	return (
 		<TableRow>
-			<TableCell className={own.name}>{person.name || <span className={own.quiet}>No name</span>}</TableCell>
+			<TableCell className={own.name}>{person.name || <span className={own.quiet}>{t("No name")}</span>}</TableCell>
 			<TableCell className={own.wrap}>
 				{person.workspaces.length === 0 ? (
-					<span className={own.quiet}>None</span>
+					<span className={own.quiet}>{t("None")}</span>
 				) : (
-					person.workspaces.map(item => `${item.name}${item.role === "owner" ? " (owner)" : ""}`).join(", ")
+					person.workspaces.map(item => `${item.name}${item.role === "owner" ? t(" (owner)") : ""}`).join(", ")
 				)}
 			</TableCell>
 			<TableCell>{formatDate(person.createdAt)}</TableCell>
@@ -228,11 +227,11 @@ function WorkspaceRow({workspace}: {workspace: AdminWorkspace}) {
 				{workspace.name}
 				<span className={own.slug}>{workspace.slug}</span>
 			</TableCell>
-			<TableCell className={own.wrap}>{workspace.owners.map(name => name || "No name").join(", ")}</TableCell>
-			<TableCell numeric>{number.format(workspace.people)}</TableCell>
-			<TableCell numeric>{number.format(workspace.agents)}</TableCell>
-			<TableCell numeric>{number.format(workspace.issues)}</TableCell>
-			<TableCell>{workspace.activeAt ? ago(workspace.activeAt) : <span className={own.quiet}>No issues</span>}</TableCell>
+			<TableCell className={own.wrap}>{workspace.owners.map(name => name || t("No name")).join(", ")}</TableCell>
+			<TableCell numeric>{number().format(workspace.people)}</TableCell>
+			<TableCell numeric>{number().format(workspace.agents)}</TableCell>
+			<TableCell numeric>{number().format(workspace.issues)}</TableCell>
+			<TableCell>{workspace.activeAt ? ago(workspace.activeAt) : <span className={own.quiet}>{t("No issues")}</span>}</TableCell>
 			<TableCell>{formatDate(workspace.createdAt)}</TableCell>
 		</TableRow>
 	);
@@ -244,22 +243,22 @@ function OwnServers() {
 	const {data, retry} = useLoaded(load);
 	if (data === null) return <RunsSkeleton />;
 	if (data === "failed") return <Failed retry={retry} />;
-	if (data.servers.length === 0) return <p className={styles.muted}>No self-hosted server has sent statistics in the last 30 days.</p>;
+	if (data.servers.length === 0) return <p className={styles.muted}>{t("No self-hosted server has sent statistics in the last 30 days.")}</p>;
 	return (
 		<div className={styles.stack}>
-			<h2 className={styles.h2}>Servers in the last 30 days</h2>
-			<Table aria-label="Self-hosted servers in the last 30 days">
+			<h2 className={styles.h2}>{t("Servers in the last 30 days")}</h2>
+			<Table aria-label={t("Self-hosted servers in the last 30 days")}>
 				<TableHeader>
 					<TableRow>
-						<TableHead>Installation</TableHead>
-						<TableHead>Version</TableHead>
-						<TableHead>First report</TableHead>
-						<TableHead>Last report</TableHead>
-						<TableHead numeric>People</TableHead>
-						<TableHead numeric>Issues created</TableHead>
-						<TableHead numeric>Issues closed</TableHead>
-						<TableHead numeric>Runs</TableHead>
-						<TableHead numeric>Tokens</TableHead>
+						<TableHead>{t("Installation")}</TableHead>
+						<TableHead>{t("Version")}</TableHead>
+						<TableHead>{t("First report")}</TableHead>
+						<TableHead>{t("Last report")}</TableHead>
+						<TableHead numeric>{t("People")}</TableHead>
+						<TableHead numeric>{t("Issues created")}</TableHead>
+						<TableHead numeric>{t("Issues closed")}</TableHead>
+						<TableHead numeric>{t("Runs")}</TableHead>
+						<TableHead numeric>{t("Tokens")}</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>
@@ -269,25 +268,25 @@ function OwnServers() {
 							<TableCell>{server.version}</TableCell>
 							<TableCell>{formatDate(server.firstDay)}</TableCell>
 							<TableCell>{formatDate(server.lastDay)}</TableCell>
-							<TableCell numeric>{number.format(server.people)}</TableCell>
-							<TableCell numeric>{number.format(server.issuesCreated)}</TableCell>
-							<TableCell numeric>{number.format(server.issuesCompleted)}</TableCell>
-							<TableCell numeric>{number.format(server.runs)}</TableCell>
-							<TableCell numeric>{number.format(server.tokens)}</TableCell>
+							<TableCell numeric>{number().format(server.people)}</TableCell>
+							<TableCell numeric>{number().format(server.issuesCreated)}</TableCell>
+							<TableCell numeric>{number().format(server.issuesCompleted)}</TableCell>
+							<TableCell numeric>{number().format(server.runs)}</TableCell>
+							<TableCell numeric>{number().format(server.tokens)}</TableCell>
 						</TableRow>
 					))}
 				</TableBody>
 			</Table>
-			<h2 className={styles.h2}>Models</h2>
-			<Table aria-label="Models on self-hosted servers in the last 30 days">
+			<h2 className={styles.h2}>{t("Models")}</h2>
+			<Table aria-label={t("Models on self-hosted servers in the last 30 days")}>
 				<TableHeader>
 					<TableRow>
-						<TableHead>Agent</TableHead>
-						<TableHead>Model</TableHead>
-						<TableHead numeric>Servers</TableHead>
-						<TableHead numeric>Runs</TableHead>
-						<TableHead numeric>Failed</TableHead>
-						<TableHead numeric>Tokens</TableHead>
+						<TableHead>{t("Agent")}</TableHead>
+						<TableHead>{t("Model")}</TableHead>
+						<TableHead numeric>{t("Servers")}</TableHead>
+						<TableHead numeric>{t("Runs")}</TableHead>
+						<TableHead numeric>{t("Failed")}</TableHead>
+						<TableHead numeric>{t("Tokens")}</TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>
@@ -295,10 +294,10 @@ function OwnServers() {
 						<TableRow key={`${row.agent} ${row.model}`}>
 							<TableCell>{row.agent}</TableCell>
 							<TableCell>{row.model}</TableCell>
-							<TableCell numeric>{number.format(row.servers)}</TableCell>
-							<TableCell numeric>{number.format(row.runs)}</TableCell>
-							<TableCell numeric>{number.format(row.failed)}</TableCell>
-							<TableCell numeric>{number.format(row.tokens)}</TableCell>
+							<TableCell numeric>{number().format(row.servers)}</TableCell>
+							<TableCell numeric>{number().format(row.runs)}</TableCell>
+							<TableCell numeric>{number().format(row.failed)}</TableCell>
+							<TableCell numeric>{number().format(row.tokens)}</TableCell>
 						</TableRow>
 					))}
 				</TableBody>
@@ -317,7 +316,7 @@ function PersonStats({person, period}: {person: PersonRuns; period: Period}) {
 	return (
 		<section className={own.person} aria-labelledby="person-runs">
 			<h2 id="person-runs" className={styles.h2}>
-				{person.name || "No name"}
+				{person.name || t("No name")}
 			</h2>
 			{data === null ? (
 				<RunsSkeleton />
@@ -326,9 +325,9 @@ function PersonStats({person, period}: {person: PersonRuns; period: Period}) {
 			) : (
 				<>
 					<RunTotals total={data.total} />
-					<RunTable title="By workspace" rows={data.workspaces} name={row => row.name} />
-					<RunTable title="By agent" rows={data.agents} name={row => row.name} />
-					<RunTable title="By type of work" rows={data.kinds} name={row => runKindNames[row.id ?? ""] ?? row.id} />
+					<RunTable title={t("By workspace")} rows={data.workspaces} name={row => row.name} />
+					<RunTable title={t("By agent")} rows={data.agents} name={row => row.name} />
+					<RunTable title={t("By type of work")} rows={data.kinds} name={row => runKindNames[row.id ?? ""] ?? row.id} />
 				</>
 			)}
 		</section>
@@ -351,17 +350,17 @@ function Runs() {
 			) : data === "failed" ? (
 				<Failed retry={retry} />
 			) : data.length === 0 ? (
-				<NoRuns>Runs appear here once the desktop app sends them to the site.</NoRuns>
+				<NoRuns>{t("Runs appear here once the desktop app sends them to the site.")}</NoRuns>
 			) : (
 				<>
-					<Table aria-label="Agent runs by person">
+					<Table aria-label={t("Agent runs by person")}>
 						<TableHeader>
 							<TableRow>
-								<TableHead>Person</TableHead>
-								<TableHead numeric>Runs</TableHead>
-								<TableHead numeric>Tokens</TableHead>
-								<TableHead numeric>Succeeded</TableHead>
-								<TableHead numeric>Average</TableHead>
+								<TableHead>{t("Person")}</TableHead>
+								<TableHead numeric>{t("Runs")}</TableHead>
+								<TableHead numeric>{t("Tokens")}</TableHead>
+								<TableHead numeric>{t("Succeeded")}</TableHead>
+								<TableHead numeric>{t("Average")}</TableHead>
 							</TableRow>
 						</TableHeader>
 						<TableBody>
@@ -369,12 +368,12 @@ function Runs() {
 								<TableRow key={item.id} data-state={item.id === chosen ? "selected" : undefined}>
 									<TableCell className={own.name}>
 										<Button variant="link" size="sm" aria-pressed={item.id === chosen} onClick={() => setChosen(item.id)}>
-											{item.name || "No name"}
+											{item.name || t("No name")}
 										</Button>
-										{item.id === me.user.id ? <span className={own.quiet}> · you</span> : null}
+										{item.id === me.user.id ? <span className={own.quiet}> {t("· you")}</span> : null}
 									</TableCell>
-									<TableCell numeric>{number.format(item.runs)}</TableCell>
-									<TableCell numeric title={number.format(item.tokens)}>
+									<TableCell numeric>{number().format(item.runs)}</TableCell>
+									<TableCell numeric title={number().format(item.tokens)}>
 										{formatTokens(item.tokens)}
 									</TableCell>
 									<TableCell numeric>{successShare(item)}</TableCell>
@@ -386,7 +385,7 @@ function Runs() {
 					{person ? (
 						<PersonStats person={person} period={period} />
 					) : (
-						<p className={styles.muted}>Select a person to see their runs by workspace, agent and type of work.</p>
+						<p className={styles.muted}>{t("Select a person to see their runs by workspace, agent and type of work.")}</p>
 					)}
 				</>
 			)}
@@ -403,12 +402,12 @@ export function AdminPage() {
 			<main className={styles.center}>
 				<Empty>
 					<EmptyHeader>
-						<EmptyTitle>Page not found</EmptyTitle>
-						<EmptyDescription>Check the address or go back to your issues.</EmptyDescription>
+						<EmptyTitle>{t("Page not found")}</EmptyTitle>
+						<EmptyDescription>{t("Check the address or go back to your issues.")}</EmptyDescription>
 					</EmptyHeader>
 					<EmptyContent>
 						<Button nativeButton={false} render={<Link href={home} />}>
-							Go to issues
+							{t("Go to issues")}
 						</Button>
 					</EmptyContent>
 				</Empty>
@@ -420,27 +419,28 @@ export function AdminPage() {
 			<header className={styles.adminBar}>
 				<span className={own.brand}>
 					<ProductMark size={24} />
-					{PRODUCT_NAME}
+					Domovoi
 				</span>
 				<div className={styles.headerActions}>
+					<LanguageMenu render={<Button variant="outline" size="icon" />} />
 					<ThemeMenu render={<Button variant="outline" size="icon" />} />
 					<Button variant="outline" nativeButton={false} render={<Link href={home} />}>
-						Go to issues
+						{t("Go to issues")}
 					</Button>
 				</div>
 			</header>
 			<main className={styles.content} data-a00-enter="none">
 				<PageHeader
-					title="Admin"
-					description="People, workspaces and agent runs on this site. Issues, texts and projects of workspaces are not visible here."
+					title={t("Admin")}
+					description={t("People, workspaces and agent runs on this site. Issues, texts and projects of workspaces are not visible here.")}
 				/>
 				<Overview />
 				<Tabs defaultValue="people" className={styles.tabs}>
 					<TabsList variant="line">
-						<TabsTrigger value="people">People</TabsTrigger>
-						<TabsTrigger value="workspaces">Workspaces</TabsTrigger>
-						<TabsTrigger value="runs">Agent statistics</TabsTrigger>
-						{me.selfHosted ? null : <TabsTrigger value="servers">Self-hosted servers</TabsTrigger>}
+						<TabsTrigger value="people">{t("People")}</TabsTrigger>
+						<TabsTrigger value="workspaces">{t("Workspaces")}</TabsTrigger>
+						<TabsTrigger value="runs">{t("Agent statistics")}</TabsTrigger>
+						{me.selfHosted ? null : <TabsTrigger value="servers">{t("Self-hosted servers")}</TabsTrigger>}
 					</TabsList>
 					{me.selfHosted ? null : (
 						<TabsContent value="servers">
@@ -449,15 +449,15 @@ export function AdminPage() {
 					)}
 					<TabsContent value="people">
 						<Directory
-							label="People"
-							search="Search by name or account"
+							label={t("People")}
+							search={t("Search by name or account")}
 							load={loadPeople}
 							head={
 								<>
-									<TableHead>Name</TableHead>
-									<TableHead>Workspaces</TableHead>
-									<TableHead>First sign-in</TableHead>
-									<TableHead>{me.selfHosted ? "Email" : "Account ID"}</TableHead>
+									<TableHead>{t("Name")}</TableHead>
+									<TableHead>{t("Workspaces")}</TableHead>
+									<TableHead>{t("First sign-in")}</TableHead>
+									<TableHead>{me.selfHosted ? t("Email") : t("Account ID")}</TableHead>
 								</>
 							}
 							row={person => <PersonRow key={person.id} person={person} />}
@@ -465,18 +465,18 @@ export function AdminPage() {
 					</TabsContent>
 					<TabsContent value="workspaces">
 						<Directory
-							label="Workspaces"
-							search="Search by name or address"
+							label={t("Workspaces")}
+							search={t("Search by name or address")}
 							load={loadWorkspaces}
 							head={
 								<>
-									<TableHead>Workspace</TableHead>
-									<TableHead>Owners</TableHead>
-									<TableHead numeric>People</TableHead>
-									<TableHead numeric>Agents</TableHead>
-									<TableHead numeric>Issues</TableHead>
-									<TableHead>Last issue update</TableHead>
-									<TableHead>Created</TableHead>
+									<TableHead>{t("Workspace")}</TableHead>
+									<TableHead>{t("Owners")}</TableHead>
+									<TableHead numeric>{t("People")}</TableHead>
+									<TableHead numeric>{t("Agents")}</TableHead>
+									<TableHead numeric>{t("Issues")}</TableHead>
+									<TableHead>{t("Last issue update")}</TableHead>
+									<TableHead>{t("Created")}</TableHead>
 								</>
 							}
 							row={workspace => <WorkspaceRow key={workspace.id} workspace={workspace} />}

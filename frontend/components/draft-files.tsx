@@ -7,6 +7,7 @@ import {Button} from "@jourloy/00/ui/button";
 import {api, errorText} from "@/lib/api";
 import {fileMarkdown, insertBlocks, namesFile, withIds, withoutFile} from "@/lib/files";
 import {fileSize} from "@/lib/format";
+import {t} from "@/lib/language";
 import {useAddAttachment} from "./attachments";
 import {useWorkspace} from "./workspace";
 import app from "./app.module.css";
@@ -73,14 +74,14 @@ export function useDraftFiles({
 			addAttachment(attachment);
 			change(key, {id: attachment.id});
 		} catch (cause) {
-			if (!upload.signal.aborted) change(key, {error: errorText(cause, "The file did not upload.")});
+			if (!upload.signal.aborted) change(key, {error: errorText(cause, t("The file did not upload."))});
 		}
 	};
 
 	const attach = (picked: File[]) => {
 		if (!picked.length) return;
 		if (maxFiles && files.length + picked.length > maxFiles) {
-			setLimitError(`You can attach up to ${maxFiles} files. The new files were not added.`);
+			setLimitError(t("You can attach up to {n} file. The new files were not added.|You can attach up to {n} files. The new files were not added.", {n: maxFiles}));
 			return;
 		}
 		setLimitError("");
@@ -185,7 +186,7 @@ export function useDraftFiles({
 		dropping,
 		uploading: files.some(item => !item.id && !item.error),
 		/** Why the text cannot be saved yet. */
-		trouble: failed ? `${failed.file.name} did not upload. Upload it again or remove it.` : null,
+		trouble: failed ? t("{name} did not upload. Upload it again or remove it.", {name: failed.file.name}) : null,
 		/** The text with the ids of its files, for the API. */
 		finalText: () => withIds(text, new Map(files.flatMap(item => (item.id ? [[item.key, item.id]] : [])))),
 	};
@@ -197,7 +198,7 @@ export function DraftFiles({drafts}: {drafts: ReturnType<typeof useDraftFiles>})
 	return (
 		<div className={styles.root}>
 			{drafts.files.length ? (
-				<ul className={styles.files} aria-label="Attached files">
+				<ul className={styles.files} aria-label={t("Attached files")}>
 					{drafts.files.map(item => (
 						<li key={item.key} aria-busy={(!item.id && !item.error) || undefined}>
 							<Preview item={item} />
@@ -214,7 +215,7 @@ export function DraftFiles({drafts}: {drafts: ReturnType<typeof useDraftFiles>})
 									type="button"
 									variant="ghost"
 									size="icon-sm"
-									aria-label={`Upload ${item.file.name} again`}
+									aria-label={t("Upload {name} again", {name: item.file.name})}
 									onClick={() => drafts.retry(item)}
 								>
 									<RotateCwIcon aria-hidden="true" strokeWidth={1.5} />
@@ -226,7 +227,7 @@ export function DraftFiles({drafts}: {drafts: ReturnType<typeof useDraftFiles>})
 								type="button"
 								variant="ghost"
 								size="icon-sm"
-								aria-label={`Remove ${item.file.name}`}
+								aria-label={t("Remove {name}", {name: item.file.name})}
 								onClick={() => drafts.remove(item)}
 							>
 								<XIcon aria-hidden="true" strokeWidth={1.5} />
@@ -249,7 +250,7 @@ export function DraftFiles({drafts}: {drafts: ReturnType<typeof useDraftFiles>})
 			/>
 			<Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()}>
 				<PaperclipIcon aria-hidden="true" strokeWidth={1.5} />
-				Attach files
+				{t("Attach files")}
 			</Button>
 		</div>
 	);

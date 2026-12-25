@@ -1,8 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
-import {useRouter} from "next/navigation";
 import {ArrowLeftIcon, ArrowRightIcon, ChevronDownIcon, PlusIcon, Trash2Icon} from "lucide-react";
 import {useCallback, useEffect, useId, useState, type ReactNode} from "react";
 import {AtmosphereIcon} from "@jourloy/00/components/AtmosphereIcon";
@@ -17,6 +15,7 @@ import {
 import {Empty, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {Link, useRouter} from "@/components/navigation";
 import {ApiError, api, errorText} from "@/lib/api";
 import {
 	analysisActivity,
@@ -30,8 +29,8 @@ import {
 	type AnalysisMode,
 	type AnalysisSummary,
 } from "@/lib/analyses";
-import {days} from "@/lib/archive";
 import {fileSize, formatDateTime, projectTypeNames} from "@/lib/format";
+import {rich, t} from "@/lib/language";
 import {AnalysisArt} from "./analysis-art";
 import {AnalysisResult} from "./analysis-result";
 import {ArchiveNotice} from "./archive";
@@ -64,8 +63,8 @@ export function Availability({
 	const wait = state && analysisWait(state, mode, skipDomains, hasFiles, agentId, projectId);
 	return wait ? (
 		<p className={styles.notice}>
-			{wait} The request stays in the queue.{" "}
-			{isOwner ? <Link href={`/w/${slug}/settings?tab=agents`}>Agent settings</Link> : null}
+			{t("{wait} The request stays in the queue.", {wait})}{" "}
+			{isOwner ? <Link href={`/w/${slug}/settings?tab=agents`}>{t("Agent settings")}</Link> : null}
 		</p>
 	) : null;
 }
@@ -105,7 +104,7 @@ function useAnalysisData<T extends Analysis | AnalysisSummary[]>(
 			cause => {
 				if (!current) return;
 				if (cause instanceof ApiError && cause.status === 404) setData(undefined);
-				setError(errorText(cause, "Could not load the analysis."));
+				setError(errorText(cause, t("Could not load the analysis.")));
 			}
 		);
 		return () => {
@@ -116,7 +115,7 @@ function useAnalysisData<T extends Analysis | AnalysisSummary[]>(
 		<div className={app.chips}>
 			<FieldError>{error}</FieldError>
 			<Button variant="outline" onClick={refresh}>
-				Try again
+				{t("Try again")}
 			</Button>
 		</div>
 	) : null;
@@ -134,25 +133,25 @@ export function FromAnalysis({id, children}: {id: string; children: (analysis: A
 	return (
 		<div className={app.stack}>
 			<Link href={`/w/${slug}/analysis${data ? "/" + data.id : ""}`} className={styles.back}>
-				<ArrowLeftIcon size={16} aria-hidden="true" /> {data ? "Back to report" : "All reports"}
+				<ArrowLeftIcon size={16} aria-hidden="true" /> {data ? t("Back to report") : t("All reports")}
 			</Link>
 			{warning ??
 				(data ? (
 					<FieldError>
-						The form cannot be filled in from this report. Check the selected report.
+						{t("The form cannot be filled in from this report. Check the selected report.")}
 					</FieldError>
 				) : (
-					<p role="status">Loading parameters…</p>
+					<p role="status">{t("Loading parameters…")}</p>
 				))}
 		</div>
 	);
 }
 
 function status({stage, agentId}: AnalysisSummary) {
-	if (stage === "done") return "Ready";
-	if (stage === "failed") return "Not finished";
+	if (stage === "done") return t("Ready");
+	if (stage === "failed") return t("Not finished");
 	const label = {...analysisSteps.idea, ...analysisSteps.market, ...analysisSteps.decision}[stage];
-	return `${agentId ? "In progress" : "In queue"} · ${label}`;
+	return `${agentId ? t("In progress") : t("In queue")} · ${label}`;
 }
 
 export function Analyses() {
@@ -162,23 +161,23 @@ export function Analyses() {
 	return (
 		<div className={styles.page}>
 			<PageHeader
-				title="Analysis"
-				description="Current requests and finished reports."
+				title={t("Analysis")}
+				description={t("Current requests and finished reports.")}
 				actions={
 					<Button nativeButton={false} render={<Link href={`/w/${slug}/analysis/new`} />}>
-						<PlusIcon aria-hidden="true" strokeWidth={1.5} /> New analysis
+						<PlusIcon aria-hidden="true" strokeWidth={1.5} />{" "}{t("New analysis")}
 					</Button>
 				}
 			/>
 			{warning}
-			{!data && !warning ? <p role="status">Loading reports…</p> : null}
+			{!data && !warning ? <p role="status">{t("Loading reports…")}</p> : null}
 			{data?.length === 0 ? (
 				<Empty>
 					<EmptyHeader>
 						<AtmosphereIcon name="analytics" size={48} />
-						<EmptyTitle>No reports yet</EmptyTitle>
+						<EmptyTitle>{t("No reports yet")}</EmptyTitle>
 						<EmptyDescription>
-							Study a market, check an idea or work through a decision for your project.
+							{t("Study a market, check an idea or work through a decision for your project.")}
 						</EmptyDescription>
 					</EmptyHeader>
 				</Empty>
@@ -190,8 +189,7 @@ export function Analyses() {
 					</h2>
 					{key === "done" ? (
 						<p className={app.muted}>
-							After {days(workspace.archive.archiveAfter)}, finished reports move to the{" "}
-							<Link href={`/w/${slug}/archive`}>archive</Link>.
+							{rich("After {n} day, finished reports move to the <a>archive</a>.|After {n} days, finished reports move to the <a>archive</a>.", {n: workspace.archive.archiveAfter, a: text => <Link href={`/w/${slug}/archive`}>{text}</Link>})}
 						</p>
 					) : null}
 					<ul className={styles.list}>
@@ -244,19 +242,19 @@ function AnalysisAgent({analysis, onSaved}: {analysis: Analysis; onSaved: () => 
 			setChoice(undefined);
 			onSaved();
 		} catch (cause) {
-			setError(errorText(cause, "Could not change the agent. Try again."));
+			setError(errorText(cause, t("Could not change the agent. Try again.")));
 		}
 		setBusy(false);
 	};
 	return (
 		<Field className={styles.agent}>
-			<FieldLabel htmlFor={id}>Agent</FieldLabel>
+			<FieldLabel htmlFor={id}>{t("Agent")}</FieldLabel>
 			<div className={app.chips}>
 				<NativeSelect id={id} value={value} disabled={busy} onChange={event => setChoice(event.target.value)}>
-					<NativeSelectOption value="">Any available</NativeSelectOption>
+					<NativeSelectOption value="">{t("Any available")}</NativeSelectOption>
 					{options.map(agentId => (
 						<NativeSelectOption key={agentId} value={agentId}>
-							{member(agentId)?.name ?? "Agent"}
+							{member(agentId)?.name ?? t("Agent")}
 						</NativeSelectOption>
 					))}
 				</NativeSelect>
@@ -265,7 +263,7 @@ function AnalysisAgent({analysis, onSaved}: {analysis: Analysis; onSaved: () => 
 					disabled={busy || (!failed && value === current)}
 					onClick={() => void save()}
 				>
-					{failed ? "Continue analysis" : "Change agent"}
+					{failed ? t("Continue analysis") : t("Change agent")}
 				</Button>
 			</div>
 			{error ? <FieldError>{error}</FieldError> : null}
@@ -281,8 +279,7 @@ function Progress({analysis, onChanged}: {analysis: Analysis; onChanged: () => v
 		return (
 			<div className={app.stack}>
 				<p className={styles.notice} role="alert">
-					The agent could not finish this stage in two attempts. Choose another agent to continue from the
-					same stage. The reason is in the log of the Domovoi app.
+					{t("The agent could not finish this stage in two attempts. Choose another agent to continue from the same stage. The reason is in the log of the Domovoi app.")}
 				</p>
 				{agent}
 			</div>
@@ -291,11 +288,11 @@ function Progress({analysis, onChanged}: {analysis: Analysis; onChanged: () => v
 	const activity = analysisActivity(analysis, skipDomains);
 	const index = Object.keys(phases).indexOf(stage);
 	const phaseState = (i: number) => {
-		if (i < index) return {icon: "ok", label: "Done"} as const;
-		if (i > index) return {icon: "clock", label: "Up next"} as const;
+		if (i < index) return {icon: "ok", label: t("Done")} as const;
+		if (i > index) return {icon: "clock", label: t("Up next")} as const;
 		return activity
-			? ({icon: "analytics", label: "In progress"} as const)
-			: ({icon: "timer", label: "Waiting for an agent"} as const);
+			? ({icon: "analytics", label: t("In progress")} as const)
+			: ({icon: "timer", label: t("Waiting for an agent")} as const);
 	};
 	return (
 		<div className={styles.progress}>
@@ -309,7 +306,7 @@ function Progress({analysis, onChanged}: {analysis: Analysis; onChanged: () => v
 				) : (
 					<>
 						<AtmosphereIcon name="clock" size={64} motion="always" />
-						<h2 className={app.h2}>The request is in the queue</h2>
+						<h2 className={app.h2}>{t("The request is in the queue")}</h2>
 						<Availability
 							mode={analysis.mode}
 							skipDomains={skipDomains}
@@ -320,7 +317,7 @@ function Progress({analysis, onChanged}: {analysis: Analysis; onChanged: () => v
 					</>
 				)}
 			</div>
-			<AtmosphereWindow title="Analysis progress" titleAside={`Stage ${index + 1} of 3`} padded>
+			<AtmosphereWindow title={t("Analysis progress")} titleAside={t("Stage {index} of 3", {index: index + 1})} padded>
 				<ol className={styles.timeline}>
 					{Object.values(phases).map((label, i) => {
 						const state = phaseState(i);
@@ -345,8 +342,7 @@ function Progress({analysis, onChanged}: {analysis: Analysis; onChanged: () => v
 				</ol>
 			</AtmosphereWindow>
 			<p className={app.muted}>
-				The report opens automatically. You can close this tab and return to the report from the list.
-				Keep Domovoi running on your computer.
+				{t("The report opens automatically. You can close this tab and return to the report from the list. Keep Domovoi running on your computer.")}
 			</p>
 			{agent}
 		</div>
@@ -363,14 +359,14 @@ function CreateProject({analysis}: {analysis: Analysis}) {
 		<>
 			<DropdownMenu>
 				<DropdownMenuTrigger render={<Button />}>
-					Create project <ChevronDownIcon aria-hidden="true" />
+					{t("Create project")}{" "}<ChevronDownIcon aria-hidden="true" />
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="end">
-					<DropdownMenuItem onClick={() => setOpen(true)}>Regular project</DropdownMenuItem>
+					<DropdownMenuItem onClick={() => setOpen(true)}>{t("Regular project")}</DropdownMenuItem>
 					<DropdownMenuItem
 						onClick={() => router.push(`/w/${slug}/projects/new?analysis=${analysis.id}`)}
 					>
-						With agents
+						{t("With agents")}
 					</DropdownMenuItem>
 				</DropdownMenuContent>
 			</DropdownMenu>
@@ -403,7 +399,7 @@ export function AnalysisPage({id}: {id: string}) {
 			await api.deleteAnalysis(slug, id);
 			router.replace(`/w/${slug}/analysis`);
 		} catch (cause) {
-			setRemoveError(errorText(cause, "Could not delete the report."));
+			setRemoveError(errorText(cause, t("Could not delete the report.")));
 			setRemoving(false);
 		}
 	}
@@ -412,16 +408,16 @@ export function AnalysisPage({id}: {id: string}) {
 	const source = data && !data.brief.mode && data.brief.source;
 	return (
 		<div className={styles.page}>
-			<title>{data ? `${data.name} · Analysis · Domovoi` : "Analysis · Domovoi"}</title>
+			<title>{data ? t("{name} · Analysis · Domovoi", {name: data.name}) : t("Analysis · Domovoi")}</title>
 			<Link className={styles.back} href={`/w/${slug}/analysis`}>
-				<ArrowLeftIcon size={16} aria-hidden="true" /> All reports
+				<ArrowLeftIcon size={16} aria-hidden="true" />{" "}{t("All reports")}
 			</Link>
 			{warning}
 			{data ? (
 				<>
 					<PageHeader
 						title={data.name}
-						description={`${modes[mode]} · ${projectTypeNames[data.type]} · ${data.sections ? "Report from" : "Requested on"} ${formatDateTime(data.finishedAt ?? data.createdAt)}`}
+						description={`${modes[mode]} · ${projectTypeNames[data.type]} · ${data.sections ? t("Report from") : t("Requested on")} ${formatDateTime(data.finishedAt ?? data.createdAt)}`}
 						actions={
 							<>
 								{data.finishedAt ? (
@@ -431,7 +427,7 @@ export function AnalysisPage({id}: {id: string}) {
 											nativeButton={false}
 											render={<Link href={newAnalysis} />}
 										>
-											New analysis from this one
+											{t("New analysis from this one")}
 										</Button>
 										<CreateProject analysis={data} />
 									</>
@@ -444,19 +440,19 @@ export function AnalysisPage({id}: {id: string}) {
 											disabled={removing}
 										>
 											<Trash2Icon aria-hidden="true" strokeWidth={1.5} />
-											Delete report
+											{t("Delete report")}
 										</Button>
 									}
-									title="Delete this report?"
-									description="The request, the results and all attachments will be deleted for everyone in the workspace. This cannot be undone. Projects and other reports will stay."
-									action="Delete report"
+									title={t("Delete this report?")}
+									description={t("The request, the results and all attachments will be deleted for everyone in the workspace. This cannot be undone. Projects and other reports will stay.")}
+									action={t("Delete report")}
 									onConfirm={() => void remove()}
 								/>
 							</>
 						}
 					/>
 					{data.deletesAt ? (
-						<ArchiveNotice what="Report" kind="analyses" id={id} name={data.name} deletesAt={data.deletesAt} onRestored={reload} />
+						<ArchiveNotice what={t("Report")} kind="analyses" id={id} name={data.name} deletesAt={data.deletesAt} onRestored={reload} />
 					) : null}
 					{removeError ? <FieldError>{removeError}</FieldError> : null}
 					{!data.sections && data.brief.mode === "decision" ? (
@@ -465,7 +461,7 @@ export function AnalysisPage({id}: {id: string}) {
 					{data.sections ? (
 						<>
 							<span className={app.srOnly} role="status">
-								The report is ready
+								{t("The report is ready")}
 							</span>
 							<AnalysisResult analysis={data} newAnalysis={newAnalysis} />
 						</>
@@ -474,14 +470,14 @@ export function AnalysisPage({id}: {id: string}) {
 					)}
 					{data.attachments?.length ? (
 						<section>
-							<h2 className={app.h2}>Attachments</h2>
+							<h2 className={app.h2}>{t("Attachments")}</h2>
 							<ul className={styles.files}>
 								{data.attachments.map(file => (
 									<li key={file.id}>
 										{file.downloadUrl ? (
 											<a href={file.downloadUrl}>{file.fileName}</a>
 										) : (
-											<span>{file.fileName} (file unavailable)</span>
+											<span>{t("{fileName} (file unavailable)", {fileName: file.fileName})}</span>
 										)}
 										<span className={app.muted}>{fileSize(file.size)}</span>
 									</li>
@@ -492,26 +488,26 @@ export function AnalysisPage({id}: {id: string}) {
 					<details className={styles.brief}>
 						<summary>
 							{mode === "decision"
-								? "Initial data"
+								? t("Initial data")
 								: mode === "market"
-									? "Research parameters"
-									: "Original idea"}
+									? t("Research parameters")
+									: t("Original idea")}
 						</summary>
 						{data.brief.mode === "market" ? (
 							<p>
-								{data.brief.topic} · {data.brief.platform || "Various platforms"}
+								{data.brief.topic} · {data.brief.platform || t("Various platforms")}
 							</p>
 						) : data.brief.mode === "decision" ? (
 							<>
 								<p>
-									<b>Project.</b> {data.brief.project.name}
+									<b>{t("Project.")}</b> {data.brief.project.name}
 								</p>
 								{data.brief.project.description ? (
 									<p>{data.brief.project.description}</p>
 								) : null}
 								{data.brief.current ? (
 									<p>
-										<b>How it works now.</b> {data.brief.current}
+										<b>{t("How it works now.")}</b> {data.brief.current}
 									</p>
 								) : null}
 							</>
@@ -524,15 +520,14 @@ export function AnalysisPage({id}: {id: string}) {
 								<Link
 									href={`/w/${slug}/analysis/${source.marketId}#niche-${source.niche}`}
 								>
-									Niche from the market analysis
-									{source.context ? ` — ${source.context.direction.title}` : ""}
+									{source.context ? t("Niche from the market analysis — {title}", {title: source.context.direction.title}) : t("Niche from the market analysis")}
 								</Link>
 							</p>
 						) : null}
 					</details>
 				</>
 			) : !warning ? (
-				<p role="status">Opening the report…</p>
+				<p role="status">{t("Opening the report…")}</p>
 			) : null}
 		</div>
 	);

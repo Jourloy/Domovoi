@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon} from "lucide-react";
 import {useCallback, useRef, useState, type CSSProperties, type KeyboardEvent} from "react";
 import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
@@ -11,8 +10,10 @@ import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@jourloy/00/ui/table";
 import {ToggleGroup, ToggleGroupItem} from "@jourloy/00/ui/toggle-group";
 import {Tooltip, TooltipContent, TooltipTrigger} from "@jourloy/00/ui/tooltip";
+import {Link} from "@/components/navigation";
 import {api, type EndedRun, type RunDay} from "@/lib/api";
 import {count, formatDay, today} from "@/lib/format";
+import {perLanguage, t} from "@/lib/language";
 import {
 	agentRows,
 	calendarDays,
@@ -33,14 +34,14 @@ import app from "./app.module.css";
 import styles from "./run-activity.module.css";
 
 const runsText = (value: number) => count(value, ["run", "runs"]);
-const tokensText = (value: number) => `${formatTokens(value)}\u00a0tokens`;
-const clock = new Intl.DateTimeFormat("en-US", {hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
-const monthName = new Intl.DateTimeFormat("en-US", {month: "short"});
-const weekday = new Intl.DateTimeFormat("en-US", {weekday: "long"});
+const tokensText = (value: number) => t("{tokens}\u00a0tokens", {tokens: formatTokens(value)});
+const clock = perLanguage(locale => new Intl.DateTimeFormat(locale, {hour: "2-digit", minute: "2-digit", hourCycle: "h23"}));
+const monthName = perLanguage(locale => new Intl.DateTimeFormat(locale, {month: "short"}));
+const weekday = perLanguage(locale => new Intl.DateTimeFormat(locale, {weekday: "long"}));
 const dateOf = (day: string) => new Date(`${day}T00:00`);
 const lasted = (run: EndedRun) => new Date(run.endedAt).getTime() - new Date(run.startedAt).getTime();
 const what = (run: EndedRun) =>
-	run.kind === "analysis" ? "Analysis" : run.title ? `${run.issue} ${run.title}` : run.issue;
+	run.kind === "analysis" ? t("Analysis") : run.title ? `${run.issue} ${run.title}` : run.issue;
 
 /** Half a year by day, and the runs of the chosen day or of the last 24 hours along the clock. */
 export function RunActivity() {
@@ -90,18 +91,18 @@ function Calendar({
 	const [metric, setMetric] = useState<ActivityMetric>("runs");
 	return (
 		<AtmosphereWindow
-			title="Activity"
-			titleAside="6 months"
+			title={t("Activity")}
+			titleAside={t("6 months")}
 			bodyClassName={styles.body}
 			actions={
 				<ToggleGroup<ActivityMetric>
-					aria-label="What the calendar shows"
+					aria-label={t("What the calendar shows")}
 					size="sm"
 					value={[metric]}
 					onValueChange={([next]) => next && setMetric(next)}
 				>
-					<ToggleGroupItem value="runs">Runs</ToggleGroupItem>
-					<ToggleGroupItem value="tokens">Tokens</ToggleGroupItem>
+					<ToggleGroupItem value="runs">{t("Runs")}</ToggleGroupItem>
+					<ToggleGroupItem value="tokens">{t("Tokens")}</ToggleGroupItem>
 				</ToggleGroup>
 			}
 		>
@@ -143,7 +144,7 @@ function Days({
 	const busiest = days.reduce((best, item) => (value(item) > value(best) ? item : best));
 	const max = value(busiest);
 	const about = (item: RunDay) =>
-		item.runs ? `${runsText(item.runs)}, ${tokensText(item.tokens)}` : "no runs";
+		item.runs ? `${runsText(item.runs)}, ${tokensText(item.tokens)}` : t("no runs");
 
 	const onKeyDown = (event: KeyboardEvent) => {
 		const step = steps[event.key];
@@ -166,22 +167,22 @@ function Days({
 		<div className={styles.activity}>
 			<div className={styles.chart}>
 				<div className={styles.weekdays} aria-hidden="true">
-					<span>Mon</span>
-					<span>Wed</span>
-					<span>Fri</span>
+					<span>{t("Mon")}</span>
+					<span>{t("Wed")}</span>
+					<span>{t("Fri")}</span>
 				</div>
 				<div ref={scroller} className={styles.scroller}>
 					<div className={styles.months} aria-hidden="true">
 						{months.map(({month, column}) => (
 							<span key={month} style={{gridColumn: `${column} / span 3`}}>
-								{monthName.format(dateOf(`${month}-01`))}
+								{monthName().format(dateOf(`${month}-01`))}
 							</span>
 						))}
 					</div>
 					<div
 						ref={grid}
 						role="group"
-						aria-label="Days"
+						aria-label={t("Days")}
 						className={styles.days}
 						onKeyDown={onKeyDown}
 					>
@@ -208,7 +209,7 @@ function Days({
 										{payload ? (
 											<>
 												{formatDay(payload.day)},{" "}
-												{weekday.format(dateOf(payload.day))}
+												{weekday().format(dateOf(payload.day))}
 												<br />
 												{about(payload)}
 											</>
@@ -223,20 +224,20 @@ function Days({
 			<div className={styles.side}>
 				<dl className={styles.summary}>
 					<div>
-						<dt>Total</dt>
+						<dt>{t("Total")}</dt>
 						<dd>{text(days.reduce((sum, item) => sum + value(item), 0))}</dd>
 					</div>
 					<div>
-						<dt>Days with runs</dt>
+						<dt>{t("Days with runs")}</dt>
 						<dd>{days.filter(item => item.runs).length}</dd>
 					</div>
 					<div>
-						<dt>Busiest day</dt>
+						<dt>{t("Busiest day")}</dt>
 						<dd>{max ? `${formatDay(busiest.day)}, ${text(max)}` : "—"}</dd>
 					</div>
 				</dl>
 				<p className={styles.scale}>
-					Less
+					{t("Less")}
 					{[0, 1, 2, 3, 4].map(step => (
 						<span
 							key={step}
@@ -245,7 +246,7 @@ function Days({
 							aria-hidden="true"
 						/>
 					))}
-					More
+					{t("More")}
 				</p>
 			</div>
 		</div>
@@ -271,15 +272,15 @@ function Timeline({
 
 	return (
 		<AtmosphereWindow
-			title="Run timeline"
-			titleAside={day ? formatDay(day) : "24 hours"}
+			title={t("Run timeline")}
+			titleAside={day ? formatDay(day) : t("24 hours")}
 			bodyClassName={styles.body}
 		>
 			<div className={styles.pager}>
 				<Button
 					variant="outline"
 					size="icon-sm"
-					aria-label="Previous day"
+					aria-label={t("Previous day")}
 					onClick={() => onPick(shiftDay(day ?? current, -1))}
 				>
 					<ChevronLeftIcon aria-hidden="true" strokeWidth={1.5} />
@@ -287,14 +288,14 @@ function Timeline({
 				<Button
 					variant="outline"
 					size="icon-sm"
-					aria-label="Next day"
+					aria-label={t("Next day")}
 					disabled={!day || day >= current}
 					onClick={() => day && onPick(shiftDay(day, 1))}
 				>
 					<ChevronRightIcon aria-hidden="true" strokeWidth={1.5} />
 				</Button>
 				<Button variant="outline" size="sm" disabled={!day} onClick={() => onPick(null)}>
-					Last 24 hours
+					{t("Last 24 hours")}
 				</Button>
 			</div>
 			{data === null ? (
@@ -304,8 +305,8 @@ function Timeline({
 			) : data.length === 0 ? (
 				<p className={app.muted}>
 					{day
-						? `No finished runs on ${formatDay(day)}.`
-						: "No finished runs in the last 24 hours."}
+						? t("No finished runs on {day}.", {day: formatDay(day)})
+						: t("No finished runs in the last 24 hours.")}
 				</p>
 			) : (
 				<Runs runs={data} day={day} now={now} />
@@ -327,9 +328,7 @@ function Runs({runs, day, now}: {runs: EndedRun[]; day: string | null; now: Date
 	return (
 		<>
 			<p className={app.muted}>
-				{runsText(runs.length)}
-				{failed ? `, ${failed} failed` : ""}. Tokens: {formatTokens(tokens)}. Total run
-				time: {formatDuration(spent)}.
+				{failed ? t("{n} run, {failed} failed. Tokens: {tokens}. Total run time: {duration}.|{n} runs, {failed} failed. Tokens: {tokens}. Total run time: {duration}.", {n: runs.length, failed, tokens: formatTokens(tokens), duration: formatDuration(spent)}) : t("{n} run. Tokens: {tokens}. Total run time: {duration}.|{n} runs. Tokens: {tokens}. Total run time: {duration}.", {n: runs.length, tokens: formatTokens(tokens), duration: formatDuration(spent)})}
 			</p>
 			<div className={styles.timeline}>
 				<div className={`${styles.rows} ${styles.runs}`}>
@@ -396,24 +395,24 @@ function Runs({runs, day, now}: {runs: EndedRun[]; day: string | null; now: Date
 			</div>
 			<p className={`${styles.legend} ${styles.keys}`}>
 				<span>
-					<span className={styles.sample} aria-hidden="true" /> Succeeded
+					<span className={styles.sample} aria-hidden="true" />{" "}{t("Succeeded")}
 				</span>
 				<span>
-					<span className={styles.sample} data-failed="" aria-hidden="true" /> Failed
+					<span className={styles.sample} data-failed="" aria-hidden="true" />{" "}{t("Failed")}
 				</span>
 				{grouped ? (
 					<span>
 						<span className={styles.sample} data-count="" aria-hidden="true">
 							5
 						</span>{" "}
-						Several short runs
+						{t("Several short runs")}
 					</span>
 				) : null}
 			</p>
 			<Collapsible>
 				<CollapsibleTrigger className={styles.more}>
 					<ChevronDownIcon aria-hidden="true" size={16} strokeWidth={1.5} />
-					Runs as a table
+					{t("Runs as a table")}
 				</CollapsibleTrigger>
 				<CollapsibleContent>
 					<RunList runs={runs} />
@@ -424,13 +423,13 @@ function Runs({runs, day, now}: {runs: EndedRun[]; day: string | null; now: Date
 }
 
 const hours = (run: EndedRun) =>
-	`${clock.format(new Date(run.startedAt))}–${clock.format(new Date(run.endedAt))}`;
+	`${clock().format(new Date(run.startedAt))}–${clock().format(new Date(run.endedAt))}`;
 const about = (run: EndedRun) =>
 	[
 		runKindNames[run.kind] ?? run.kind,
 		`${hours(run)} (${formatDuration(lasted(run))})`,
 		tokensText(run.tokens),
-		run.ok ? null : "failed",
+		run.ok ? null : t("failed"),
 	]
 		.filter(Boolean)
 		.join(", ");
@@ -462,7 +461,7 @@ function RunGroup({bar}: {bar: Bar}) {
 	const {slug} = useWorkspace();
 	const {runs} = bar;
 	const failed = !runs[0].ok;
-	const title = `${runsText(runs.length)}${failed ? " with errors" : ""}`;
+	const title = `${runsText(runs.length)}${failed ? t(" with errors") : ""}`;
 	return (
 		<Popover>
 			<PopoverTrigger
@@ -472,7 +471,7 @@ function RunGroup({bar}: {bar: Bar}) {
 				className={styles.bar}
 				data-count=""
 				data-failed={failed ? "" : undefined}
-				aria-label={`${title}, from ${clock.format(new Date(runs[0].startedAt))}`}
+				aria-label={t("{title}, from {clock}", {title, clock: clock().format(new Date(runs[0].startedAt))})}
 				style={placeOf(bar)}
 			>
 				{runs.length}
@@ -500,16 +499,16 @@ function RunGroup({bar}: {bar: Bar}) {
 function RunList({runs}: {runs: EndedRun[]}) {
 	const {slug} = useWorkspace();
 	return (
-		<Table aria-label="Runs by start time" className={styles.list}>
+		<Table aria-label={t("Runs by start time")} className={styles.list}>
 			<TableHeader>
 				<TableRow>
-					<TableHead>Time</TableHead>
-					<TableHead>Agent</TableHead>
-					<TableHead>Issue</TableHead>
-					<TableHead>Kind of work</TableHead>
-					<TableHead numeric>Duration</TableHead>
-					<TableHead numeric>Tokens</TableHead>
-					<TableHead>Result</TableHead>
+					<TableHead>{t("Time##of day")}</TableHead>
+					<TableHead>{t("Agent")}</TableHead>
+					<TableHead>{t("Issue")}</TableHead>
+					<TableHead>{t("Kind of work")}</TableHead>
+					<TableHead numeric>{t("Duration")}</TableHead>
+					<TableHead numeric>{t("Tokens")}</TableHead>
+					<TableHead>{t("Result")}</TableHead>
 				</TableRow>
 			</TableHeader>
 			<TableBody>
@@ -528,7 +527,7 @@ function RunList({runs}: {runs: EndedRun[]}) {
 							<TableCell>{runKindNames[run.kind] ?? run.kind}</TableCell>
 							<TableCell numeric>{formatDuration(lasted(run))}</TableCell>
 							<TableCell numeric>{formatTokens(run.tokens)}</TableCell>
-							<TableCell>{run.ok ? "Succeeded" : "Failed"}</TableCell>
+							<TableCell>{run.ok ? t("Succeeded") : t("Failed")}</TableCell>
 						</TableRow>
 					);
 				})}

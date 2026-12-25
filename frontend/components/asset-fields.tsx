@@ -2,7 +2,7 @@ import {useId} from "react";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Textarea} from "@jourloy/00/ui/textarea";
-import {count} from "@/lib/format";
+import {t} from "@/lib/language";
 import {assetList} from "@/lib/models";
 import app from "./app.module.css";
 import styles from "./videos.module.css";
@@ -16,7 +16,7 @@ export function AssetFields({value, disabled, onChange}: {value: AssetDraft; dis
 	return (
 		<>
 			<Field>
-				<FieldLabel htmlFor={`${id}-count`}>Number of assets</FieldLabel>
+				<FieldLabel htmlFor={`${id}-count`}>{t("Number of assets")}</FieldLabel>
 				<NativeSelect
 					id={`${id}-count`}
 					value={value.assetCount}
@@ -29,10 +29,10 @@ export function AssetFields({value, disabled, onChange}: {value: AssetDraft; dis
 				</NativeSelect>
 			</Field>
 			<Field>
-				<FieldLabel htmlFor={id}>Which assets you need</FieldLabel>
+				<FieldLabel htmlFor={id}>{t("Which assets you need")}</FieldLabel>
 				<Textarea
 					id={id}
-					placeholder={"Dented copper kettle\nBlue enamel mug"}
+					placeholder={t("Dented copper kettle\nBlue enamel mug")}
 					rows={4}
 					value={value.text}
 					disabled={disabled}
@@ -40,11 +40,11 @@ export function AssetFields({value, disabled, onChange}: {value: AssetDraft; dis
 					aria-describedby={`${id}-hint`}
 					aria-invalid={Boolean(error)}
 				/>
-				<p id={`${id}-hint`} className={app.muted}>One per line. You can leave this empty.</p>
+				<p id={`${id}-hint`} className={app.muted}>{t("One per line. You can leave this empty.")}</p>
 			</Field>
 			{error ? <FieldError>{error}</FieldError> : (
 				<p className={styles.stepText} role="status">
-					{remaining ? `The agent will come up with ${count(remaining, ["asset", "assets"])}.` : "You have listed every asset."}
+					{remaining ? t("The agent will come up with {n} asset.|The agent will come up with {n} assets.", {n: remaining}) : t("You have listed every asset.")}
 				</p>
 			)}
 		</>

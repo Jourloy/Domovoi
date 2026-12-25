@@ -20,6 +20,7 @@ const DEFAULTS = {
   approvals: {}, // project id → hashes of the commands of releases and test builds the owner allowed on this computer (see shipping.js)
   agents: { claude: agent, codex: agent, antigravity: agent },
   theme: 'system',
+  language: 'system',
   autostart: true,
   autoUpdate: true,
   sounds: { on: true, volume: 60, click: true, task: true, intro: true }, // volume in percent

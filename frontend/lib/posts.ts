@@ -9,13 +9,14 @@ import type {
 	TelegramChannelState,
 	TelegramSetup,
 } from "./api";
+import {t} from "./language";
 
 export const postStageNames: Record<PostStage, string> = {
-	draft: "Draft",
-	review: "In review",
-	scheduled: "Scheduled",
-	published: "Published",
-	failed: "Not published",
+	get draft() { return t("Draft"); },
+	get review() { return t("In review"); },
+	get scheduled() { return t("Scheduled"); },
+	get published() { return t("Published"); },
+	get failed() { return t("Not published"); },
 };
 
 /** The Telegram channels of a project: without one its posts have nowhere to go. */
@@ -27,38 +28,38 @@ export function projectChannels(setup: Pick<TelegramSetup, "channels"> | null, p
 export const postStageOrder: PostStage[] = ["review", "failed", "scheduled", "draft", "published"];
 
 export const targetStateNames: Record<PostTarget["state"], string> = {
-	pending: "Waiting to be sent",
-	sending: "Sending",
-	sent: "Sent",
-	failed: "Error",
-	deleting: "Deleting",
-	deleted: "Deleted",
+	get pending() { return t("Waiting to be sent"); },
+	get sending() { return t("Sending##state"); },
+	get sent() { return t("Sent"); },
+	get failed() { return t("Error"); },
+	get deleting() { return t("Deleting"); },
+	get deleted() { return t("Deleted"); },
 };
 
 export const mediaKindNames: Record<MediaKind, string> = {
-	photo: "Photo",
-	video: "Video",
-	animation: "GIF animation",
-	document: "File",
-	audio: "Audio",
+	get photo() { return t("Photo"); },
+	get video() { return t("Video"); },
+	get animation() { return t("GIF animation"); },
+	get document() { return t("File"); },
+	get audio() { return t("Audio"); },
 };
 
 export const botStateNames: Record<TelegramBot["state"], string> = {
-	checking: "Checking",
-	ok: "Working",
-	invalid: "Invalid token",
+	get checking() { return t("Checking"); },
+	get ok() { return t("Working##bot"); },
+	get invalid() { return t("Invalid token"); },
 };
 export const channelStateNames: Record<TelegramChannelState, string> = {
-	checking: "Checking",
-	ok: "Working",
-	no_rights: "No right to post",
-	left: "The bot is no longer an admin",
-	missing: "Not found",
+	get checking() { return t("Checking"); },
+	get ok() { return t("Working##bot"); },
+	get no_rights() { return t("No right to post"); },
+	get left() { return t("The bot is no longer an admin"); },
+	get missing() { return t("Not found"); },
 };
 export const channelKindNames: Record<TelegramChannelKind, string> = {
-	channel: "Channel",
-	supergroup: "Supergroup",
-	group: "Group",
+	get channel() { return t("Channel"); },
+	get supergroup() { return t("Supergroup"); },
+	get group() { return t("Group##Telegram"); },
 };
 
 export const TEXT_LIMIT = 4096;
@@ -231,8 +232,8 @@ export const canEdit = (stage: PostStage, human: boolean, selfPublish = false) =
 
 /** Reactions as people read them: the emoji and its count; Telegram's own emoji and paid stars by their kind. */
 export function reactionLabel(reaction: string): string {
-	if (reaction.startsWith("custom:")) return "custom emoji";
-	if (reaction === "paid") return "stars";
+	if (reaction.startsWith("custom:")) return t("custom emoji");
+	if (reaction === "paid") return t("stars");
 	return reaction;
 }
 
