@@ -6,22 +6,9 @@ Before a large change, open an issue first: it may not fit the plans, and your w
 
 ## Rights to your changes
 
-Domovoi is distributed under the [MIT License](LICENSE.md). Jourloy accepts contributions under the following
-separate terms.
-
-1. You keep the copyright to your contribution.
-2. You grant Jourloy a perpetual, irrevocable, worldwide, non-exclusive, royalty-free, transferable and sublicensable license to
-   use, copy, change, publish, distribute and sell your contribution, as part of Domovoi or apart from it, in paid products and
-   services too, and to license it to others on any terms.
-3. You confirm that you wrote the contribution yourself and have the right to grant this license. If your employer has rights to
-   what you write, you have its permission.
-4. Code, pictures, sounds and other material by others is named in the pull request, with its source and license.
-5. You are not paid for the contribution, and it comes without any warranty.
-
-These terms take the place of the license of the repository for your contribution. To accept them, put this line into the
-description of the pull request; without it the changes are not merged:
-
-> I agree to the terms of CONTRIBUTING.md.
+By opening a pull request you agree that your contribution is licensed under the [MIT License](LICENSE.md) and confirm that you
+have the right to submit it. Name any code, pictures, sounds or other material by others in the pull request, with its source
+and license.
 
 ## Checks
 
