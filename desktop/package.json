@@ -1,7 +1,7 @@
 {
   "name": "domovoi",
   "productName": "Domovoi",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "description": "Takes Domovoi issues and runs local coding agents on them, from the system tray",
   "main": "src/main.js",
   "author": "Jourloy",
