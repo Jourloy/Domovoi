@@ -82,6 +82,14 @@ Releasing a project with one button is `backend/src/shipments.rs` and `desktop/s
 released and runs them only after the owner allows it on this computer. The API neither stores nor passes on commands. Build only in
 the folder `<repository>-release`, which the app made itself.
 
+Test builds are `backend/src/test_builds.rs` and `desktop/src/test-builds.js` ("Test builds" in `docs/api.md`, setup in
+`docs/test-builds.md`): an issue comes to a status, a computer builds the main branch by `.domovoi/build.json`, and the result goes
+to the owner's other computers over the local network. The database puts builds in line (`build_for_test`), whoever moved the
+issue. `desktop/src/parcels.js` hands the results over, `desktop/src/peers.js` is the connection: the one that gets the result
+listens, only while there is something to get, and both check each other's certificate by the fingerprint from the API. The result
+and the commands never go through the API. The approval of commands and the folder `<repository>-release` are shared with releases, so
+a release and a test build do not run at once on a computer.
+
 Where an issue goes from status to status is set by the path (`workflow_steps`, "How agents work" in `docs/api.md`): one for the
 workspace or a project's own. It is read by the API (evaluation, the issue for evaluating a project) and `desktop/src/runner.js`. For
 an agent switched on for the first time without a step of work, the API adds a status with its name and a step from it.

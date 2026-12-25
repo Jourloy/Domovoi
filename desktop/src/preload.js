@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld('domovoi', {
   setPaused: call('set-paused'),
   updateCopy: call('update-copy'),
   copyLog: call('copy-log'),
+  openTestBuild: call('open-test-build'),
+  showTestBuild: call('show-test-build'),
   openExternal: call('open-external'),
   openIntegrations: call('open-integrations'),
   checkUpdates: call('check-updates'),

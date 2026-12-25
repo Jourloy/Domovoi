@@ -73,6 +73,14 @@ class MockDomovoiApp {
 
   async report() {}
 
+  async shipments() {
+    return [];
+  }
+
+  async testBuilds() {
+    return { builds: [], sends: [], receives: [] };
+  }
+
   async rules() {
     return '';
   }

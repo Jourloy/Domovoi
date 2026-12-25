@@ -122,8 +122,8 @@ const send = (channel, payload) => win?.webContents.send(channel, payload);
 
 function refreshTray() {
   const s = runner.settings();
-  const { running, shipping } = runner.snapshot();
-  const status = shipping ? `releasing ${shipping.project}` : s.pausedHere ? 'paused' : s.paused ? 'paused on the site' : running.length ? `working on ${running.map((j) => j.id).join(', ')}` : 'waiting for issues';
+  const { running, shipping, testing } = runner.snapshot();
+  const status = shipping ? `releasing ${shipping.project}` : testing ? `building ${testing.project}` : s.pausedHere ? 'paused' : s.paused ? 'paused on the site' : running.length ? `working on ${running.map((j) => j.id).join(', ')}` : 'waiting for issues';
   tray.setToolTip(`Domovoi — ${status}`);
   tray.setContextMenu(
     Menu.buildFromTemplate([
@@ -316,6 +316,8 @@ ipcMain.handle('reorder-queue', (_, ids) => runner.reorder(ids));
 ipcMain.handle('set-paused', (_, paused) => setPaused(paused));
 ipcMain.handle('update-copy', (_, id) => void runner.copies.now(id));
 ipcMain.handle('copy-log', (_, id) => runner.copies.log(id));
+ipcMain.handle('open-test-build', (_, id) => openTestBuild(id));
+ipcMain.handle('show-test-build', (_, id) => shell.openPath(runner.parcels.builds.find((b) => b.id === id)?.folder ?? runner.parcels.home));
 ipcMain.handle('open-external', (_, url) => shell.openExternal(url));
 ipcMain.handle('open-integrations', () => {
   fs.mkdirSync(integrations.DIR, { recursive: true });
@@ -362,11 +364,22 @@ runner.on('copy-failed', ({ project, state, text }) => {
   note.on('click', showWindow);
   note.show();
 });
+// What a person waited for is here: a click opens it.
+runner.on('test-build', ({ id, project, name, issues }) => {
+  const note = new Notification({ title: `${project} is ready to try: ${name}`, body: `${issues.length ? `${issues.join(', ')}. ` : ''}Click to open the build.` });
+  note.on('click', () => openTestBuild(id));
+  note.show();
+});
+async function openTestBuild(id) {
+  const target = runner.parcels.target(id);
+  const error = target && (await shell.openPath(target));
+  if (error) dialog.showErrorBox("The build didn't open", error);
+}
 // A release runs commands from the project's repository outside any sandbox: the first time, and when they change, the owner
 // sees them here. A stop on the site closes the question, except on macOS: a box without a window stays there, and its
 // answer changes nothing.
-runner.on('shipping-asks', async ({ project, target, steps, signal, answer }) => {
-  const note = new Notification({ title: `${project}: allow the release on this computer?`, body: 'Look at the commands before they run here for the first time.' });
+runner.on('shipping-asks', async ({ kind, file, project, target, steps, signal, answer }) => {
+  const note = new Notification({ title: `${project}: allow the ${kind} on this computer?`, body: 'Look at the commands before they run here for the first time.' });
   note.show();
   app.focus({ steal: true });
   const { response } = await dialog.showMessageBox({
@@ -374,14 +387,14 @@ runner.on('shipping-asks', async ({ project, target, steps, signal, answer }) =>
     buttons: ['Allow', "Don't allow"],
     defaultId: 1,
     cancelId: 1,
-    message: `Release ${project} (${target}) from this computer?`,
-    detail: `These commands come from .domovoi/release.json in the project's repository. They run with your rights, now and in later releases until they change. The scripts they start may change with the project.\n\n${steps.join('\n')}`,
+    message: kind === 'release' ? `Release ${project} (${target}) from this computer?` : `Build ${project} (${target}) for tests on this computer?`,
+    detail: `These commands come from ${file} in the project's repository. They run with your rights, now and in later ${kind}s until they change. The scripts they start may change with the project.\n\n${steps.join('\n')}`,
     signal,
   });
   if (!signal.aborted) await answer(response === 0);
 });
 if (MOCK) runner.on('run', (r) => require('./mock').afterRun(r, runner.settings()));
-for (const free of ['idle', 'copies-done', 'shipping-done']) runner.on(free, () => updateReady && (updatesAlone() || updateWanted) && installUpdate());
+for (const free of ['idle', 'copies-done', 'shipping-done', 'test-build-done']) runner.on(free, () => updateReady && (updatesAlone() || updateWanted) && installUpdate());
 
 const ownServer = (s) => Boolean(s.site && s.site !== connect.CLOUD);
 // Before the first sign-in nobody knows whose server it will be, and the app has just been downloaded anyway.
@@ -406,7 +419,7 @@ async function offerUpdate() {
 let retryUpdate;
 function installUpdate() {
   clearTimeout(retryUpdate);
-  if (!updateReady || runner.snapshot().running.length || runner.copies.busy() || runner.shipping.busy()) return;
+  if (!updateReady || runner.snapshot().running.length || runner.copies.busy() || runner.shipping.busy() || runner.tests.busy() || runner.parcels.busy()) return;
   if (personalWork()) {
     retryUpdate = setTimeout(installUpdate, 5000);
     return;
@@ -491,7 +504,11 @@ function setupUpdates() {
 app.on('second-instance', showWindow);
 app.on('activate', showWindow); // macOS: a click on the Dock icon
 app.on('will-quit', () => runner.copies.stop()); // it is built again after the next start
-app.on('will-quit', () => runner.shipping.stop());
+app.on('will-quit', () => {
+  runner.shipping.stop();
+  runner.tests.stop(); // it is built again after the next start, and a transfer goes on
+  runner.parcels.stop();
+});
 app.on('window-all-closed', () => {}); // stay in the tray
 // Cmd+Q and the Dock's Quit ask about running agents the same way the tray's Quit does.
 // With nothing to ask about this quit goes on: a second app.quit() from inside this handler would be lost.

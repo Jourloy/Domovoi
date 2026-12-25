@@ -162,6 +162,31 @@ class DomovoiApp {
     await this.request('PUT', await this.ws(`/shipments/targets/${id}`), { attempt, ...progress });
   }
 
+  // Test builds this computer may make, has to hand over and is to get (test-builds.js, parcels.js).
+  async testBuilds() {
+    try {
+      return await this.request('GET', await this.ws('/test-builds/queue'));
+    } catch (error) {
+      if (error.status === 404) return { builds: [], sends: [], receives: [] }; // older API
+      throw error;
+    }
+  }
+
+  // How far a build has got. 409: it was stopped on the site or another computer has it.
+  async testBuilt(id, progress) {
+    await this.request('PUT', await this.ws(`/test-builds/${id}`), progress);
+  }
+
+  // Where this computer waits for the result and how much of it has come.
+  async testBuildCopy(id, state) {
+    await this.request('PUT', await this.ws(`/test-builds/${id}/copy`), state);
+  }
+
+  // Why the result has not got to a computer.
+  async testBuildTrouble(id, computer, note) {
+    await this.request('PUT', await this.ws(`/test-builds/${id}/copies/${computer}`), { note });
+  }
+
   // What this computer is doing now, for an open page "Now": whether to go on, and the owner's commands.
   async live(state) {
     return this.request('PUT', await this.ws('/computer/live'), state);

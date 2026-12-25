@@ -32,40 +32,46 @@ const OPEN: &str = "(t.state IN ('approval', 'running') OR t.state = 'waiting' A
 /* ---------- What a computer tells of the project's file ---------- */
 
 #[derive(Serialize, Deserialize)]
-struct Commit {
-    sha: String,
-    subject: String,
+pub(crate) struct Commit {
+    pub sha: String,
+    pub subject: String,
     at: DateTime<Utc>,
 }
 
 #[derive(Serialize, Deserialize)]
-struct Target {
-    name: String,
-    os: String,
+pub(crate) struct Target {
+    pub name: String,
+    pub os: String,
     /// It starts after all the others.
     check: bool,
+}
+
+impl Commit {
+    pub(crate) fn valid(&self) -> bool {
+        self.sha.len() == 40
+            && self.sha.bytes().all(|b| b.is_ascii_hexdigit())
+            && self.subject.chars().count() <= 200
+    }
 }
 
 /// The file `.domovoi/release.json` at the last pushed commit, without its commands.
 #[derive(Serialize, Deserialize)]
 pub struct Plan {
     project: Uuid,
-    commit: Commit,
+    pub(crate) commit: Commit,
     #[serde(default)]
     channels: Vec<String>,
     #[serde(default)]
-    targets: Vec<Target>,
+    pub(crate) targets: Vec<Target>,
     /// What is wrong with the file; there are no targets then.
     #[serde(default)]
-    error: Option<String>,
+    pub(crate) error: Option<String>,
 }
 
 impl Plan {
     pub(crate) fn valid(&self) -> bool {
         let short = |value: &str, max: usize| (1..=max).contains(&value.chars().count());
-        self.commit.sha.len() == 40
-            && self.commit.sha.bytes().all(|b| b.is_ascii_hexdigit())
-            && self.commit.subject.chars().count() <= 200
+        self.commit.valid()
             && self.channels.len() <= TARGETS
             && self.channels.iter().all(|c| short(c, 60))
             && self.targets.len() <= TARGETS
@@ -76,16 +82,22 @@ impl Plan {
     }
 }
 
-/// As the computer with the newest commit tells it.
-async fn plan(conn: &mut PgConnection, workspace: Uuid, project: Uuid) -> R<Option<Plan>> {
+/// As the computer with the newest commit tells it. field: of its report, `shipping` or `testBuilds` (`test_builds.rs`).
+pub(crate) async fn plan(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+    project: Uuid,
+    field: &str,
+) -> R<Option<Plan>> {
     let found: Option<Stored<Plan>> = sqlx::query_scalar(
         "SELECT s FROM computers c CROSS JOIN LATERAL jsonb_array_elements(
-             CASE jsonb_typeof(c.report -> 'shipping') WHEN 'array' THEN c.report -> 'shipping' ELSE '[]' END) s
+             CASE jsonb_typeof(c.report -> $3) WHEN 'array' THEN c.report -> $3 ELSE '[]' END) s
          WHERE c.workspace_id = $1 AND s ->> 'project' = $2::text
          ORDER BY (s -> 'commit' ->> 'at')::timestamptz DESC, c.reported_at DESC LIMIT 1",
     )
     .bind(workspace)
     .bind(project)
+    .bind(field)
     .fetch_optional(conn)
     .await?;
     Ok(found.map(|plan| plan.0))
@@ -153,7 +165,7 @@ async fn answer(app: &App, workspace: Uuid, project: Uuid) -> R<Json<Value>> {
         .bind(SHOWN)
         .fetch_all(&mut *conn)
         .await?;
-    let plan = match plan(&mut conn, workspace, project).await? {
+    let plan = match plan(&mut conn, workspace, project, "shipping").await? {
         Some(plan) => {
             let mut targets = Vec::new();
             for t in &plan.targets {
@@ -225,7 +237,7 @@ pub async fn create(
     if is_open(&mut tx, project, None).await? {
         return Err(E::Conflict(BUSY));
     }
-    let plan = plan(&mut tx, ws.id, project)
+    let plan = plan(&mut tx, ws.id, project, "shipping")
         .await?
         .filter(|plan| plan.error.is_none())
         .ok_or(E::Conflict("Releases are not set up in this project yet."))?;
@@ -431,7 +443,7 @@ pub struct Progress {
 }
 
 /// PostgreSQL keeps no zero bytes in text; of a long log the end matters.
-fn tail(log: &str) -> String {
+pub(crate) fn tail(log: &str) -> String {
     let log = log.replace('\0', "");
     let extra = log.chars().count().saturating_sub(LOG);
     log.chars().skip(extra).collect()

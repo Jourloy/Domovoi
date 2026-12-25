@@ -867,6 +867,12 @@ pub struct Report {
     /// How its projects are released (`shipments.rs`); an app that cannot release them does not say.
     #[serde(default)]
     shipping: Option<Vec<shipments::Plan>>,
+    /// What can be built there for a person to try (`test_builds.rs`); an app that cannot do it does not say.
+    #[serde(default, rename = "testBuilds")]
+    test_builds: Option<Vec<shipments::Plan>>,
+    /// The fingerprint of the certificate its app shows to other computers of the workspace, new at each start.
+    #[serde(default)]
+    peer: Option<String>,
     agents: Vec<AgentReport>,
     /// The projects that have a folder there.
     projects: Vec<Uuid>,
@@ -885,6 +891,18 @@ pub async fn report(
     text(&input.version, 40, "Enter the app version.")?;
     if !input.shipping.iter().flatten().all(shipments::Plan::valid) {
         return Err(E::Bad("The project's release file has an error."));
+    }
+    if !input
+        .test_builds
+        .iter()
+        .flatten()
+        .all(shipments::Plan::valid)
+    {
+        return Err(E::Bad("The project's build file has an error."));
+    }
+    let hex = |p: &String| p.len() == 64 && p.bytes().all(|b| b.is_ascii_hexdigit());
+    if !input.peer.iter().all(hex) {
+        return Err(E::Bad("The certificate's fingerprint is wrong."));
     }
     let mut tx = app.pool.begin().await?;
     let computer = match computers::of(&mut tx, ws.id, &viewer).await? {

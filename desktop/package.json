@@ -55,6 +55,9 @@
       ],
       "icon": "build/icon-mac.png",
       "category": "public.app-category.developer-tools",
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "Domovoi hands test builds of your projects to your other computers in the same network."
+      },
       "identity": "-",
       "hardenedRuntime": false
     },

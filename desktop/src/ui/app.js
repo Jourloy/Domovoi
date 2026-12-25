@@ -89,11 +89,13 @@ function renderStatus() {
       ? ['Check failed', 'warning']
       : r.shipping
         ? [`Releasing ${r.shipping.project}`, 'success']
-        : s.paused
-          ? [s.pausedHere ? 'Paused' : 'Paused on the site', 'warning']
-          : r.running.length
-            ? [`Working: ${r.running.length}`, 'success']
-            : ['Waiting for issues', 'success'];
+        : r.testing
+          ? [`Building ${r.testing.project}`, 'success']
+          : s.paused
+            ? [s.pausedHere ? 'Paused' : 'Paused on the site', 'warning']
+            : r.running.length
+              ? [`Working: ${r.running.length}`, 'success']
+              : ['Waiting for issues', 'success'];
   $('#sidebar-status').textContent = text;
   $('#sidebar-status').dataset.tone = tone;
   // An agent whose subscription limit is used up; when nobody says when it resets, the agent only tries again then.
@@ -138,6 +140,19 @@ function renderRunning() {
         .join('')
     : empty('Nobody is working right now', 'An agent takes an issue as soon as one waits for it on the site.');
   document.querySelectorAll('.live pre').forEach((p) => (p.scrollTop = p.scrollHeight));
+}
+
+// What a person may try here, and what is still on its way from another computer.
+function renderBuilds() {
+  const { builds, coming } = snap.runner.parcels;
+  $('#builds-window').hidden = !builds.length && !coming.length;
+  const card = (b, meta, actions) => `<section class="live" aria-label="${esc(b.project)}, ${esc(b.name)}">
+          <div class="live-head"><span class="title">${esc(b.project)} · ${esc(b.name)}</span><code>${esc(b.issues.join(', '))}</code></div>
+          <div class="live-meta wraps">${esc(meta)}</div><div class="live-actions">${actions}</div></section>`;
+  const way = (b) => b.note || (b.placing ? 'Unpacking' : b.received ? `${gb(b.received)} of ${gb(b.size)} from ${b.from}` : b.online ? `Waiting for ${b.from}` : `${b.from} is offline: the build comes when it is back`);
+  $('#builds').innerHTML =
+    coming.map((b) => card(b, way(b), '')).join('') +
+    builds.map((b) => card(b, `${b.commit.slice(0, 7)} · ${soon(b.at)}`, `<button class="button primary small" data-open-build="${esc(b.id)}">Open</button><button class="text-button" data-show-build="${esc(b.id)}">Show folder</button>`)).join('');
 }
 
 function toggleLog(card) {
@@ -598,6 +613,11 @@ $('#install-update').addEventListener('click', () => api.installUpdate().catch((
 
 $('#pause').addEventListener('click', () => api.setPaused(!snap.settings.pausedHere).catch((e) => notice(errText(e), true)));
 
+$('#builds').addEventListener('click', (e) => {
+  if (e.target.dataset.openBuild) api.openTestBuild(e.target.dataset.openBuild);
+  if (e.target.dataset.showBuild) api.showTestBuild(e.target.dataset.showBuild);
+});
+
 $('#running').addEventListener('click', (e) => {
   if (e.target.dataset.wrapUp) api.wrapUpJob(e.target.dataset.wrapUp);
   if (e.target.dataset.stop) api.stopJob(e.target.dataset.stop);
@@ -1032,6 +1052,7 @@ api.onSnapshot((s) => {
   renderStatus();
   renderQueue();
   renderCopies();
+  renderBuilds();
   if (runningChanged) renderRunning();
   if (started) play('task');
   // What was changed on the site shows here too, unless something is being typed.
@@ -1073,6 +1094,7 @@ api.onRun((r) => {
   renderStatus();
   renderRunning();
   renderQueue();
+  renderBuilds();
   renderRuns();
   route();
   await readMachine();

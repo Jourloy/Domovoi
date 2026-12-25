@@ -45,8 +45,6 @@ function parse(text) {
 
 const gitIn = (cwd) => (...args) => run('git', args, { cwd, timeout: GIT_MS, env: { ...process.env, LC_ALL: 'C', GIT_TERMINAL_PROMPT: '0' } });
 const hashOf = (steps) => createHash('sha256').update(JSON.stringify(steps)).digest('hex');
-const logFile = (id) => path.join(store.LOG_DIR, `release-${id}.log`);
-
 // The end of a log as people read it: without colours and the lines a progress bar has written over.
 function tail(file, bytes = LOG_BYTES) {
   let text;
@@ -74,11 +72,20 @@ function outputs(file) {
 }
 
 class Shipping {
+  // test-builds.js does the same with another file.
+  file = FILE;
+  kind = 'release';
+  parse = parse;
+
   constructor(runner) {
     this.runner = runner;
     this.known = new Map(); // folder → { at, fetched, sha, plan }
     this.current = null; // what is built now: { target, project, projectId, run, child, step, steps, note, stopped }
     this.asked = new Map(); // target id → { target, close }: the owner is asked whether its commands may run
+  }
+
+  log(c) {
+    return path.join(store.LOG_DIR, `${this.kind}-${c.projectId}.log`);
   }
 
   // ---------- what the site is told of each project ----------
@@ -99,7 +106,7 @@ class Shipping {
     const main = await git('rev-parse', '--verify', '--quiet', 'origin/HEAD').then(() => 'origin/HEAD', () => '@{upstream}');
     const [sha, at, subject = ''] = (await git('log', '-1', '--format=%H%n%cI%n%s', main)).split('\n');
     if (sha !== known.sha) {
-      const text = await git('show', `${sha}:./${FILE}`).catch(() => null);
+      const text = await git('show', `${sha}:./${this.file}`).catch(() => null);
       known.sha = sha;
       known.plan = text === null ? null : { commit: { sha, at, subject: cut(subject, 200) }, ...this.told(text) };
     }
@@ -114,7 +121,7 @@ class Shipping {
 
   told(text) {
     try {
-      const { channels, targets } = parse(text);
+      const { channels, targets } = this.parse(text);
       return { channels, targets: targets.map(({ name, os: system, check }) => ({ name, os: system, check })), error: null };
     } catch (e) {
       return { channels: [], targets: [], error: cut(e.message, 300) };
@@ -135,15 +142,15 @@ class Shipping {
     }
     if (this.current) return;
     for (const t of targets.filter((x) => x.state === 'running')) await site.shipped(t, { state: 'failed', note: 'The app closed during the build. Start the release again.', log: '' });
-    if (this.runner.holds() || this.runner.measuring()) return;
+    if (this.runner.holds() || this.runner.measuring() || this.runner.tests.busy()) return;
     const next = targets.find((t) => t.state !== 'running' && !this.asked.has(t.id));
     if (next) this.start(s, site, next);
   }
 
   async start(s, site, target) {
     const [project, p] = Object.entries(s.projects).find(([, x]) => x.id === target.projectId) ?? [];
-    const c = (this.current = { target, site, project, projectId: target.projectId, run: `release ${cut(project ?? '', 50)}`, child: null, step: 0, steps: 0, note: '', stopped: false });
-    fs.writeFileSync(logFile(c.projectId), '');
+    const c = (this.current = { target, site, project, projectId: target.projectId, run: `${this.kind} ${cut(project ?? '', 50)}`, child: null, step: 0, steps: 0, note: '', stopped: false });
+    fs.writeFileSync(this.log(c), '');
     this.runner.emit('status');
     const end = await this.work(c, p).catch((e) => ({ state: 'failed', note: cut(e.message, 500) }));
     if (end) await this.tell(c, end, true);
@@ -161,27 +168,9 @@ class Shipping {
     await git('cat-file', '-e', `${target.sha}^{commit}`).catch(() => git('fetch', '--quiet'));
     const mine = parse(await git('show', `${target.sha}:./${FILE}`)).targets.find((t) => t.name === target.name && t.os === target.os && t.check === target.check);
     if (!mine) throw new Error(`${FILE} of this commit has no platform “${target.name}”`);
-    c.steps = mine.steps.length;
-    if (!store.loadSettings().approvals[c.projectId]?.includes(hashOf(mine.steps))) {
-      this.ask(c, mine.steps);
-      return { state: 'approval' };
-    }
+    if (!this.allowed(c, mine.steps)) return { state: 'approval' };
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'domovoi-release-'));
-    let timer;
-    let beat;
-    const token = randomUUID();
-    const { heavy } = this.runner;
     try {
-      await this.tell(c, { note: 'Preparing a copy of the project' });
-      const cwd = await this.copy(p.folder, target.sha);
-      while (!c.stopped && !heavy.take(c.run, { token, exclusive: true, program: target.name }).granted) {
-        if (!c.note.startsWith('Waiting')) await this.tell(c, { note: 'Waiting for agents to free the computer' });
-        await sleep(2000);
-      }
-      if (c.stopped) return;
-      heavy.find(c.run, token).limit = null; // a release takes as long as it takes
-      beat = setInterval(() => heavy.beat(c.run, token), 5000);
-      timer = setInterval(() => this.tell(c, { note: c.note }), TELL_MS);
       const files = { output: path.join(temp, 'output'), results: path.join(temp, 'results.json') };
       fs.writeFileSync(files.output, '');
       fs.writeFileSync(files.results, JSON.stringify(target.results ?? {}));
@@ -192,20 +181,54 @@ class Shipping {
         DOMOVOI_RELEASE_OUTPUT: files.output,
         DOMOVOI_RELEASE_RESULTS: files.results,
       };
-      for (const [i, command] of mine.steps.entries()) {
-        c.step = i + 1;
-        await this.tell(c, {});
-        if (c.stopped) return;
-        const code = await this.exec(c, command, cwd, env);
-        if (c.stopped) return;
-        if (code) return { state: 'failed', note: `Command ${c.step} of ${c.steps} exited with code ${code}` };
+      return await this.inCopy(c, p.folder, target.sha, true, async (cwd) => (await this.steps(c, mine.steps, cwd, env)) ?? { state: 'done', outputs: outputs(files.output) });
+    } finally {
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
+  }
+
+  // Whether the owner has let these commands run here; asks if not.
+  allowed(c, steps) {
+    c.steps = steps.length;
+    const known = store.loadSettings().approvals[c.projectId]?.includes(hashOf(steps));
+    if (!known) this.ask(c, steps);
+    return known;
+  }
+
+  // Does the job in the copy of the project at this commit, in its turn among the heavy programs.
+  async inCopy(c, folder, sha, exclusive, job) {
+    let timer;
+    let beat;
+    const token = randomUUID();
+    const { heavy } = this.runner;
+    try {
+      await this.tell(c, { note: 'Preparing a copy of the project' });
+      const cwd = await this.copy(folder, sha);
+      while (!c.stopped && !heavy.take(c.run, { token, exclusive, program: c.target.name }).granted) {
+        if (!c.note.startsWith('Waiting')) await this.tell(c, { note: 'Waiting for agents to free the computer' });
+        await sleep(2000);
       }
-      return { state: 'done', outputs: outputs(files.output) };
+      if (c.stopped) return;
+      heavy.find(c.run, token).limit = null; // it takes as long as it takes
+      beat = setInterval(() => heavy.beat(c.run, token), 5000);
+      timer = setInterval(() => this.tell(c, { note: c.note }), TELL_MS);
+      return await job(cwd);
     } finally {
       clearInterval(timer);
       clearInterval(beat);
       heavy.release(c.run);
-      fs.rmSync(temp, { recursive: true, force: true });
+    }
+  }
+
+  // One command after another. Resolves to what went wrong, if anything did; to nothing when it was stopped too.
+  async steps(c, steps, cwd, env) {
+    for (const [i, command] of steps.entries()) {
+      c.step = i + 1;
+      await this.tell(c, {});
+      if (c.stopped) return;
+      const code = await this.exec(c, command, cwd, env);
+      if (c.stopped) return;
+      if (code) return { state: 'failed', note: `Command ${c.step} of ${c.steps} exited with code ${code}` };
     }
   }
 
@@ -232,7 +255,7 @@ class Shipping {
 
   // The exit code of a command.
   exec(c, command, cwd, env) {
-    const out = fs.openSync(logFile(c.projectId), 'a');
+    const out = fs.openSync(this.log(c), 'a');
     fs.writeSync(out, `$ ${command}\n`);
     c.child = spawn(command, { shell: true, cwd, env, stdio: ['ignore', out, out], detached: process.platform !== 'win32', windowsHide: true });
     fs.closeSync(out);
@@ -247,13 +270,17 @@ class Shipping {
     c.note = note;
     while (!c.stopped) {
       try {
-        return await c.site.shipped(c.target, { state, note, step: c.step, steps: c.steps, outputs: result, log: tail(logFile(c.projectId)) });
+        return await this.report(c, { state, note, step: c.step, steps: c.steps, outputs: result, log: tail(this.log(c)) });
       } catch (e) {
         if (e.status === 409 || e.status === 404) return this.stop(c);
         if (!last) return;
         await sleep(TELL_MS);
       }
     }
+  }
+
+  report(c, progress) {
+    return c.site.shipped(c.target, progress);
   }
 
   stop(c = this.current) {
@@ -275,7 +302,7 @@ class Shipping {
 
   // main.js shows the commands; a refusal ends the target.
   ask(c, steps) {
-    const { target, site, project, projectId } = c;
+    const { target, project, projectId } = c;
     const closing = new AbortController();
     this.asked.set(target.id, { target, close: () => closing.abort() });
     const answer = async (yes) => {
@@ -284,12 +311,12 @@ class Shipping {
         const s = store.loadSettings();
         const list = [...(s.approvals[projectId] ?? []), hashOf(steps)].slice(-APPROVALS);
         store.saveSettings({ ...s, approvals: { ...s.approvals, [projectId]: list } });
-      } else await site.shipped(target, { state: 'failed', note: 'These commands were not allowed on the computer', log: '' }).catch(() => {});
+      } else await this.report(c, { state: 'failed', note: 'These commands were not allowed on the computer', log: '' }).catch(() => {});
       this.asked.delete(target.id);
       this.runner.poke();
     };
-    this.runner.emit('shipping-asks', { project, target: target.name, steps, signal: closing.signal, answer });
+    this.runner.emit('shipping-asks', { kind: this.kind, file: this.file, project, target: target.name, steps, signal: closing.signal, answer });
   }
 }
 
-module.exports = { Shipping, parse, tail, outputs, FILE };
+module.exports = { Shipping, parse, tail, outputs, isText, cut };

@@ -540,6 +540,9 @@ export function ProjectPage({id}: {id: string}) {
 												</DropdownMenuLinkItem>
 											</>
 										) : null}
+										<DropdownMenuLinkItem render={<Link href={`/w/${ws.slug}/test-builds?project=${project.id}`} />}>
+											Test builds
+										</DropdownMenuLinkItem>
 										<DropdownMenuLinkItem render={<Link href={`/w/${ws.slug}/shipments?project=${project.id}`} />}>
 											Project releases
 										</DropdownMenuLinkItem>

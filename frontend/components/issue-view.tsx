@@ -49,6 +49,7 @@ import {AssigneePicker, DueDatePicker, LabelsPicker, PriorityPicker, ProjectPick
 import {PostPanel} from "./post-panel";
 import {RequirementsPicker, RequirementsTrouble} from "./requirements-picker";
 import {RunOutcome} from "./run-outcome";
+import {IssueBuilds} from "./test-builds";
 import {useAppearance, usePageProject, useWorkspace} from "./workspace";
 import draft from "./draft-files.module.css";
 import styles from "./issue.module.css";
@@ -394,6 +395,7 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 					onSave={description => patch({description})}
 				/>
 				{kind === "post" ? <PostPanel identifier={issue.identifier} /> : null}
+				<IssueBuilds identifier={issue.identifier} />
 
 				<section className={styles.section} aria-labelledby="subissues-title">
 					<div className={styles.sectionHeader}>

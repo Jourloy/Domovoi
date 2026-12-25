@@ -10535,6 +10535,298 @@ async fn a_release_is_built_by_the_computers_that_can() {
 }
 
 #[tokio::test]
+async fn a_status_builds_the_project_and_the_result_finds_its_computers() {
+    let Some(api) = start(None).await else { return };
+    use Method as M;
+    let run = Uuid::new_v4().simple().to_string();
+    let (owner, other) = (format!("human-o{run}"), format!("human-m{run}"));
+    let slug = format!("t{}", &run[..12]);
+    let made = json!({"name": "Test builds", "slug": slug, "key": "TRY"});
+    api.ok(M::POST, "/api/v1/workspaces", &owner, Some(made))
+        .await;
+    let ws = format!("/api/v1/workspaces/{slug}");
+    let invite = api
+        .ok(M::POST, &format!("{ws}/invites"), &owner, None)
+        .await;
+    let accept = format!(
+        "/api/v1/invites/{}/accept",
+        invite["invite"]["token"].as_str().unwrap()
+    );
+    api.ok(M::POST, &accept, &other, None).await;
+    let made = Some(json!({"name": "Game"}));
+    let made = api
+        .ok(M::POST, &format!("{ws}/projects"), &owner, made)
+        .await;
+    assert_eq!(made["project"]["testBuilds"], false);
+    let game = made["project"]["id"].as_str().unwrap().to_owned();
+    let sign_in = async |os: &str, name: &str| -> String {
+        let ask = json!({"agents": ["Claude"], "challenge": domovoi::auth::sha256_hex("verifier")});
+        let code = api
+            .ok(M::POST, &format!("{ws}/connections"), &owner, Some(ask))
+            .await;
+        let computer = json!({"installation": Uuid::new_v4(), "os": os, "name": name});
+        let input = json!({"verifier": "verifier", "computer": computer});
+        let exchange = "/api/v1/connections/exchange";
+        let code = code["code"].as_str().unwrap();
+        let signed = api.ok(M::POST, exchange, code, Some(input)).await;
+        signed["agents"][0]["key"].as_str().unwrap().to_owned()
+    };
+    let pc = sign_in("windows", "PC").await;
+    let mac = sign_in("macos", "MacBook").await;
+    let plan = json!({
+        "project": game, "commit": {"sha": "b".repeat(40), "subject": "Fix rugs", "at": "2026-12-21T10:00:00Z"},
+        "targets": [{"name": "Mac", "os": "windows", "check": false}, {"name": "Deck", "os": "linux", "check": false}],
+    });
+    let report = async |key: &str, peer: &str, projects: Value, builds: Value| {
+        let report = json!({"version": "1.0.0", "agents": [], "projects": projects, "testBuilds": builds, "peer": peer});
+        api.status(M::PUT, &format!("{ws}/computer"), key, Some(report))
+            .await
+    };
+    let (pc_peer, mac_peer) = ("1".repeat(64), "2".repeat(64));
+    let told = report(&pc, "not a fingerprint", json!([game]), json!([])).await;
+    assert_eq!(told, StatusCode::BAD_REQUEST);
+    let told = report(&pc, &pc_peer, json!([game]), json!([plan])).await;
+    assert_eq!(told, StatusCode::NO_CONTENT);
+    // The Mac only receives: it needs no folder of the project.
+    report(&mac, &mac_peer, json!([]), json!([])).await;
+    let project = api
+        .ok(M::GET, &format!("{ws}/projects/{game}"), &owner, None)
+        .await;
+    assert_eq!(project["project"]["testBuilds"], true);
+
+    let path = format!("{ws}/projects/{game}/test-builds");
+    let shown = async || api.ok(M::GET, &path, &other, None).await;
+    let first = shown().await;
+    assert_eq!(
+        (&first["rule"], &first["builds"]),
+        (&Value::Null, &json!([]))
+    );
+    assert_eq!(
+        first["plan"]["builds"][0]["computers"][0]["name"],
+        json!("PC")
+    );
+    assert_eq!(first["plan"]["builds"][1]["computers"], json!([]));
+    let automation = api
+        .ok(M::GET, &format!("{ws}/automation"), &owner, None)
+        .await;
+    let id_of = |name: &str| {
+        let list = automation["computers"].as_array().unwrap();
+        list.iter().find(|c| c["name"] == name).unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let (pc_id, mac_id) = (id_of("PC"), id_of("MacBook"));
+    let bootstrap = api.ok(M::GET, &ws, &owner, None).await;
+    let status = |name: &str| {
+        let list = bootstrap["statuses"].as_array().unwrap();
+        list.iter().find(|s| s["name"] == name).unwrap()["id"].clone()
+    };
+    let (todo, review, canceled) = (status("Todo"), status("In Review"), status("Canceled"));
+
+    // The build takes the main branch on the server, so the work has to end there.
+    let rule = json!({"statusId": review, "builds": {"Mac": [mac_id]}});
+    let set = async |who: &str, rule: Value| api.send(M::PUT, &path, who, Some(rule)).await;
+    assert_eq!(set(&other, rule.clone()).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(set(&pc, rule.clone()).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(set(&owner, rule.clone()).await.0, StatusCode::BAD_REQUEST);
+    let settings = json!({"paused": false, "maxParallel": 1, "maxPerProject": null, "maxRunsPerDay": null, "agents": [],
+                          "projects": [game], "pushMain": [game], "path": [], "projectPaths": {}});
+    api.ok(
+        M::PUT,
+        &format!("{ws}/automation"),
+        &owner,
+        Some(settings.clone()),
+    )
+    .await;
+    for wrong in [
+        json!({"statusId": canceled, "builds": {"Mac": [mac_id]}}),
+        json!({"statusId": Uuid::new_v4(), "builds": {"Mac": [mac_id]}}),
+        json!({"statusId": review, "builds": {"Mac": [Uuid::new_v4()]}}),
+        json!({"statusId": review, "builds": {"": [mac_id]}}),
+    ] {
+        assert_eq!(set(&owner, wrong).await.0, StatusCode::BAD_REQUEST);
+    }
+    let (code, saved) = set(&owner, rule.clone()).await;
+    assert_eq!((code, &saved["rule"]), (StatusCode::OK, &rule));
+
+    // Every issue that comes before the build begins is in it, whoever moved it.
+    let issue = async |title: &str| {
+        let input = json!({"title": title, "projectId": game, "statusId": todo});
+        let made = api
+            .ok(M::POST, &format!("{ws}/issues"), &owner, Some(input))
+            .await;
+        made["issue"]["identifier"].as_str().unwrap().to_owned()
+    };
+    let move_to = async |who: &str, issue: &str, status: &Value| {
+        let input = json!({"statusId": status});
+        api.ok(M::PATCH, &format!("{ws}/issues/{issue}"), who, Some(input))
+            .await
+    };
+    let (a, b, c) = (issue("A").await, issue("B").await, issue("C").await);
+    move_to(&owner, &a, &review).await;
+    move_to(&pc, &b, &review).await;
+    let builds = shown().await["builds"].clone();
+    assert_eq!(builds.as_array().unwrap().len(), 1);
+    assert_eq!(names(&builds[0]["issues"], "identifier"), [&*a, &*b]);
+    assert_eq!(builds[0]["state"], "waiting");
+
+    // Only a computer with the folder and the right system is offered it, and the first to begin has it.
+    let queue_path = format!("{ws}/test-builds/queue");
+    let queue = async |key: &str| api.ok(M::GET, &queue_path, key, None).await;
+    assert_eq!(
+        api.status(M::GET, &queue_path, &owner, None).await,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(queue(&mac).await["builds"], json!([]));
+    let work = queue(&pc).await["builds"][0].clone();
+    assert_eq!(
+        (&work["name"], &work["os"]),
+        (&json!("Mac"), &json!("windows"))
+    );
+    let one = work["id"].as_str().unwrap().to_owned();
+    let tell = async |key: &str, id: &str, body: Value| {
+        api.status(M::PUT, &format!("{ws}/test-builds/{id}"), key, Some(body))
+            .await
+    };
+    let commit = json!({"sha": "c".repeat(40), "subject": "Rugs", "at": "2026-12-21T10:00:00Z"});
+    let running =
+        json!({"state": "running", "step": 1, "steps": 2, "commit": commit, "log": "one"});
+    assert_eq!(
+        tell(&pc, &one, running.clone()).await,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        tell(&mac, &one, running.clone()).await,
+        StatusCode::CONFLICT
+    );
+    // The commit is chosen already: the next issue waits for a build of its own.
+    move_to(&owner, &c, &review).await;
+    assert_eq!(
+        names(&queue(&pc).await["builds"], "state"),
+        ["running", "waiting"]
+    );
+    let log = format!("{ws}/test-builds/{one}/log");
+    assert_eq!(api.ok(M::GET, &log, &owner, None).await["log"], "one");
+    assert_eq!(
+        api.status(M::GET, &log, &other, None).await,
+        StatusCode::FORBIDDEN
+    );
+    let done = json!({"state": "done", "step": 2, "steps": 2, "size": 5_000_000_000_i64});
+    assert_eq!(tell(&pc, &one, done.clone()).await, StatusCode::NO_CONTENT);
+    assert_eq!(tell(&pc, &one, done.clone()).await, StatusCode::CONFLICT);
+
+    // The apps find each other: the Mac says where it listens, the PC learns that and whom to expect there.
+    let waits = queue(&mac).await["receives"][0].clone();
+    assert_eq!(
+        (&waits["id"], &waits["size"], &waits["from"]["peer"]),
+        (&json!(one), &json!(5_000_000_000_i64), &json!(pc_peer))
+    );
+    assert_eq!(waits["issues"], json!([a, b]));
+    assert_eq!(queue(&pc).await["sends"][0]["to"], Value::Null);
+    let copy = async |key: &str, id: &str, body: Value| {
+        let to = format!("{ws}/test-builds/{id}/copy");
+        api.status(M::PUT, &to, key, Some(body)).await
+    };
+    let ready = json!({"state": "ready", "addresses": ["192.168.1.7"], "port": 50_000});
+    let away = json!({"state": "ready", "addresses": ["8.8.8.8"], "port": 50_000});
+    assert_eq!(copy(&mac, &one, away).await, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        copy(&mac, &one, json!({"state": "ready"})).await,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(copy(&pc, &one, ready.clone()).await, StatusCode::CONFLICT);
+    assert_eq!(
+        copy(&mac, &one, ready.clone()).await,
+        StatusCode::NO_CONTENT
+    );
+    let to = queue(&pc).await["sends"][0]["to"].clone();
+    assert_eq!(
+        to,
+        json!({"addresses": ["192.168.1.7"], "port": 50_000, "peer": mac_peer})
+    );
+    let trouble = format!("{ws}/test-builds/{one}/copies/{mac_id}");
+    let note = Some(json!({"note": "MacBook does not answer"}));
+    assert_eq!(
+        api.status(M::PUT, &trouble, &pc, note).await,
+        StatusCode::NO_CONTENT
+    );
+    let of_issue = format!("{ws}/issues/{a}/test-builds");
+    let seen = api.ok(M::GET, &of_issue, &other, None).await["builds"][0].clone();
+    assert_eq!(seen["copies"][0]["note"], "MacBook does not answer");
+    // People see how it goes, but not the addresses of the computers.
+    assert!(!seen.to_string().contains("192.168"));
+
+    // A newer build replaces what is still on its way.
+    let two = queue(&pc).await["builds"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    tell(&pc, &two, running.clone()).await;
+    tell(&pc, &two, done.clone()).await;
+    assert_eq!(copy(&mac, &one, ready.clone()).await, StatusCode::CONFLICT);
+    assert_eq!(names(&queue(&mac).await["receives"], "id"), [&*two]);
+    let got = json!({"state": "done", "received": 5_000_000_000_i64});
+    assert_eq!(copy(&mac, &two, got).await, StatusCode::NO_CONTENT);
+    assert_eq!(queue(&mac).await["receives"], json!([]));
+    assert_eq!(queue(&pc).await["sends"], json!([]));
+
+    // What failed is built again for the same issues: by hand or with the next issue.
+    move_to(&owner, &a, &todo).await;
+    move_to(&owner, &a, &review).await;
+    let three = queue(&pc).await["builds"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    tell(
+        &pc,
+        &three,
+        json!({"state": "failed", "note": "No export preset"}),
+    )
+    .await;
+    let again = async |name: &str| {
+        let input = Some(json!({"name": name}));
+        api.send(M::POST, &path, &owner, input).await
+    };
+    assert_eq!(again("Nothing").await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(again("Deck").await.0, StatusCode::CONFLICT);
+    let (code, view) = again("Mac").await;
+    assert_eq!(code, StatusCode::OK);
+    assert_eq!(names(&view["builds"][0]["issues"], "identifier"), [&*a]);
+    assert_eq!(view["builds"][1]["note"], "No export preset");
+    let four = view["builds"][0]["id"].as_str().unwrap().to_owned();
+    let stop = format!("{ws}/test-builds/{four}/stop");
+    assert_eq!(
+        api.ok(M::POST, &stop, &owner, None).await["builds"][0]["state"],
+        "stopped"
+    );
+    assert_eq!(
+        api.status(M::POST, &stop, &owner, None).await,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(tell(&pc, &four, running).await, StatusCode::CONFLICT);
+
+    // Nothing is built without the main branch on the server, nor once the rule is gone.
+    let count = async || shown().await["builds"].as_array().unwrap().len();
+    let before = count().await;
+    let mut local = settings.clone();
+    local["pushMain"] = json!([]);
+    api.ok(M::PUT, &format!("{ws}/automation"), &owner, Some(local))
+        .await;
+    move_to(&owner, &b, &todo).await;
+    move_to(&owner, &b, &review).await;
+    assert_eq!(count().await, before);
+    api.ok(M::PUT, &format!("{ws}/automation"), &owner, Some(settings))
+        .await;
+    let (code, cleared) = set(&owner, json!({"statusId": null, "builds": {}})).await;
+    assert_eq!((code, &cleared["rule"]), (StatusCode::OK, &Value::Null));
+    move_to(&owner, &b, &todo).await;
+    move_to(&owner, &b, &review).await;
+    assert_eq!(count().await, before);
+    assert_ne!(pc_id, mac_id);
+}
+
+#[tokio::test]
 async fn telegram_tells_people_what_waits_for_them() {
     let _turn = NOTICES.lock().await;
     use Method as M;

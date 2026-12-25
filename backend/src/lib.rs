@@ -47,6 +47,7 @@ pub mod statuses;
 pub mod storage;
 pub mod telegram;
 pub mod telemetry;
+pub mod test_builds;
 pub mod updates;
 pub mod utm;
 pub mod videos;
@@ -645,6 +646,37 @@ pub fn build_router(app: App) -> Router {
         .route(
             &format!("{ws}/shipments/{{id}}/targets/{{target_id}}/log"),
             get(shipments::log),
+        )
+        .route(
+            &format!("{ws}/projects/{{project_id}}/test-builds"),
+            get(test_builds::list)
+                .put(test_builds::set)
+                .post(test_builds::create),
+        )
+        .route(
+            &format!("{ws}/issues/{{identifier}}/test-builds"),
+            get(test_builds::of_issue),
+        )
+        .route(&format!("{ws}/test-builds/queue"), get(test_builds::queue))
+        .route(
+            &format!("{ws}/test-builds/{{id}}"),
+            put(test_builds::progress),
+        )
+        .route(
+            &format!("{ws}/test-builds/{{id}}/copy"),
+            put(test_builds::receive),
+        )
+        .route(
+            &format!("{ws}/test-builds/{{id}}/copies/{{computer_id}}"),
+            put(test_builds::send),
+        )
+        .route(
+            &format!("{ws}/test-builds/{{id}}/stop"),
+            post(test_builds::stop),
+        )
+        .route(
+            &format!("{ws}/test-builds/{{id}}/log"),
+            get(test_builds::log),
         )
         .route(
             &format!("{ws}/video-workflows/{{project_id}}/files"),

@@ -27,6 +27,8 @@ const steam = require('./analysis-steam');
 const { Heavy } = require('./heavy');
 const { Copies } = require('./copies');
 const { Shipping } = require('./shipping');
+const { TestBuilds } = require('./test-builds');
+const { Parcels } = require('./parcels');
 const { Capacity, READ_MS, SLOT } = require('./capacity');
 const machine = require('./machine');
 const pauses = require('./pauses');
@@ -107,6 +109,8 @@ class Runner extends EventEmitter {
     this.short = false; // there was not enough of it for one more run
     this.copies = new Copies(this); // the projects of other computers kept up to date here
     this.shipping = new Shipping(this); // releases of projects, built here
+    this.tests = new TestBuilds(this); // builds for a person to try, made here, and
+    this.parcels = new Parcels(this); // on their way to the computers that want them
     this.leases = new Leases(this, (id) => this.stop(id, LOST), () => this.soon()); // no other computer works on the same issues
     this.apps = new Map(); // agent id → { key, app: DomovoiApp, viewerId }
     this.timer = null;
@@ -207,7 +211,7 @@ class Runner extends EventEmitter {
         };
       });
       const projects = Object.values(s.projects).filter((p) => p.folder).map((p) => p.id);
-      const report = { version: electron.getVersion(), analyses: true, marketAnalysis: true, decisionAnalysis: true, optionalDomain: true, analysisAttachments: true, analysisAgent: true, live: true, measurements: true, leases: true, shipping: await this.shipping.plans(s), agents: await Promise.all(agents), projects };
+      const report = { version: electron.getVersion(), analyses: true, marketAnalysis: true, decisionAnalysis: true, optionalDomain: true, analysisAttachments: true, analysisAgent: true, live: true, measurements: true, leases: true, shipping: await this.shipping.plans(s), testBuilds: await this.tests.plans(s), peer: this.parcels.me.fingerprint, agents: await Promise.all(agents), projects };
       const text = JSON.stringify(report);
       if (text === this.reported.text && Date.now() - this.reported.at < REPORT_MS - 5000) return;
       await site.report(report);
@@ -459,6 +463,8 @@ class Runner extends EventEmitter {
     if (home !== this.state.site) {
       for (const id of this.running.keys()) this.stop(id, 'workspace changed');
       this.shipping.stop();
+      this.tests.stop();
+      this.parcels.stop();
     }
     if (home && this.state.site !== home) {
       this.state = { ...store.freshState(), site: home, day: this.state.day, runs: this.state.runs, limits: this.state.limits, sentRuns: this.state.sentRuns };
@@ -477,6 +483,7 @@ class Runner extends EventEmitter {
     this.sendRuns();
     const s = this.settings();
     await this.shipping.sync(s, site).catch(() => {}); // the site is away: the next check asks again
+    await this.syncTests(s, site).catch(() => {});
     for (const live of this.running.values()) {
       if (live.kind === 'analysis') {
         if (!this.ready(s, live.agent)) this.stop(live.id, 'agent disabled');
@@ -572,7 +579,7 @@ class Runner extends EventEmitter {
     if (this.measuring()) return;
     const measurement = (!s.limitRunsPerDay || this.state.runs < s.maxRunsPerDay) && this.queue.find((j) => j.kind === 'measure' && !this.stopped.has(j.id) && canStart(j));
     if (measurement) {
-      if (!this.running.size && this.enough() && !this.copies.busy() && !this.shipping.busy()) await this.begin(s, measurement);
+      if (!this.running.size && this.enough() && !this.copies.busy() && !this.shipping.busy() && !this.tests.busy() && !this.parcels.busy()) await this.begin(s, measurement);
       return;
     }
     // One extra place for the orders of outside services. The usual daily cap, pauses and subscription limits still apply.
@@ -685,11 +692,19 @@ class Runner extends EventEmitter {
     }
     if (!this.settings().heavyAuto) return this.capacity.readings.length && this.capacity.reset();
     const agents = this.heavy.list.filter((e) => e.started !== null).map((e) => {
-      const job = this.running.get(e.run) ?? [this.shipping.current, this.copies.building].find((j) => j?.run === e.run);
+      const job = this.running.get(e.run) ?? [this.shipping.current, this.tests.current, this.copies.building].find((j) => j?.run === e.run);
       return [e.run, e.local?.pid ?? job?.child?.pid];
     });
     await this.capacity.look(new Map(agents.filter(([, pid]) => pid)));
     this.heavy.turn();
+  }
+
+  // Test builds: the hand-over goes first, as it frees the disk and a person waits for it.
+  async syncTests(s, site) {
+    const making = this.tests.current?.target.id;
+    const queue = await site.testBuilds();
+    await this.parcels.sync(site, queue, making);
+    await this.tests.sync(s, site, queue);
   }
 
   measuring() {
@@ -1503,6 +1518,8 @@ class Runner extends EventEmitter {
       queue: this.queued(),
       copies: this.copies.status,
       shipping: this.shipping.snapshot(),
+      testing: this.tests.snapshot(),
+      parcels: this.parcels.snapshot(),
     };
   }
 }

@@ -122,6 +122,8 @@ pub struct Project {
     pub completed_issue_count: i64,
     /// It has a file that says how to release it, or was released before.
     pub ships: bool,
+    /// It has a file that says how to build it for a person to try, or this is set up.
+    pub test_builds: bool,
 }
 
 /// Canceled issues count neither as issues nor as completed ones; the build is part of the project itself.
@@ -147,7 +149,10 @@ pub async fn load(pool: &PgPool, workspace: Uuid, id: Option<Uuid>) -> sqlx::Res
                    AND NOT EXISTS (SELECT 1 FROM project_builds b WHERE b.issue_id = i.id)) AS completed_issue_count,
                 EXISTS (SELECT 1 FROM shipments s WHERE s.project_id = p.id)
                     OR EXISTS (SELECT 1 FROM computers c WHERE c.workspace_id = p.workspace_id
-                               AND c.report -> 'shipping' @> jsonb_build_array(jsonb_build_object('project', p.id))) AS ships
+                               AND c.report -> 'shipping' @> jsonb_build_array(jsonb_build_object('project', p.id))) AS ships,
+                EXISTS (SELECT 1 FROM test_build_rules r WHERE r.project_id = p.id)
+                    OR EXISTS (SELECT 1 FROM computers c WHERE c.workspace_id = p.workspace_id
+                               AND c.report -> 'testBuilds' @> jsonb_build_array(jsonb_build_object('project', p.id))) AS test_builds
          FROM projects p LEFT JOIN users u ON u.id = p.lead_id
          WHERE p.workspace_id = $1 AND (p.id = $2 OR $2::uuid IS NULL AND p.archived_at IS NULL)
          ORDER BY p.updated_at DESC, p.id",

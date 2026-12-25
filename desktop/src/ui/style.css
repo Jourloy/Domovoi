@@ -215,6 +215,7 @@ h1:has(span):after{margin-top:.16em;rotate:2deg}
 .live-head{display:flex;align-items:center;gap:12px;padding:14px 14px 2px}
 .live-head code{flex:none;font:500 13px/1.4 var(--a00-font-code)}
 .live-meta{padding:0 14px 4px 32px;overflow:hidden;color:var(--a00-muted);font-size:13px;line-height:20px;white-space:nowrap;text-overflow:ellipsis}
+.live-meta.wraps{padding-left:14px;white-space:normal;overflow-wrap:anywhere}
 .live-actions{display:flex;align-items:center;gap:16px;padding:4px 14px 14px}
 .live-actions [data-stop],.live-actions [data-wrap-up]{margin-left:auto}
 .live-actions [data-wrap-up]+[data-stop]{margin-left:0}

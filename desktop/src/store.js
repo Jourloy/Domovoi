@@ -17,7 +17,7 @@ const DEFAULTS = {
   account: null, // who signed in through the browser: { user: { name }, workspace: { id, slug, name } }
   folders: {}, // project id → its folder here
   copies: {}, // project id → { on, build }: the folder follows what another computer pushes, build is the command after that (see copies.js)
-  approvals: {}, // project id → hashes of the release commands the owner allowed on this computer (see shipping.js)
+  approvals: {}, // project id → hashes of the commands of releases and test builds the owner allowed on this computer (see shipping.js)
   agents: { claude: agent, codex: agent, antigravity: agent },
   theme: 'system',
   autostart: true,

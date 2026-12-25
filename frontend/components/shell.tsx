@@ -13,6 +13,7 @@ import {
 	ContactRoundIcon,
 	FolderKanbanIcon,
 	GaugeIcon,
+	HammerIcon,
 	ImageIcon,
 	InboxIcon,
 	ListTodoIcon,
@@ -137,6 +138,7 @@ function Menu() {
 		{path: "posts", label: "Posts", icon: SendIcon, telegram: true},
 		{path: "references", label: "References", icon: ImageIcon, detail: "reference"},
 		{path: "models", label: "3D models", icon: BoxIcon, detail: "model"},
+		{path: "test-builds", label: "Test builds", icon: HammerIcon, builds: true},
 		{path: "shipments", label: "Releases", icon: RocketIcon, ships: true},
 		{path: "contacts", label: "Contacts", icon: ContactRoundIcon},
 		{path: "conversations", label: "Conversations", icon: MessagesSquareIcon},
@@ -195,6 +197,7 @@ function Menu() {
 								// Posts need a channel of the project to go to.
 								if (item.telegram && !projectChannels(telegram, project.id).length) return null;
 								if (item.ships && !project.ships && !active(`${base}/${item.path}`)) return null;
+								if (item.builds && !project.testBuilds && !active(`${base}/${item.path}`)) return null;
 								const path = `${base}/${item.path}`;
 								const isActive = active(path) || Boolean(item.detail && active(`${base}/${item.detail}`));
 								return (

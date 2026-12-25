@@ -103,6 +103,8 @@ export type Project = {
 	completedIssueCount: number;
 	/** It has a file that says how to release it, or was released before. Not in older APIs. */
 	ships?: boolean;
+	/** It has a file that says how to build it for tests, or was built before. Not in older APIs. */
+	testBuilds?: boolean;
 } & LabelLook;
 
 /** The platforms the API collects statistics from. */
@@ -1210,6 +1212,44 @@ export type Shipment = {
 	targets: ShipmentTarget[];
 };
 export type ProjectShipments = {plan: ShipmentPlan | null; shipments: Shipment[]};
+/** What the project's file `.domovoi/build.json` says at the last pushed commit. */
+export type TestBuildPlan = {
+	commit: Commit & {at: string};
+	/** `computers`: those that can make the build. */
+	builds: {name: string; os: ComputerOs; computers: ShipmentComputer[]}[];
+	/** What is wrong with the file; there are no builds then. */
+	error: string | null;
+};
+/** `statusId`: `null` means only by hand; `builds`: the name of a build → the computers that get it. */
+export type TestBuildRule = {statusId: string | null; builds: Record<string, string[]>};
+/** The way of a result to a computer. `ready`: the computer listens for it; `received` is in bytes. */
+export type TestBuildCopy = {
+	state: "waiting" | "ready" | "done";
+	received: number;
+	note: string;
+	finishedAt: string | null;
+	computer: ShipmentComputer;
+};
+export type TestBuild = {
+	id: string;
+	projectId: string;
+	name: string;
+	/** `approval`: the owner has not allowed these commands on that computer yet. */
+	state: "waiting" | "approval" | "running" | "done" | "failed" | "stopped";
+	commit: Commit | null;
+	computer: ShipmentComputer | null;
+	step: number;
+	steps: number;
+	note: string;
+	/** Bytes of the result. */
+	size: number;
+	createdAt: string;
+	startedAt: string | null;
+	finishedAt: string | null;
+	issues: {identifier: string; title: string}[];
+	copies: TestBuildCopy[];
+};
+export type ProjectTestBuilds = {plan: TestBuildPlan | null; rule: TestBuildRule | null; builds: TestBuild[]};
 
 export type IssueFilter = {
 	offset?: number;
@@ -1745,6 +1785,17 @@ export const api = {
 		request<ProjectShipments>(`/workspaces/${enc(ws)}/shipments/${enc(id)}/retry`, send("POST")),
 	shipmentLog: (ws: string, id: string, target: string) =>
 		request<{log: string}>(`/workspaces/${enc(ws)}/shipments/${enc(id)}/targets/${enc(target)}/log`),
+	testBuilds: (ws: string, project: string) =>
+		request<ProjectTestBuilds>(`/workspaces/${enc(ws)}/projects/${enc(project)}/test-builds`),
+	issueTestBuilds: (ws: string, identifier: string) =>
+		request<{builds: TestBuild[]}>(`/workspaces/${enc(ws)}/issues/${enc(identifier)}/test-builds`),
+	setTestBuilds: (ws: string, project: string, rule: TestBuildRule) =>
+		request<ProjectTestBuilds>(`/workspaces/${enc(ws)}/projects/${enc(project)}/test-builds`, send("PUT", rule)),
+	createTestBuild: (ws: string, project: string, name: string) =>
+		request<ProjectTestBuilds>(`/workspaces/${enc(ws)}/projects/${enc(project)}/test-builds`, send("POST", {name})),
+	stopTestBuild: (ws: string, id: string) =>
+		request<ProjectTestBuilds>(`/workspaces/${enc(ws)}/test-builds/${enc(id)}/stop`, send("POST")),
+	testBuildLog: (ws: string, id: string) => request<{log: string}>(`/workspaces/${enc(ws)}/test-builds/${enc(id)}/log`),
 	activity: (ws: string, identifier: string) =>
 		request<{activity: Activity[]}>(`/workspaces/${enc(ws)}/issues/${enc(identifier)}/activity`),
 

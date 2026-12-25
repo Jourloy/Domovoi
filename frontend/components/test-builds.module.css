@@ -1,0 +1,18 @@
+.line {
+	margin: 0;
+}
+.rule {
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+.rule button {
+	white-space: nowrap;
+}
+.history {
+	margin-top: 24px;
+}
+@media (max-width: 699px) {
+	.rule > span {
+		grid-column: 1 / -1;
+		grid-row: 2;
+	}
+}

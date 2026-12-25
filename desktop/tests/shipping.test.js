@@ -54,7 +54,7 @@ function setup(file = recipe([BUILD]), { sub = '' } = {}) {
   const settings = { projects: { Farm: { id, folder: project } }, copies: {} };
   store.saveSettings({ ...store.loadSettings(), approvals: {} });
   const heavy = new Heavy(() => 1);
-  const runner = Object.assign(new EventEmitter(), { heavy, holds: () => false, measuring: () => false, soon() {}, poke() {}, kill: Runner.prototype.kill });
+  const runner = Object.assign(new EventEmitter(), { heavy, holds: () => false, measuring: () => false, tests: { busy: () => false }, soon() {}, poke() {}, kill: Runner.prototype.kill });
   const shipping = new Shipping(runner);
   const questions = [];
   runner.on('shipping-asks', (q) => questions.push(q));
