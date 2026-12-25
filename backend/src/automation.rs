@@ -925,6 +925,9 @@ pub struct Report {
     /// It takes leases of issues (`leases.rs`), so it can share a project with other computers.
     #[serde(default)]
     leases: bool,
+    /// It knows the team (`roles.rs`), so the lead can write 3D models up.
+    #[serde(default)]
+    team: bool,
     /// How its projects are released (`shipments.rs`); an app that cannot release them does not say.
     #[serde(default)]
     shipping: Option<Vec<shipments::Plan>>,

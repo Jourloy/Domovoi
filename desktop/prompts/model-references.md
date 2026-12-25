@@ -4,7 +4,7 @@ If `domovoi model {{id}}` says `isReference`, the pictures are the whole result:
 
 ## Find out what is wanted
 
-Read it with `domovoi model {{id}}`: the owner's description, the instructions of this stage, the earlier references and all the comments. Open every file in `stageFiles` and `files` at its path and look at it: a picture from the owner is worth more than your guess about its words. Then look at the project itself: its AGENTS.md or CLAUDE.md, its art guide, and a few existing models, textures and screenshots. The new model has to look as if it had always been there.
+Read it with `domovoi model {{id}}`: the owner's description, the instructions of this stage, the earlier references and all the comments. `brief`, if there is one, is what the lead has written up from the description for you: go by it, and where the two differ, by the owner's words and later comments. Open every file in `stageFiles` and `files` at its path and look at it: a picture from the owner is worth more than your guess about its words. Then look at the project itself: its AGENTS.md or CLAUDE.md, its art guide, and a few existing models, textures and screenshots. The new model has to look as if it had always been there.
 
 Settle before you draw, from the owner's words first, the instructions second, the project third:
 - what the thing is, what it is for in the project, from which side and how far away it is seen;

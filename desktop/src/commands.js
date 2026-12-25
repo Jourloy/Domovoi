@@ -72,7 +72,7 @@ domovoi create-model --project NAME --title TEXT --approval COMMENT_ID [--animat
                                    already waits for), put it back into the status it was taken from and finish
 domovoi model <ID>                 a 3D model or animation: description, stage instructions and files, source screenshot, references
                                    and latest model or animation, parts and comments. Files are downloaded to local paths.
-domovoi model-version <ID> --file - --attach PATH    show the source, references, model or animation with ![caption](PATH) or [name](PATH)
+domovoi model-version <ID> --file - --attach PATH    show the brief, source, references, model or animation with ![caption](PATH) or [name](PATH)
                                    where each attached file belongs; uploading can take minutes
 domovoi model-submit <ID>          hand the 3D model on: your stage is done
 domovoi model-assets <ID> --file - start a set from its approved style: JSON {"stageAt":"…","assets":[{"title":"…","description":"…"}]}
@@ -530,7 +530,7 @@ async function buildStep(app, v, id, files) {
   return { stage: build.stage, revision: build.revision, models: build.models };
 }
 
-const versionOf = { finding: 'source', motion_references: 'references', animating: 'animation', references: 'references', modeling: 'model' };
+const versionOf = { brief: 'brief', finding: 'source', motion_references: 'references', animating: 'animation', references: 'references', modeling: 'model' };
 const modelNow = (m) => ({ id: m.identifier, isAnimation: m.isAnimation, stage: m.stage, assignee: m.assignee?.name ?? null, versions: m.versions.map((v) => ({ of: versionOf[v.stage], number: v.number, createdAt: v.createdAt })) });
 
 async function showModel(app, _, id, files, keep) {
@@ -539,7 +539,7 @@ async function showModel(app, _, id, files, keep) {
   const { attachments } = await call(app, 'GET', `${at('issues', id)}/attachments`);
   // Of the versions only the latest of each kind matter: the files of the others stay on the site.
   const latest = {};
-  const stages = m.isAnimation ? ['finding', 'motion_references', 'animating'] : ['references', 'modeling'];
+  const stages = m.isAnimation ? ['finding', 'motion_references', 'animating'] : ['brief', 'references', 'modeling'];
   // After a new source or pose sheet, later work from the previous round belongs only in the history.
   let versions = m.versions;
   for (const stage of stages) {

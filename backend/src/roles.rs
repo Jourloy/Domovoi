@@ -6,7 +6,9 @@ use crate::{
     App, E, J, P, R,
     auth::{Viewer, access},
     automation::{announce, plain},
-    rules, text, unique,
+    models, rules,
+    stage_files::{self, StageFile},
+    storage, text, unique,
 };
 use axum::{Json, extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
@@ -17,6 +19,8 @@ use uuid::Uuid;
 const MISSING: &str = "Role not found.";
 /// Agents of one role: more of them would only wait for each other.
 const MAX_HANDS: usize = 6;
+/// The roles that work on 3D models: `domovoi model` gives the files to their agents.
+const WITH_FILES: [&str; 5] = ["lead", "artist", "modeller", "animator", "checker"];
 const MAX_ROLES: i64 = 50;
 const LONGEST: usize = 10_000;
 
@@ -70,10 +74,25 @@ struct Role {
     enabled: bool,
     #[sqlx(json)]
     hands: Vec<Hand>,
+    #[sqlx(json(nullable))]
+    auto_accept: Option<AutoAccept>,
+    /// What it has to take into account in its work on 3D models.
+    #[sqlx(skip)]
+    files: Vec<StageFile>,
+}
+
+/// When what the role has made for a 3D model goes on without a person: `always`, or when the scores of the check reach
+/// `threshold`, each of them (`minimum`) or their average (`average`).
+#[derive(Clone, Serialize, Deserialize, FromRow)]
+pub struct AutoAccept {
+    pub rule: String,
+    /// f64: an f32 would come out as 9.699999809265137.
+    pub threshold: Option<f64>,
 }
 
 const COLUMNS: &str =
-    "id, project_id, base_id, skill, name, summary, craft, instructions, enabled, hands";
+    "id, project_id, base_id, skill, name, summary, craft, instructions, enabled, hands,
+     CASE WHEN auto_accept IS NOT NULL THEN json_build_object('rule', auto_accept, 'threshold', auto_threshold) END AS auto_accept";
 
 /// Those of the workspace and of all its projects.
 async fn load(conn: &mut PgConnection, workspace: Uuid) -> R<Vec<Role>> {
@@ -213,6 +232,10 @@ pub struct Input {
     enabled: bool,
     #[serde(default)]
     hands: Vec<Hand>,
+    auto_accept: Option<AutoAccept>,
+    /// Files uploaded for it (`stage_files.rs`).
+    #[serde(default)]
+    files: Vec<Uuid>,
 }
 
 fn yes() -> bool {
@@ -264,20 +287,63 @@ async fn checked(
     if !input.hands.iter().all(|h| plain(&h.model)) {
         return Err(E::Bad("The model, reasoning effort or mode is not valid."));
     }
+    input.auto_accept = accepts(skill, input.auto_accept)?;
+    if !input.files.is_empty() && !WITH_FILES.contains(&skill) {
+        return Err(E::Bad("This role takes no files."));
+    }
     let mut agents: Vec<Uuid> = input.hands.iter().map(|h| h.agent_id).collect();
     agents.sort_unstable();
     agents.dedup();
-    let known: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM users WHERE id = ANY($1) AND workspace_id = $2 AND kind = 'app' AND disabled_at IS NULL",
+    let known: Vec<String> = sqlx::query_scalar(
+        "SELECT name FROM users WHERE id = ANY($1) AND workspace_id = $2 AND kind = 'app' AND disabled_at IS NULL",
     )
     .bind(&agents)
     .bind(workspace)
-    .fetch_one(conn)
+    .fetch_all(conn)
     .await?;
-    if known as usize != agents.len() {
+    if known.len() != agents.len() {
         return Err(E::Bad("Agent not found. It may have been disconnected."));
     }
+    if skill == "artist" && !known.iter().all(|name| models::draws(name)) {
+        return Err(E::Bad(
+            "Only Codex and Antigravity (Gemini) draw references.",
+        ));
+    }
     Ok(input)
+}
+
+/// What the role may let pass without a person, as it is stored.
+fn accepts(skill: &str, accept: Option<AutoAccept>) -> R<Option<AutoAccept>> {
+    let Some(AutoAccept { rule, threshold }) = accept else {
+        return Ok(None);
+    };
+    match rule.as_str() {
+        "always" if ["artist", "modeller", "animator"].contains(&skill) => Ok(Some(AutoAccept {
+            rule,
+            threshold: None,
+        })),
+        // Only finished models are scored.
+        "average" | "minimum" if skill == "modeller" => {
+            // A tenth at most, as the reports show scores.
+            let threshold = threshold
+                .map(|t| (t * 10.0).round() / 10.0)
+                .filter(|t| *t > 0.0 && *t <= 10.0)
+                .ok_or(E::Bad(
+                    "The auto-accept threshold must be between 0.1 and 10.",
+                ))?;
+            Ok(Some(AutoAccept {
+                rule,
+                threshold: Some(threshold),
+            }))
+        }
+        _ => Err(E::Bad("Unknown auto-accept rule.")),
+    }
+}
+
+/// The team has changed: whoever does the stages of 3D models now goes on with them, and open pages read it again.
+async fn changed(conn: &mut PgConnection, workspace: Uuid, actor: Uuid) -> R<()> {
+    models::rehand(conn, workspace, actor, None).await?;
+    announce(conn, workspace).await
 }
 
 fn taken(error: sqlx::Error) -> E {
@@ -286,7 +352,12 @@ fn taken(error: sqlx::Error) -> E {
 
 pub async fn list(viewer: Viewer, State(app): State<App>, P(slug): P<String>) -> R<Json<Value>> {
     let ws = access(&app, &viewer, &slug).await?;
-    let roles = load(&mut *app.pool.acquire().await?, ws.id).await?;
+    let mut roles = load(&mut *app.pool.acquire().await?, ws.id).await?;
+    for file in stage_files::of_roles(&app, ws.id).await? {
+        if let Some(role) = roles.iter_mut().find(|r| Some(r.id) == file.role_id) {
+            role.files.push(file);
+        }
+    }
     let standards: serde_json::Map<String, Value> = CRAFTS
         .iter()
         .map(|(skill, _)| ((*skill).to_owned(), json!(craft(skill))))
@@ -358,9 +429,10 @@ pub async fn create(
         return Err(E::Conflict("A team can have up to 50 roles."));
     }
     let input = checked(&mut tx, ws.id, &skill, new.input).await?;
-    let role: Role = sqlx::query_as(&format!(
-        "INSERT INTO roles (workspace_id, project_id, base_id, skill, name, summary, craft, instructions, enabled, hands)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING {COLUMNS}"
+    let mut role: Role = sqlx::query_as(&format!(
+        "INSERT INTO roles (workspace_id, project_id, base_id, skill, name, summary, craft, instructions, enabled, hands,
+                            auto_accept, auto_threshold)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING {COLUMNS}"
     ))
     .bind(ws.id)
     .bind(new.project_id)
@@ -372,11 +444,20 @@ pub async fn create(
     .bind(&input.instructions)
     .bind(input.enabled)
     .bind(sqlx::types::Json(&input.hands))
+    .bind(input.auto_accept.as_ref().map(|a| &a.rule))
+    .bind(input.auto_accept.as_ref().and_then(|a| a.threshold))
     .fetch_one(&mut *tx)
     .await
     .map_err(taken)?;
-    announce(&mut tx, ws.id).await?;
+    stage_files::set_role(&mut tx, ws.id, role.id, &input.files).await?;
+    changed(&mut tx, ws.id, viewer.id).await?;
     tx.commit().await?;
+    tokio::spawn(storage::sweep(app.clone())); // the files taken off
+    let files = stage_files::of_roles(&app, ws.id).await?;
+    role.files = files
+        .into_iter()
+        .filter(|f| f.role_id == Some(role.id))
+        .collect();
     Ok(Json(json!({ "role": role })))
 }
 
@@ -398,8 +479,9 @@ pub async fn put(
     .await?
     .ok_or(E::NotFound(MISSING))?;
     let input = checked(&mut tx, ws.id, &skill, input).await?;
-    let role: Role = sqlx::query_as(&format!(
-        "UPDATE roles SET name = $2, summary = $3, craft = $4, instructions = $5, enabled = $6, hands = $7
+    let mut role: Role = sqlx::query_as(&format!(
+        "UPDATE roles SET name = $2, summary = $3, craft = $4, instructions = $5, enabled = $6, hands = $7,
+                          auto_accept = $8, auto_threshold = $9
          WHERE id = $1 RETURNING {COLUMNS}"
     ))
     .bind(id)
@@ -409,11 +491,20 @@ pub async fn put(
     .bind(&input.instructions)
     .bind(input.enabled)
     .bind(sqlx::types::Json(&input.hands))
+    .bind(input.auto_accept.as_ref().map(|a| &a.rule))
+    .bind(input.auto_accept.as_ref().and_then(|a| a.threshold))
     .fetch_one(&mut *tx)
     .await
     .map_err(taken)?;
-    announce(&mut tx, ws.id).await?;
+    stage_files::set_role(&mut tx, ws.id, role.id, &input.files).await?;
+    changed(&mut tx, ws.id, viewer.id).await?;
     tx.commit().await?;
+    tokio::spawn(storage::sweep(app.clone())); // the files taken off
+    let files = stage_files::of_roles(&app, ws.id).await?;
+    role.files = files
+        .into_iter()
+        .filter(|f| f.role_id == Some(role.id))
+        .collect();
     Ok(Json(json!({ "role": role })))
 }
 
@@ -434,7 +525,8 @@ pub async fn remove(
     if done.rows_affected() == 0 {
         return Err(E::NotFound(MISSING));
     }
-    announce(&mut tx, ws.id).await?;
+    changed(&mut tx, ws.id, viewer.id).await?;
     tx.commit().await?;
+    tokio::spawn(storage::sweep(app.clone())); // the files taken off
     Ok(StatusCode::NO_CONTENT)
 }

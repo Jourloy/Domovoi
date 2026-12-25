@@ -1,6 +1,7 @@
 /* The team of a project: who is in it, what each kind of role is for, and the way an issue takes through it. */
-import type {Issue, PathStep, TeamRole, RoleInput, Skill} from "./api";
+import type {Model, ModelStage, PathStep, TeamRole, RoleInput, Skill, User} from "./api";
 import {t} from "./language";
+import type {ModelWay} from "./models";
 
 /** What a role of a kind starts with, and what it is told apart from the owner's words. */
 export type Template = {
@@ -105,13 +106,8 @@ export const skilled = (team: TeamRole[], skill: Skill) =>
 export const givable = (team: TeamRole[]) =>
 	team.filter(role => role.enabled && role.hands.length > 0 && role.skill !== "lead" && role.skill !== "checker");
 
-/** Agents that may do the issue when nobody is named: those of its role, or the lead. */
-export function takersOf(team: TeamRole[], issue: Pick<Issue, "role">): TeamRole | undefined {
-	return givable(team).find(role => roleKey(role) === issue.role?.id) ?? skilled(team, "lead");
-}
-
-export const inputOfRole = ({name, summary, craft, instructions, enabled, hands}: RoleInput): RoleInput =>
-	({name, summary, craft, instructions, enabled, hands});
+export const inputOfRole = ({name, summary, craft, instructions, enabled, hands, autoAccept, files}: TeamRole): RoleInput =>
+	({name, summary, craft, instructions, enabled, hands, autoAccept, files: files.map(file => file.id)});
 
 /** A step of the way work takes: who has it, what comes in and out, and what the agent is told. */
 export type Stop = {
@@ -231,6 +227,229 @@ export function issueQuality(team: TeamRole[]): Quality {
 	return givable(team).length
 		? {level: 3, title: t("Good"), about: t("The lead finds the right role, and another agent checks the result.")}
 		: {level: 3, title: t("Good"), about: t("The lead does everything, and another agent checks the result.")};
+}
+
+/* 3D models, sets, animations and references: the same rules are in the API (`models.rs`, `model_hand` in the database). */
+
+export type ModelKind = "reference" | "model" | "set" | "animation";
+export const kindOf = ({isReference, isSet, isAnimation}: Pick<Model, "isReference" | "isSet" | "isAnimation">): ModelKind =>
+	isAnimation ? "animation" : isSet ? "set" : isReference ? "reference" : "model";
+
+/** The role that makes the thing itself. Without one a person chooses an agent each time. */
+export const makerOf = (team: TeamRole[], kind: ModelKind) =>
+	kind === "reference" ? skilled(team, "artist") : (kind === "animation" && skilled(team, "animator")) || skilled(team, "modeller");
+
+/** The skills that work on 3D models: their files go to the agents with the model. */
+export const onModels: Skill[] = ["lead", "artist", "modeller", "animator", "checker"];
+/** Whose work a person may let pass, and only finished models have scores. */
+export const passes: Skill[] = ["artist", "modeller", "animator"];
+
+/** Who does a stage of a model, for the stages that are not a person's. */
+export function stageRole(team: TeamRole[], stage: ModelStage): TeamRole | undefined {
+	if (stage === "brief" || stage === "planning" || stage === "parts") return skilled(team, "lead");
+	if (stage === "asset_plan") return skilled(team, "lead") ?? skilled(team, "modeller");
+	if (stage === "finding") return skilled(team, "lead") ?? makerOf(team, "animation");
+	if (stage === "references" || stage === "motion_references") return skilled(team, "artist");
+	if (stage === "animating" || stage === "saving_animation") return skilled(team, "animator") ?? skilled(team, "modeller");
+	if (stage === "model_check") return skilled(team, "checker");
+	return stage === "modeling" || stage === "saving" || stage === "assets" ? skilled(team, "modeller") : undefined;
+}
+
+/** The stages at which the thing itself is made: a person may choose an agent for them. */
+export const isMaking = (model: Pick<Model, "stage" | "isReference">) =>
+	["modeling", "saving", "animating", "saving_animation"].includes(model.stage) || (Boolean(model.isReference) && model.stage === "references");
+
+/** What the way of a model has: what has been done already, and before that whom the team has for it. */
+export function wayOf(team: TeamRole[], model: Model): ModelWay {
+	const {stage, versions, performer} = model;
+	const has = (...stages: ModelStage[]) => stages.includes(stage) || versions.some(version => stages.includes(version.stage));
+	const ahead = ["idea", "brief", "finding", "source_review"].includes(stage) && Boolean(skilled(team, "artist"));
+	return {
+		briefed: has("brief") || (stage === "idea" && !model.variantOf && writesUp(team, kindOf(model), performer)),
+		drawn: Boolean(model.isReference) || ahead || (model.isAnimation ? has("motion_references", "motion_review") : has("references", "references_review")),
+		checked: Boolean(skilled(team, "checker")),
+	};
+}
+
+/** The role whose word decides whether a review waits for a person. */
+export function judgedRole(team: TeamRole[], model: Pick<Model, "stage" | "performer" | "isSet" | "isReference" | "assetCount">): TeamRole | undefined {
+	const {stage, performer} = model;
+	if (stage === "references_review") return (model.isReference && performer) || (model.isSet && !model.assetCount) ? undefined : skilled(team, "artist");
+	if (stage === "motion_review") return skilled(team, "artist");
+	if (performer) return undefined;
+	return stage === "model_review" ? skilled(team, "modeller") : stage === "animation_review" ? stageRole(team, "animating") : undefined;
+}
+
+/** Whether the lead writes it up first: not for itself. */
+export function writesUp(team: TeamRole[], kind: ModelKind, performer: Pick<User, "id"> | null = null) {
+	const lead = skilled(team, "lead");
+	if (!lead || kind === "animation") return false;
+	const next = kind === "reference" && performer ? undefined : (skilled(team, "artist") ?? (kind === "set" ? lead : performer ? undefined : makerOf(team, kind)));
+	const agents = next ? next.hands.map(hand => hand.agentId) : performer ? [performer.id] : [];
+	return !agents.length || agents.some(agent => agent !== lead.hands[0].agentId);
+}
+
+/** Without pictures nobody sees the set before its assets are made, so their number is chosen in advance. */
+export const countsAssets = (team: TeamRole[], kind: ModelKind) => {
+	const artist = skilled(team, "artist");
+	return kind === "set" && (!artist || Boolean(artist.autoAccept));
+};
+
+/** The way of a 3D model, a set, an animation or a reference through the team. `performer` is an agent chosen to make it. */
+export function modelRoute(team: TeamRole[], kind: ModelKind, performer: User | null = null): Stop[] {
+	const lead = skilled(team, "lead");
+	const artist = skilled(team, "artist");
+	const checker = skilled(team, "checker");
+	const maker = makerOf(team, kind);
+	const starts: Record<ModelKind, [string, string]> = {
+		reference: [t("Say what to draw"), t("What it is, in what style and what for. Example pictures help.")],
+		model: [t("Describe what to build"), t("What it is, its style and size, and what should move. Example pictures help.")],
+		set: [t("Describe the idea of the set"), t("What the objects have in common and where they will stand. You can name the ones you need.")],
+		animation: [t("Describe the motion"), t("Which model of the project should move and how.")],
+	};
+	const stops = [you("start", ...starts[kind], t("Your idea"), t("Description"))];
+	const slot = (skill: Template["skill"], label: string) =>
+		stops.push({key: skill, who: "slot", skill, faces: [], name: templateOf(skill)!.name, label, about: "", gets: "", gives: "", told: []});
+	/** Whoever makes the thing: the agent chosen for it, the role, or a place for one. */
+	const make = (stop: Pick<Stop, "key" | "label" | "about" | "gets" | "gives">, task: string, skill: Template["skill"]) =>
+		performer
+			? stops.push(by(undefined, [performer.id], performer.name, task, stop))
+			: maker
+				? stops.push(by(maker, [], "", task, stop))
+				: slot(skill, t("You choose an agent every time"));
+	const scored = maker?.autoAccept && maker.autoAccept.rule !== "always";
+	/** A review by a person, unless the role passes without one. */
+	const judge = (role: TeamRole | undefined, key: string, label: string, about: string, gets: string, gives: string) => {
+		const auto = !performer || role !== maker ? role?.autoAccept : null;
+		if (!auto || (auto.rule !== "always" && !checker)) stops.push({...you(key, label, about, gets, gives), role: performer && role === maker ? undefined : role});
+	};
+
+	if (writesUp(team, kind, performer)) {
+		stops.push(by(lead, [], "", t("Brief"), {
+			key: "brief",
+			label: t("Writes the task up"),
+			about: t("Looks at the project and turns your words into a task: the look, the sizes, the parts, the limits. If your words can mean two different things, it asks."),
+			gets: t("Your description, the project"),
+			gives: t("A brief"),
+		}));
+	}
+	if (kind === "animation") {
+		stops.push(by(lead ?? maker, performer && !lead && !maker ? [performer.id] : [], performer?.name ?? "", t("Finding a model"), {
+			key: "finding",
+			label: t("Finds the model"),
+			about: t("Looks for the model in the project and shows a snapshot of it with the path to the file."),
+			gets: t("Your description, the project"),
+			gives: t("A snapshot and a path"),
+		}));
+		stops.push(you("source", t("Confirm the model"), t("Is it the one that should move? If not, say how to find the right one."), t("A snapshot"), t("Yes, or how to find it")));
+	}
+	if (kind === "reference") {
+		make({
+			key: "draw",
+			label: t("Draws"),
+			about: t("Draws the pictures one after another, each by the first, and describes in words what they cannot show."),
+			gets: t("Description and brief"),
+			gives: t("Pictures and a description"),
+		}, t("References"), "artist");
+	} else if (artist) {
+		stops.push(by(artist, [], "", kind === "animation" ? t("Motion references") : t("References"), {
+			key: "draw",
+			label: kind === "animation" ? t("Draws key poses") : kind === "set" ? t("Draws the common style") : t("Draws the model sheet"),
+			about: kind === "animation"
+				? t("Draws the movement pose by pose from the snapshot of the model.")
+				: kind === "set"
+					? t("Draws a few objects of the set on one sheet: it decides how all of them look.")
+					: t("Draws the model from all sides, its details and materials. The model is built from these pictures."),
+			gets: kind === "animation" ? t("A snapshot and your description") : t("Description and brief"),
+			gives: t("Pictures and a description"),
+		}));
+	} else slot("artist", t("Would draw it first"));
+	if (kind === "reference" || artist) {
+		judge(artist, "look", kind === "set" ? t("Accept the style and choose the assets") : t("Accept the pictures"), kind === "set"
+			? t("You say how many assets the set needs and name those you want. The lead comes up with the rest.")
+			: t("You accept the pictures or say what to change, and the artist draws them again."), t("Pictures and a description"), t("Yes, or what to change"));
+	}
+	if (kind === "reference") {
+		stops.push(you("end", t("Use it"), t("Keep the reference as it is, or turn it into an issue, a 3D model, a set, or an animation."), t("Accepted pictures"), t("What to do next")));
+		return stops;
+	}
+	if (kind === "set") {
+		stops.push(by(lead ?? maker, performer && !lead && !maker ? [performer.id] : [], performer?.name ?? "", t("Set contents"), {
+			key: "plan",
+			label: t("Writes a task for each asset"),
+			about: t("Takes the assets you named, comes up with the rest, and writes each modeler a task of its own in the common style."),
+			gets: t("The accepted style and your list"),
+			gives: t("A task per asset"),
+		}));
+	}
+	if (kind === "model" && lead && !performer && maker && maker.hands.length > 1) {
+		stops.push(by(lead, [], "", t("Splitting into sub-issues"), {
+			key: "split",
+			label: t("Splits the work"),
+			about: t("The role has several agents, so the lead cuts the model into parts for them. One of them puts it together. A simple model is not split."),
+			gets: t("Accepted pictures"),
+			gives: t("A task per part"),
+		}));
+	}
+	make(kind === "animation" ? {
+		key: "make",
+		label: t("Animates"),
+		about: t("Moves the model in Blender by the poses and shows a video. Once accepted, saves the animation in the project."),
+		gets: artist ? t("The model and the poses") : t("The model and your description"),
+		gives: t("A video and files"),
+	} : {
+		key: "make",
+		label: kind === "set" ? t("Builds an asset each") : t("Builds the model"),
+		about: kind === "set" && maker && maker.hands.length > 1
+			? t("Agents of the role take the assets in turn and build them side by side. Each saves its own in the project once it is accepted.")
+			: t("Builds it in Blender and shows it from all sides. Once accepted, saves the files in the project."),
+		gets: artist ? t("Accepted pictures and the brief") : t("Description and brief"),
+		gives: t("A video, pictures and files"),
+	}, kind === "animation" ? t("Animation") : t("Modeling"), kind === "animation" ? "animator" : "modeller");
+	if (kind !== "animation") {
+		if (checker) {
+			stops.push(by(checker, [], "", t("Model evaluation"), {
+				key: "check",
+				label: t("Scores the model"),
+				about: scored && !performer
+					? t("Gives a score for each criterion. By these scores the model is accepted without you or goes back; after two returns you decide.")
+					: t("Gives a score for each criterion and sends a weak model back, twice at most."),
+				gets: t("The model and the pictures"),
+				gives: t("A report with scores"),
+			}));
+		} else slot("checker", t("Would score the result"));
+	}
+	judge(maker, "end", kind === "set" ? t("Accept each asset") : t("Accept the result"), t("You accept it or say what to change. After that it is saved in the project."), t("A video, pictures and files"), t("Yes, or what to change"));
+	return stops;
+}
+
+/** How good a model, a set, an animation or a reference is going to be with such a team. */
+export function modelQuality(team: TeamRole[], kind: ModelKind): Quality {
+	const has = (skill: Skill) => Boolean(skilled(team, skill));
+	const good = (about: string): Quality => ({level: 3, title: t("Good"), about});
+	const fine = (about: string, lacks: Template["skill"]): Quality => ({level: 2, title: t("Fine"), about, lacks});
+	const poor = (about: string, lacks: Template["skill"]): Quality => ({level: 1, title: t("So-so"), about, lacks});
+	if (kind === "reference")
+		return has("artist")
+			? good(t("The artist draws, you accept."))
+			: poor(t("Nobody in the team draws. You will choose an agent every time, and it will not know your art guide."), "artist");
+	if (!makerOf(team, kind))
+		return poor(
+			has("artist")
+				? t("There will be pictures, but nobody in the team builds by them. You will choose an agent every time.")
+				: t("Nobody draws and nobody builds. An agent you choose will work from words alone."),
+			kind === "animation" ? "animator" : "modeller"
+		);
+	if (kind === "animation") {
+		if (!has("artist")) return fine(t("The movement is made from your words, without poses to look at first."), "artist");
+		return has("animator") ? good(t("You see the poses before the work on the animation starts.")) : fine(t("The 3D modeler animates too. A role of its own would know your rules for movement."), "animator");
+	}
+	if (!has("artist"))
+		return poor(kind === "set"
+			? t("Without a common picture every asset will look its own way, and you choose their number in advance.")
+			: t("The model is built from words alone, so its look is a surprise."), "artist");
+	if (!has("checker")) return fine(t("Pictures come first, but nobody checks the model before you."), "checker");
+	return good(t("Pictures come first, and the model is checked before it gets to you."));
 }
 
 /** Whether agents named in the path do what the team could. */

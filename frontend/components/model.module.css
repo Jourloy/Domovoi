@@ -184,6 +184,9 @@
 	padding-bottom: 8px;
 }
 .route ol li {
+	display: flex;
+	align-items: center;
+	gap: 6px;
 	border: 0;
 	padding: 4px 0;
 }

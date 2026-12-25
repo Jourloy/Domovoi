@@ -1,9 +1,10 @@
 /* Rules and wording of the 3D model screens. */
-import type {Activity, Attachment, Comment, Model, ModelStage, ModelVersion, ModelWork, User} from "./api";
+import type {Activity, Attachment, Comment, Model, ModelStage, ModelVersion, User} from "./api";
 import {t} from "./language";
 
 export const modelStageNames: Record<ModelStage, string> = {
 	get idea() { return t("Description"); },
+	get brief() { return t("Brief"); },
 	get finding() { return t("Finding a model"); },
 	get source_review() { return t("Choosing a model"); },
 	get motion_references() { return t("Motion references"); },
@@ -27,6 +28,7 @@ const animationStages: ModelStage[] = [
 	"finding", "source_review", "motion_references", "motion_review", "animating", "animation_review", "saving_animation",
 ];
 const modelingStages: ModelStage[] = [
+	"brief",
 	"references",
 	"references_review",
 	"asset_plan",
@@ -39,21 +41,27 @@ const modelingStages: ModelStage[] = [
 	"saving",
 ];
 export const modelStageOrder: ModelStage[] = ["idea", ...animationStages, ...modelingStages, "saved"];
-/** The stages a project sets up. */
-export const modelWork: ModelWork[] = ["references", "planning", "modeling", "model_check"];
 
-/** The steps shown above a model: the parts are a share of the building, the check by an agent is there only if it is on. */
-export function modelSteps(stage: ModelStage, checked: boolean, {automatic, isAnimation, isReference, isSet, setIdentifier, variantOf}: Partial<Model> = {}) {
+/** What the way of a model has beyond the building: who the team has for it, or what has been done already. */
+export type ModelWay = {briefed?: boolean; drawn?: boolean; checked?: boolean};
+
+/** The steps shown above a model: the parts are a share of the building, and what nobody does is not there. */
+export function modelSteps(
+	stage: ModelStage,
+	{briefed, drawn, checked}: ModelWay,
+	{automatic, isAnimation, isReference, isSet, setIdentifier, variantOf}: Partial<Model> = {}
+) {
 	const steps: ModelStage[] = [];
-	if (isAnimation) steps.push("idea", ...animationStages);
+	const drawing: ModelStage[] = drawn ? ["references", "references_review"] : [];
+	if (isAnimation)
+		steps.push("idea", ...animationStages.filter(item => drawn || (item !== "motion_references" && item !== "motion_review")));
 	else if (automatic) steps.push("references", "modeling");
-	else if (isReference) steps.push("idea", "references", "references_review");
 	else {
-		if (!setIdentifier) steps.push("idea", "references", "references_review");
+		if (!setIdentifier) steps.push("idea", ...(briefed ? ["brief" as const] : []), ...drawing);
 		// The assets of a variant are those of the original: there is nothing to plan.
 		if (isSet && variantOf) steps.push("assets");
 		else if (isSet) steps.push("asset_plan", "assets");
-		else {
+		else if (!isReference) {
 			steps.push("modeling");
 			if (checked || stage === "model_check") steps.push("model_check");
 			steps.push("model_review", "saving");
@@ -67,8 +75,11 @@ export function modelSteps(stage: ModelStage, checked: boolean, {automatic, isAn
 export function modelUndo(stage: ModelStage, to: ModelStage, isReference = false): {button: string; outcome: string} {
 	if (stage === "source_review") return {button: t("Back to the description"), outcome: t("Pictures of the models found will stay in the issue.")};
 	if (stage === "motion_review") return {button: t("Back to choosing a model"), outcome: t("The references will stay in the issue.")};
+	if (stage === "animation_review" && to === "source_review")
+		return {button: t("Back to choosing a model"), outcome: t("The animation versions will stay in the issue.")};
 	if (stage === "animation_review") return {button: t("Back to reference review"), outcome: t("The animation versions will stay in the issue.")};
 	if (stage === "references_review") return {button: t("Back to the description"), outcome: t("The references will stay in the issue.")};
+	if (stage === "model_review" && to === "idea") return {button: t("Back to the description"), outcome: t("The finished model versions will stay.")};
 	if (stage === "model_review")
 		return {button: t("Back to reference review"), outcome: t("The finished model versions will stay.")};
 	if (stage === "saved")
@@ -83,7 +94,7 @@ export function modelUndo(stage: ModelStage, to: ModelStage, isReference = false
 			outcome: t("The version will come back to you for review. {stop} Files it has already put in the project will stay there.", {stop}),
 		};
 	if (to === "idea") return {button: t("Back to the description"), outcome: stop};
-	if (stage === "motion_references" && to === "source_review")
+	if ((stage === "motion_references" || stage === "animating") && to === "source_review")
 		return {button: t("Undo model choice"), outcome: t("The picture will come back to you for review. {stop}", {stop})};
 	if (to === "model_review" || reviewStages[to] === stage)
 		return {button: t("Undo requested changes"), outcome: t("You will be back at the review. {stop} The text of your changes will stay in the discussion.", {stop})};
@@ -150,7 +161,7 @@ export function modelStartTab(model: Pick<Model, "stage" | "parts" | "versions" 
 	}
 	const drawing = model.stage === "references" || model.stage === "references_review";
 	if (!drawing && model.versions.some(version => version.stage === "modeling")) return "modeling";
-	return model.versions.some(version => version.stage === "references") ? "references" : "description";
+	return model.versions.find(version => version.stage === "references" || version.stage === "brief")?.stage ?? "description";
 }
 
 export function assetList(text: string, total: number) {

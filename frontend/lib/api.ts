@@ -420,11 +420,13 @@ export type VideoPatch = {
 };
 
 /**
- * Where a 3D model is: a person describes it, an agent draws it, builds it and saves it, and a person accepts the first
- * two. If the project wants it, an agent splits the building into parts for others, and an agent checks the result.
+ * Where a 3D model is: a person describes it, the lead writes it up, the artist draws it, the modeler builds and saves it, and
+ * a person accepts the pictures and the model. What the team has nobody for is left out; two modelers share the building, and
+ * a checker looks at the result first.
  */
 export type ModelStage =
 	| "idea"
+	| "brief"
 	| "finding"
 	| "source_review"
 	| "motion_references"
@@ -443,27 +445,8 @@ export type ModelStage =
 	| "model_review"
 	| "saving"
 	| "saved";
-/** What a project sets up; whoever builds a model also saves it. Planning and the check are off without an assignee. */
-export type ModelWork = "references" | "planning" | "modeling" | "model_check";
-export type ModelWorkflow = {
-	projectId: string;
-	/** An empty model is the one the agent is set to. */
-	stages: {stage: ModelWork; assignee: User | null; model: string; instructions: string; files: StageFile[]}[];
-	/** Who makes the parts; the same agent here twice makes two at once. */
-	workers: {number: number; assignee: User; model: string}[];
-	/** `null` — a person accepts a finished model. */
-	autoAccept: AutoAccept | null;
-};
-/** A finished model goes to saving without a person: always, or when the average or each score of the check reaches `threshold`. */
+/** The work of a role passes without a person: always, or when the average or each score of the check reaches `threshold`. */
 export type AutoAccept = {rule: "always" | ReviewRule; threshold: number | null};
-export type ModelWorkflowInput = {
-	stages: {stage: ModelWork; assigneeId: string | null; model: string; instructions: string; files: string[]}[];
-	workers: {assigneeId: string; model: string}[];
-	autoAccept: AutoAccept | null;
-};
-/** Who draws the references of a project that are wanted on their own. */
-export type ReferenceWorkflow = {projectId: string; assignee: User | null; model: string; instructions: string; files: StageFile[]};
-export type ReferenceWorkflowInput = {assigneeId: string | null; model: string; instructions: string; files: string[]};
 /** A part of the model, made by one agent next to the others. In a list its texts are empty. */
 export type ModelPart = {
 	number: number;
@@ -477,7 +460,7 @@ export type ModelPart = {
 /** Each stage has its own version numbers. The body is Markdown that shows files of the issue. */
 export type ModelVersion = {
 	id: string;
-	stage: "references" | "modeling" | "finding" | "motion_references" | "animating";
+	stage: "brief" | "references" | "modeling" | "finding" | "motion_references" | "animating";
 	number: number;
 	author: User;
 	body: string;
@@ -486,7 +469,7 @@ export type ModelVersion = {
 export type AssetOrder = {assetCount: number; requestedAssets: string[]};
 /** What accepted references become: the same issue goes on as something else. */
 export type ReferenceTarget = "task" | "model" | "set" | "animation";
-export type ReferenceTurn = {into: ReferenceTarget; description: string; statusId?: string} & Partial<AssetOrder>;
+export type ReferenceTurn = {into: ReferenceTarget; description: string; statusId?: string; performerId?: string} & Partial<AssetOrder>;
 /** In a list the long texts are empty and there are no versions. */
 export type Model = {
 	isAnimation: boolean;
@@ -511,7 +494,13 @@ export type Model = {
 	stageAt: string;
 	/** The agent of the current stage; the model's author while a person has to act. */
 	assignee: User | null;
-	/** Of the current stage. */
+	/** What the agent runs on; empty: what is set for the agent. */
+	agentModel: string;
+	/** The role it does the stage in. */
+	role: {id: string; name: string; skill: Skill} | null;
+	/** The agent a person has chosen to make it, before the team. */
+	performer: User | null;
+	/** What the owner has told the role. */
 	instructions: string;
 	files: StageFile[];
 	/** The stage a person can take the model back to. */
@@ -1132,9 +1121,13 @@ export type RoleInput = {
 	instructions: string;
 	enabled: boolean;
 	hands: Hand[];
+	/** `null`: a person accepts what the role makes for 3D models. */
+	autoAccept: AutoAccept | null;
+	/** Ids of uploaded files its agents work by on 3D models. */
+	files: string[];
 };
 /** A role of the workspace, or of one project: its own one, or its version of the workspace's role `baseId`. */
-export type TeamRole = RoleInput & {id: string; projectId: string | null; baseId: string | null; skill: Skill};
+export type TeamRole = Omit<RoleInput, "files"> & {files: StageFile[]; id: string; projectId: string | null; baseId: string | null; skill: Skill};
 export type Roles = {roles: TeamRole[]; standards: Record<Skill, string>};
 export type EvaluationCriteria = Record<"model" | "video" | "video_check" | "build", {name: string; check: string}[]>;
 export type AutomationInput = Omit<Automation, "paused" | "pauses">;
@@ -1957,23 +1950,14 @@ export const api = {
 			signal
 		),
 
-	modelWorkflows: (ws: string) => request<{workflows: ModelWorkflow[]}>(`/workspaces/${enc(ws)}/model-workflows`),
-	saveModelWorkflow: (ws: string, projectId: string, input: ModelWorkflowInput) =>
-		request<{workflow: ModelWorkflow}>(`/workspaces/${enc(ws)}/model-workflows/${enc(projectId)}`, send("PUT", input)),
-	/** Models already waiting at `model_review` are accepted by the project's auto-accept rule. */
-	acceptWaitingModels: (ws: string, projectId: string) =>
-		request<{accepted: number; waiting: number}>(`/workspaces/${enc(ws)}/model-workflows/${enc(projectId)}/accept`, send("POST")),
 	models: (ws: string, projectId: string) =>
 		request<{models: Model[]}>(`/workspaces/${enc(ws)}/models?project=${enc(projectId)}&reference=false`),
 	references: (ws: string, projectId: string) =>
 		request<{models: Model[]}>(`/workspaces/${enc(ws)}/models?project=${enc(projectId)}&reference=true`),
-	referenceWorkflows: (ws: string) => request<{workflows: ReferenceWorkflow[]}>(`/workspaces/${enc(ws)}/reference-workflows`),
-	saveReferenceWorkflow: (ws: string, projectId: string, input: ReferenceWorkflowInput) =>
-		request<{workflow: ReferenceWorkflow}>(`/workspaces/${enc(ws)}/reference-workflows/${enc(projectId)}`, send("PUT", input)),
-	createModel: (ws: string, input: {projectId: string; title: string; description: string; isAnimation?: boolean; isSet?: boolean; isReference?: boolean}) =>
+	createModel: (ws: string, input: {projectId: string; title: string; description: string; isAnimation?: boolean; isSet?: boolean; isReference?: boolean; performerId?: string} & Partial<AssetOrder>) =>
 		request<{model: Model}>(`/workspaces/${enc(ws)}/models`, send("POST", input)),
 	model: (ws: string, identifier: string) => request<{model: Model}>(modelPath(ws, identifier)),
-	updateModel: (ws: string, identifier: string, patch: {title?: string; description?: string}) =>
+	updateModel: (ws: string, identifier: string, patch: {title?: string; description?: string; performerId?: string | null} & Partial<AssetOrder>) =>
 		request<{model: Model}>(modelPath(ws, identifier), send("PATCH", patch)),
 	submitModel: (ws: string, identifier: string) =>
 		request<{model: Model}>(`${modelPath(ws, identifier)}/submit`, send("POST")),
@@ -2006,6 +1990,12 @@ export const api = {
 	saveRole: (ws: string, id: string, input: RoleInput) =>
 		request<{role: TeamRole}>(`/workspaces/${enc(ws)}/roles/${enc(id)}`, send("PUT", input)),
 	deleteRole: (ws: string, id: string) => request<void>(`/workspaces/${enc(ws)}/roles/${enc(id)}`, send("DELETE")),
+	/** The file gets to a role when the role is saved with its id. */
+	uploadRoleFile: (ws: string, file: File, onProgress: (share: number) => void, signal: AbortSignal) =>
+		upload<{file: StageFile}>(`/workspaces/${enc(ws)}/role-files`, file, onProgress, signal),
+	/** What already waits for a person passes by the role's `autoAccept`. */
+	acceptWaiting: (ws: string, id: string) =>
+		request<{accepted: number; waiting: number}>(`/workspaces/${enc(ws)}/roles/${enc(id)}/accept`, send("POST")),
 	rules: (ws: string) => request<AgentRules>(`/workspaces/${enc(ws)}/rules`),
 	/** The rules as an agent gets them in this project on this computer. */
 	rulesText: (ws: string, project: string, computer: string) => {

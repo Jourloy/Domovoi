@@ -1250,16 +1250,14 @@ pub async fn move_status(
 /// A removed member or a disabled agent leaves its issues, the recurring ones too, and the stages of videos and models
 /// without an assignee.
 pub async fn unassign(conn: &mut PgConnection, workspace: Uuid, user: Uuid, actor: Uuid) -> R<()> {
-    for stages in ["video_stages", "model_stages"] {
-        sqlx::query(&format!(
-            "UPDATE {stages} SET assignee_id = NULL WHERE assignee_id = $2
-               AND project_id IN (SELECT id FROM projects WHERE workspace_id = $1)"
-        ))
-        .bind(workspace)
-        .bind(user)
-        .execute(&mut *conn)
-        .await?;
-    }
+    sqlx::query(
+        "UPDATE video_stages SET assignee_id = NULL WHERE assignee_id = $2
+           AND project_id IN (SELECT id FROM projects WHERE workspace_id = $1)",
+    )
+    .bind(workspace)
+    .bind(user)
+    .execute(&mut *conn)
+    .await?;
     sqlx::query(
         "UPDATE recurrences SET assignee_id = NULL WHERE workspace_id = $1 AND assignee_id = $2",
     )
@@ -1268,7 +1266,7 @@ pub async fn unassign(conn: &mut PgConnection, workspace: Uuid, user: Uuid, acto
     .execute(&mut *conn)
     .await?;
     roles::forget(conn, workspace, user).await?;
-    sqlx::query("DELETE FROM model_workers WHERE agent_id = $1")
+    sqlx::query("UPDATE models SET performer_id = NULL WHERE performer_id = $1")
         .bind(user)
         .execute(&mut *conn)
         .await?;
@@ -1288,9 +1286,9 @@ pub async fn unassign(conn: &mut PgConnection, workspace: Uuid, user: Uuid, acto
     .bind(workspace)
     .bind(user)
     .bind(actor)
-    .execute(conn)
+    .execute(&mut *conn)
     .await?;
-    Ok(())
+    crate::models::rehand(conn, workspace, actor, None).await
 }
 
 /// The stage of an issue goes to another agent: what the one before asked needs no answer, and the tray app sees a change.

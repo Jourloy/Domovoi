@@ -107,7 +107,7 @@ async fn load_workflows(app: &App, workspace: Uuid) -> R<Vec<Workflow>> {
     for file in stage_files::of_workspace(app, workspace).await? {
         let stage = workflows
             .iter_mut()
-            .filter(|w| w.project_id == file.project_id)
+            .filter(|w| Some(w.project_id) == file.project_id)
             .flat_map(|w| &mut w.stages)
             .find(|s| file.stage.as_ref() == Some(&s.stage));
         if let Some(stage) = stage {

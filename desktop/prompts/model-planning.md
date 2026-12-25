@@ -1,6 +1,6 @@
 Split the work on the 3D model {{id}} "{{title}}" of the {{project}} project between several agents, so that the result comes closer to the references than one agent would get it. You plan here: you build nothing yourself and change nothing in the repository.
 
-Read it with `domovoi model {{id}}`: `references` is the accepted model card, `model` is the last version if there is one, `workers` are those who will make the parts, `files` has every picture and file at its path. Open the pictures, every file in `stageFiles`, and read the instructions of this stage and all the comments.
+Read it with `domovoi model {{id}}`: `references` is the accepted model card (null if nobody has drawn the model: then go by `brief` and the description), `model` is the last version if there is one, `workers` are those who will make the parts, `files` has every picture and file at its path. Open the pictures, every file in `stageFiles`, and read the instructions of this stage and all the comments.
 
 Find out what has to be made now. The first time it is the whole model. After a version was sent back, by the owner or by the agent that was saving it, it is only what the comments since then ask for: what they have not mentioned stays as it is. For a revision, look at the pictures of the last version next to the references and see for yourself where it falls short.
 

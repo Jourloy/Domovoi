@@ -1,14 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {givable, issueQuality, issueRoute, namesAgents, pathByTeam, roleName, takersOf, teamOf, templates} from "../lib/roles.ts";
+import {
+	countsAssets, givable, issueQuality, issueRoute, judgedRole, modelQuality, modelRoute, namesAgents, pathByTeam, roleName, stageRole, teamOf,
+	templates, wayOf, writesUp,
+} from "../lib/roles.ts";
 import {sameInput, workStatusOf} from "../lib/automation.ts";
 
 const role = (id, skill, extra = {}) => ({
-	id, skill, name: id, projectId: null, baseId: null, summary: "", craft: null, instructions: "", enabled: true, hands: [{agentId: "claude", model: ""}], ...extra,
+	id, skill, name: id, projectId: null, baseId: null, summary: "", craft: null, instructions: "", enabled: true, hands: [{agentId: "claude", model: ""}],
+	autoAccept: null, files: [], ...extra,
 });
 const lead = role("lead", "lead", {name: "Lead"});
 const artist = role("artist", "artist", {hands: [{agentId: "codex", model: ""}, {agentId: "claude", model: ""}], instructions: "Warm."});
 const checker = role("checker", "checker");
+const modeller = role("modeller", "modeller", {hands: [{agentId: "codex", model: ""}]});
 const step = (kind, who, extra) => ({kind, who, agentId: "claude", statusId: kind, toId: "next", returnId: null, memberIds: [], ...extra});
 const path = [step("groom", "lead"), step("work", "performer"), step("review", "checker")];
 const kinds = stops => stops.map(stop => [stop.key, stop.who, stop.role?.id ?? null]);
@@ -22,8 +27,6 @@ test("a project has its own roles and versions next to those of the workspace", 
 	assert.deepEqual(teamOf(roles, "farm").map(item => item.id), ["lead", "version", "checker", "own"]);
 	assert.deepEqual(teamOf([...roles, second], "farm")[0].id, "second", "a project has one lead");
 	assert.deepEqual(givable(teamOf(roles, "farm")).map(item => item.id), ["own"], "nobody gives work to the lead, the checker or a role that is off");
-	assert.equal(takersOf(teamOf(roles, null), {role: {id: "artist"}}).id, "artist");
-	assert.equal(takersOf(teamOf(roles, "farm"), {role: {id: "artist"}}).id, "lead");
 });
 
 test("the way of an issue goes by the path and shows who is missing", () => {
@@ -60,4 +63,64 @@ test("only the lead is named in the reader's language until it is renamed", () =
 	assert.equal(roleName({...lead, name: "Boss"}), "Boss");
 	assert.equal(roleName(artist), "artist");
 	assert.deepEqual(templates.map(item => item.skill), ["artist", "modeller", "animator", "checker", "developer", "sound", "writer", "custom"]);
+});
+
+test("a model goes from the lead to the artist and the modeler, and comes to a person in between", () => {
+	const keys = (team, kind, performer) => modelRoute(team, kind, performer).map(stop => (stop.who === "slot" ? `+${stop.key}` : stop.key));
+	const full = [lead, artist, modeller, checker];
+	assert.deepEqual(keys(full, "model"), ["start", "brief", "draw", "look", "make", "check", "end"]);
+	assert.deepEqual(keys([lead, modeller], "model"), ["start", "brief", "+artist", "make", "+checker", "end"], "without an artist it is built by the brief");
+	assert.deepEqual(keys([lead], "model"), ["start", "brief", "+artist", "+modeller", "+checker", "end"]);
+	const codex = {id: "codex", name: "Codex", kind: "app"};
+	assert.deepEqual(modelRoute([lead], "model", codex).find(stop => stop.key === "make").faces, ["codex"], "a person has chosen who makes it");
+	assert.deepEqual(keys(full, "set"), ["start", "brief", "draw", "look", "plan", "make", "check", "end"]);
+	assert.deepEqual(keys(full, "reference"), ["start", "brief", "draw", "look", "end"]);
+	assert.deepEqual(keys(full, "animation"), ["start", "finding", "source", "draw", "look", "make", "end"]);
+	const two = {...modeller, hands: [...modeller.hands, ...lead.hands]};
+	assert.ok(keys([lead, artist, two], "model").includes("split"), "several modelers share the work");
+});
+
+test("the lead does not write a task up for itself", () => {
+	assert.equal(writesUp([lead, modeller], "model"), true);
+	assert.equal(writesUp([lead, role("own", "modeller")], "model"), false);
+	assert.equal(writesUp([lead], "set"), false, "the lead plans a set without an artist itself");
+	assert.equal(writesUp([lead], "model", {id: "claude"}), false);
+	assert.equal(writesUp([artist, modeller], "model"), false);
+});
+
+test("work passes without a person only where the role says so", () => {
+	const sure = {...artist, autoAccept: {rule: "always", threshold: null}};
+	const scored = {...modeller, autoAccept: {rule: "average", threshold: 9}};
+	const keys = team => modelRoute(team, "model").map(stop => stop.key);
+	assert.deepEqual(keys([lead, sure, scored, checker]), ["start", "brief", "draw", "make", "check"]);
+	assert.ok(keys([lead, sure, scored]).includes("end"), "without a checker there are no scores to accept by");
+	const review = {stage: "model_review", performer: null, isSet: false, isReference: false, assetCount: null};
+	assert.equal(judgedRole([scored], review).id, "modeller");
+	assert.equal(judgedRole([scored], {...review, performer: {id: "codex"}}), undefined);
+	assert.equal(judgedRole([sure], {...review, stage: "references_review", isSet: true}), undefined, "a person says how many assets there are");
+	assert.equal(countsAssets([artist], "set"), false);
+	assert.equal(countsAssets([sure], "set"), true);
+	assert.equal(countsAssets([], "model"), false);
+});
+
+test("a team that lacks somebody says what will be worse for it", () => {
+	const quality = (team, kind) => {
+		const {level, lacks} = modelQuality(team, kind);
+		return [level, lacks];
+	};
+	assert.deepEqual(quality([lead], "model"), [1, "modeller"]);
+	assert.deepEqual(quality([lead, modeller], "model"), [1, "artist"]);
+	assert.deepEqual(quality([lead, artist, modeller], "set"), [2, "checker"]);
+	assert.deepEqual(quality([lead, artist, modeller, checker], "model"), [3, undefined]);
+	assert.deepEqual(quality([lead, artist, modeller], "animation"), [2, "animator"]);
+	assert.deepEqual(quality([lead], "reference"), [1, "artist"]);
+});
+
+test("the way of a model shows what has been done and whom the team has for the rest", () => {
+	const model = {stage: "modeling", versions: [{stage: "brief"}], performer: null};
+	assert.deepEqual(wayOf([lead, artist, modeller], model), {briefed: true, drawn: false, checked: false}, "an artist who came later draws nothing");
+	assert.deepEqual(wayOf([lead, artist, modeller, checker], {...model, stage: "idea", versions: []}), {briefed: true, drawn: true, checked: true});
+	assert.equal(stageRole([lead, modeller], "animating").id, "modeller");
+	assert.equal(stageRole([modeller], "finding").id, "modeller");
+	assert.equal(stageRole([modeller], "brief"), undefined);
 });

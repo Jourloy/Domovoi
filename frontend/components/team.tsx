@@ -10,10 +10,11 @@ import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/u
 import {Field, FieldDescription, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {Tabs, TabsList, TabsTrigger} from "@jourloy/00/ui/tabs";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
-import {api, errorText, type Hand, type PathStep, type TeamRole, type RoleInput, type Roles, type Skill} from "@/lib/api";
+import {api, errorText, type Hand, type PathStep, type StageFile, type TeamRole, type RoleInput, type Roles, type Skill} from "@/lib/api";
 import {commonReport, computersOf, inputOf, pathOf} from "@/lib/automation";
 import {rich, t} from "@/lib/language";
 import {canDraw} from "@/lib/models";
@@ -22,7 +23,11 @@ import {
 	inputOfRole,
 	issueQuality,
 	issueRoute,
+	modelQuality,
+	modelRoute,
 	namesAgents,
+	onModels,
+	passes,
 	pathByTeam,
 	roleKey,
 	roleName,
@@ -30,15 +35,18 @@ import {
 	teamOf,
 	templateOf,
 	templates,
+	type ModelKind,
 	type Quality,
 	type Stop,
 	type Template,
 } from "@/lib/roles";
+import {Acceptance} from "./acceptance";
 import {useAutomation} from "./automation";
 import {Confirm} from "./confirm";
 import {UserAvatar} from "./icons";
-import {ModelSelect} from "./model-workflow";
+import {ModelSelect} from "./model-select";
 import {SkillIcon} from "./skill-icon";
+import {StageFiles, useStageUploads} from "./stage";
 import {useRoles} from "./use-roles";
 import {useWorkspace} from "./workspace";
 import app from "./app.module.css";
@@ -54,16 +62,20 @@ type Editing = {role: TeamRole} | {skill: Skill} | "templates" | null;
 export function TeamSettings() {
 	const ws = useWorkspace();
 	const id = useId();
-	const asked = useSearchParams().get("project");
+	const params = useSearchParams();
+	const asked = params.get("project");
 	const [roles, load] = useRoles();
 	const [automation, reloadAutomation] = useAutomation();
 	/** The project whose team is shown; "" is the whole workspace. */
 	const [scope, setScope] = useState(asked && ws.projects.some(item => item.id === asked) ? asked : "");
-	const [editing, setEditing] = useState<Editing>(null);
+	/** `undefined` until something is opened or closed here: then the address says what is open. */
+	const [chosen, setEditing] = useState<Editing | undefined>();
 	if (!roles) return null;
 
 	const projectId = scope || null;
 	const team = teamOf(roles.roles, projectId);
+	const linked = team.find(role => role.id === params.get("role"));
+	const editing = chosen === undefined ? (linked ? {role: linked} : null) : chosen;
 	const lead = skilled(team, "lead");
 	const agents = ws.members.filter(member => member.kind === "app");
 	const projects = [...ws.projects].sort((a, b) => a.name.localeCompare(b.name, "en"));
@@ -158,6 +170,7 @@ export function TeamSettings() {
 					role={"role" in editing ? editing.role : null}
 					skill={"role" in editing ? editing.role.skill : editing.skill}
 					projectId={projectId}
+					team={team}
 					standards={roles.standards}
 					modelsOf={agentId => commonReport(computersOf(automation), agentId)?.models ?? []}
 					onSaved={saved}
@@ -256,6 +269,7 @@ function RoleEditor({
 	role,
 	skill,
 	projectId,
+	team,
 	standards,
 	modelsOf,
 	onSaved,
@@ -265,6 +279,7 @@ function RoleEditor({
 	role: TeamRole | null;
 	skill: Skill;
 	projectId: string | null;
+	team: TeamRole[];
 	standards: Roles["standards"];
 	modelsOf: (agentId: string) => string[];
 	onSaved: () => Promise<void>;
@@ -279,7 +294,7 @@ function RoleEditor({
 	const first = agents.find(agent => able(agent.id)) ?? null;
 	const [draft, setDraft] = useState<RoleInput>(() =>
 		role
-			? inputOfRole(role)
+			? {...inputOfRole(role), files: []}
 			: {
 					name: lead ? "Lead" : skill === "custom" ? "" : template!.name,
 					summary: template?.summary ?? "",
@@ -287,6 +302,8 @@ function RoleEditor({
 					instructions: "",
 					enabled: true,
 					hands: first ? [{agentId: first.id, model: ""}] : [],
+					autoAccept: null,
+					files: [],
 				}
 	);
 	const [busy, setBusy] = useState(false);
@@ -294,6 +311,10 @@ function RoleEditor({
 	const [removing, setRemoving] = useState(false);
 	/** A role of the workspace seen from a project: saving makes the project's version of it. */
 	const inherited = Boolean(role && projectId && !role.projectId);
+	const [files, setFiles] = useState<StageFile[]>(() => (inherited ? [] : (role?.files ?? [])));
+	const {uploads, attach} = useStageUploads(null, (_, file) => setFiles(old => [...old, file]));
+	/** What is typed as a threshold is not one yet. */
+	const [unclear, setUnclear] = useState(false);
 	const standard = standards[skill] ?? "";
 	const change = (part: Partial<RoleInput>) => setDraft(old => ({...old, ...part}));
 	const setHand = (index: number, hand: Hand | null) =>
@@ -313,7 +334,7 @@ function RoleEditor({
 	};
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
-		const input = {...draft, craft: draft.craft?.trim() === standard.trim() ? null : draft.craft};
+		const input = {...draft, files: files.map(file => file.id), craft: draft.craft?.trim() === standard.trim() ? null : draft.craft};
 		void run(
 			() =>
 				role && !inherited
@@ -408,6 +429,28 @@ function RoleEditor({
 						onChange={event => change({instructions: event.target.value})}
 					/>
 				</Field>
+				{passes.includes(skill) ? (
+					<Acceptance
+						skill={skill}
+						checked={Boolean(skilled(team, "checker"))}
+						value={draft.autoAccept}
+						onChange={autoAccept => {
+							setUnclear(autoAccept === undefined);
+							if (autoAccept !== undefined) change({autoAccept});
+						}}
+					/>
+				) : null}
+				{onModels.includes(skill) ? (
+					<div className={styles.hands} role="group" aria-labelledby={`${id}-files`}>
+						<b id={`${id}-files`} className={styles.legend}>{t("Files it works by")}</b>
+						<StageFiles files={files} uploads={uploads} onChange={setFiles} onAttach={list => list.forEach(file => void attach("role", file))} />
+						<FieldDescription>
+							{inherited || role?.baseId
+								? t("An art guide, examples, a template. The role gets them with every 3D model, together with the files of the workspace role.")
+								: t("An art guide, examples, a template. The role gets them with every 3D model.")}
+						</FieldDescription>
+					</div>
+				) : null}
 			</div>
 			<Collapsible>
 				<CollapsibleTrigger render={<Button type="button" variant="ghost" size="sm" />}>
@@ -448,8 +491,8 @@ function RoleEditor({
 				<Button type="button" variant="outline" disabled={busy} onClick={onClose}>
 					{t("Cancel")}
 				</Button>
-				<Button type="submit" disabled={busy || !draft.name.trim() || (lead && !draft.hands.length)} aria-busy={busy || undefined}>
-					{inherited ? t("Save for this project") : role ? t("Save") : t("Add")}
+				<Button type="submit" disabled={busy || unclear || uploads.length > 0 || !draft.name.trim() || (lead && !draft.hands.length)} aria-busy={busy || undefined}>
+					{uploads.length ? t("Uploading files") : inherited ? t("Save for this project") : role ? t("Save") : t("Add")}
 				</Button>
 			</div>
 			<Confirm
@@ -467,7 +510,16 @@ function RoleEditor({
 /** How long each step is lit while the way is shown, long enough to read what happens there. */
 const STEP_MS = 1600;
 
-/** The way an issue takes through the team, step by step, and how good the result is going to be. */
+/** Every kind of work has a way of its own through the same team. */
+const ways: {value: "issue" | ModelKind; name: string}[] = [
+	{value: "issue", get name() { return t("Issue"); }},
+	{value: "reference", get name() { return t("Reference"); }},
+	{value: "model", get name() { return t("3D model"); }},
+	{value: "set", get name() { return t("Asset set"); }},
+	{value: "animation", get name() { return t("Animation"); }},
+];
+
+/** The way work takes through the team, step by step, and how good the result is going to be. */
 function Scheme({
 	team,
 	path,
@@ -482,13 +534,41 @@ function Scheme({
 	onRole: (role: TeamRole) => void;
 	onByTeam: (path: PathStep[]) => Promise<void>;
 }) {
+	const id = useId();
+	const [way, setWay] = useState<"issue" | ModelKind>("issue");
+	const stops = way === "issue" ? [] : modelRoute(team, way);
+
+	return (
+		<section className={styles.sheet} aria-labelledby={`${id}-title`}>
+			<h3 id={`${id}-title`} className={app.h3}>{t("How work goes")}</h3>
+			<Tabs value={way} onValueChange={value => setWay(value as typeof way)} className={styles.ways}>
+				<TabsList variant="line" aria-labelledby={`${id}-title`}>
+					{ways.map(item => (
+						<TabsTrigger key={item.value} value={item.value}>{item.name}</TabsTrigger>
+					))}
+				</TabsList>
+			</Tabs>
+			{way !== "issue" ? (
+				<>
+					<Verdict quality={modelQuality(team, way)} onAdd={onAdd} />
+					<Flow key={`${way} ${stops.map(stop => stop.key).join()}`} stops={stops} onAdd={onAdd} onRole={onRole} />
+				</>
+			) : path ? (
+				<IssueWay team={team} path={path} onAdd={onAdd} onRole={onRole} onByTeam={onByTeam} />
+			) : (
+				<p className={app.muted}>{t("The way of an issue appears here once the Domovoi app is connected.")}</p>
+			)}
+		</section>
+	);
+}
+
+function IssueWay({team, path, onAdd, onRole, onByTeam}: Omit<Parameters<typeof Scheme>[0], "path"> & {path: PathStep[]}) {
 	const ws = useWorkspace();
 	const id = useId();
 	const roles = givable(team);
 	const [chosenKey, setChosen] = useState<string>("");
 	const chosen = roles.find(role => roleKey(role) === chosenKey) ?? null;
 	const [busy, setBusy] = useState(false);
-	if (!path) return null;
 	const stops = issueRoute(team, path, chosen, agent => ws.member(agent)?.name ?? t("disconnected agent"));
 
 	const byTeam = async () => {
@@ -504,21 +584,18 @@ function Scheme({
 	};
 
 	return (
-		<section className={styles.sheet} aria-labelledby={`${id}-title`}>
-			<div className={styles.schemeHead}>
-				<h3 id={`${id}-title`} className={app.h3}>{t("The way of an issue")}</h3>
-				{roles.length ? (
-					<label className={styles.chosen} htmlFor={`${id}-role`}>
-						{t("When it is for")}
-						<NativeSelect id={`${id}-role`} value={chosen ? chosenKey : ""} onChange={event => setChosen(event.target.value)}>
-							<NativeSelectOption value="">{t("no role")}</NativeSelectOption>
-							{roles.map(role => (
-								<NativeSelectOption key={role.id} value={roleKey(role)}>{roleName(role)}</NativeSelectOption>
-							))}
-						</NativeSelect>
-					</label>
-				) : null}
-			</div>
+		<>
+			{roles.length ? (
+				<label className={styles.chosen} htmlFor={`${id}-role`}>
+					{t("When it is for")}
+					<NativeSelect id={`${id}-role`} value={chosen ? chosenKey : ""} onChange={event => setChosen(event.target.value)}>
+						<NativeSelectOption value="">{t("no role")}</NativeSelectOption>
+						{roles.map(role => (
+							<NativeSelectOption key={role.id} value={roleKey(role)}>{roleName(role)}</NativeSelectOption>
+						))}
+					</NativeSelect>
+				</label>
+			) : null}
 			{namesAgents(path, team) ? (
 				<div className={styles.verdict} data-level="2">
 					<p>
@@ -537,7 +614,7 @@ function Scheme({
 					a: text => <Link href={`/w/${ws.slug}/settings?tab=agents`}>{text}</Link>,
 				})}
 			</p>
-		</section>
+		</>
 	);
 }
 
@@ -634,7 +711,7 @@ export function Flow({stops, onAdd, onRole}: {stops: Stop[]; onAdd: (skill: Skil
 				</dl>
 				{shown.role ? (
 					<Button type="button" variant="ghost" size="sm" className={styles.toRole} onClick={() => onRole(shown.role!)}>
-						{t("Set up “{name}”", {name: roleName(shown.role)})}
+						{shown.who === "you" ? t("Choose who accepts it") : t("Set up “{name}”", {name: roleName(shown.role)})}
 					</Button>
 				) : null}
 			</div>

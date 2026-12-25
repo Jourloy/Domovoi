@@ -325,19 +325,13 @@ async fn threshold(conn: &mut PgConnection, id: Uuid, actor: Uuid) -> R<Option<B
     }))
 }
 
-/// The bar of the auto-accept of the model's project: the check takes or sends back the model by it.
+/// The bar of the auto-accept of whoever made the model: the check takes or sends back the model by it.
 async fn model_bar(conn: &mut PgConnection, id: Uuid) -> R<Option<Bar>> {
-    let row: Option<(Option<String>, Option<f32>)> = sqlx::query_as(
-        "SELECT w.auto_accept, w.auto_threshold FROM issues i JOIN model_workflows w ON w.project_id = i.project_id
-         WHERE i.id = $1",
-    )
-    .bind(id)
-    .fetch_optional(conn)
-    .await?;
-    Ok(row.and_then(|(rule, score)| {
-        score.map(|score| Bar {
-            score,
-            minimum: rule.as_deref() == Some("minimum"),
+    let accept = models::acceptance(conn, id, "modeling").await?;
+    Ok(accept.and_then(|a| {
+        a.threshold.map(|score| Bar {
+            score: score as f32,
+            minimum: a.rule == "minimum",
         })
     }))
 }

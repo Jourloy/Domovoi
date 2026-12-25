@@ -235,6 +235,23 @@ test('a run is stopped when its stage or report goes to another agent, not when 
   assert.ok(stopped.every(([, why]) => why === 'given to another agent'));
 });
 
+test('a stage of a model is told the role it is done in', async () => {
+  const r = runner();
+  const jobs = (v) => r.projectJobs(settings, ['codex'], 'Farm', [], [v]);
+  const role = { id: 'r1', name: 'Lead', skill: 'lead' };
+  const [brief] = await staged([{ ...model, stage: 'brief', role }]);
+  const [job] = jobs(brief);
+  assert.equal(job.role, 'r1');
+  assert.ok(job.aside, 'writing loads nothing');
+  assert.match(r.task(job), /Write the 3D model DOM-1/);
+  const [set] = await staged([{ ...model, stage: 'brief', isSet: true, role }]);
+  assert.match(r.task(jobs(set)[0]), /Write the 3D asset set DOM-1/);
+  const [one] = await staged([{ ...model, stage: 'parts', role, parts: [part(1, { assignee: model.assignee })] }]);
+  assert.equal(jobs(one)[0].role, 'modeller', 'the lead has only split the work');
+  const [check] = await staged([{ ...model, stage: 'model_check', role: { id: 'r2' } }]);
+  assert.ok(jobs(check).every((j) => j.role === 'r2'));
+});
+
 test('models and briefs fan out over the fixed rubric with no shared conversation or partial verdict', async () => {
   const r = runner();
   const [item] = await staged([{ ...model, stage: 'model_check', agentModel: 'large' }]);

@@ -2,7 +2,7 @@
 
 /* What the stages of videos and 3D models have in common: the way through them, and what a project sets up for each. */
 import {ChevronDownIcon, DownloadIcon, FileIcon, PaperclipIcon, XIcon} from "lucide-react";
-import {useEffect, useRef, useState} from "react";
+import {useEffect, useRef, useState, type ReactNode} from "react";
 import {Button} from "@jourloy/00/ui/button";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/ui/collapsible";
 import {Textarea} from "@jourloy/00/ui/textarea";
@@ -17,8 +17,8 @@ import {useWorkspace} from "./workspace";
 import app from "./app.module.css";
 import styles from "./videos.module.css";
 
-/** The way through the stages; `current` is the place among them, one past the last when all are done. */
-export function StageBar({label, steps, current}: {label: string; steps: string[]; current: number}) {
+/** The way through the stages; `current` is the place among them, one past the last when all are done. `faces`: who does each. */
+export function StageBar({label, steps, current, faces}: {label: string; steps: string[]; current: number; faces?: ReactNode[]}) {
 	return (
 		<ol className={styles.stages} aria-label={label}>
 			{steps.map((name, place) => (
@@ -27,6 +27,7 @@ export function StageBar({label, steps, current}: {label: string; steps: string[
 					className={place < current ? styles.stageDone : place === current ? styles.stageNow : undefined}
 					aria-current={place === current ? "step" : undefined}
 				>
+					{faces?.[place]}
 					{name}
 					{place < current ? <span className={app.srOnly}> {t("— done")}</span> : null}
 				</li>
@@ -35,11 +36,9 @@ export function StageBar({label, steps, current}: {label: string; steps: string[
 	);
 }
 
-const setupSections = {
-	videos: {get name() { return t("Videos"); }, get button() { return t("Set up stages"); }},
-	models: {get name() { return t("3D models"); }, get button() { return t("Set up stages"); }},
-	references: {get name() { return t("References"); }, get button() { return t("Set up agent"); }},
-};
+/** Where the team of a project is set up, with one of its roles open. */
+export const teamLink = (ws: string, projectId: string, roleId?: string) =>
+	`/w/${ws}/settings?tab=team&project=${projectId}${roleId ? `&role=${roleId}` : ""}`;
 
 /** What the project says about the stage, and why its agent would not start. */
 export function StageNotes({
@@ -56,7 +55,7 @@ export function StageNotes({
 	files: StageFile[];
 	assignee: User | null;
 	/** Where to assign someone when the stage has no assignee. */
-	setupSection?: keyof typeof setupSections;
+	setupSection?: "videos" | "team";
 	projectId: string;
 	/** The agent has asked something and waits for the answer. */
 	asks: boolean;
@@ -82,9 +81,13 @@ export function StageNotes({
 					))}
 				</ul>
 			) : null}
-			{setupSection ? (
+			{setupSection === "videos" ? (
 				<p className={styles.stepText}>
-					{rich("Nobody is responsible for this stage. Open <a>“{name}”</a> and click “{button}”.", {a: text => <Link href={`/w/${ws.slug}/${setupSection}?project=${projectId}`}>{text}</Link>, name: setupSections[setupSection].name, button: setupSections[setupSection].button})}
+					{rich("Nobody is responsible for this stage. Open <a>“{name}”</a> and click “{button}”.", {a: text => <Link href={`/w/${ws.slug}/videos?project=${projectId}`}>{text}</Link>, name: t("Videos"), button: t("Set up stages")})}
+				</p>
+			) : setupSection ? (
+				<p className={styles.stepText}>
+					{rich("Nobody in the team does this stage. Set up the <a>team of the project</a>.", {a: text => <Link href={teamLink(ws.slug, projectId)}>{text}</Link>})}
 				</p>
 			) : null}
 			{trouble ? (
@@ -101,7 +104,7 @@ export function StageNotes({
 			{onReplace && ws.isHuman ? (
 				<div>
 					<Button variant="outline" size="sm" onClick={onReplace}>
-						{t("Replace agent")}
+						{assignee || setupSection !== "team" ? t("Replace agent") : t("Choose an agent")}
 					</Button>
 				</div>
 			) : null}
@@ -124,8 +127,8 @@ function StageFileName({file}: {file: StageFile}) {
 /** A file on its way to the storage; share is what has been sent, 0 to 1. */
 export type StageUpload = {key: string; stage: string; name: string; share: number};
 
-/** Uploads files for the stages of a project while its setup is open. */
-export function useStageUploads<Stage extends string>(projectId: string, onSaved: (stage: Stage, file: StageFile) => void) {
+/** Uploads files for the stages of a project, or without one for a role, while the setup is open. */
+export function useStageUploads<Stage extends string>(projectId: string | null, onSaved: (stage: Stage, file: StageFile) => void) {
 	const ws = useWorkspace();
 	const [uploads, setUploads] = useState<StageUpload[]>([]);
 	const closed = useRef<AbortController | null>(null);
@@ -142,7 +145,8 @@ export function useStageUploads<Stage extends string>(projectId: string, onSaved
 		try {
 			const sent = (share: number) =>
 				setUploads(current => current.map(item => (item.key === key ? {...item, share} : item)));
-			onSaved(stage, (await api.uploadStageFile(ws.slug, projectId, file, sent, signal)).file);
+			const done = projectId ? api.uploadStageFile(ws.slug, projectId, file, sent, signal) : api.uploadRoleFile(ws.slug, file, sent, signal);
+			onSaved(stage, (await done).file);
 		} catch (cause) {
 			if (signal.aborted) return;
 			toast.add({title: `${file.name}: ${errorText(cause, t("could not upload the file. Try again."))}`, type: "error"});
@@ -170,7 +174,6 @@ export function StageSetup({
 	onChange: (part: {instructions?: string; files?: StageFile[]}) => void;
 	onAttach: (files: File[]) => void;
 }) {
-	const input = useRef<HTMLInputElement>(null);
 	const attached = files.length + uploads.length;
 	const filled = [instructions.trim().split("\n")[0], attached ? count(attached, ["file", "files"]) : ""].filter(Boolean);
 	return (
@@ -188,50 +191,70 @@ export function StageSetup({
 						placeholder={hint}
 						onChange={event => onChange({instructions: event.target.value})}
 					/>
-					{attached ? (
-						<ul className={styles.files}>
-							{files.map(file => (
-								<li key={file.id}>
-									<FileIcon aria-hidden="true" size={16} strokeWidth={1.5} />
-									<StageFileName file={file} />
-									<Button
-										type="button"
-										variant="ghost"
-										size="icon-sm"
-										aria-label={t("Remove file {fileName}", {fileName: file.fileName})}
-										onClick={() => onChange({files: files.filter(item => item.id !== file.id)})}
-									>
-										<XIcon aria-hidden="true" strokeWidth={1.5} />
-									</Button>
-								</li>
-							))}
-							{uploads.map(upload => (
-								<li key={upload.key} aria-busy="true">
-									<FileIcon aria-hidden="true" size={16} strokeWidth={1.5} />
-									<span className={styles.fileName}>{upload.name}</span>
-									<span className={app.muted}>{Math.round(upload.share * 100)}%</span>
-								</li>
-							))}
-						</ul>
-					) : null}
-					<input
-						ref={input}
-						type="file"
-						multiple
-						className={app.srOnly}
-						tabIndex={-1}
-						aria-hidden="true"
-						onChange={event => {
-							onAttach([...(event.target.files ?? [])]);
-							event.target.value = "";
-						}}
-					/>
-					<Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()}>
-						<PaperclipIcon aria-hidden="true" strokeWidth={1.5} />
-						{t("Attach files")}
-					</Button>
+					<StageFiles files={files} uploads={uploads} onChange={next => onChange({files: next})} onAttach={onAttach} />
 				</div>
 			</CollapsibleContent>
 		</Collapsible>
+	);
+}
+
+/** The files of a setup and the button that adds more. */
+export function StageFiles({
+	files,
+	uploads,
+	onChange,
+	onAttach,
+}: {
+	files: StageFile[];
+	uploads: StageUpload[];
+	onChange: (files: StageFile[]) => void;
+	onAttach: (files: File[]) => void;
+}) {
+	const input = useRef<HTMLInputElement>(null);
+	return (
+		<>
+			{files.length + uploads.length ? (
+				<ul className={styles.files}>
+					{files.map(file => (
+						<li key={file.id}>
+							<FileIcon aria-hidden="true" size={16} strokeWidth={1.5} />
+							<StageFileName file={file} />
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon-sm"
+								aria-label={t("Remove file {fileName}", {fileName: file.fileName})}
+								onClick={() => onChange(files.filter(item => item.id !== file.id))}
+							>
+								<XIcon aria-hidden="true" strokeWidth={1.5} />
+							</Button>
+						</li>
+					))}
+					{uploads.map(upload => (
+						<li key={upload.key} aria-busy="true">
+							<FileIcon aria-hidden="true" size={16} strokeWidth={1.5} />
+							<span className={styles.fileName}>{upload.name}</span>
+							<span className={app.muted}>{Math.round(upload.share * 100)}%</span>
+						</li>
+					))}
+				</ul>
+			) : null}
+			<input
+				ref={input}
+				type="file"
+				multiple
+				className={app.srOnly}
+				tabIndex={-1}
+				aria-hidden="true"
+				onChange={event => {
+					onAttach([...(event.target.files ?? [])]);
+					event.target.value = "";
+				}}
+			/>
+			<Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()}>
+				<PaperclipIcon aria-hidden="true" strokeWidth={1.5} />
+				{t("Attach files")}
+			</Button>
+		</>
 	);
 }

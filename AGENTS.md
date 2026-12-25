@@ -145,14 +145,16 @@ Texts for platforms and translations are made only after acceptance: from public
 (`backend/src/stage_files.rs`) as paths on disk from `domovoi video`. The files are in the bucket under `videos/`, go by signed
 links and never through the API.
 
-A 3D model is also an issue with stages, a row in `models` (`backend/src/models.rs`, "3D models" in `docs/api.md`). Only Codex or
-Antigravity draws references, any agent builds the model, a person accepts both. A project may accept a finished model without a
-person (`autoAccept`, always or by the evaluator's score); only `models::to_review` decides that. If the project wants it, an
-orchestrator splits the work into parts (`model_parts`), several agents do them in parallel, and one more agent checks the model
-before the person. A part is a separate run in the tray app with a number like `DOM-12#2` and a session of its own.
-A reference (`is_reference`) is the same row that ends with accepted drawings. It has its own section on the site and its own
-agent draws it: the row `reference` in `model_stages`; it does not need the stages of 3D models. A person can turn it into an issue, a
-model, a set or an animation (`models::turn`): the number and the files stay, and an issue no longer has a row in `models`.
+A 3D model is also an issue with stages, a row in `models` (`backend/src/models.rs`, "3D models" in `docs/api.md`). The team does them:
+the lead writes the brief, the artist draws, the modeler builds and saves, the checker scores; what the team has nobody for is left
+out. Whose a stage is, only `model_hand` in the database decides; after a change of the team `models::rehand` gives unfinished models
+out anew, and the site draws the same way in `modelRoute` and `stageRole` (`frontend/lib/roles.ts`): change them together. Only Codex or
+Antigravity draws. A person accepts the pictures and the model unless the role has `autoAccept`; only `models::takes` decides that. With
+several modelers the lead splits the work into parts (`model_parts`) and they do them in parallel. A part is a separate run in the tray
+app with a number like `DOM-12#2` and a session of its own.
+A reference (`is_reference`) is the same row that ends with accepted drawings, with its own section on the site. A person can turn it
+into an issue, a model, a set or an animation (`models::turn`): the number and the files stay, and an issue no longer has a row in
+`models`.
 A set variant (`models::variant`, `variant_of`) is a new set with the same models in another look: its contents are not chosen, the
 models start right after the reference is accepted, the original set does not change.
 An agent may also create a model, an animation or a set (`domovoi create-model`), but only with a person's permission, and the person

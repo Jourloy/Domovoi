@@ -1,6 +1,6 @@
 "use client";
 
-import {PlusIcon, SlidersHorizontalIcon} from "lucide-react";
+import {PlusIcon, UsersIcon} from "lucide-react";
 import {useCallback, useEffect, useId, useState, type FormEvent} from "react";
 import {Button} from "@jourloy/00/ui/button";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/ui/dialog";
@@ -11,16 +11,21 @@ import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link, useRouter} from "@/components/navigation";
-import {api, errorText, type Model, type ModelWorkflow} from "@/lib/api";
+import {api, errorText, type Model, type TeamRole} from "@/lib/api";
 import {ago, count, formatDateTime} from "@/lib/format";
 import {t} from "@/lib/language";
 import {modelList, modelPage, modelStageNames, modelStageOrder} from "@/lib/models";
+import {roleName, teamOf, type ModelKind} from "@/lib/roles";
+import {AcceptWaiting} from "./accept-waiting";
 import {announceIssuesChanged, useIssuesChanged} from "./create-issue";
 import {DraftFiles, useDraftFiles} from "./draft-files";
 import {UserAvatar, WaitingIcon} from "./icons";
 import {ProjectMark} from "./label";
-import {ModelWorkflowDialog} from "./model-workflow";
 import {PageHeader} from "./page-header";
+import {OrderFields, orderInput, orderOf, orderTrouble} from "./performer";
+import {SkillIcon} from "./skill-icon";
+import {teamLink} from "./stage";
+import {useRoles} from "./use-roles";
 import {useWorkspace} from "./workspace";
 import app from "./app.module.css";
 import draft from "./draft-files.module.css";
@@ -28,20 +33,16 @@ import issues from "./issues.module.css";
 import styles from "./videos.module.css";
 import waiting from "./waiting.module.css";
 
-type OrderKind = "model" | "animation" | "set" | "reference";
-
 export function ModelsPage({projectId}: {projectId: string}) {
 	const ws = useWorkspace();
-	const [state, setState] = useState<{models: Model[]; workflow: ModelWorkflow | null} | null>(null);
+	const [models, setModels] = useState<Model[] | null>(null);
+	const [roles] = useRoles();
 	const [failed, setFailed] = useState(false);
-	const [editing, setEditing] = useState(false);
-	const [creating, setCreating] = useState<OrderKind | null>(null);
-	const [accepting, setAccepting] = useState(false);
+	const [creating, setCreating] = useState<ModelKind | null>(null);
 
 	const load = useCallback(async () => {
 		try {
-			const [{models}, {workflows}] = await Promise.all([api.models(ws.slug, projectId), api.modelWorkflows(ws.slug)]);
-			setState({models, workflow: workflows.find(item => item.projectId === projectId) ?? null});
+			setModels((await api.models(ws.slug, projectId)).models);
 			setFailed(false);
 		} catch {
 			setFailed(true);
@@ -57,31 +58,7 @@ export function ModelsPage({projectId}: {projectId: string}) {
 		return () => window.removeEventListener("focus", onFocus);
 	}, [load]);
 
-	const {models, workflow} = state ?? {models: [], workflow: null};
-	const reviewing = models.filter(model => model.stage === "model_review").length;
-	const acceptWaiting = async () => {
-		setAccepting(true);
-		try {
-			const {accepted, waiting} = await api.acceptWaitingModels(ws.slug, projectId);
-			toast.add({
-				title: accepted === waiting
-					? t("{n} model accepted|{n} models accepted", {n: accepted})
-					: t("Accepted {accepted} of {waiting}. The rest are below the threshold or not evaluated and wait for your review.", {accepted, waiting}),
-			});
-			announceIssuesChanged();
-			await load();
-		} catch (cause) {
-			toast.add({title: errorText(cause, t("Could not accept the models. Try again.")), type: "error"});
-		} finally {
-			setAccepting(false);
-		}
-	};
-	const setup = ws.isHuman ? (
-		<Button variant={workflow ? "outline" : "default"} onClick={() => setEditing(true)}>
-			<SlidersHorizontalIcon aria-hidden="true" strokeWidth={1.5} />
-			{t("Set up stages")}
-		</Button>
-	) : null;
+	const team = roles ? teamOf(roles.roles, projectId) : null;
 
 	return (
 		<>
@@ -89,9 +66,9 @@ export function ModelsPage({projectId}: {projectId: string}) {
 				title={t("3D models and animations")}
 				description={t("Create a model, order a set of assets from a shared reference, or describe how a finished model should move.")}
 				actions={
-					workflow ? (
+					team ? (
 						<>
-							{setup}
+							<TeamButton projectId={projectId} />
 							<Button variant="outline" onClick={() => setCreating("animation")}>
 								<PlusIcon aria-hidden="true" strokeWidth={1.5} />
 								{t("New animation")}
@@ -105,10 +82,10 @@ export function ModelsPage({projectId}: {projectId: string}) {
 								{t("New model")}
 							</Button>
 						</>
-					) : models.length ? setup : undefined
+					) : undefined
 				}
 			/>
-			{state === null ? (
+			{!models || !team ? (
 				failed ? (
 					<Empty>
 						<EmptyHeader>
@@ -126,28 +103,9 @@ export function ModelsPage({projectId}: {projectId: string}) {
 						))}
 					</div>
 				)
-			) : !workflow && !models.length ? (
-				<Empty>
-					<EmptyHeader>
-						<EmptyTitle>{t("The stages of 3D models are not set up yet")}</EmptyTitle>
-						<EmptyDescription>
-							{t("Choose who draws references and who creates models and animations in Blender.")}
-						</EmptyDescription>
-					</EmptyHeader>
-					<EmptyContent>{setup}</EmptyContent>
-				</Empty>
 			) : (
 				<section className={issues.view} aria-label={t("3D models and animations")}>
-					{ws.isHuman && workflow?.autoAccept && reviewing > 0 ? (
-						<div className={styles.acceptWaiting}>
-							<p>
-								{t("{n} model waiting for review. You can accept them by the auto-accept rule from the stage settings.|{n} models waiting for review. You can accept them by the auto-accept rule from the stage settings.", {n: reviewing})}
-							</p>
-							<Button variant="outline" disabled={accepting} aria-busy={accepting || undefined} onClick={() => void acceptWaiting()}>
-								{t("Accept by rule")}
-							</Button>
-						</div>
-					) : null}
+					<AcceptWaiting models={models} team={team} />
 					{models.length === 0 ? (
 						<Empty>
 							<EmptyHeader>
@@ -160,22 +118,22 @@ export function ModelsPage({projectId}: {projectId: string}) {
 					)}
 				</section>
 			)}
-			{editing ? (
-				<ModelWorkflowDialog
-					projectId={projectId}
-					workflow={workflow}
-					onClose={() => setEditing(false)}
-					onSaved={saved => {
-						setState(current => current && {...current, workflow: saved});
-						setEditing(false);
-					}}
-				/>
-			) : null}
-			{creating ? (
-				<NewModelDialog kind={creating} projectId={projectId} onClose={() => setCreating(null)} />
+			{creating && team ? (
+				<NewModelDialog kind={creating} team={team} projectId={projectId} onClose={() => setCreating(null)} />
 			) : null}
 		</>
 	);
+}
+
+/** Whom the work of the section goes to is set for the whole project. */
+export function TeamButton({projectId}: {projectId: string}) {
+	const ws = useWorkspace();
+	return ws.isOwner ? (
+		<Button variant="outline" nativeButton={false} render={<Link href={teamLink(ws.slug, projectId)} />}>
+			<UsersIcon aria-hidden="true" strokeWidth={1.5} />
+			{t("Set up the team")}
+		</Button>
+	) : null;
 }
 
 export function ModelList({models}: {models: Model[]}) {
@@ -237,6 +195,7 @@ export function ModelList({models}: {models: Model[]}) {
 										<time dateTime={model.stageAt} title={formatDateTime(model.stageAt)} className={issues.due}>
 											{ago(model.stageAt)}
 										</time>
+										{model.role ? <span className={styles.rowRole}><SkillIcon skill={model.role.skill} size={16} /> {roleName(model.role)}</span> : null}
 										<UserAvatar user={model.assignee ?? (model.stage === "saved" || model.stage === "assets" ? model.creator : null)} size="sm" />
 									</span>
 								</li>
@@ -251,10 +210,12 @@ export function ModelList({models}: {models: Model[]}) {
 
 export function NewModelDialog({
 	kind,
+	team,
 	projectId,
 	onClose,
 }: {
-	kind: OrderKind;
+	kind: ModelKind;
+	team: TeamRole[];
 	projectId: string;
 	onClose: () => void;
 }) {
@@ -266,6 +227,7 @@ export function NewModelDialog({
 	const isReference = kind === "reference";
 	const [title, setTitle] = useState("");
 	const [description, setDescription] = useState("");
+	const [order, setOrder] = useState(orderOf);
 	const drafts = useDraftFiles({text: description, onTextChange: setDescription, identifier: null});
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -276,12 +238,18 @@ export function NewModelDialog({
 		if (!title.trim()) trouble = t("Enter a title.");
 		else if (start && !description.trim()) {
 			trouble = isAnimation ? t("Describe which model to find and how it should move.") : isSet ? t("Describe the idea of the set.") : isReference ? t("Describe what to draw.") : t("Describe the model you need.");
-		}
+		} else if (start) trouble ??= orderTrouble(kind, team, order);
 		setError(trouble);
 		if (trouble || drafts.uploading) return;
 		setBusy(true);
 		try {
-			const {model} = await api.createModel(ws.slug, {projectId, title: title.trim(), description: drafts.finalText(), isAnimation, isSet, isReference});
+			// A draft keeps what was chosen, but a list of assets with a mistake in it is no reason not to save the text.
+			const {performerId, ...assets} = orderInput(kind, team, order);
+			const {model} = await api.createModel(ws.slug, {
+				projectId, title: title.trim(), description: drafts.finalText(), isAnimation, isSet, isReference,
+				...(performerId && {performerId}),
+				...(orderTrouble(kind, team, {...order, performerId: performerId ?? ws.viewer.id}) ? null : assets),
+			});
 			if (start) {
 				await api.submitModel(ws.slug, model.identifier).catch(() => {
 					toast.add({title: t("The description is saved, but could not be handed to an agent. Try again from the issue page."), type: "error"});
@@ -311,10 +279,10 @@ export function NewModelDialog({
 						<DialogTitle>{isSet ? t("New 3D asset set") : isReference ? t("New reference") : isAnimation ? t("New 3D animation") : t("New 3D model")}</DialogTitle>
 						<DialogDescription>
 							{isAnimation
-								? t("An agent will find the model in the project and show a snapshot. Once you confirm it, the agent will draw key poses. Work on the animation starts after you accept those references.")
-								: isSet ? t("An agent will draw a shared reference. Then you will choose the number of assets and can list the ones you need. The agent will come up with the rest.")
-								: isReference ? t("An agent will draw references from the description. Once you accept them, you can keep the reference as it is or turn it into an issue, a 3D model, an asset set, or an animation.")
-								: t("An agent will draw references and a model sheet from the description. Building starts once you accept them.")}
+								? t("Say which model of the project should move and how. Agents find it, and you confirm that it is the right one.")
+								: isSet ? t("Describe what the objects have in common. Each one becomes a model of its own in the same style.")
+								: isReference ? t("Once you accept the pictures, you can keep the reference as it is or turn it into an issue, a 3D model, an asset set, or an animation.")
+								: t("A few sentences are enough. The team does the rest and comes to you with what has to be decided.")}
 						</DialogDescription>
 					</DialogHeader>
 					<Field>
@@ -338,13 +306,14 @@ export function NewModelDialog({
 						/>
 						<DraftFiles drafts={drafts} />
 					</Field>
+					<OrderFields kind={kind} team={team} projectId={projectId} value={order} disabled={busy} onChange={setOrder} />
 					{error ? <FieldError>{error}</FieldError> : null}
 					<DialogFooter>
 						<Button type="button" variant="outline" disabled={busy || drafts.uploading} onClick={() => void create(false)}>
 							{t("Save description")}
 						</Button>
 						<Button type="submit" disabled={busy || drafts.uploading} aria-busy={busy || undefined}>
-							{drafts.uploading ? t("Uploading files") : isAnimation ? t("Find the model") : t("Request references")}
+							{drafts.uploading ? t("Uploading files") : t("Start work")}
 						</Button>
 					</DialogFooter>
 				</form>

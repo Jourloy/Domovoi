@@ -355,16 +355,6 @@
 label.stageName {
 	cursor: pointer;
 }
-.workers {
-	display: grid;
-	gap: 8px;
-	justify-items: start;
-	padding-block: 8px;
-}
-.workers .worker {
-	flex-wrap: wrap;
-	padding-block: 4px;
-}
 .acceptWaiting {
 	display: flex;
 	flex-wrap: wrap;
@@ -633,4 +623,11 @@ label.stageName {
 	.dayLong {
 		display: inline;
 	}
+}
+.rowRole {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--a00-muted);
+	font-size: 13px;
 }

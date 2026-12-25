@@ -1583,28 +1583,39 @@ tags are duplicated or the file contains an error, the API responds with 400 and
 A 3D model works like a video: it is an issue with a number, comments, questions, history and deletion through
 `/issues/{identifier}`, and it has a stage instead of a status. Models, animations, sets and individual assets count in
 the list of issues and the project's counters. Its status, assignee and project are not changed through
-`PATCH /issues/…` (400). Standalone models have two optional stages: `planning` and `model_check` exist only if an agent
-is chosen for them.
+`PATCH /issues/…` (400).
+
+The stages are done by the team of the project (see "Team"), and what the team has nobody for is left out:
+
+- `brief`: the lead writes the description up for whoever is next. There is none for an animation, a set variant and the
+  models of a set, and when the lead would write for itself. Computers with an app older than this stage get no briefs:
+  the stage is left out until a computer of the project reports `team: true`.
+- `references`, `motion_references`: the `artist`. Without one the model is built from the description and the brief.
+- `planning`, `parts`: the lead splits a model between the hands of the `modeller` when there are at least two of them.
+- `model_check`: the `checker`.
+- `modeling`, `saving`: the `modeller`. Without one a person chooses the agent for each model: `performerId`.
+- `animating`, `saving_animation`: the `animator`, or the `modeller`.
+- `asset_plan`, `finding`: the lead, or whoever makes the thing.
 
 | Stage | Who does it | What is next |
 | --- | --- | --- |
-| `idea` | a person describes the model or motion | `submit` → `references`, for an animation → `finding` |
-| `references` | an agent draws references and a map of the model | `submit` → `references_review` |
+| `idea` | a person describes the model or motion | `submit` → `brief` or the stage after it, for an animation → `finding` |
+| `brief` | the lead looks at the project and turns the description into a task | `submit` → `references`, without an artist `asset_plan`, `planning` or `modeling` |
+| `references` | the artist draws references and a map of the model | `submit` → `references_review` |
 | `references_review` | a person looks at the references | `accept` → `asset_plan` for a set, `assets` for a set variant, `planning` or `modeling` for a single model, `saved` for a reference, `return` → `references` |
-| `asset_plan` | the references agent puts the set together | `assets` → `assets` |
-| `assets` | the modeling agent builds each model in a separate session | all saved → `saved` |
-| `planning` | the orchestrator agent splits the model or the changes into sub-issues | `plan` → `parts`, without sub-issues → `modeling` |
-| `parts` | workers do the sub-issues, each their own | the last one handed in → `modeling` |
+| `asset_plan` | the lead writes a task for each asset | `assets` → `assets` |
+| `assets` | modelers build each model in a separate session | all saved → `saved` |
+| `planning` | the lead splits the model or the changes into sub-issues | `plan` → `parts`, without sub-issues → `modeling` |
+| `parts` | the hands of the modeler do the sub-issues, each their own | the last one handed in → `modeling` |
 | `modeling` | an agent builds the model in Blender or assembles it from the sub-issues | `submit` → `model_check` or `model_review` |
-| `model_check` | the evaluator checks the model against seven criteria | `accept` → `model_review`, `return` → `modeling` |
-| `model_review` | a person looks at the model | `accept` → `saving`, `return` → `planning` or `modeling`; with the project's `autoAccept`, straight to `saving` |
+| `model_check` | the checker checks the model against seven criteria | `accept` → `model_review`, `return` → `modeling` |
+| `model_review` | a person looks at the model | `accept` → `saving`, `return` → `planning` or `modeling`; with `autoAccept` of the role, straight to `saving` |
 | `saving` | the same agent puts the model into the project's repository, with `pushMain` into the server's main branch | `submit` → `saved`, `return` → `planning` or `modeling` |
 | `saved` | | |
 
 For an animation of an existing model, `isAnimation: true` is sent on creation. Such an issue has its own path from
-`idea` to `saved`. The agent of the `modeling` stage finds the model, animates it and saves it. The agent of the
-`references` stage draws the key poses. Settings, instructions and files are taken from the same stages of the project.
-Splitting into sub-issues and a review by an agent are not needed here.
+`idea` to `saved`. Splitting into sub-issues and a review by an agent are not needed here. Without an artist
+`motion_references` and `motion_review` are left out.
 
 | Stage | What happens | What is next |
 | --- | --- | --- |
@@ -1617,27 +1628,13 @@ Splitting into sub-issues and a review by an agent are not needed here.
 | `saving_animation` | The agent saves the accepted animation in the project | `submit` → `saved`, `return` → `animating` |
 
 ```ts
-type ModelStage = "idea" | "references" | "references_review" | "asset_plan" | "assets" | "planning" | "parts" | "modeling" | "model_check"
+type ModelStage = "idea" | "brief" | "references" | "references_review" | "asset_plan" | "assets" | "planning" | "parts" | "modeling" | "model_check"
   | "finding" | "source_review" | "motion_references" | "motion_review" | "animating" | "animation_review" | "saving_animation"
   | "model_review" | "saving" | "saved";
-// assignee is the agent of the stage, at parts the orchestrator, and at idea and reviews by a person the model's author
+// assignee is the agent of the stage, at parts the lead, and at idea and reviews by a person the model's author
 type ModelMark = { stage: ModelStage; stageAt: string; assignee: User | null };
 
-// A model cannot be created in a project without it; a reference does not need it (see "References"). The settings of modeling also apply to saving, those of planning also to parts.
-// model is what the agent runs on here, an empty string means as in the agent's settings.
-type ModelWorkflow = {
-  projectId: string;
-  stages: { // all four, in order
-    stage: "references" | "planning" | "modeling" | "model_check"; assignee: User | null; model: string;
-    instructions: string; files: StageFile[];
-  }[];
-  workers: Worker[]; // who the orchestrator gives sub-issues to, up to six; an agent can appear more than once
-  autoAccept: AutoAccept | null; // null: a finished model is accepted by a person
-};
-// A finished model goes to saving without a person: always means every time, average and minimum mean when the average or every
-// score of the evaluator is not below threshold (from 0.1 to 10, to one decimal)
-type AutoAccept = { rule: "always" | "average" | "minimum"; threshold: number | null };
-type Worker = { number: number; assignee: User; model: string };
+type Worker = { number: number; assignee: User; model: string }; // a hand of the modeler
 
 type Model = {
   isAnimation: boolean; // motion for a model from the project, false by default
@@ -1650,7 +1647,10 @@ type Model = {
   id: string; identifier: string; title: string; description: string; // Markdown
   project: { id: string; name: string };
   stage: ModelStage; stageAt: string;
-  assignee: User | null; agentModel: string; instructions: string; files: StageFile[]; // of the current stage
+  assignee: User | null; agentModel: string; // of the current stage; an empty agentModel: the one from the settings
+  role: { id: string; name: string; skill: Skill } | null; // the role the stage is done in
+  instructions: string; files: StageFile[]; // of that role; a project's version of a role gets the files of its base too
+  performer: User | null; // the agent a person has chosen to make it, before the team
   undoTo: ModelStage | null; undoneAt: string | null; // where undo leads and when a decision was last undone
   workers: Worker[]; // only at planning
   parts: { // sub-issues of the current round: from one decision by a person to the next
@@ -1659,7 +1659,7 @@ type Model = {
   }[];
   creator: User; questionId: string | null; commentCount: number; createdAt: string; updatedAt: string;
   versions: { // newest first, each stage has its own numbers
-    id: string; stage: "references" | "modeling" | "finding" | "motion_references" | "animating"; number: number; author: User;
+    id: string; stage: "brief" | "references" | "modeling" | "finding" | "motion_references" | "animating"; number: number; author: User;
     body: string; // Markdown, files in it are attachments of the issue: attachment:<id>
     createdAt: string;
   }[];
@@ -1668,15 +1668,10 @@ type Model = {
 
 | Method and path | Body | Response | Who |
 | --- | --- | --- | --- |
-| `GET /workspaces/{slug}/model-workflows` | | `{ workflows: ModelWorkflow[] }` | member, agent |
-| `PUT /workspaces/{slug}/model-workflows/{projectId}` | `{ stages: {stage, assigneeId, model?, instructions?, files?: id[]}[], workers?: {assigneeId, model?}[], autoAccept?: {rule, threshold?} \| null }` | `{ workflow }` | person |
-| `POST /workspaces/{slug}/model-workflows/{projectId}/accept` | | `{ accepted: number, waiting: number }` | person |
-| `GET /workspaces/{slug}/reference-workflows` | | `{ workflows: ReferenceWorkflow[] }` | member, agent |
-| `PUT /workspaces/{slug}/reference-workflows/{projectId}` | `{ assigneeId, model?, instructions?, files?: id[] }` | `{ workflow }` | person |
 | `GET /workspaces/{slug}/models?project=…&stage=…&reference=…` | | `{ models: Model[] }` | member, agent |
-| `POST /workspaces/{slug}/models` | `{ projectId, title, description?, isAnimation?, isSet?, isReference?, approvalId? }` | `{ model }` at the `idea` stage, from an agent at the next one | person, an agent with a person's permission |
+| `POST /workspaces/{slug}/models` | `{ projectId, title, description?, isAnimation?, isSet?, isReference?, performerId?, assetCount?, requestedAssets?, approvalId? }` | `{ model }` at the `idea` stage, from an agent at the next one | person, an agent with a person's permission |
 | `GET /workspaces/{slug}/models/{identifier}` | | `{ model }` | member, agent |
-| `PATCH /workspaces/{slug}/models/{identifier}` | `{ title?, description? }` | `{ model }` | person |
+| `PATCH /workspaces/{slug}/models/{identifier}` | `{ title?, description?, performerId?: string \| null, assetCount?, requestedAssets? }` | `{ model }` | person |
 | `POST …/models/{identifier}/versions` | `{ body }` | `{ model }` with the new version | person, agent of the stage |
 | `POST …/models/{identifier}/submit` | | `{ model }` at the next stage | person; except at `idea`, the agent of the stage too |
 | `POST …/models/{identifier}/plan` | `{ parts: {worker, title, task}[] }`, `worker` is the worker's number | `{ model }` | person, agent of the stage |
@@ -1684,7 +1679,7 @@ type Model = {
 | `POST …/models/{identifier}/accept` | `{ versionId, assetCount?, requestedAssets?: string[] }` | `{ model }` | person; at `model_check` the agent of the stage too |
 | `POST …/models/{identifier}/assets` | `{ stageAt, assets: {title, description}[] }` | `{ model }` with the list of created models | person, agent of the stage |
 | `POST …/models/{identifier}/return` | `{ comment }`: what to fix | `{ model }` | person; at `model_check`, `saving` and `saving_animation` the agent of the stage too |
-| `POST …/models/{identifier}/turn` | `{ into, description?, statusId?, assetCount?, requestedAssets?: string[] }`, see "References" | 204 | person |
+| `POST …/models/{identifier}/turn` | `{ into, description?, statusId?, performerId?, assetCount?, requestedAssets?: string[] }`, see "References" | 204 | person |
 | `POST …/models/{identifier}/variant` | `{ title, description }` | `{ model }`: a new set at the `references` stage | person |
 | `POST …/models/{identifier}/undo` | `{ to }`: the model's `undoTo` | `{ model }` at the `to` stage | person |
 
@@ -1692,17 +1687,26 @@ type Model = {
   member in which they allowed it; any other comment is 400. The author of that comment becomes the model's author and
   reviewer. Without `approvalId` the author is whoever gave the agent its key: this happens when the permission was
   given in a chat with the agent and not in Domovoi. A run of the desktop app does not create a model without
-  `approvalId`. A description is required (409 without it), and work starts right at `references`, for an animation at
-  `finding`. `undo` returns such a model to `idea`.
-- `references` is given to an agent that can draw: its name has the word Codex or Antigravity. Any other agent is 400.
-  The other stages and sub-issues are given to any agent. They are not given to people. `planning` without `workers` is
-  400.
-- Stage files are uploaded through `POST …/video-workflows/{projectId}/files`, with the same rules as for videos.
+  `approvalId`. A description is required (409 without it), and work starts right away, as after `submit`. `undo` returns
+  such a model to `idea`.
+- Whose a stage is, only the database decides (`model_hand`). The hands of a role take models in turn, by the number of
+  the issue. Whoever has started a stage or shown its last version goes on with it: a model waits for its agent when the
+  subscription limit is used up, nobody stands in for it.
+- `performerId` makes the thing itself before the team: a model, an animation, for a reference the drawings. An agent
+  that cannot draw is 400 for a reference. `null` in `PATCH` gives it back to the team. The rest of the stages stay with
+  the team, and work of a chosen agent is accepted by a person.
+- `submit` at `idea` gives 409 when the team has nobody to make the thing and no `performerId` is chosen, when a set has no
+  artist and no `assetCount`, and when a set variant has no artist.
+- When the team changes, unfinished models get their agents anew. An agent that still has a hand in the role keeps its work;
+  otherwise the new one starts the stage over: a new `stageAt`, `questionId` cleared. Sub-issues that have already been
+  given out stay with those who have them.
+- Only agents that can draw may be hands of an artist: their names have the word Codex or Antigravity (400 otherwise).
 - The agent uploads pictures, videos and sources as attachments of the issue and shows them in the version's `body`. A
   references version must have at least one image, a model version an image, a video and a `.blend` file, otherwise 400.
-  `finding` and `motion_references` require an image, `animating` needs an MP4 and a `.blend` file. The `domovoi model`
-  command returns them in `source`, `references` and `animation` respectively. If, after a decision was undone, the
-  agent showed another model or new poses, the results of later stages from the previous round stay in the history.
+  A brief is only text. `finding` and `motion_references` require an image, `animating` needs an MP4 and a `.blend`
+  file. The `domovoi model` command returns them in `source`, `references` and `animation` respectively, and the brief
+  in `brief`. If, after a decision was undone, the agent showed another model or new poses, the results of later stages
+  from the previous round stay in the history.
 - `submit` without a description or without a version newer than `stageAt` is 409: what was sent back has to be done
   again.
 - `accept` requires the `versionId` of the latest version of this stage. If a new one came while the person was looking,
@@ -1714,25 +1718,19 @@ type Model = {
   desktop app interrupts the saving.
 - At `model_check` an agent can send a model back twice after a person's decision, after that 409: a person settles the
   dispute between agents.
-- `autoAccept` accepts a model instead of a person when it comes to `model_review` after `modeling` or `model_check`:
-  with `always` every time, with `average` and `minimum` if the score is not below `threshold`, as with the `review`
-  step (see "Evaluating issues in a status"). With such a threshold the evaluator decides by it and not by the rule
-  "every score above 8": not below the threshold, the model is accepted and goes to `saving`; below it, the model is
-  sent back for changes, and after two returns it waits for a person. If the evaluator accepted the model without
-  scores, the threshold cannot be checked and the model waits for a person.
-- `POST …/model-workflows/{projectId}/accept` applies `autoAccept` to the project's models that are already waiting at
-  `model_review`, for example those that came before it was turned on. For `average` and `minimum` the scores of the
-  latest evaluation of the current version are used; a model without such an evaluation keeps waiting. Accepted models
-  go to `saving`, as after a person's decision, and `undo` returns them. `waiting` is how many were waiting, `accepted`
-  is how many were accepted. If the project has no `autoAccept`, 409. Without `autoAccept` in the request, automatic
-  acceptance is turned off; `average` and `minimum` without a `model_check` agent or without `threshold` are 400, and
-  `threshold` is not saved for `always`. A person undoes such an acceptance with `undo`, like their own: the model
-  returns to `model_review` and waits for them.
-- If `PUT …/model-workflows` gives a stage to another agent, the models at that stage start it over: a new `stageAt`,
-  `questionId` cleared. Changing `planning` does not affect sub-issues that have already been given out.
-- There are at most 12 sub-issues. Who does a sub-issue is remembered in the sub-issue itself. When workers are changed
-  in the settings, a sub-issue that has not been handed in goes to the worker with the same number. If the number of
-  workers changed, only the sub-issues of those who were removed are moved. The `body` of a sub-issue shows at least one
+- `autoAccept` of a role accepts its work instead of a person. The artist and the animator have only `always`; the modeler also
+  has `average` and `minimum`: the model is accepted if the score is not below `threshold`, as with the `review` step (see
+  "Evaluating issues in a status"). With such a threshold the checker decides by it and not by the rule "every score above
+  8": not below the threshold, the model is accepted and goes to `saving`; below it, the model is sent back for changes,
+  and after two returns it waits for a person. Without scores the threshold cannot be checked and the model waits for a
+  person. The references of a set pass without a person only if `assetCount` is known, and which model of the project to
+  animate only a person confirms. `undo` takes such an acceptance back like a person's own, and the model waits for them.
+- `POST …/roles/{id}/accept` applies `autoAccept` to what the role has handed in before it was turned on. For `average` and
+  `minimum` the scores of the latest evaluation of the current version are used; a model without such an evaluation keeps
+  waiting. `waiting` is how many were waiting, `accepted` is how many were accepted. Without `autoAccept` 409.
+- There are at most 12 sub-issues. Who does a sub-issue is remembered in the sub-issue itself. When the hands of
+  the modeler change, a sub-issue that has not been handed in goes to the hand with the same number. If their number
+  changed, only the sub-issues of those who were removed are moved. The `body` of a sub-issue shows at least one
   file, otherwise 400. A sub-issue that was handed in can be handed in again until the others are ready.
 - `undo` undoes the person's last decision: a submitted description, an accepted or a returned version. Agents may have
   gone through several stages since then, and all of that is undone together; from `references_review` and
@@ -1745,24 +1743,17 @@ type Model = {
 
 ### References
 
-With `isReference: true` the work ends with drawings: `idea` → `references` → `references_review` → `saved`. A person
-accepts them, and they are drawn by the agent from the project's `ReferenceWorkflow`:
-
-```ts
-type ReferenceWorkflow = { projectId: string; assignee: User | null; model: string; instructions: string; files: StageFile[] };
-```
-
-It is not connected with `ModelWorkflow`: either of them is enough for a project. A reference cannot be created without
-a `ReferenceWorkflow` (409). The agent must be able to draw, as at the `references` stage of models, otherwise 400. A
-new agent starts unfinished references over. On the site references have their own section, `/w/{slug}/references`.
+With `isReference: true` the work ends with drawings: `idea` → `brief` → `references` → `references_review` → `saved`. A
+person accepts them, and the artist of the team draws them, or the agent chosen in `performerId`. On the site references
+have their own section, `/w/{slug}/references`.
 
 `isReference` cannot be chosen together with `isSet` or `isAnimation` (400). The kind of such an issue (`kind`) is
 `reference`. An accepted reference, like a saved model, goes to the archive after a while.
 
 A person can turn an accepted reference (`saved`) into another issue with `turn`, otherwise 409. The number, files,
 discussion and author stay. `description` is what to do from the reference; it is placed before the previous
-description. For a model, set or animation the project needs a `ModelWorkflow`, 409 without it: the agents of its stages
-do the rest of the work.
+description. For a model, set or animation the team needs somebody to make it, or `performerId` chooses the agent: 409
+otherwise.
 
 | `into` | What happens |
 | --- | --- |
@@ -1776,10 +1767,11 @@ into a reference again.
 
 ### Asset sets
 
-With `isSet: true` the agent draws a shared reference and describes the style. Choosing `isSet` and `isAnimation`
+With `isSet: true` the artist draws a shared reference and describes the style. Choosing `isSet` and `isAnimation`
 together gives 400. In `accept` a person sends the size of the set, `assetCount` from 1 to 12, and optionally
-`requestedAssets` with descriptions of required items of up to 2,000 characters each. The settings of `references` apply
-at the `asset_plan` stage. The agent completes the list and, with the command `domovoi model-assets <ID> --file -`,
+`requestedAssets` with descriptions of required items of up to 2,000 characters each. Both can be sent when the set is
+created or changed too, until its assets are planned (409): without an artist there is no other place for them. The lead
+completes the list and, with the command `domovoi model-assets <ID> --file -`,
 sends the stage time `stageAt` from `domovoi model` and exactly `assetCount` tasks. Each gets its own title of up to 255
 characters and a description of up to 10,000. The first tasks correspond to the requests in their original order. The
 API adds the original text of the request to each of them. A wrong size or a repeated title gives 400, an outdated stage
@@ -2278,7 +2270,7 @@ The full list is required, in the order of the criteria, with one integer score 
 up to 500 characters for each. Names are unique, up to 80 characters. If the issue has changed meanwhile, the API
 answers 409. Saving the report in the discussion and moving to the next stage happen together. The response `{ passed:
 boolean }` is positive only if **every** score is above 8. The average score is for reference. For `review` the
-threshold of the evaluation step decides, see below; for `model` the project's `autoAccept` threshold, if it is set (see
+threshold of the evaluation step decides, see below; for `model` the `autoAccept` threshold of the modeler, if it is set (see
 "3D models"); such a report also holds `threshold` and `rule`.
 
 The comment keeps the original Markdown in `body`, and in `report` the kind of check, the scores with explanations
@@ -2518,6 +2510,8 @@ roles until somebody adds them. Without agents there is no need for a lead: Domo
 | `GET /workspaces/{slug}/roles` | | `{ roles: Role[], standards: Record<Skill, string> }`: of the workspace and of all its projects, the lead first | member, agent |
 | `POST /workspaces/{slug}/roles` | `RoleInput` and `projectId?`, `baseId?`, `skill?` | `{ role }` | owner |
 | `PUT /workspaces/{slug}/roles/{id}` | the whole `RoleInput` | `{ role }` | owner |
+| `POST /workspaces/{slug}/roles/{id}/accept` | | `{ accepted: number, waiting: number }`: 3D models that waited for a person pass by `autoAccept` | owner |
+| `POST /workspaces/{slug}/role-files`, `POST …/role-files/{id}/complete` | as with the files of the stages of videos | `{ file: StageFile }`; it gets to a role when the role is saved with its id | owner |
 | `DELETE /workspaces/{slug}/roles/{id}` | | 204: its issues are left without a role, so the lead takes them | owner |
 
 ```ts
@@ -2529,8 +2523,14 @@ type RoleInput = {
   instructions?: string;          // what the owner adds, up to 10,000 characters
   enabled?: boolean;
   hands?: { agentId: string; model: string }[]; // who does the work, up to 6; an empty model: the one from the settings
+  autoAccept?: AutoAccept | null; // null: a person accepts its work on 3D models; only for artist, modeller, animator
+  files?: string[];               // ids of files its agents get with every 3D model, up to 20; for lead, checker and those three
 };
-type Role = Required<RoleInput> & {
+// always: every time; average and minimum, only for a modeller: when the average or every score of the checker is not below
+// threshold (from 0.1 to 10, to one decimal). See "3D models"
+type AutoAccept = { rule: "always" | "average" | "minimum"; threshold: number | null };
+type Role = Omit<Required<RoleInput>, "files"> & {
+  files: StageFile[];
   id: string; skill: Skill;
   projectId: string | null;       // null: a role of the whole workspace
   baseId: string | null;          // the role of the workspace this is the project's version of
@@ -2539,8 +2539,9 @@ type Role = Required<RoleInput> & {
 
 - The lead (`skill: "lead"`) is one agent. It writes issues up, chooses a role for them and does the ones that have neither
   a role nor an assignee. A project may have a lead of its own. Without a lead agents do only what is given to them by name.
-- `skill` tells Domovoi which work comes to a role by itself: a `checker` gets the evaluation of issues. The other roles get
-  what the lead or a person gives them. The standard texts are `backend/src/roles/<skill>.md`; they change with the server
+- `skill` tells Domovoi which work comes to a role by itself: a `checker` gets the evaluation of issues, and an `artist`, a
+  `modeller`, an `animator` and a `checker` the stages of 3D models and references (see "3D models"). The other roles get what
+  the lead or a person gives them. The standard texts are `backend/src/roles/<skill>.md`; they change with the server
   until the owner edits them, and a text saved word for word counts as unedited.
 - In a project a version (`baseId`) replaces the role of the workspace, and the lead of the project replaces the lead. The
   role of an issue is always the id of the role of the workspace: its version is found by the project of the issue.

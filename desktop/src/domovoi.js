@@ -8,7 +8,7 @@ const RULES_MS = 10_000; // a session of the owner's own waits for them as it be
 const SILENCE_MS = 60_000; // the site writes to the stream of changes every 20 seconds: a silent one is a lost connection
 // Where agents work on a video or a 3D model; the rest is done by people.
 const ANIMATION = ['finding', 'motion_references', 'animating', 'saving_animation'];
-const STAGES = { build: ['analysis', 'references', 'planning', 'worker', 'building', 'review', 'demo'], video: ['brief', 'brief_review', 'production', 'video_check', 'localization'], model: ['references', 'asset_plan', 'planning', 'modeling', 'model_check', 'saving', ...ANIMATION] };
+const STAGES = { build: ['analysis', 'references', 'planning', 'worker', 'building', 'review', 'demo'], video: ['brief', 'brief_review', 'production', 'video_check', 'localization'], model: ['brief', 'references', 'asset_plan', 'planning', 'modeling', 'model_check', 'saving', ...ANIMATION] };
 // Between planning and modeling several agents work at once, each on a part of its own.
 const PARTS = 'parts';
 
@@ -272,10 +272,10 @@ class DomovoiApp {
     const { [`${kind}s`]: list } = await this.request('GET', `${await this.ws(`/${kind}s`)}?${query}`);
     return list.flatMap((v) => {
       const url = kind === 'build' ? `${this.site}/w/${this.slug}/projects/${v.project.id}` : this.issueUrl(v.identifier);
-      const now = { kind, automatic: v.automatic, inSet: Boolean(v.setIdentifier), identifier: v.identifier, title: v.title, url, updatedAt: v.updatedAt, stage: v.stage, stageAt: v.stageAt, taskIndex: v.taskIndex, assignee: v.assignee?.id, runsOn: v.agentModel, asks: Boolean(v.questionId), project: { name: v.project.name } };
+      const now = { kind, automatic: v.automatic, inSet: Boolean(v.setIdentifier), identifier: v.identifier, title: v.title, url, updatedAt: v.updatedAt, stage: v.stage, stageAt: v.stageAt, taskIndex: v.taskIndex, assignee: v.assignee?.id, runsOn: v.agentModel, role: v.role?.id, asks: Boolean(v.questionId), project: { name: v.project.name } };
       if (v.isSet) return { ...now, isSet: true };
       if (v.stage !== PARTS) return now;
-      return v.parts.filter((p) => !p.doneAt).map((p) => ({ ...now, part: p.number, title: `${v.title}: ${p.title}`, assignee: p.assignee?.id, runsOn: p.model }));
+      return v.parts.filter((p) => !p.doneAt).map((p) => ({ ...now, part: p.number, title: `${v.title}: ${p.title}`, assignee: p.assignee?.id, runsOn: p.model, role: 'modeller' }));
     });
   }
 

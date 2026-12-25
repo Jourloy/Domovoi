@@ -25,13 +25,13 @@ import {
 	type ModelPart,
 	type ModelStage,
 	type ModelVersion,
-	type ModelWorkflow,
-	type ReferenceWorkflow,
+	type TeamRole,
 } from "@/lib/api";
 import {formatDateTime} from "@/lib/format";
 import {issueNames, issuePage} from "@/lib/issues";
 import {t} from "@/lib/language";
 import {assetList, modelConversation, modelPage, modelPicture, modelReviewVersion, modelStageNames, modelStartTab, modelSteps, modelUndo, modelWaitsFor} from "@/lib/models";
+import {isMaking, roleName, stageRole, teamOf, wayOf} from "@/lib/roles";
 import {ArchiveNotice} from "./archive";
 import {AssetFields} from "./asset-fields";
 import {BuildAgentsDialog} from "./build-agents";
@@ -44,11 +44,11 @@ import {ProjectMark} from "./label";
 import {Discussion, Question, TextEditor, TitleEditor} from "./issue-view";
 import {Markdown} from "./markdown";
 import {Versions} from "./model-version";
-import {ModelWorkflowDialog} from "./model-workflow";
-import {ReferenceAgentDialog} from "./reference-agent";
+import {PerformerDialog, StartWork} from "./performer";
 import {ReferenceTurn} from "./reference-turn";
 import {SetVariant} from "./set-variant";
-import {StageBar, StageNotes} from "./stage";
+import {StageBar, StageNotes, teamLink} from "./stage";
+import {useRoles} from "./use-roles";
 import {usePageProject, useWorkspace} from "./workspace";
 import draft from "./draft-files.module.css";
 import issueStyles from "./issue.module.css";
@@ -59,9 +59,6 @@ type Loaded = {
 	model: Model;
 	comments: Comment[];
 	activity: Activity[];
-	workflow?: ModelWorkflow;
-	/** Only for a reference, in place of the stages of the models. */
-	artist?: ReferenceWorkflow;
 };
 /** Sends a change of the model and shows the result; `false` when the API has refused it. */
 type Run = (change: () => Promise<{model: Model}>, fallback: string) => Promise<boolean>;
@@ -78,18 +75,15 @@ export function ModelView({identifier, page: section = "model"}: {identifier: st
 	const load = useCallback(async () => {
 		const request = ++latest.current;
 		try {
-			const [{model}, {comments}, {activity}, {workflows: models}, {workflows: artists}] = await Promise.all([
+			const [{model}, {comments}, {activity}] = await Promise.all([
 				api.model(ws.slug, identifier),
 				api.comments(ws.slug, identifier),
 				api.activity(ws.slug, identifier),
-				api.modelWorkflows(ws.slug),
-				api.referenceWorkflows(ws.slug),
 			]);
 			if (request !== latest.current) return;
 			// A reference that has become a model moves to the other section, and old links know only one address.
 			if (modelPage(model) !== section) return router.replace(`/w/${ws.slug}/${modelPage(model)}/${identifier}${window.location.hash}`);
-			const ofProject = (item: {projectId: string}) => item.projectId === model.project.id;
-			setState({model, comments, activity, workflow: models.find(ofProject), artist: artists.find(ofProject)});
+			setState({model, comments, activity});
 		} catch (cause) {
 			const missing = cause instanceof ApiError && cause.status === 404;
 			// References that have become an ordinary issue keep their number, only the page is another.
@@ -158,6 +152,7 @@ export function ModelView({identifier, page: section = "model"}: {identifier: st
 }
 
 const versionTitles: Record<ModelVersion["stage"], string> = {
+	get brief() { return t("Brief"); },
 	get finding() { return t("Source model"); },
 	get motion_references() { return t("Key poses"); },
 	get animating() { return t("Animation"); },
@@ -168,13 +163,15 @@ const versionTitles: Record<ModelVersion["stage"], string> = {
 function ModelPage({state, run, load}: {state: Loaded; run: Run; load: () => Promise<void>}) {
 	const ws = useWorkspace();
 	const router = useRouter();
-	const {model, comments, activity, workflow, artist} = state;
+	const {model, comments, activity} = state;
+	const [roles] = useRoles();
+	const team = teamOf(roles?.roles ?? [], model.project.id);
 	const [tab, setTab] = useState<string | null>(null);
 	const [selected, setSelected] = useState<Partial<Record<ModelVersion["stage"], string>>>({});
 	const [history, setHistory] = useState(false);
 	const question = comments.find(comment => comment.id === model.questionId);
 	const conversation = modelConversation(comments, model.questionId, activity);
-	const stages: ModelVersion["stage"][] = model.isAnimation ? ["animating", "motion_references", "finding", "references"] : ["modeling", "references"];
+	const stages: ModelVersion["stage"][] = model.isAnimation ? ["animating", "motion_references", "finding", "references"] : ["modeling", "references", "brief"];
 	const groups = stages.map(stage => model.versions.filter(version => version.stage === stage)).filter(group => group.length);
 	const reviewVersion = modelReviewVersion(model);
 	const first = modelStartTab(model);
@@ -264,6 +261,7 @@ function ModelPage({state, run, load}: {state: Loaded; run: Run; load: () => Pro
 									<dd className={styles.person}>
 										<UserAvatar user={model.assignee} size="sm" />
 										{model.assignee ? model.assignee.name || t("Member") : t("No agent chosen")}
+										{model.role ? ` · ${roleName(model.role)}` : ""}
 									</dd>
 								</>
 							) : null}
@@ -310,8 +308,7 @@ function ModelPage({state, run, load}: {state: Loaded; run: Run; load: () => Pro
 			<div className={page.layout}>
 				<Step
 					model={model}
-					workflow={workflow}
-					artist={artist}
+					team={team}
 					run={run}
 					load={load}
 					version={reviewVersion}
@@ -513,8 +510,7 @@ function Parts({parts}: {parts: ModelPart[]}) {
 /** What the current stage waits for and the buttons that end it. */
 function Step({
 	model,
-	workflow,
-	artist,
+	team,
 	run,
 	load,
 	version,
@@ -522,8 +518,7 @@ function Step({
 	onShowHistory,
 }: {
 	model: Model;
-	workflow?: ModelWorkflow;
-	artist?: ReferenceWorkflow;
+	team: TeamRole[];
 	run: Run;
 	load: () => Promise<void>;
 	version?: ModelVersion;
@@ -531,6 +526,7 @@ function Step({
 	onShowHistory: () => void;
 }) {
 	const ws = useWorkspace();
+	const router = useRouter();
 	const [busy, setBusy] = useState(false);
 	const act = async (change: () => Promise<{model: Model}>, fallback: string) => {
 		setBusy(true);
@@ -539,23 +535,17 @@ function Step({
 		return done;
 	};
 	const {stage, assignee} = model;
-	/** The setup where the agent is replaced: the project's own for its models, or that of the build that ordered this one. */
-	const [replacing, setReplacing] = useState<"workflow" | Build | null>(null);
+	/** The agent of this one, or of the build that ordered it. */
+	const [replacing, setReplacing] = useState<"performer" | Build | null>(null);
 	const replace = async () => {
-		if (!model.buildIdentifier) return setReplacing("workflow");
+		if (!model.buildIdentifier) return setReplacing("performer");
 		try {
 			setReplacing((await api.build(ws.slug, model.buildIdentifier)).build);
 		} catch (cause) {
 			toast.add({title: errorText(cause, t("Could not load the agents of the project.")), type: "error"});
 		}
 	};
-	const onReplaced = () => {
-		setReplacing(null);
-		announceIssuesChanged();
-	};
-	/** The project has an agent that checks models before a person. */
-	const checked = Boolean(workflow?.stages.find(item => item.stage === "model_check")?.assignee);
-	const {steps, current} = modelSteps(stage, checked, model);
+	const {steps, current} = modelSteps(stage, wayOf(team, model), model);
 	const waiting = modelWaitsFor({...model, questionId: null}, ws.viewer.id);
 	const agent = assignee?.name ?? t("The agent");
 	const accept = (id: string, order?: AssetOrder) =>
@@ -572,6 +562,7 @@ function Step({
 			identifier={model.identifier}
 			acceptLabel={stage === "source_review" ? t("This is the model") : model.variantOf && stage === "references_review" ? t("Accept and start the models") : undefined}
 			placeholder={{
+				brief: "",
 				finding: t("How to recognize the right model and where to look for it"),
 				motion_references: t("Which poses or phases of the motion to change"),
 				animating: t("What to fix in the motion, speed, or transitions"),
@@ -593,17 +584,24 @@ function Step({
 	const content: Record<ModelStage, {title: string; text: string; body?: ReactNode}> = {
 		idea: {
 			title: t("Hand the description over"),
-			text: model.isSet ? t("An agent will draw a shared reference and describe the style of the set.") : model.isReference ? t("An agent will draw references and send them to you for review.") : model.isAnimation
-				? t("An agent will find the model in the project and show you a snapshot and the file path.")
-				: t("An agent will draw references and specify the size and materials of the model."),
+			text: model.description.trim() ? t("Here is who does what. Agents start once you hand the description over.") : t("Describe what you need first."),
 			body: (
-				<Button
-					disabled={busy || !model.description.trim()}
-					onClick={() => void act(() => api.submitModel(ws.slug, model.identifier), t("Could not hand the description over."))}
-				>
-					{model.isAnimation ? t("Find the model") : t("Request references")}
-				</Button>
+				<StartWork
+					// The team is read apart from the model, and with it the fields are others.
+					key={team.length ? "team" : ""}
+					model={model}
+					team={team}
+					busy={busy}
+					onStart={order => void act(async () => {
+						await api.updateModel(ws.slug, model.identifier, order);
+						return api.submitModel(ws.slug, model.identifier);
+					}, t("Could not hand the description over."))}
+				/>
 			),
+		},
+		brief: {
+			title: t("{agent} is writing the task up", {agent}),
+			text: t("The agent looks at the project and turns your description into a brief for those who draw and build. If something is unclear, it asks you."),
 		},
 		finding: {
 			title: t("{agent} is looking for the model", {agent}),
@@ -611,7 +609,7 @@ function Step({
 		},
 		source_review: {
 			title: t("Is this the right model?"),
-			text: t("Confirm the choice so that the agent can draw the key poses. If it is a different model, say in the changes how to find the right one."),
+			text: t("Once you confirm it, the work on the movement starts. If it is a different model, say in the changes how to find the right one."),
 			body: review,
 		},
 		motion_references: {
@@ -697,7 +695,7 @@ function Step({
 		} : model.isReference ? {
 			title: t("The reference is ready"),
 			text: t("You can keep it as it is or turn it into an issue, a 3D model, an asset set, or an animation."),
-			body: model.deletesAt ? null : <ReferenceTurn model={model} onTurned={load} />,
+			body: model.deletesAt ? null : <ReferenceTurn model={model} team={team} onTurned={load} />,
 		} : {
 			title: model.isAnimation ? t("The animation is saved in the project") : t("The model is saved in the project"),
 			text: model.automatic ? t("The file path is in the model version.") : t("In the discussion, the agent gave the file path and explained how to use the files."),
@@ -706,6 +704,15 @@ function Step({
 	};
 	const {title, text, body} = content[stage];
 	const {undoTo} = model;
+	/** Whoever has a step of the way: the agent at work, a person at a review, or the one of the role whose turn it is. */
+	const doer = (step: ModelStage, place: number) => {
+		if (place === current) return assignee;
+		if (step === "idea" || step.endsWith("_review")) return model.creator;
+		if (model.performer && isMaking({stage: step, isReference: model.isReference})) return model.performer;
+		const hands = stageRole(team, step)?.hands ?? [];
+		return ws.member(hands[Number(model.identifier.split("-").pop()) % hands.length]?.agentId ?? "") ?? null;
+	};
+	const changeable = Boolean(model.buildIdentifier) || isMaking(model);
 	const undo = undoTo ? modelUndo(stage, undoTo, model.isReference) : null;
 
 	return (
@@ -725,7 +732,7 @@ function Step({
 					<ChevronDownIcon aria-hidden="true" size={16} strokeWidth={1.5} />
 				</CollapsibleTrigger>
 				<CollapsibleContent className={page.route}>
-					<StageBar label={model.isAnimation ? t("Animation stages") : model.isReference ? t("Reference stages") : t("Model stages")} steps={steps.map(item => modelStageNames[item])} current={current} />
+					<StageBar label={model.isAnimation ? t("Animation stages") : model.isReference ? t("Reference stages") : t("Model stages")} steps={steps.map(item => modelStageNames[item])} current={current} faces={steps.map((item, place) => <UserAvatar key={item} user={doer(item, place)} size="sm" />)} />
 					{undo && undoTo ? (
 						<Confirm
 							trigger={
@@ -761,25 +768,26 @@ function Step({
 				instructions={model.instructions}
 				files={model.files}
 				assignee={stage === "parts" ? null : assignee}
-				setupSection={!assignee && stage !== "parts" && stage !== "assets" && stage !== "saved" ? (model.isReference ? "references" : "models") : undefined}
+				setupSection={!assignee && stage !== "parts" && stage !== "assets" && stage !== "saved" ? "team" : undefined}
 				projectId={model.project.id}
 				asks={Boolean(model.questionId)}
 				creating={Boolean(model.buildIdentifier)}
-				onReplace={assignee?.kind === "app" || stage === "parts" ? () => void replace() : undefined}
+				onReplace={
+					changeable && (assignee?.kind === "app" || !assignee)
+						? () => void replace()
+						: ws.isOwner && assignee?.kind === "app" && model.role
+							? () => router.push(teamLink(ws.slug, model.project.id, model.role!.id))
+							: undefined
+				}
 			/>
-			{replacing === "workflow" && model.isReference ? (
-				<ReferenceAgentDialog
-					projectId={model.project.id}
-					workflow={artist ?? null}
-					onClose={() => setReplacing(null)}
-					onSaved={onReplaced}
-				/>
-			) : replacing === "workflow" ? (
-				<ModelWorkflowDialog
-					projectId={model.project.id}
-					workflow={workflow ?? null}
-					onClose={() => setReplacing(null)}
-					onSaved={onReplaced}
+			{replacing === "performer" ? (
+				<PerformerDialog
+					model={model}
+					team={team}
+					onClose={() => {
+						setReplacing(null);
+						void load();
+					}}
 				/>
 			) : replacing ? (
 				<BuildAgentsDialog build={replacing} onClose={() => setReplacing(null)} />

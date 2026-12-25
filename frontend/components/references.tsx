@@ -1,31 +1,32 @@
 "use client";
 
-import {PlusIcon, SlidersHorizontalIcon} from "lucide-react";
+import {PlusIcon} from "lucide-react";
 import {useCallback, useEffect, useState} from "react";
 import {Button} from "@jourloy/00/ui/button";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
-import {api, type Model, type ReferenceWorkflow} from "@/lib/api";
+import {api, type Model} from "@/lib/api";
 import {t} from "@/lib/language";
+import {teamOf} from "@/lib/roles";
+import {AcceptWaiting} from "./accept-waiting";
 import {useIssuesChanged} from "./create-issue";
-import {ModelList, NewModelDialog} from "./models";
+import {ModelList, NewModelDialog, TeamButton} from "./models";
 import {PageHeader} from "./page-header";
-import {ReferenceAgentDialog} from "./reference-agent";
+import {useRoles} from "./use-roles";
 import {useWorkspace} from "./workspace";
 import issues from "./issues.module.css";
 
 /** Pictures on their own, whatever they are for; those a model is built by belong to the model. */
 export function ReferencesPage({projectId}: {projectId: string}) {
 	const ws = useWorkspace();
-	const [state, setState] = useState<{references: Model[]; workflow: ReferenceWorkflow | null} | null>(null);
+	const [references, setReferences] = useState<Model[] | null>(null);
+	const [roles] = useRoles();
 	const [failed, setFailed] = useState(false);
-	const [editing, setEditing] = useState(false);
 	const [creating, setCreating] = useState(false);
 
 	const load = useCallback(async () => {
 		try {
-			const [{models}, {workflows}] = await Promise.all([api.references(ws.slug, projectId), api.referenceWorkflows(ws.slug)]);
-			setState({references: models, workflow: workflows.find(item => item.projectId === projectId) ?? null});
+			setReferences((await api.references(ws.slug, projectId)).models);
 			setFailed(false);
 		} catch {
 			setFailed(true);
@@ -41,13 +42,7 @@ export function ReferencesPage({projectId}: {projectId: string}) {
 		return () => window.removeEventListener("focus", onFocus);
 	}, [load]);
 
-	const {references, workflow} = state ?? {references: [], workflow: null};
-	const setup = ws.isHuman ? (
-		<Button variant={workflow ? "outline" : "default"} onClick={() => setEditing(true)}>
-			<SlidersHorizontalIcon aria-hidden="true" strokeWidth={1.5} />
-			{t("Set up agent")}
-		</Button>
-	) : null;
+	const team = roles ? teamOf(roles.roles, projectId) : null;
 
 	return (
 		<>
@@ -55,18 +50,18 @@ export function ReferencesPage({projectId}: {projectId: string}) {
 				title={t("References")}
 				description={t("Describe what to draw. You can keep an accepted reference as it is or turn it into an issue, a 3D model, an asset set, or an animation.")}
 				actions={
-					workflow ? (
+					team ? (
 						<>
-							{setup}
+							<TeamButton projectId={projectId} />
 							<Button onClick={() => setCreating(true)}>
 								<PlusIcon aria-hidden="true" strokeWidth={1.5} />
 								{t("New reference")}
 							</Button>
 						</>
-					) : references.length ? setup : undefined
+					) : undefined
 				}
 			/>
-			{state === null ? (
+			{!references || !team ? (
 				failed ? (
 					<Empty>
 						<EmptyHeader>
@@ -86,33 +81,18 @@ export function ReferencesPage({projectId}: {projectId: string}) {
 				)
 			) : references.length ? (
 				<section className={issues.view} aria-label={t("References")}>
+					<AcceptWaiting models={references} team={team} />
 					<ModelList models={references} />
 				</section>
 			) : (
 				<Empty>
 					<EmptyHeader>
-						<EmptyTitle>{workflow ? t("No references yet") : t("No agent chosen for references yet")}</EmptyTitle>
-						<EmptyDescription>
-							{workflow
-								? t("Select “New reference” and describe what to draw.")
-								: t("Choose who draws references in this project. You do not need to set up the stages of 3D models for this.")}
-						</EmptyDescription>
+						<EmptyTitle>{t("No references yet")}</EmptyTitle>
+						<EmptyDescription>{t("Select “New reference” and describe what to draw.")}</EmptyDescription>
 					</EmptyHeader>
-					{workflow ? null : <EmptyContent>{setup}</EmptyContent>}
 				</Empty>
 			)}
-			{editing ? (
-				<ReferenceAgentDialog
-					projectId={projectId}
-					workflow={workflow}
-					onClose={() => setEditing(false)}
-					onSaved={saved => {
-						setState(current => current && {...current, workflow: saved});
-						setEditing(false);
-					}}
-				/>
-			) : null}
-			{creating ? <NewModelDialog kind="reference" projectId={projectId} onClose={() => setCreating(false)} /> : null}
+			{creating && team ? <NewModelDialog kind="reference" team={team} projectId={projectId} onClose={() => setCreating(false)} /> : null}
 		</>
 	);
 }

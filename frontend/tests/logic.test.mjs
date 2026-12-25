@@ -36,6 +36,10 @@ import {
 } from "../lib/videos.ts";
 import {assetList, canDraw, modelConversation, modelList, modelPicture, modelReviewVersion, modelStartTab, modelSteps, modelUndo, modelWaitsFor, versionContents} from "../lib/models.ts";
 
+/** Whom the team of a project has for its models. */
+const DRAWN = {drawn: true};
+const FULL = {drawn: true, checked: true};
+
 test("the proxy passes the session routes of Auth and the Domovoi API only", () => {
 	assert.equal(allowedTarget(["auth", "oauth", "exchange"], "POST"), "auth");
 	assert.equal(allowedTarget(["auth", "refresh"], "POST"), "auth");
@@ -282,9 +286,9 @@ test("animation reviews open the latest work for the current decision, including
 test("the animation route skips model construction and review by agents", () => {
 	const route = ["idea", "finding", "source_review", "motion_references", "motion_review", "animating", "animation_review", "saving_animation"];
 	for (const [current, stage] of [...route, "saved"].entries()) {
-		assert.deepEqual(modelSteps(stage, true, {isAnimation: true}), {steps: route, current});
+		assert.deepEqual(modelSteps(stage, FULL, {isAnimation: true}), {steps: route, current});
 	}
-	assert.deepEqual(modelSteps("idea", false).steps, ["idea", "references", "references_review", "modeling", "model_review", "saving"]);
+	assert.deepEqual(modelSteps("idea", DRAWN).steps, ["idea", "references", "references_review", "modeling", "model_review", "saving"]);
 });
 
 test("a model gallery follows the version, not the order of the issue's uploads", () => {
@@ -329,23 +333,26 @@ test("model discussion keeps questions and conversations with people together wi
 });
 
 test("the steps of a 3D model show the agent's check only when it is on", () => {
-	assert.ok(!modelSteps("modeling", false).steps.includes("model_check"));
-	assert.ok(modelSteps("modeling", true).steps.includes("model_check"));
+	assert.ok(!modelSteps("modeling", DRAWN).steps.includes("model_check"));
+	assert.ok(modelSteps("modeling", FULL).steps.includes("model_check"));
 	for (const stage of ["planning", "parts", "modeling"]) {
-		const {steps, current} = modelSteps(stage, false);
+		const {steps, current} = modelSteps(stage, DRAWN);
 		assert.equal(steps[current], "modeling");
 	}
-	const {steps, current} = modelSteps("saved", true);
+	const {steps, current} = modelSteps("saved", FULL);
 	assert.equal(current, steps.length);
+	assert.deepEqual(modelSteps("brief", {briefed: true}).steps, ["idea", "brief", "modeling", "model_review", "saving"], "nobody draws");
+	assert.deepEqual(modelSteps("idea", {}, {isAnimation: true}).steps, ["idea", "finding", "source_review", "animating", "animation_review", "saving_animation"]);
+	assert.deepEqual(modelSteps("idea", {}, {isSet: true}).steps, ["idea", "asset_plan", "assets"]);
 });
 
 test("a set has one shared reference, then independent models with their own reviews", () => {
 	const expected = ["idea", "references", "references_review", "asset_plan", "assets"];
 	for (const [current, stage] of expected.entries()) {
-		assert.deepEqual(modelSteps(stage, true, {isSet: true}), {steps: expected, current});
+		assert.deepEqual(modelSteps(stage, FULL, {isSet: true}), {steps: expected, current});
 	}
 	// Nobody plans a variant: it repeats the assets of the original.
-	assert.deepEqual(modelSteps("assets", true, {isSet: true, variantOf: "DOM-1"}), {
+	assert.deepEqual(modelSteps("assets", FULL, {isSet: true, variantOf: "DOM-1"}), {
 		steps: ["idea", "references", "references_review", "assets"], current: 3,
 	});
 	const set = {isSet: true, stage: "assets", assignee: null, questionId: null};
@@ -353,7 +360,7 @@ test("a set has one shared reference, then independent models with their own rev
 	assert.equal(modelStartTab({...set, stage: "saved"}), "assets");
 	assert.equal(modelWaitsFor(set, "owner"), false);
 	assert.equal(modelWaitsFor({...set, questionId: "q"}, "owner"), true);
-	assert.deepEqual(modelSteps("modeling", true, {setIdentifier: "DOM-1"}), {
+	assert.deepEqual(modelSteps("modeling", FULL, {setIdentifier: "DOM-1"}), {
 		steps: ["modeling", "model_check", "model_review", "saving"], current: 0,
 	});
 });
@@ -361,7 +368,7 @@ test("a set has one shared reference, then independent models with their own rev
 test("references end at the review, and an animation made from them opens on them", () => {
 	const route = ["idea", "references", "references_review"];
 	for (const [current, stage] of [...route, "saved"].entries()) {
-		assert.deepEqual(modelSteps(stage, true, {isReference: true}), {steps: route, current});
+		assert.deepEqual(modelSteps(stage, FULL, {isReference: true}), {steps: route, current});
 	}
 	const drawn = {parts: [], versions: [{stage: "references"}]};
 	assert.equal(modelStartTab({...drawn, stage: "saved"}), "references");
@@ -803,8 +810,8 @@ test("the project follows only the selected steps, including a wait for 3D asset
 	assert.equal(active({...team, results: ["first", "second"], stage: "assets"}), "Building the project");
 	assert.equal(active({...team, stage: "review"}), "Build evaluation");
 	assert.equal(active({...solo, stage: "done"}), undefined);
-	assert.deepEqual(modelSteps("modeling", true, {automatic: true}), {steps: ["references", "modeling"], current: 1});
-	assert.equal(modelSteps("saved", false, {automatic: true}).current, 2);
+	assert.deepEqual(modelSteps("modeling", FULL, {automatic: true}), {steps: ["references", "modeling"], current: 1});
+	assert.equal(modelSteps("saved", DRAWN, {automatic: true}).current, 2);
 });
 
 test("the project scene follows the current turn, even when one agent does every step", () => {

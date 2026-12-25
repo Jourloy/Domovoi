@@ -76,7 +76,7 @@ const RUN_KINDS = ['check', 'work', 'groom', 'comment', 'council', 'summary', 'v
 
 // The stages that only read, search the web and write or draw. Like analyses, they load neither the computer nor the project,
 // so they run next to the others instead of in their places.
-const ASIDE = { build: ['analysis', 'references'], model: ['references', 'motion_references', 'asset_plan'] };
+const ASIDE = { build: ['analysis', 'references'], model: ['brief', 'references', 'motion_references', 'asset_plan'] };
 
 // The stages that put an accepted 3D model or animation into the project's repository.
 const savesModel = (v) => v?.kind === 'model' && ['saving', 'saving_animation'].includes(v.stage);
@@ -211,7 +211,7 @@ class Runner extends EventEmitter {
         };
       });
       const projects = Object.values(s.projects).filter((p) => p.folder).map((p) => p.id);
-      const report = { version: electron.getVersion(), analyses: true, marketAnalysis: true, decisionAnalysis: true, optionalDomain: true, analysisAttachments: true, analysisAgent: true, live: true, measurements: true, leases: true, shipping: await this.shipping.plans(s), testBuilds: await this.tests.plans(s), peer: this.parcels.me.fingerprint, agents: await Promise.all(agents), projects };
+      const report = { version: electron.getVersion(), analyses: true, marketAnalysis: true, decisionAnalysis: true, optionalDomain: true, analysisAttachments: true, analysisAgent: true, live: true, measurements: true, leases: true, team: true, shipping: await this.shipping.plans(s), testBuilds: await this.tests.plans(s), peer: this.parcels.me.fingerprint, agents: await Promise.all(agents), projects };
       const text = JSON.stringify(report);
       if (text === this.reported.text && Date.now() - this.reported.at < REPORT_MS - 5000) return;
       await site.report(report);
@@ -850,13 +850,13 @@ class Runner extends EventEmitter {
     const waits = (v) => (v.part ? this.state.videos[`${v.identifier}#${v.part}`] !== v.stageAt : !v.asks && this.state.videos[v.identifier] !== v.stageAt && open(v));
     for (const v of staged.filter((v) => agents.includes(v.agent) && waits(v))) {
       if (evaluations.checksStage(v.kind, v.stage)) {
-        jobs.push(...evaluations.jobs(this.state.evaluations, v, v.agent, this.site.criteria).map((j) => ({ ...j, place: placeOf(v) })));
+        jobs.push(...evaluations.jobs(this.state.evaluations, v, v.agent, this.site.criteria).map((j) => ({ ...j, place: placeOf(v), role: v.role })));
         continue;
       }
       const template = v.isSet ? 'model-set' : v.automatic ? 'asset' : v.kind;
       add(v.kind, v.agent, v, `${template}-${v.stage}`, { id: v.identifier, title: v.title, project, part: v.part });
       // A part must not go on in the conversation where the model was built.
-      Object.assign(jobs.at(-1), { staged: v.kind, saves: savesModel(v), stageAt: v.stageAt, place: placeOf(v), part: v.part, runsOn: v.runsOn, aside: Boolean(ASIDE[v.kind]?.includes(v.stage)), apart: v.part ? v.stageAt : apart(v.kind, v.stage, v.taskIndex) });
+      Object.assign(jobs.at(-1), { staged: v.kind, saves: savesModel(v), stageAt: v.stageAt, place: placeOf(v), part: v.part, runsOn: v.runsOn, role: v.role, aside: Boolean(ASIDE[v.kind]?.includes(v.stage)), apart: v.part ? v.stageAt : apart(v.kind, v.stage, v.taskIndex) });
     }
     for (const a of agents) {
       for (const step of steps('work').filter((x) => anyone(x) || x.agent === a)) {

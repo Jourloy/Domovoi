@@ -1,18 +1,20 @@
-//! 3D models: issues that go through fixed stages instead of statuses. An agent that can draw makes references, a person
-//! accepts them, an agent builds the model by them in Blender, a person accepts that too, and the same agent saves the
-//! model in the project. Two stages are there only if the project wants them: before the building an agent may split it
-//! into parts for several others, and after it an agent may check the model. A stage moves only by the actions here, and
-//! a person can take back their last decision.
+//! 3D models: issues that go through fixed stages instead of statuses. The lead writes the model up, the artist makes
+//! references, a person accepts them, the modeller builds the model by them in Blender, a person accepts that too, and the
+//! same agent saves the model in the project. Who that is says the team (`roles.rs`), through `model_hand` in the database:
+//! a stage nobody in the team is for is left out, and what cannot do without somebody asks the person for an agent. A stage
+//! moves only by the actions here, and a person can take back their last decision.
 
 use crate::{
     App, E, J, P, Q, R, User,
     archive::ISSUE_DELETES,
     auth::{Role, Viewer, Ws, access, bearer, sha256_hex},
-    automation::plain,
     comments::{self, Ask},
+    evaluations::Report,
     issues::{self, Changes, ProjectRef, choice, record},
+    present,
+    roles::AutoAccept,
     stage_files::{self, StageFile},
-    storage, text,
+    text,
     videos::{follow, touch},
 };
 use axum::{
@@ -27,19 +29,15 @@ use sqlx::{FromRow, PgConnection};
 use uuid::Uuid;
 
 const MISSING: &str = "3D model not found.";
-/// What a project sets up: who does the stage and how.
-const WORK: [&str; 4] = ["references", "planning", "modeling", "model_check"];
-/// The settings of references on their own, next to those of the models: a project may have either without the other.
-const REFERENCE: &str = "reference";
 /// The stages that end with a version.
-const MADE: [&str; 5] = [
+const MADE: [&str; 6] = [
+    "brief",
     "references",
     "modeling",
     "finding",
     "motion_references",
     "animating",
 ];
-const MAX_WORKERS: usize = 6;
 const MAX_PARTS: usize = 12;
 /// How many times in a row an agent may send a model back before a person sees it.
 const CHECK_RETURNS: i32 = 2;
@@ -59,53 +57,25 @@ pub(crate) const MODEL_JSON: &str =
                  (SELECT json_build_object('id', mu.id, 'name', mu.name, 'kind', mu.kind)
                   FROM users mu WHERE mu.id = i.creator_id)
              ELSE (SELECT json_build_object('id', mu.id, 'name', mu.name, 'kind', mu.kind)
-                   FROM model_stages ms JOIN users mu ON mu.id = ms.assignee_id
-                   WHERE ms.project_id = i.project_id
-                     AND ms.stage = CASE WHEN md.is_reference THEN 'reference'
-                                         WHEN md.stage IN ('saving','finding','animating','saving_animation') THEN 'modeling'
-                                         WHEN md.stage IN ('motion_references','asset_plan') THEN 'references'
-                                         WHEN md.stage = 'parts' THEN 'planning' ELSE md.stage END) END)
+                   FROM users mu WHERE mu.id = md.agent_id) END)
      FROM models md WHERE md.issue_id = i.id)";
 
-/// The settings of the stage of the model `md`, as a join to them says it; `settings_of` is the same in Rust.
-const SETTINGS: &str = "CASE WHEN md.is_reference AND md.stage = 'references' THEN 'reference'
-          WHEN md.stage IN ('saving','finding','animating','saving_animation') THEN 'modeling'
-          WHEN md.stage IN ('motion_references','asset_plan') THEN 'references'
-          WHEN md.stage = 'parts' THEN 'planning' ELSE md.stage END";
 /// Where a person can take the model `md` back to: the last decision of theirs.
 const UNDO: &str = "CASE WHEN md.stage = 'idea' OR (md.is_set AND md.stage IN ('assets','saved')) THEN NULL
                          WHEN md.stage IN ('references_review','source_review') THEN 'idea'
-                         WHEN md.stage = 'model_review' THEN CASE WHEN md.set_id IS NULL THEN 'references_review' END
+                         WHEN md.stage = 'model_review' THEN CASE
+                             WHEN md.set_id IS NOT NULL THEN NULL
+                             WHEN EXISTS (SELECT 1 FROM model_versions v WHERE v.issue_id = md.issue_id
+                                          AND v.stage = 'references') THEN 'references_review' ELSE 'idea' END
                          WHEN md.stage = 'motion_review' THEN 'source_review'
-                         WHEN md.stage = 'animation_review' THEN 'motion_review'
+                         WHEN md.stage = 'animation_review' THEN CASE
+                             WHEN EXISTS (SELECT 1 FROM model_versions v WHERE v.issue_id = md.issue_id
+                                          AND v.stage = 'motion_references') THEN 'motion_review' ELSE 'source_review' END
                          ELSE md.sent_from END";
 
-/// The stage whose settings hold now: who builds a model also saves it, and who splits it answers for the parts.
-fn settings_of(stage: &str, is_reference: bool) -> &str {
-    match stage {
-        "references" if is_reference => REFERENCE,
-        "saving" | "finding" | "animating" | "saving_animation" => "modeling",
-        "motion_references" | "asset_plan" => "references",
-        "parts" => "planning",
-        stage => stage,
-    }
-}
+/* ---------- Who does the work ---------- */
 
-/* ---------- Workflows ---------- */
-
-#[derive(Serialize, Deserialize)]
-pub struct Stage {
-    stage: String,
-    assignee: Option<User>,
-    /// What the agent runs on here; empty is what is set for the agent itself.
-    model: String,
-    instructions: String,
-    /// Filled by `load_workflows`.
-    #[serde(default)]
-    files: Vec<StageFile>,
-}
-
-/// Somebody to make parts of models: an agent on a model of its own.
+/// Somebody to make parts of models: an agent of the modeller's role, on a model of its own.
 #[derive(Serialize, Deserialize)]
 pub struct Worker {
     number: i32,
@@ -113,103 +83,12 @@ pub struct Worker {
     model: String,
 }
 
-/// The workers of the project `w`.
-const WORKERS: &str = "COALESCE((SELECT json_agg(json_build_object('number', mw.number, 'model', mw.model, 'assignee',
-        json_build_object('id', u.id, 'name', u.name, 'kind', u.kind)) ORDER BY mw.number)
-    FROM model_workers mw JOIN users u ON u.id = mw.agent_id WHERE mw.project_id = w.project_id), '[]')";
-
-/// When a finished model goes to saving without a person: `always`, or when the check scores reach `threshold`,
-/// each of them (`minimum`) or their average (`average`).
-#[derive(Serialize, Deserialize)]
-pub struct AutoAccept {
-    rule: String,
-    /// f64: an f32 would come out as 9.699999809265137.
-    threshold: Option<f64>,
-}
-
-#[derive(Serialize, FromRow)]
-#[serde(rename_all = "camelCase")]
-pub struct Workflow {
-    project_id: Uuid,
-    #[sqlx(json)]
-    stages: Vec<Stage>,
-    #[sqlx(json)]
-    workers: Vec<Worker>,
-    #[sqlx(json(nullable))]
-    auto_accept: Option<AutoAccept>,
-}
-
-async fn load_workflows(app: &App, workspace: Uuid) -> R<Vec<Workflow>> {
-    let mut workflows: Vec<Workflow> = sqlx::query_as(&format!(
-        "SELECT w.project_id, {WORKERS} AS workers,
-                CASE WHEN w.auto_accept IS NOT NULL
-                     THEN json_build_object('rule', w.auto_accept, 'threshold', w.auto_threshold) END AS auto_accept,
-                (SELECT json_agg(json_build_object('stage', s.stage, 'model', s.model, 'instructions', s.instructions, 'assignee',
-                        CASE WHEN u.id IS NULL THEN NULL
-                             ELSE json_build_object('id', u.id, 'name', u.name, 'kind', u.kind) END)
-                        ORDER BY array_position($2::text[], s.stage))
-                 FROM model_stages s LEFT JOIN users u ON u.id = s.assignee_id
-                 WHERE s.project_id = w.project_id AND s.stage = ANY($2)) AS stages
-         FROM model_workflows w JOIN projects p ON p.id = w.project_id
-         WHERE p.workspace_id = $1 AND p.archived_at IS NULL ORDER BY lower(p.name)",
-    ))
-    .bind(workspace)
-    .bind(WORK)
-    .fetch_all(&app.pool)
-    .await?;
-    for file in stage_files::of_workspace(app, workspace).await? {
-        let stage = workflows
-            .iter_mut()
-            .filter(|w| w.project_id == file.project_id)
-            .flat_map(|w| &mut w.stages)
-            .find(|s| file.stage.as_ref() == Some(&s.stage));
-        if let Some(stage) = stage {
-            stage.files.push(file);
-        }
-    }
-    Ok(workflows)
-}
-
-pub async fn workflows(
-    viewer: Viewer,
-    State(app): State<App>,
-    P(slug): P<String>,
-) -> R<Json<Value>> {
-    let ws = access(&app, &viewer, &slug).await?;
-    Ok(Json(
-        json!({"workflows": load_workflows(&app, ws.id).await?}),
-    ))
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct StageInput {
-    stage: String,
-    assignee_id: Option<Uuid>,
-    #[serde(default)]
-    model: String,
-    #[serde(default)]
-    instructions: String,
-    #[serde(default)]
-    files: Vec<Uuid>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WorkerInput {
-    assignee_id: Uuid,
-    #[serde(default)]
-    model: String,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WorkflowInput {
-    stages: Vec<StageInput>,
-    #[serde(default)]
-    workers: Vec<WorkerInput>,
-    auto_accept: Option<AutoAccept>,
-}
+/// The agents of the modeller in the project of the issue `i`.
+const WORKERS: &str =
+    "SELECT x.n::int AS number, u.id, u.name, u.kind, COALESCE(x.hand ->> 'model', '') AS model
+    FROM skilled_role(i.workspace_id, i.project_id, 'modeller') r,
+         jsonb_array_elements(r.hands) WITH ORDINALITY AS x(hand, n)
+         JOIN users u ON u.id = (x.hand ->> 'agentId')::uuid";
 
 /// Whether the agent of this name can draw: the name may say more, such as "Codex on a laptop".
 pub(crate) fn draws(name: &str) -> bool {
@@ -233,314 +112,52 @@ pub(crate) async fn agent_name(conn: &mut PgConnection, workspace: Uuid, id: Uui
         .0)
 }
 
-/// Sets who does a stage and how; the new agent starts anew what waits there.
-async fn put_stage(
+/// The team has changed, or the agent chosen for a model (`only`): stages go to whoever does them now. A new agent starts
+/// anew what waits there; work already split goes on, and only the parts of those who left are given away.
+pub(crate) async fn rehand(
     conn: &mut PgConnection,
     workspace: Uuid,
-    project: Uuid,
     actor: Uuid,
-    stage: &str,
-    given: Option<&StageInput>,
+    only: Option<Uuid>,
 ) -> R<()> {
-    let assignee = given.and_then(|s| s.assignee_id);
-    let instructions = given.map_or("", |s| s.instructions.trim());
-    if instructions.chars().count() > 10_000 {
-        return Err(E::Bad(
-            "The instructions for a stage take up to 10,000 characters.",
-        ));
-    }
-    if let Some(user) = assignee {
-        let name = agent_name(conn, workspace, user).await?;
-        if ["references", REFERENCE].contains(&stage) && !draws(&name) {
-            return Err(E::Bad(
-                "Only Codex and Antigravity (Gemini) draw references.",
-            ));
-        }
-    }
-    let old: Option<Uuid> = sqlx::query_scalar(
-        "SELECT assignee_id FROM model_stages WHERE project_id = $1 AND stage = $2",
-    )
-    .bind(project)
-    .bind(stage)
-    .fetch_optional(&mut *conn)
-    .await?
-    .flatten();
-    sqlx::query(
-        "INSERT INTO model_stages (project_id, stage, assignee_id, instructions, model) VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (project_id, stage) DO UPDATE SET assignee_id = $3, instructions = $4, model = $5",
-    )
-    .bind(project)
-    .bind(stage)
-    .bind(assignee)
-    .bind(instructions)
-    .bind(given.map_or("", |s| &s.model))
-    .execute(&mut *conn)
-    .await?;
-    stage_files::set(conn, project, stage, given.map_or(&[], |s| &s.files)).await?;
-    if let Some(agent) = assignee
-        && old != assignee
-    {
-        // The work already split goes on without the one who split it.
-        let started: Vec<Uuid> = sqlx::query_scalar(&format!(
-            "UPDATE models md SET stage_at = now() FROM issues i
-             WHERE i.id = md.issue_id AND i.project_id = $1 AND md.build_id IS NULL
-               AND md.stage <> 'parts' AND {SETTINGS} = $2 RETURNING md.issue_id"
-        ))
-        .bind(project)
-        .bind(stage)
-        .fetch_all(&mut *conn)
-        .await?;
-        for model in started {
-            issues::reassigned(conn, model, actor, old, agent).await?;
-        }
-    }
-    Ok(())
-}
-
-async fn project_exists(conn: &mut PgConnection, workspace: Uuid, project: Uuid) -> R<()> {
-    let found: bool = sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM projects WHERE id = $2 AND workspace_id = $1)",
+    let changed: Vec<(Uuid, String, Option<Uuid>, Option<Uuid>)> = sqlx::query_as(
+        "WITH now AS (
+             SELECT md.issue_id, md.agent_id AS old, h.agent, h.model, h.role
+             FROM models md JOIN issues i ON i.id = md.issue_id LEFT JOIN LATERAL model_hand(i.id, md.stage) h ON true
+             WHERE i.workspace_id = $1 AND ($2::uuid IS NULL OR i.id = $2) AND md.build_id IS NULL
+               AND md.stage NOT IN ('idea', 'assets', 'saved')
+               AND (md.agent_id, md.agent_model, md.role_id) IS DISTINCT FROM (h.agent, h.model, h.role)
+             ORDER BY i.number FOR UPDATE OF md)
+         UPDATE models md SET agent_id = now.agent, agent_model = now.model, role_id = now.role FROM now
+         WHERE md.issue_id = now.issue_id RETURNING md.issue_id, md.stage, now.old, now.agent",
     )
     .bind(workspace)
-    .bind(project)
-    .fetch_one(conn)
+    .bind(only)
+    .fetch_all(&mut *conn)
     .await?;
-    if found {
-        Ok(())
-    } else {
-        Err(E::NotFound("Project not found."))
-    }
-}
-
-/// Sets the whole workflow of a project. A stage that is not given has nobody and nothing.
-pub async fn workflow_put(
-    viewer: Viewer,
-    State(app): State<App>,
-    P((slug, project)): P<(String, Uuid)>,
-    J(input): J<WorkflowInput>,
-) -> R<Json<Value>> {
-    let ws = access(&app, &viewer, &slug).await?;
-    ws.human()?;
-    if input
-        .stages
-        .iter()
-        .any(|s| !WORK.contains(&s.stage.as_str()))
-    {
-        return Err(E::Bad("Unknown stage."));
-    }
-    let models = input.stages.iter().map(|s| &s.model);
-    if !models
-        .chain(input.workers.iter().map(|w| &w.model))
-        .all(|model| plain(model))
-    {
-        return Err(E::Bad("Invalid agent model name."));
-    }
-    if input.workers.len() > MAX_WORKERS {
-        return Err(E::Bad("There can be up to six workers for sub-issues."));
-    }
-    let plans = input
-        .stages
-        .iter()
-        .any(|s| s.stage == "planning" && s.assignee_id.is_some());
-    if plans && input.workers.is_empty() {
-        return Err(E::Bad("Add at least one worker for the orchestrator."));
-    }
-    let checks = input
-        .stages
-        .iter()
-        .any(|s| s.stage == "model_check" && s.assignee_id.is_some());
-    let auto = match input.auto_accept {
-        None => (None, None),
-        Some(AutoAccept { rule, .. }) if rule == "always" => (Some(rule), None),
-        Some(AutoAccept { rule, threshold }) if ["average", "minimum"].contains(&rule.as_str()) => {
-            if !checks {
-                return Err(E::Bad(
-                    "The auto-accept threshold is compared with the evaluator's scores. Choose an evaluator.",
-                ));
-            }
-            // A tenth at most, as the reports show scores.
-            let threshold = threshold
-                .map(|t| (t * 10.0).round() / 10.0)
-                .filter(|t| *t > 0.0 && *t <= 10.0)
-                .ok_or(E::Bad(
-                    "The auto-accept threshold must be between 0.1 and 10.",
-                ))?;
-            (Some(rule), Some(threshold))
+    for (id, stage, old, agent) in changed {
+        if old == agent || stage == "parts" {
+            continue;
         }
-        Some(_) => return Err(E::Bad("Unknown auto-accept rule.")),
-    };
-    let mut tx = app.pool.begin().await?;
-    project_exists(&mut tx, ws.id, project).await?;
-    sqlx::query(
-        "INSERT INTO model_workflows (project_id, auto_accept, auto_threshold) VALUES ($1, $2, $3)
-         ON CONFLICT (project_id) DO UPDATE SET auto_accept = $2, auto_threshold = $3",
-    )
-    .bind(project)
-    .bind(auto.0)
-    .bind(auto.1)
-    .execute(&mut *tx)
-    .await?;
-    for stage in WORK {
-        let given = input.stages.iter().find(|s| s.stage == stage);
-        put_stage(&mut tx, ws.id, project, viewer.id, stage, given).await?;
-    }
-    let team = sqlx::query("DELETE FROM model_workers WHERE project_id = $1")
-        .bind(project)
-        .execute(&mut *tx)
-        .await?
-        .rows_affected();
-    for (number, worker) in (1i32..).zip(&input.workers) {
-        agent_name(&mut tx, ws.id, worker.assignee_id).await?;
-        sqlx::query(
-            "INSERT INTO model_workers (project_id, number, agent_id, model) VALUES ($1, $2, $3, $4)",
-        )
-        .bind(project)
-        .bind(number)
-        .bind(worker.assignee_id)
-        .bind(&worker.model)
-        .execute(&mut *tx)
-        .await?;
-    }
-    replace_workers(
-        &mut tx,
-        project,
-        viewer.id,
-        input.workers.len() as i32,
-        team == input.workers.len() as u64,
-    )
-    .await?;
-    // Who answers for a stage has changed: the tray app and open pages read the models again.
-    sqlx::query("SELECT pg_notify('changes', $1)")
-        .bind(ws.id.to_string())
-        .execute(&mut *tx)
-        .await?;
-    tx.commit().await?;
-    tokio::spawn(storage::sweep(app.clone())); // the files taken off the stages
-    let workflow = load_workflows(&app, ws.id)
-        .await?
-        .into_iter()
-        .find(|w| w.project_id == project);
-    Ok(Json(json!({"workflow": workflow})))
-}
-
-/// Who draws the references of a project that are wanted on their own.
-#[derive(Serialize, FromRow)]
-#[serde(rename_all = "camelCase")]
-pub struct ReferenceWorkflow {
-    project_id: Uuid,
-    #[sqlx(json(nullable))]
-    assignee: Option<User>,
-    /// Like `Stage::model`.
-    model: String,
-    instructions: String,
-    #[sqlx(skip)]
-    files: Vec<StageFile>,
-}
-
-async fn load_references(app: &App, workspace: Uuid) -> R<Vec<ReferenceWorkflow>> {
-    let mut workflows: Vec<ReferenceWorkflow> = sqlx::query_as(
-        "SELECT s.project_id, s.model, s.instructions,
-                CASE WHEN u.id IS NULL THEN NULL
-                     ELSE json_build_object('id', u.id, 'name', u.name, 'kind', u.kind) END AS assignee
-         FROM model_stages s JOIN projects p ON p.id = s.project_id LEFT JOIN users u ON u.id = s.assignee_id
-         WHERE p.workspace_id = $1 AND p.archived_at IS NULL AND s.stage = $2 ORDER BY lower(p.name)",
-    )
-    .bind(workspace)
-    .bind(REFERENCE)
-    .fetch_all(&app.pool)
-    .await?;
-    for file in stage_files::of_workspace(app, workspace).await? {
-        if file.stage.as_deref() == Some(REFERENCE)
-            && let Some(workflow) = workflows
-                .iter_mut()
-                .find(|w| w.project_id == file.project_id)
-        {
-            workflow.files.push(file);
+        sqlx::query("UPDATE models SET stage_at = now() WHERE issue_id = $1")
+            .bind(id)
+            .execute(&mut *conn)
+            .await?;
+        if let Some(agent) = agent {
+            issues::reassigned(conn, id, actor, old, agent).await?;
         }
     }
-    Ok(workflows)
-}
-
-pub async fn references(
-    viewer: Viewer,
-    State(app): State<App>,
-    P(slug): P<String>,
-) -> R<Json<Value>> {
-    let ws = access(&app, &viewer, &slug).await?;
-    Ok(Json(
-        json!({"workflows": load_references(&app, ws.id).await?}),
-    ))
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ReferencesInput {
-    assignee_id: Option<Uuid>,
-    #[serde(default)]
-    model: String,
-    #[serde(default)]
-    instructions: String,
-    #[serde(default)]
-    files: Vec<Uuid>,
-}
-
-pub async fn references_put(
-    viewer: Viewer,
-    State(app): State<App>,
-    P((slug, project)): P<(String, Uuid)>,
-    J(input): J<ReferencesInput>,
-) -> R<Json<Value>> {
-    let ws = access(&app, &viewer, &slug).await?;
-    ws.human()?;
-    if !plain(&input.model) {
-        return Err(E::Bad("Invalid agent model name."));
-    }
-    let stage = StageInput {
-        stage: REFERENCE.into(),
-        assignee_id: input.assignee_id,
-        model: input.model,
-        instructions: input.instructions,
-        files: input.files,
-    };
-    let mut tx = app.pool.begin().await?;
-    project_exists(&mut tx, ws.id, project).await?;
-    put_stage(&mut tx, ws.id, project, viewer.id, REFERENCE, Some(&stage)).await?;
-    // As for the models: the tray app and open pages read them again.
-    sqlx::query("SELECT pg_notify('changes', $1)")
-        .bind(ws.id.to_string())
-        .execute(&mut *tx)
-        .await?;
-    tx.commit().await?;
-    tokio::spawn(storage::sweep(app.clone())); // the files taken off
-    let workflow = load_references(&app, ws.id)
-        .await?
-        .into_iter()
-        .find(|w| w.project_id == project);
-    Ok(Json(json!({"workflow": workflow})))
-}
-
-/// Unfinished parts go to the new workers. In a team of the same size the numbers say who replaces whom; otherwise only the
-/// parts of those who left it are given away.
-async fn replace_workers(
-    conn: &mut PgConnection,
-    project: Uuid,
-    actor: Uuid,
-    size: i32,
-    same_size: bool,
-) -> R<()> {
-    let parts: Vec<(Uuid, i32, Option<Uuid>, i32, Uuid, String)> = sqlx::query_as(
-        "SELECT x.issue_id, x.number, x.assignee_id, w.number, w.agent_id, w.model
+    let parts: Vec<(Uuid, i32, Option<Uuid>, i32, Uuid, String)> = sqlx::query_as(&format!(
+        "SELECT x.issue_id, x.number, x.assignee_id, w.number, w.id, w.model
          FROM model_parts x JOIN models md ON md.issue_id = x.issue_id AND md.stage = 'parts'
          JOIN issues i ON i.id = x.issue_id
-         JOIN model_workers w ON w.project_id = i.project_id AND w.number = LEAST(x.worker, $2)
-         WHERE i.project_id = $1 AND x.done_at IS NULL AND x.assignee_id IS DISTINCT FROM w.agent_id
-           AND ($3 OR x.assignee_id IS NULL
-                OR x.assignee_id NOT IN (SELECT agent_id FROM model_workers WHERE project_id = $1))
-         ORDER BY x.issue_id, x.number FOR UPDATE OF md",
-    )
-    .bind(project)
-    .bind(size)
-    .bind(same_size)
+         JOIN LATERAL ({WORKERS}) w ON w.number = LEAST(x.worker, (SELECT max(m.number) FROM ({WORKERS}) m))
+         WHERE i.workspace_id = $1 AND ($2::uuid IS NULL OR i.id = $2) AND x.done_at IS NULL
+           AND NOT EXISTS (SELECT 1 FROM ({WORKERS}) o WHERE o.id = x.assignee_id)
+         ORDER BY x.issue_id, x.number FOR UPDATE OF md"
+    ))
+    .bind(workspace)
+    .bind(only)
     .fetch_all(&mut *conn)
     .await?;
     for (issue, number, old, worker, agent, model) in parts {
@@ -586,7 +203,7 @@ pub struct Part {
     number: i32,
     worker: i32,
     assignee: Option<User>,
-    /// What the agent runs on, like `Stage::model`.
+    /// What the agent runs on, like `Model::agent_model`.
     model: String,
     title: String,
     task: String,
@@ -621,8 +238,15 @@ pub struct Model {
     stage_at: DateTime<Utc>,
     #[sqlx(json(nullable))]
     assignee: Option<User>,
-    /// What the agent of the stage runs on, like `Stage::model`.
+    /// What the agent of the stage runs on; empty is what is set for the agent itself.
     agent_model: String,
+    /// The role the agent does the stage in.
+    #[sqlx(json(nullable))]
+    role: Option<Value>,
+    /// The agent a person has chosen to make it.
+    #[sqlx(json(nullable))]
+    performer: Option<User>,
+    /// What the owner has told the role.
     instructions: String,
     /// The stage a person can take the model back to.
     undo_to: Option<String>,
@@ -641,7 +265,7 @@ pub struct Model {
     /// Newest first.
     #[sqlx(skip)]
     versions: Vec<Version>,
-    /// Of the current stage, from the workflow, like the instructions.
+    /// Of the role, like the instructions.
     #[sqlx(skip)]
     files: Vec<StageFile>,
     /// Those the parts can be given to, while the work is being split.
@@ -668,7 +292,9 @@ fn select(full: bool) -> String {
                 (SELECT t.key || '-' || parent.number FROM issues parent WHERE parent.id = md.build_id) AS build_identifier,
                 t.key || '-' || i.number AS identifier, i.title, {} AS description,
                 json_build_object('id', p.id, 'name', p.name) AS project, md.stage, md.stage_at,
-                ({MODEL_JSON} ->> 'assignee')::json AS assignee, COALESCE(s.model, '') AS agent_model,
+                ({MODEL_JSON} ->> 'assignee')::json AS assignee, COALESCE(md.agent_model, '') AS agent_model,
+                CASE WHEN s.id IS NOT NULL THEN json_build_object('id', COALESCE(s.base_id, s.id), 'name', s.name, 'skill', s.skill) END AS role,
+                (SELECT json_build_object('id', u.id, 'name', u.name, 'kind', u.kind) FROM users u WHERE u.id = md.performer_id) AS performer,
                 {} AS instructions, {UNDO} AS undo_to, md.undone_at,
                 COALESCE((SELECT json_agg(json_build_object('number', x.number, 'worker', x.worker, 'assignee',
                         CASE WHEN u.id IS NULL THEN NULL
@@ -685,8 +311,7 @@ fn select(full: bool) -> String {
          JOIN workspaces t ON t.id = i.workspace_id
          JOIN projects p ON p.id = i.project_id
          JOIN users c ON c.id = i.creator_id
-         LEFT JOIN model_stages s ON md.build_id IS NULL AND s.project_id = p.id
-              AND s.stage = {SETTINGS}
+         LEFT JOIN roles s ON s.id = md.role_id
          WHERE i.workspace_id = $1",
         if full { "md.requested_assets" } else { "'{}'::text[]" },
         long("i.description"),
@@ -724,19 +349,14 @@ async fn answer(app: &App, ws: &Ws, id: Uuid) -> R<Json<Value>> {
         .fetch_all(&app.pool)
         .await?;
     }
-    if !model.automatic {
-        model.files = stage_files::of_stage(
-            app,
-            model.project.id,
-            settings_of(&model.stage, model.is_reference),
-        )
-        .await?;
-    }
+    model.files = stage_files::of_model(app, id).await?;
     if model.stage == "planning" {
         let (workers,): (sqlx::types::Json<Vec<Worker>>,) = sqlx::query_as(&format!(
-            "SELECT {WORKERS} FROM model_workflows w WHERE w.project_id = $1"
+            "SELECT COALESCE(json_agg(json_build_object('number', w.number, 'model', w.model, 'assignee',
+                        json_build_object('id', w.id, 'name', w.name, 'kind', w.kind)) ORDER BY w.number), '[]')
+             FROM issues i, LATERAL ({WORKERS}) w WHERE i.id = $1"
         ))
-        .bind(model.project.id)
+        .bind(id)
         .fetch_one(&app.pool)
         .await?;
         model.workers = workers.0;
@@ -816,6 +436,12 @@ pub struct CreateInput {
     description: String,
     /// From an agent: the comment of a person that allows the model.
     approval_id: Option<Uuid>,
+    /// The agent that makes it: draws the references or builds the model. Without it the team does.
+    performer_id: Option<Uuid>,
+    /// Only for a set; may also be given when its style is accepted.
+    asset_count: Option<i32>,
+    #[serde(default)]
+    requested_assets: Vec<String>,
 }
 
 /// The person an agent makes a model for, who judges it at the reviews: the author of the comment that allowed it, or
@@ -865,41 +491,22 @@ fn described(description: &str, is_animation: bool, is_reference: bool) -> R<()>
     }))
 }
 
-/// The first stage after the description.
-fn first(is_animation: bool) -> &'static str {
-    if is_animation {
-        "finding"
-    } else {
-        "references"
-    }
-}
-
-/// The project has said who does the work: draws the references on their own, or makes the models.
-async fn set_up(
+/// The agent may be chosen to make the model, or to draw the references.
+async fn performs(
     conn: &mut PgConnection,
     workspace: Uuid,
-    project: Uuid,
+    agent: Option<Uuid>,
     is_reference: bool,
 ) -> R<()> {
-    let ready: bool = sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM projects p WHERE p.id = $1 AND p.workspace_id = $2 AND CASE WHEN $3
-            THEN EXISTS (SELECT 1 FROM model_stages s WHERE s.project_id = p.id AND s.stage = $4)
-            ELSE EXISTS (SELECT 1 FROM model_workflows w WHERE w.project_id = p.id) END)",
-    )
-    .bind(project)
-    .bind(workspace)
-    .bind(is_reference)
-    .bind(REFERENCE)
-    .fetch_one(conn)
-    .await?;
-    if ready {
-        return Ok(());
+    if let Some(agent) = agent
+        && !draws(&agent_name(conn, workspace, agent).await?)
+        && is_reference
+    {
+        return Err(E::Bad(
+            "Only Codex and Antigravity (Gemini) draw references.",
+        ));
     }
-    Err(E::Conflict(if is_reference {
-        "Choose who draws references in the References section first."
-    } else {
-        "Choose who draws references and builds models in the 3D models section first."
-    }))
+    Ok(())
 }
 
 /// A person describes a model and hands it on when they like. An agent creates one a person has allowed, and the work
@@ -919,7 +526,7 @@ pub async fn create(
         ));
     }
     let mut tx = app.pool.begin().await?;
-    set_up(&mut tx, ws.id, input.project_id, input.is_reference).await?;
+    performs(&mut tx, ws.id, input.performer_id, input.is_reference).await?;
     let creator = if by_agent {
         described(&input.description, input.is_animation, input.is_reference)?;
         approver(&mut tx, &ws, &headers, input.approval_id).await?
@@ -936,32 +543,41 @@ pub async fn create(
     };
     let id = issues::insert_issue(&mut tx, ws.id, creator, changes).await?;
     sqlx::query(
-        "INSERT INTO models (issue_id, is_animation, is_set, is_reference) VALUES ($1, $2, $3, $4)",
+        "INSERT INTO models (issue_id, is_animation, is_set, is_reference, performer_id) VALUES ($1, $2, $3, $4, $5)",
     )
     .bind(id)
     .bind(input.is_animation)
     .bind(input.is_set)
     .bind(input.is_reference)
+    .bind(input.performer_id)
     .execute(&mut *tx)
     .await?;
+    if input.is_set && input.asset_count.is_some() {
+        order_assets(&mut tx, id, input.asset_count, &input.requested_assets).await?;
+    }
     if by_agent {
         sqlx::query("UPDATE issues SET description = $2 WHERE id = $1")
             .bind(id)
             .bind(description)
             .execute(&mut *tx)
             .await?;
-        decide(&mut tx, id, "idea").await?;
-        let model = lock(&mut tx, id).await?;
-        move_to(&mut tx, id, viewer.id, &model, first(input.is_animation)).await?;
+        start_work(&mut tx, id, viewer.id).await?;
     }
     tx.commit().await?;
     answer(&app, &ws, id).await
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PatchInput {
     title: Option<String>,
     description: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    performer_id: Option<Option<Uuid>>,
+    /// With `requested_assets`, only before the assets of the set are planned.
+    asset_count: Option<i32>,
+    #[serde(default)]
+    requested_assets: Vec<String>,
 }
 
 pub async fn patch(
@@ -974,7 +590,7 @@ pub async fn patch(
     ws.human()?;
     let id = model_id(&app, &ws, &identifier).await?;
     let mut tx = app.pool.begin().await?;
-    lock(&mut tx, id).await?;
+    let model = lock(&mut tx, id).await?;
     sqlx::query(
         "UPDATE issues SET title = COALESCE($2, title), description = COALESCE($3, description) WHERE id = $1",
     )
@@ -983,6 +599,23 @@ pub async fn patch(
     .bind(input.description.map(issues::clean_description).transpose()?)
     .execute(&mut *tx)
     .await?;
+    if let Some(agent) = input.performer_id {
+        performs(&mut tx, ws.id, agent, model.is_reference).await?;
+        sqlx::query("UPDATE models SET performer_id = $2 WHERE issue_id = $1")
+            .bind(id)
+            .bind(agent)
+            .execute(&mut *tx)
+            .await?;
+        rehand(&mut tx, ws.id, viewer.id, Some(id)).await?;
+    }
+    if input.asset_count.is_some() {
+        if !model.is_set
+            || !["idea", "brief", "references", "references_review"].contains(&model.stage.as_str())
+        {
+            return Err(E::Conflict("The assets of the set are already planned."));
+        }
+        order_assets(&mut tx, id, input.asset_count, &input.requested_assets).await?;
+    }
     touch(&mut tx, id).await?;
     tx.commit().await?;
     answer(&app, &ws, id).await
@@ -999,6 +632,7 @@ struct Locked {
     variant_of: Option<Uuid>,
     asset_count: Option<i32>,
     requested_assets: Vec<String>,
+    workspace_id: Uuid,
     project_id: Uuid,
     creator_id: Uuid,
     stage: String,
@@ -1006,34 +640,34 @@ struct Locked {
     description: String,
     /// The agent the stage belongs to, if it is a stage of an agent.
     agent_id: Option<Uuid>,
-    /// Whether the project has somebody to split the work and somebody to make the parts.
+    /// Whether the team has an artist, somebody to split the work and make the parts, and somebody to check the model.
+    draws: bool,
     plans: bool,
-    /// Whether an agent checks the model before a person.
     checks: bool,
+    /// Whether the lead writes the model up first: an app before the team would leave it standing there.
+    briefs: bool,
     check_returns: i32,
     undo_to: Option<String>,
-    /// Like `AutoAccept`.
-    auto_accept: Option<String>,
-    auto_threshold: Option<f32>,
 }
 
 async fn lock(conn: &mut PgConnection, id: Uuid) -> R<Locked> {
     sqlx::query_as(&format!(
         "SELECT md.stage, md.stage_at, md.build_id, md.is_animation, i.description,
-                md.is_set, md.is_reference, md.set_id, md.variant_of, md.asset_count, md.requested_assets, i.project_id, i.creator_id,
-                CASE WHEN md.build_id IS NULL THEN s.assignee_id ELSE
+                md.is_set, md.is_reference, md.set_id, md.variant_of, md.asset_count, i.workspace_id,
+                md.requested_assets, i.project_id, i.creator_id,
+                CASE WHEN md.build_id IS NULL THEN md.agent_id ELSE
                      (SELECT CASE WHEN md.stage = 'references' THEN b.model_artist_id ELSE COALESCE(b.modeler_id, b.assignee_id) END
                       FROM project_builds b WHERE b.issue_id = md.build_id) END AS agent_id,
                 md.check_returns, {UNDO} AS undo_to,
-                EXISTS (SELECT 1 FROM model_stages x JOIN model_workers y ON y.project_id = x.project_id
-                        WHERE x.project_id = i.project_id AND x.stage = 'planning' AND x.assignee_id IS NOT NULL) AS plans,
-                EXISTS (SELECT 1 FROM model_stages x WHERE x.project_id = i.project_id
-                          AND x.stage = 'model_check' AND x.assignee_id IS NOT NULL) AS checks,
-                w.auto_accept, w.auto_threshold
+                skilled(i.workspace_id, i.project_id, 'artist') IS NOT NULL AS draws,
+                md.performer_id IS NULL AND skilled(i.workspace_id, i.project_id, 'lead') IS NOT NULL AND EXISTS (
+                    SELECT 1 FROM skilled_role(i.workspace_id, i.project_id, 'modeller') r
+                    WHERE jsonb_array_length(r.hands) > 1) AS plans,
+                skilled(i.workspace_id, i.project_id, 'checker') IS NOT NULL AS checks,
+                skilled(i.workspace_id, i.project_id, 'lead') IS NOT NULL AND EXISTS (
+                    SELECT 1 FROM computers c WHERE c.workspace_id = i.workspace_id AND works_on(i.project_id, c.id)
+                      AND (c.report ->> 'team')::boolean) AS briefs
          FROM models md JOIN issues i ON i.id = md.issue_id
-         LEFT JOIN model_workflows w ON w.project_id = i.project_id
-         LEFT JOIN model_stages s ON s.project_id = i.project_id
-              AND s.stage = {SETTINGS}
          WHERE md.issue_id = $1 FOR UPDATE OF md",
     ))
     .bind(id)
@@ -1061,6 +695,85 @@ impl Locked {
             "modeling"
         }
     }
+
+    /// Where the work goes once it is written up.
+    fn written(&self) -> &'static str {
+        if self.is_animation {
+            "finding"
+        } else if self.is_reference || self.draws {
+            "references"
+        } else if self.is_set {
+            "asset_plan"
+        } else {
+            self.building()
+        }
+    }
+
+    /// The version a review is of, and where the model goes when it is accepted.
+    fn reviewed(&self) -> Option<(&'static str, &'static str)> {
+        Some(match self.stage.as_str() {
+            "source_review" if self.draws => ("finding", "motion_references"),
+            "source_review" => ("finding", "animating"),
+            "motion_review" => ("motion_references", "animating"),
+            "animation_review" => ("animating", "saving_animation"),
+            "references_review" if self.is_set && self.variant_of.is_some() => {
+                ("references", "assets")
+            }
+            "references_review" if self.is_set => ("references", "asset_plan"),
+            "references_review" if self.is_reference => ("references", "saved"),
+            "references_review" => ("references", self.building()),
+            "model_check" => ("modeling", "model_review"),
+            "model_review" => ("modeling", "saving"),
+            _ => return None,
+        })
+    }
+}
+
+/// Who would do a stage of the model.
+async fn hand(conn: &mut PgConnection, id: Uuid, stage: &str) -> R<Option<Uuid>> {
+    Ok(sqlx::query_scalar("SELECT agent FROM model_hand($1, $2)")
+        .bind(id)
+        .bind(stage)
+        .fetch_optional(conn)
+        .await?)
+}
+
+/// The description is ready: the lead writes the model up, unless it would do so for itself. What nobody in the team can
+/// do is asked of the person here, before any work begins.
+async fn start_work(conn: &mut PgConnection, id: Uuid, actor: Uuid) -> R<()> {
+    let model = lock(conn, id).await?;
+    let made = match () {
+        () if model.is_reference => "references",
+        () if model.is_animation => "animating",
+        () => "modeling",
+    };
+    if hand(conn, id, made).await?.is_none() {
+        return Err(E::Conflict(if model.is_reference {
+            "The team has no artist. Choose who draws the references."
+        } else {
+            "The team has no 3D modeler. Choose who makes the model."
+        }));
+    }
+    if model.is_set && !model.draws {
+        if model.variant_of.is_some() {
+            return Err(E::Conflict(
+                "A variant needs new references. Add an artist to the team first.",
+            ));
+        }
+        if model.asset_count.is_none() {
+            return Err(E::Conflict(
+                "The team has no artist, so there will be no references to look at. Choose now how many assets the set needs.",
+            ));
+        }
+    }
+    decide(conn, id, "idea").await?;
+    let next = model.written();
+    let lead = hand(conn, id, "brief").await?;
+    let writes = model.briefs
+        && !model.is_animation
+        && model.variant_of.is_none()
+        && lead != hand(conn, id, next).await?;
+    move_to(conn, id, actor, &model, if writes { "brief" } else { next }).await
 }
 
 /// A person has decided what is next: from here they can come back, and a new round of work begins.
@@ -1084,11 +797,14 @@ async fn set_stage(
     model: &Locked,
     stage: &str,
 ) -> R<()> {
-    sqlx::query("UPDATE models SET stage = $2, stage_at = now() WHERE issue_id = $1")
-        .bind(id)
-        .bind(stage)
-        .execute(&mut *conn)
-        .await?;
+    sqlx::query(
+        "UPDATE models SET stage = $2, stage_at = now(), (agent_id, agent_model, role_id) =
+             (SELECT h.agent, h.model, h.role FROM model_hand($1, $2) h) WHERE issue_id = $1",
+    )
+    .bind(id)
+    .bind(stage)
+    .execute(&mut *conn)
+    .await?;
     let done = stage == "saved";
     follow(conn, id, actor, (&model.stage, stage), done).await
 }
@@ -1118,6 +834,7 @@ pub(crate) async fn sync_set(conn: &mut PgConnection, set: Uuid, actor: Uuid) ->
             .fetch_one(&mut *conn)
             .await?;
     let next = match finished {
+        None if latest(conn, set, "references").await?.is_none() => "idea",
         None => "references_review",
         Some(true) => "saved",
         Some(false) => "assets",
@@ -1159,7 +876,7 @@ fn lacks(stage: &str, automatic: bool, files: &[(String, String)]) -> Option<&'s
         Some("Attach a video of the animation in MP4.")
     } else if stage == "animating" && !source {
         Some("Attach the source of the animation in .blend.")
-    } else if stage != "animating" && !media("image/") {
+    } else if !["animating", "brief"].contains(&stage) && !media("image/") {
         Some("Show at least one image in the version's text: PNG, JPEG or WebP.")
     } else if stage == "modeling" && !automatic && !media("video/") {
         Some("Show a 360° turntable of the model in MP4 in the version's text.")
@@ -1182,7 +899,7 @@ async fn shown(conn: &mut PgConnection, id: Uuid, text: &str) -> R<Vec<(String, 
     .await?)
 }
 
-/// The agent of the stage shows its work: references, or the model with its turntable, animations and pictures.
+/// The agent of the stage shows its work: a brief, references, or the model with its turntable, animations and pictures.
 pub async fn version_create(
     viewer: Viewer,
     State(app): State<App>,
@@ -1285,16 +1002,7 @@ pub async fn assets(
         if let Some(required) = set.requested_assets.get(index) {
             description = format!("{required}\n\n{description}");
         }
-        start_asset(
-            &mut tx,
-            &ws,
-            viewer.id,
-            (id, &set),
-            title,
-            description,
-            None,
-        )
-        .await?;
+        start_asset(&mut tx, viewer.id, (id, &set), title, description, None).await?;
     }
     move_to(&mut tx, id, viewer.id, &set, "assets").await?;
     tx.commit().await?;
@@ -1304,7 +1012,6 @@ pub async fn assets(
 /// A model of the set goes straight to its builder.
 async fn start_asset(
     conn: &mut PgConnection,
-    ws: &Ws,
     actor: Uuid,
     (id, set): (Uuid, &Locked),
     title: String,
@@ -1313,7 +1020,7 @@ async fn start_asset(
 ) -> R<()> {
     let child = issues::insert_issue(
         conn,
-        ws.id,
+        set.workspace_id,
         set.creator_id,
         Changes {
             title: Some(title),
@@ -1329,24 +1036,20 @@ async fn start_asset(
         .execute(&mut *conn)
         .await?;
     sqlx::query(
-        "INSERT INTO models (issue_id, set_id, variant_of, stage) VALUES ($1, $2, $3, 'modeling')",
+        "INSERT INTO models (issue_id, set_id, variant_of, performer_id)
+         SELECT $1, $2, $3, performer_id FROM models WHERE issue_id = $2",
     )
     .bind(child)
     .bind(id)
     .bind(variant_of)
     .execute(&mut *conn)
     .await?;
-    let stages = ("references_review", "modeling");
-    follow(conn, child, actor, stages, false).await
+    let model = lock(conn, child).await?;
+    set_stage(conn, child, actor, &model, "modeling").await
 }
 
 /// The assets of a variant are those of the original: nobody chooses them again.
-async fn repeat_assets(
-    conn: &mut PgConnection,
-    ws: &Ws,
-    actor: Uuid,
-    (id, set): (Uuid, &Locked),
-) -> R<()> {
+async fn repeat_assets(conn: &mut PgConnection, actor: Uuid, (id, set): (Uuid, &Locked)) -> R<()> {
     let originals: Vec<(Uuid, String, String)> = sqlx::query_as(
         "SELECT i.id, i.title, i.description FROM models m JOIN issues i ON i.id = m.issue_id
          WHERE m.set_id = $1 ORDER BY i.number",
@@ -1359,7 +1062,7 @@ async fn repeat_assets(
     }
     for (original, title, description) in originals {
         let set = (id, set);
-        start_asset(conn, ws, actor, set, title, description, Some(original)).await?;
+        start_asset(conn, actor, set, title, description, Some(original)).await?;
     }
     Ok(())
 }
@@ -1401,9 +1104,7 @@ pub async fn variant(
         .bind(original)
         .execute(&mut *tx)
         .await?;
-    decide(&mut tx, id, "idea").await?;
-    let model = lock(&mut tx, id).await?;
-    move_to(&mut tx, id, viewer.id, &model, first(false)).await?;
+    start_work(&mut tx, id, viewer.id).await?;
     tx.commit().await?;
     answer(&app, &ws, id).await
 }
@@ -1451,11 +1152,11 @@ pub async fn plan(
             20_000,
             "A sub-issue text takes 1 to 20,000 characters.",
         )?;
-        let made = sqlx::query(
+        let made = sqlx::query(&format!(
             "INSERT INTO model_parts (issue_id, number, worker, assignee_id, model, title, task)
-             SELECT i.id, $2, w.number, w.agent_id, w.model, $4, $5
-             FROM issues i JOIN model_workers w ON w.project_id = i.project_id WHERE i.id = $1 AND w.number = $3",
-        )
+             SELECT i.id, $2, w.number, w.id, w.model, $4, $5
+             FROM issues i, LATERAL ({WORKERS}) w WHERE i.id = $1 AND w.number = $3"
+        ))
         .bind(id)
         .bind(number)
         .bind(part.worker)
@@ -1546,13 +1247,14 @@ pub async fn submit(
     let id = model_id(&app, &ws, &identifier).await?;
     let mut tx = app.pool.begin().await?;
     let model = lock(&mut tx, id).await?;
+    if model.stage == "idea" {
+        ws.human()?;
+        described(&model.description, model.is_animation, model.is_reference)?;
+        start_work(&mut tx, id, viewer.id).await?;
+        tx.commit().await?;
+        return answer(&app, &ws, id).await;
+    }
     let next = match model.stage.as_str() {
-        "idea" => {
-            ws.human()?;
-            described(&model.description, model.is_animation, model.is_reference)?;
-            decide(&mut tx, id, "idea").await?;
-            first(model.is_animation)
-        }
         stage if MADE.contains(&stage) => {
             model.worker(&ws, &viewer)?;
             // What was sent back has to be done anew.
@@ -1561,6 +1263,7 @@ pub async fn submit(
                 return Err(E::Conflict("Upload a new version first."));
             }
             match stage {
+                "brief" => model.written(),
                 "finding" => "source_review",
                 "motion_references" => "motion_review",
                 "animating" => "animation_review",
@@ -1577,8 +1280,8 @@ pub async fn submit(
         }
         _ => return Err(E::Conflict("There is nothing to submit at this stage.")),
     };
-    if next == "model_review" {
-        to_review(&mut tx, id, viewer.id, &model, None).await?;
+    if next.ends_with("_review") {
+        to_review(&mut tx, id, viewer.id, &model, next, None).await?;
     } else {
         move_to(&mut tx, id, viewer.id, &model, next).await?;
     }
@@ -1604,7 +1307,7 @@ pub(crate) async fn evaluate(
     conn: &mut PgConnection,
     id: Uuid,
     actor: Uuid,
-    report: &crate::evaluations::Report,
+    report: &Report,
 ) -> R<()> {
     let model = lock(conn, id).await?;
     if model.stage != "model_check" || model.agent_id != Some(actor) {
@@ -1614,46 +1317,79 @@ pub(crate) async fn evaluate(
     }
     report.post(conn, id, actor, None).await?;
     if report.passed || model.check_returns >= CHECK_RETURNS {
-        to_review(conn, id, actor, &model, Some(report)).await
+        to_review(conn, id, actor, &model, "model_review", Some(report)).await
     } else {
         count_return(conn, id).await?;
         move_to(conn, id, actor, &model, "modeling").await
     }
 }
 
-/// The model is ready for a person. The project may have them take it at once: always, or when `report`, the check
-/// just made, reaches its bar (with a bar the check has passed or sent back by it already). A person can take that back
-/// as their own decision.
+/// The work is ready for a person. Whoever's role made it may have them take it at once: always, or when `report`, the
+/// check just made, reaches its bar (with a bar the check has passed or sent back by it already). A person can take that
+/// back as their own decision.
 async fn to_review(
     conn: &mut PgConnection,
     id: Uuid,
     actor: Uuid,
     model: &Locked,
-    report: Option<&crate::evaluations::Report>,
+    review: &str,
+    report: Option<&Report>,
 ) -> R<()> {
-    move_to(conn, id, actor, model, "model_review").await?;
-    if takes(model, report.map(|r| r.marks())) {
-        take(conn, id, actor).await?;
+    move_to(conn, id, actor, model, review).await?;
+    let model = lock(conn, id).await?;
+    if takes(conn, id, &model, report.map(|r| r.marks())).await? {
+        pass(conn, id, actor, &model).await?;
     }
     Ok(())
 }
 
-/// Whether the project takes the model without a person, `marks` being the scores of its check.
-fn takes(model: &Locked, marks: Option<&[u8]>) -> bool {
-    match (model.auto_accept.as_deref(), model.auto_threshold, marks) {
-        (Some("always"), ..) => true,
-        (Some(rule), Some(threshold), Some(marks)) => {
-            crate::evaluations::reaches(marks, threshold, rule == "minimum")
-        }
-        _ => false,
-    }
+/// When a review of what the stage `work` has made passes by itself, as the role of whoever made it says.
+pub(crate) async fn acceptance(
+    conn: &mut PgConnection,
+    id: Uuid,
+    work: &str,
+) -> R<Option<AutoAccept>> {
+    Ok(sqlx::query_as(
+        "SELECT r.auto_accept AS rule, round(r.auto_threshold::numeric, 1)::float8 AS threshold FROM model_hand($1, $2) h JOIN roles r ON r.id = h.role
+         WHERE r.auto_accept IS NOT NULL",
+    )
+    .bind(id)
+    .bind(work)
+    .fetch_optional(conn)
+    .await?)
 }
 
-/// Accepts the model at `model_review` as a person would: they can take it back.
-async fn take(conn: &mut PgConnection, id: Uuid, actor: Uuid) -> R<()> {
-    decide(conn, id, "model_review").await?;
-    let reviewed = lock(conn, id).await?;
-    move_to(conn, id, actor, &reviewed, "saving").await
+/// Whether the review passes without a person, `marks` being the scores of the check.
+async fn takes(conn: &mut PgConnection, id: Uuid, model: &Locked, marks: Option<&[u8]>) -> R<bool> {
+    let Some((work, next)) = model.reviewed() else {
+        return Ok(false);
+    };
+    // Only a person says how many assets a set needs, and which model of the project is to be animated.
+    if work == "finding" || next == "asset_plan" && model.asset_count.is_none() {
+        return Ok(false);
+    }
+    let Some(accept) = acceptance(conn, id, work).await? else {
+        return Ok(false);
+    };
+    Ok(match (accept.threshold, marks) {
+        (None, _) => true,
+        (Some(bar), Some(marks)) => {
+            crate::evaluations::reaches(marks, bar as f32, accept.rule == "minimum")
+        }
+        _ => false,
+    })
+}
+
+/// Accepts what is at the review as a person would: they can take it back.
+async fn pass(conn: &mut PgConnection, id: Uuid, actor: Uuid, model: &Locked) -> R<()> {
+    let Some((_, next)) = model.reviewed() else {
+        return Ok(());
+    };
+    decide(conn, id, &model.stage).await?;
+    if next == "assets" {
+        repeat_assets(conn, actor, (id, model)).await?;
+    }
+    move_to(conn, id, actor, model, next).await
 }
 
 /// The scores of the check of the model's latest version, if it has been checked.
@@ -1682,41 +1418,37 @@ async fn checked(conn: &mut PgConnection, id: Uuid) -> R<Option<Vec<u8>>> {
     Ok(Some(marks).filter(|m| !m.is_empty()))
 }
 
-/// Models that waited for a person before the project turned on its auto-accept: a person has the rule take them.
+/// What waited for a person before its role was told to go on by itself: a person has the rule take it.
 pub async fn accept_waiting(
     viewer: Viewer,
     State(app): State<App>,
-    P((slug, project)): P<(String, Uuid)>,
+    P((slug, role)): P<(String, Uuid)>,
 ) -> R<Json<Value>> {
     let ws = access(&app, &viewer, &slug).await?;
-    ws.human()?;
+    ws.owner()?;
     let mut tx = app.pool.begin().await?;
-    project_exists(&mut tx, ws.id, project).await?;
-    let on: Option<bool> = sqlx::query_scalar(
-        "SELECT auto_accept IS NOT NULL FROM model_workflows WHERE project_id = $1",
-    )
-    .bind(project)
-    .fetch_optional(&mut *tx)
-    .await?;
-    if on != Some(true) {
-        return Err(E::Conflict(
-            "Turn on auto-accept in the 3D model stages first.",
-        ));
-    }
     let waiting: Vec<Uuid> = sqlx::query_scalar(
-        "SELECT md.issue_id FROM models md JOIN issues i ON i.id = md.issue_id
-         WHERE i.project_id = $1 AND i.archived_at IS NULL AND md.stage = 'model_review'
+        "SELECT md.issue_id FROM models md JOIN issues i ON i.id = md.issue_id JOIN projects p ON p.id = i.project_id
+         WHERE i.workspace_id = $1 AND i.archived_at IS NULL AND p.archived_at IS NULL AND md.build_id IS NULL
+           AND $2 = (SELECT h.role FROM model_hand(i.id, CASE md.stage WHEN 'references_review' THEN 'references'
+                         WHEN 'motion_review' THEN 'motion_references' WHEN 'model_review' THEN 'modeling'
+                         WHEN 'animation_review' THEN 'animating' END) h)
          ORDER BY i.number",
     )
-    .bind(project)
+    .bind(ws.id)
+    .bind(role)
     .fetch_all(&mut *tx)
     .await?;
     let mut accepted = 0;
     for &id in &waiting {
         let model = lock(&mut tx, id).await?;
-        let marks = checked(&mut tx, id).await?;
-        if model.stage == "model_review" && takes(&model, marks.as_deref()) {
-            take(&mut tx, id, viewer.id).await?;
+        let marks = if model.stage == "model_review" {
+            checked(&mut tx, id).await?
+        } else {
+            None
+        };
+        if takes(&mut tx, id, &model, marks.as_deref()).await? {
+            pass(&mut tx, id, viewer.id, &model).await?;
             accepted += 1;
         }
     }
@@ -1777,38 +1509,21 @@ pub async fn accept(
     } else {
         ws.human()?;
     }
-    let (work, next) = match model.stage.as_str() {
-        "source_review" => ("finding", "motion_references"),
-        "motion_review" => ("motion_references", "animating"),
-        "animation_review" => ("animating", "saving_animation"),
-        "references_review" if model.is_set && model.variant_of.is_some() => {
-            ("references", "assets")
-        }
-        "references_review" if model.is_set => {
-            order_assets(&mut tx, id, input.asset_count, &input.requested_assets).await?;
-            ("references", "asset_plan")
-        }
-        "references_review" if model.is_reference => ("references", "saved"),
-        "references_review" => ("references", model.building()),
-        "model_check" => ("modeling", "model_review"),
-        "model_review" => ("modeling", "saving"),
-        _ => return Err(E::Conflict("There is nothing to accept at this stage.")),
-    };
+    let (work, next) = model
+        .reviewed()
+        .ok_or(E::Conflict("There is nothing to accept at this stage."))?;
+    if next == "asset_plan" && (input.asset_count.is_some() || model.asset_count.is_none()) {
+        order_assets(&mut tx, id, input.asset_count, &input.requested_assets).await?;
+    }
     if latest(&mut tx, id, work).await?.map(|(version, _)| version) != Some(input.version_id) {
         return Err(E::Conflict(
             "There is a new version. Look at it before you accept.",
         ));
     }
-    if !check {
-        decide(&mut tx, id, &model.stage).await?;
-    }
-    if next == "assets" {
-        repeat_assets(&mut tx, &ws, viewer.id, (id, &model)).await?;
-    }
     if check {
-        to_review(&mut tx, id, viewer.id, &model, None).await?;
+        to_review(&mut tx, id, viewer.id, &model, next, None).await?;
     } else {
-        move_to(&mut tx, id, viewer.id, &model, next).await?;
+        pass(&mut tx, id, viewer.id, &model).await?;
     }
     tx.commit().await?;
     answer(&app, &ws, id).await
@@ -1836,6 +1551,8 @@ pub struct TurnInput {
     asset_count: Option<i32>,
     #[serde(default)]
     requested_assets: Vec<String>,
+    /// Who makes the model, the set or the animation, as when it is created.
+    performer_id: Option<Uuid>,
 }
 
 /// Accepted references become something to do, under the same number and with the same files and discussion.
@@ -1863,9 +1580,6 @@ pub async fn turn(
         return Err(E::Bad(
             "Describe which model to find and how it should move.",
         ));
-    }
-    if input.into != Target::Task {
-        set_up(&mut tx, ws.id, model.project_id, false).await?;
     }
     // A task has no versions: the accepted one becomes a part of its text.
     let pictures: Option<String> = if input.into == Target::Task {
@@ -1905,14 +1619,27 @@ pub async fn turn(
             .await?;
         issues::reopen(&mut tx, ws.id, id, viewer.id, input.status_id).await?;
     } else {
+        performs(&mut tx, ws.id, input.performer_id, false).await?;
         sqlx::query(
-            "UPDATE models SET is_reference = false, is_set = $2, is_animation = $3 WHERE issue_id = $1",
+            "UPDATE models SET is_reference = false, is_set = $2, is_animation = $3, performer_id = $4 WHERE issue_id = $1",
         )
         .bind(id)
         .bind(input.into == Target::Set)
         .bind(input.into == Target::Animation)
+        .bind(input.performer_id)
         .execute(&mut *tx)
         .await?;
+        let model = lock(&mut tx, id).await?;
+        let made = if model.is_animation {
+            "animating"
+        } else {
+            "modeling"
+        };
+        if hand(&mut tx, id, made).await?.is_none() {
+            return Err(E::Conflict(
+                "The team has no 3D modeler. Choose who makes the model.",
+            ));
+        }
         // Undo leads where an ordinary one of the kind would have been decided on.
         let (review, next) = match input.into {
             Target::Animation => ("idea", "finding"),

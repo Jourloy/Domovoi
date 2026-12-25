@@ -1,4 +1,4 @@
-Build the 3D model {{id}} "{{title}}" of the {{project}} project in Blender from the references the owner has accepted, and show it: a turn around it, its animations and pictures.
+Build the 3D model {{id}} "{{title}}" of the {{project}} project in Blender from what the owner has accepted, and show it: a turn around it, its animations and pictures.
 
 ## Read
 
@@ -6,7 +6,9 @@ If `setIdentifier` is present, build only the one asset in this task's descripti
 
 If `variantOf` is present too, the asset already exists: it is a finished model, and you make it in another look. Read `domovoi model` of `variantOf`, open its pictures and start from its `.blend`, not from nothing. The shared sheet and its guide say what changes, and they win over the look in the brief. Keep everything else: the size, the origin, the moving parts with their pivots, the animations with their names and lengths, the limits and the export format. Name the file and what is inside after the original with the variant added, so that both can lie in one project. In `compare.jpg` show the original and your model from the same sides.
 
-Run `domovoi model {{id}}`: `references` is the accepted model card, `model` is the last version you showed, `files` has every picture and file at its path on this computer. Open all the pictures, and every file in `stageFiles`. Keep to the card: its sizes, parts, colours and limits are decided. Read the comments too. If a version was sent back, by the owner, by the agent that checks models or while it was being saved in the project, do everything the comments since then ask for and leave the rest as it was: start from the `.blend` of the last version in `files`, not from nothing.
+If `references` is null, nobody has drawn this model: the `brief` and the description are all there is, with the owner's own pictures in `files`. What they leave open you decide yourself, looking at the models the project already has, and you say so with the version. Wherever the steps below compare with the references, compare with the brief and with the owner's pictures; leave out `compare.jpg` and `compare-details.jpg` if there is nothing to set next to your renders.
+
+Run `domovoi model {{id}}`: `brief` is the task as the lead has written it up, `references` is the accepted model card, `model` is the last version you showed, `files` has every picture and file at its path on this computer. Open all the pictures, and every file in `stageFiles`. Keep to the card: its sizes, parts, colours and limits are decided. Read the comments too. If a version was sent back, by the owner, by the agent that checks models or while it was being saved in the project, do everything the comments since then ask for and leave the rest as it was: start from the `.blend` of the last version in `files`, not from nothing.
 
 If there are `parts`, other agents have made them for you: read each task and result, open each `.blend` and look at it. Your work is to put them into one model: the same scale, style, density of the mesh and of the textures, no seams between them where the references have none, shared materials where they are the same. Take a part as it is when it fits its task, correct it when it does not, and build whatever nobody was given.
 

@@ -6,13 +6,15 @@ import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, Di
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Textarea} from "@jourloy/00/ui/textarea";
-import {api, errorText, type Model, type ReferenceTarget} from "@/lib/api";
+import {api, errorText, type Model, type ReferenceTarget, type TeamRole} from "@/lib/api";
 import {issueNames} from "@/lib/issues";
 import {t} from "@/lib/language";
 import {assetList} from "@/lib/models";
+import {makerOf} from "@/lib/roles";
 import {AssetFields} from "./asset-fields";
 import {announceIssuesChanged, firstStatus} from "./create-issue";
 import {DraftFiles, useDraftFiles} from "./draft-files";
+import {PerformerField} from "./performer";
 import {StatusPicker} from "./pickers";
 import {useWorkspace} from "./workspace";
 import app from "./app.module.css";
@@ -48,25 +50,26 @@ const targets: Record<ReferenceTarget, {about: string; label: string; placeholde
 };
 
 /** Accepted references go on as something to do: the number, the files and the discussion stay. */
-export function ReferenceTurn({model, onTurned}: {model: Model; onTurned: () => Promise<void>}) {
+export function ReferenceTurn({model, team, onTurned}: {model: Model; team: TeamRole[]; onTurned: () => Promise<void>}) {
 	const [open, setOpen] = useState(false);
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger render={<Button size="sm" />}>{t("Turn into")}</DialogTrigger>
 			<DialogContent closeLabel={t("Close")} className={app.createDialog}>
-				<TurnForm model={model} onClose={() => setOpen(false)} onTurned={onTurned} />
+				<TurnForm model={model} team={team} onClose={() => setOpen(false)} onTurned={onTurned} />
 			</DialogContent>
 		</Dialog>
 	);
 }
 
-function TurnForm({model, onClose, onTurned}: {model: Model; onClose: () => void; onTurned: () => Promise<void>}) {
+function TurnForm({model, team, onClose, onTurned}: {model: Model; team: TeamRole[]; onClose: () => void; onTurned: () => Promise<void>}) {
 	const ws = useWorkspace();
 	const id = useId();
 	const [into, setInto] = useState<ReferenceTarget>("task");
 	const [text, setText] = useState("");
 	const [statusId, setStatusId] = useState<string | undefined>();
 	const [assets, setAssets] = useState({assetCount: 4, text: ""});
+	const [performerId, setPerformerId] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const drafts = useDraftFiles({text, onTextChange: setText, identifier: model.identifier});
@@ -76,7 +79,8 @@ function TurnForm({model, onClose, onTurned}: {model: Model; onClose: () => void
 
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
-		const trouble = drafts.trouble ?? (missing && !text.trim() ? missing : null) ?? (into === "set" ? order.error : null);
+		const trouble = drafts.trouble ?? (missing && !text.trim() ? missing : null) ?? (into === "set" ? order.error : null) ??
+			(into !== "task" && !performerId && !makerOf(team, into) ? t("Choose who makes it.") : null);
 		setError(trouble);
 		if (trouble || drafts.uploading) return;
 		setBusy(true);
@@ -85,6 +89,7 @@ function TurnForm({model, onClose, onTurned}: {model: Model; onClose: () => void
 				into,
 				description: drafts.finalText().trim(),
 				...(into === "task" && {statusId: status?.id}),
+				...(into !== "task" && performerId && {performerId}),
 				...(into === "set" && {assetCount: assets.assetCount, requestedAssets: order.requestedAssets}),
 			});
 		} catch (cause) {
@@ -145,6 +150,7 @@ function TurnForm({model, onClose, onTurned}: {model: Model; onClose: () => void
 					</p>
 				</>
 			) : null}
+			{into === "task" ? null : <PerformerField kind={into} team={team} value={performerId} disabled={busy} onChange={setPerformerId} />}
 			{into === "set" ? <AssetFields value={assets} disabled={busy} onChange={setAssets} /> : null}
 			{error ? <FieldError>{error}</FieldError> : null}
 			<DialogFooter>

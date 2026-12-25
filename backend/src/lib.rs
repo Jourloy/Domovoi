@@ -720,20 +720,6 @@ pub fn build_router(app: App) -> Router {
             &format!("{ws}/videos/{{identifier}}/posts/{{platform}}/published"),
             put(v::post_published).delete(v::post_unpublished),
         )
-        .route(&format!("{ws}/model-workflows"), get(m::workflows))
-        .route(
-            &format!("{ws}/model-workflows/{{project_id}}"),
-            put(m::workflow_put),
-        )
-        .route(
-            &format!("{ws}/model-workflows/{{project_id}}/accept"),
-            post(m::accept_waiting),
-        )
-        .route(&format!("{ws}/reference-workflows"), get(m::references))
-        .route(
-            &format!("{ws}/reference-workflows/{{project_id}}"),
-            put(m::references_put),
-        )
         .route(&format!("{ws}/models"), get(m::list).post(m::create))
         .route(
             &format!("{ws}/models/{{identifier}}"),
@@ -845,6 +831,15 @@ pub fn build_router(app: App) -> Router {
         .route(
             &format!("{ws}/roles/{{id}}"),
             put(roles::put).delete(roles::remove),
+        )
+        .route(
+            &format!("{ws}/roles/{{id}}/accept"),
+            post(m::accept_waiting),
+        )
+        .route(&format!("{ws}/role-files"), post(sf::create_for_role))
+        .route(
+            &format!("{ws}/role-files/{{id}}/complete"),
+            post(sf::complete_for_role),
         )
         .route(&format!("{ws}/rules"), get(rules::get).put(rules::put))
         .route(&format!("{ws}/rules/text"), get(rules::text))
