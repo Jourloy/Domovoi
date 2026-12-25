@@ -60,6 +60,17 @@ domovoi video-upload <ID> --movie PATH [--language CODE]    upload a new version
 domovoi video-submit <ID>          hand the video on: your stage is done
 domovoi video-accept <ID>          accept the brief you are checking
 domovoi video-return <ID> --file - send the brief you are checking back with what to change
+domovoi ask <ID> --role NAME --file - [--approval COMMENT_ID]    ask another role of the team for what your issue or model <ID>
+                                   needs: JSON [{"title": "...", "task": "..."}], 1 to 5 things, each of them made on its own. Whom
+                                   your role may ask is told under "Whom you may ask". The task is all they get besides <ID>: what
+                                   it is for, what exactly to make, sizes, style, what to give you. <ID> waits until all of it is
+                                   done, or first until the owner allows it, and then you are started again in this session.
+                                   \`requests\` in \`domovoi issue\` or \`domovoi model\` say what came of it: read each result with
+                                   \`domovoi model\` if it has "model": true, otherwise with \`domovoi issue\`. What the owner declined
+                                   you do without. COMMENT_ID is a comment of the owner on <ID> that allows what you may not ask for
+                                   by yourself
+domovoi send-back <ID> --file -    <ID> is a result you asked for: send it back with what to change and wait for it again, up to
+                                   twice. A result that fits needs nothing: go on with it
 domovoi create-model --project NAME --title TEXT --approval COMMENT_ID [--animation | --set] --file -
                                    start a 3D model, an animation of a model the project already has, or a set of 3D assets in one
                                    style. Agents draw its references, build it and save it in the project; the owner accepts each step.
@@ -184,6 +195,8 @@ const COMMANDS = {
   build: { run: showBuild, id: true, options: {} },
   'build-step': { run: buildStep, id: true, attach: true, options: { ...TEXT, revision: text, action: text } },
   'create-model': { run: createModel, options: { ...TEXT, project: text, title: text, approval: text, animation: { type: 'boolean' }, set: { type: 'boolean' } } },
+  ask: { run: askRole, id: true, options: { ...TEXT, role: text, approval: text } },
+  'send-back': { run: sendBack, id: true, options: TEXT },
   model: { run: showModel, id: true, options: {} },
   'model-version': { run: addModelVersion, id: true, attach: true, options: TEXT },
   'model-submit': { run: submitModel, id: true, options: {} },
@@ -275,6 +288,11 @@ const brief = (i) => ({
 });
 // What "attachment:<id>" in a text stands for.
 const attached = (f) => ({ id: f.id, file: f.fileName, type: f.contentType, size: f.size, by: f.author.name, download: f.downloadUrl });
+const asked = (list) => (list ?? []).map((q) => ({
+  role: q.role.name,
+  state: { asked: 'waits for the owner', granted: 'granted', declined: 'declined by the owner' }[q.state],
+  ...(q.state === 'granted' ? { results: q.issues.map((i) => ({ id: i.identifier, title: i.title, model: i.model, status: i.status.name, done: i.status.type === 'completed' })) } : { items: q.items.map((i) => i.title) }),
+}));
 const remark = (c) => ({ id: c.id, replyTo: c.parentId, author: c.author.name, agent: c.author.kind === 'app', createdAt: c.createdAt, body: c.body });
 
 async function showIssue(app, _, id) {
@@ -290,6 +308,7 @@ async function showIssue(app, _, id) {
     creator: issue.creator.name,
     createdAt: issue.createdAt,
     description: issue.description,
+    ...(issue.requests && { requests: asked(issue.requests) }),
     subIssues: children.map((c) => ({ id: c.identifier, title: c.title, status: c.status.name })),
     comments: comments.map(remark),
     attachments: attachments.map(attached),
@@ -571,12 +590,37 @@ async function showModel(app, _, id, files, keep) {
     stageInstructions: m.instructions,
     stageFiles: await bring(m.files, () => ({})),
     description: m.description,
+    ...(m.requestedFor && { requestedFor: m.requestedFor }),
+    ...(m.requests?.length && { requests: asked(m.requests) }),
     ...latest,
     ...(m.workers.length && { workers: m.workers.map((w) => ({ worker: w.number, agent: w.assignee.name, runsOn: w.model || null })) }),
     ...(m.parts.length && { parts: m.parts.map((p) => ({ part: p.number, agent: p.assignee?.name ?? null, title: p.title, task: p.task, result: p.result || null })) }),
     files: await bring(shown, (f) => ({ attachment: f.id })),
     comments: comments.map(remark),
   };
+}
+
+// The issue waits after both: runner.js starts its agent again once the results are there.
+const waits = (app, id, of) => {
+  const mine = app.serviceIssue && same(id, app.serviceIssue);
+  if (mine) app.asked = true;
+  if (mine && app.grooms) return `You are only writing ${id} up: go on, say in it what to take from the results, and move it on as you would. Whoever does it starts once ${of}.`;
+  return mine ? `${id} waits now. Finish and leave your work as it is: you are started again in this session once ${of}.` : `${id} waits now: no agent is started on it until ${of}.`;
+};
+
+async function askRole(app, v, id) {
+  const shape = '[{"title": "...", "task": "..."}]';
+  if (!v.role || !v.text) throw new Error(`Give --role and what you ask for as JSON with --file -: ${shape}.`);
+  const items = fromJson(v.text, shape);
+  if (!Array.isArray(items)) throw new Error(`The text has to be a JSON list: ${shape}.`);
+  const { granted, requests } = await call(app, 'POST', `${at('issues', id)}/requests`, { role: v.role, items, approvalId: v.approval });
+  return { requests: asked(requests), next: waits(app, id, granted ? 'all of it is done' : 'the owner has decided and all of it is done') };
+}
+
+async function sendBack(app, v, id) {
+  if (!v.text) throw new Error('Say what to change: --file - or --text.');
+  const { requests } = await call(app, 'POST', `${at('issues', id)}/request/return`, { comment: v.text });
+  return { requests: asked(requests), next: waits(app, app.serviceIssue ?? 'Your issue', 'it is done again') };
 }
 
 async function createModel(app, v) {

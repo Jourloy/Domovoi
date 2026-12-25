@@ -41,6 +41,7 @@ import {
 	type Template,
 } from "@/lib/roles";
 import {Acceptance} from "./acceptance";
+import {Asks} from "./asks";
 import {useAutomation} from "./automation";
 import {Confirm} from "./confirm";
 import {UserAvatar} from "./icons";
@@ -195,6 +196,18 @@ export function TeamSettings() {
 					}}
 				/>
 			) : null}
+			{lead && roles.askStandards ? (
+				<Asks
+					team={team}
+					standards={roles.askStandards}
+					projectId={projectId}
+					onSaved={async () => {
+						await load();
+						// A role of the workspace open above may have a version of the project by now.
+						if (projectId) setEditing(null);
+					}}
+				/>
+			) : null}
 		</section>
 	);
 }
@@ -335,6 +348,8 @@ function RoleEditor({
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
 		const input = {...draft, files: files.map(file => file.id), craft: draft.craft?.trim() === standard.trim() ? null : draft.craft};
+		// Whom it may ask is set apart from this form and may have changed since it was opened.
+		if (!inherited) delete input.asks;
 		void run(
 			() =>
 				role && !inherited

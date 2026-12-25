@@ -1,5 +1,5 @@
 /* The team of a project: who is in it, what each kind of role is for, and the way an issue takes through it. */
-import type {Model, ModelStage, PathStep, TeamRole, RoleInput, Skill, User} from "./api";
+import type {AskRule, Model, ModelStage, PathStep, TeamRole, RoleInput, Roles, Skill, User} from "./api";
 import {t} from "./language";
 import type {ModelWay} from "./models";
 
@@ -106,8 +106,16 @@ export const skilled = (team: TeamRole[], skill: Skill) =>
 export const givable = (team: TeamRole[]) =>
 	team.filter(role => role.enabled && role.hands.length > 0 && role.skill !== "lead" && role.skill !== "checker");
 
-export const inputOfRole = ({name, summary, craft, instructions, enabled, hands, autoAccept, files}: TeamRole): RoleInput =>
-	({name, summary, craft, instructions, enabled, hands, autoAccept, files: files.map(file => file.id)});
+export const inputOfRole = ({name, summary, craft, instructions, enabled, hands, autoAccept, files, asks}: TeamRole): RoleInput =>
+	({name, summary, craft, instructions, enabled, hands, autoAccept, files: files.map(file => file.id), asks});
+
+/** Whether a role may ask another one while it works, like `may` in the API. */
+export function askOf(from: TeamRole, to: TeamRole, standards: NonNullable<Roles["askStandards"]>): Omit<AskRule, "roleId"> {
+	return (
+		from.asks?.find(rule => rule.roleId === roleKey(to)) ??
+		standards.find(rule => rule.from === from.skill && rule.to === to.skill) ?? {mode: "no", max: 1}
+	);
+}
 
 /** A step of the way work takes: who has it, what comes in and out, and what the agent is told. */
 export type Stop = {

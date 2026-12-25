@@ -10,8 +10,9 @@ use crate::{
     auth::{Role, Viewer, Ws, access, bearer, sha256_hex},
     comments::{self, Ask},
     evaluations::Report,
-    issues::{self, Changes, ProjectRef, choice, record},
+    issues::{self, BLOCKED_JSON, Changes, IssueBrief, ProjectRef, choice, record},
     present,
+    requests::REQUESTS_JSON,
     roles::AutoAccept,
     stage_files::{self, StageFile},
     text,
@@ -260,6 +261,14 @@ pub struct Model {
     #[sqlx(json)]
     creator: User,
     question_id: Option<Uuid>,
+    /// What it waits for: agents do not take it until each of these is completed or canceled.
+    #[sqlx(json)]
+    blocked_by: Vec<IssueBrief>,
+    /// The issue it was asked for by another role.
+    requested_for: Option<String>,
+    /// What its agents have asked other roles for; empty in a list.
+    #[sqlx(json)]
+    requests: Vec<Value>,
     comment_count: i64,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
@@ -307,6 +316,10 @@ fn select(full: bool) -> String {
                     FROM model_parts x LEFT JOIN users u ON u.id = x.assignee_id
                     WHERE x.issue_id = i.id), '[]') AS parts,
                 json_build_object('id', c.id, 'name', c.name, 'kind', c.kind) AS creator, i.question_id,
+                {BLOCKED_JSON} AS blocked_by,
+                (SELECT t.key || '-' || parent.number FROM role_requests q JOIN issues parent ON parent.id = q.issue_id
+                 WHERE q.id = i.request_id) AS requested_for,
+                {} AS requests,
                 (SELECT count(*) FROM comments x WHERE x.issue_id = i.id) AS comment_count,
                 i.created_at, i.updated_at, {ISSUE_DELETES} AS deletes_at
          FROM models md
@@ -321,6 +334,11 @@ fn select(full: bool) -> String {
         long("COALESCE(s.instructions, '')"),
         long("x.task"),
         long("COALESCE(x.result, '')"),
+        if full {
+            format!("COALESCE({REQUESTS_JSON}, '[]')")
+        } else {
+            "'[]'::json".into()
+        },
     )
 }
 
@@ -633,6 +651,8 @@ struct Locked {
     is_reference: bool,
     set_id: Option<Uuid>,
     variant_of: Option<Uuid>,
+    /// Another role has asked for it (`requests.rs`).
+    requested: bool,
     asset_count: Option<i32>,
     requested_assets: Vec<String>,
     workspace_id: Uuid,
@@ -656,7 +676,7 @@ struct Locked {
 async fn lock(conn: &mut PgConnection, id: Uuid) -> R<Locked> {
     sqlx::query_as(&format!(
         "SELECT md.stage, md.stage_at, md.build_id, md.is_animation, i.description,
-                md.is_set, md.is_reference, md.set_id, md.variant_of, md.asset_count, i.workspace_id,
+                md.is_set, md.is_reference, md.set_id, md.variant_of, i.request_id IS NOT NULL AS requested, md.asset_count, i.workspace_id,
                 md.requested_assets, i.project_id, i.creator_id,
                 CASE WHEN md.build_id IS NULL THEN md.agent_id ELSE
                      (SELECT CASE WHEN md.stage = 'references' THEN b.model_artist_id ELSE COALESCE(b.modeler_id, b.assignee_id) END
@@ -692,7 +712,7 @@ impl Locked {
 
     /// Where the work on the model starts.
     fn building(&self) -> &'static str {
-        if self.plans && self.set_id.is_none() {
+        if self.plans && self.set_id.is_none() && !self.requested {
             "planning"
         } else {
             "modeling"
@@ -773,10 +793,34 @@ async fn start_work(conn: &mut PgConnection, id: Uuid, actor: Uuid) -> R<()> {
     let next = model.written();
     let lead = hand(conn, id, "brief").await?;
     let writes = model.briefs
+        && !model.requested // whoever asks writes it up
         && !model.is_animation
         && model.variant_of.is_none()
         && lead != hand(conn, id, next).await?;
     move_to(conn, id, actor, &model, if writes { "brief" } else { next }).await
+}
+
+/// Another role has asked for the issue: it is a reference, a model or an animation, and the work on it starts at once.
+pub(crate) async fn requested(conn: &mut PgConnection, id: Uuid, actor: Uuid, kind: &str) -> R<()> {
+    sqlx::query("INSERT INTO models (issue_id, is_reference, is_animation) VALUES ($1, $2, $3)")
+        .bind(id)
+        .bind(kind == "reference")
+        .bind(kind == "animation")
+        .execute(&mut *conn)
+        .await?;
+    start_work(conn, id, actor).await
+}
+
+/// Whoever has asked for it wants it changed.
+pub(crate) async fn redo(conn: &mut PgConnection, id: Uuid, actor: Uuid) -> R<()> {
+    let model = lock(conn, id).await?;
+    let (review, next) = match () {
+        () if model.is_reference => ("references_review", "references"),
+        () if model.is_animation => ("animation_review", "animating"),
+        () => ("model_review", "modeling"),
+    };
+    decide(conn, id, review).await?;
+    move_to(conn, id, actor, &model, next).await
 }
 
 /// A person has decided what is next: from here they can come back, and a new round of work begins.
@@ -1378,6 +1422,10 @@ async fn takes(conn: &mut PgConnection, id: Uuid, model: &Locked, marks: Option<
     // Only a person says how many assets a set needs, and which model of the project is to be animated.
     if work == "finding" || next == "asset_plan" && model.asset_count.is_none() {
         return Ok(false);
+    }
+    // Whoever has asked for it judges the drawings by the result.
+    if model.requested && ["references", "motion_references"].contains(&work) {
+        return Ok(true);
     }
     let Some(accept) = acceptance(conn, id, work).await? else {
         return Ok(false);

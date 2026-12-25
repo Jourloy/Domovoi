@@ -97,6 +97,46 @@ test('an agent starts a 3D model the owner allowed, and a run has to show the co
   assert.deepEqual(sent, ['c7', undefined].map((approvalId) => ({ method: 'POST', at: '/models', body: { ...body, approvalId } })));
 });
 
+test('a role asks another for a part of the work, and its own run is told to end', async () => {
+  const sent = [];
+  let granted = true;
+  const request = { state: 'granted', role: { name: 'Artist' }, items: [{ title: 'Pig' }], issues: [{ identifier: 'DOM-5', title: 'Pig', model: true, status: { name: 'Done', type: 'completed' } }] };
+  const app = { ws: async (at) => at, request: async (method, at, body) => {
+    sent.push([at, body]);
+    return { granted, requests: [granted ? request : { ...request, state: 'asked', issues: [] }] };
+  } };
+  const run = (extra) => Object.assign(Object.create(app), { serviceIssue: 'DOM-1' }, extra);
+  const items = [{ title: 'Pig', task: 'From four sides.' }];
+  const ask = async (who, id, ...more) => JSON.parse(await runCommand(who, ['ask', id, '--role', 'Artist', ...more], JSON.stringify(items), []));
+  const work = run();
+  const asked = await ask(work, 'dom-1');
+  assert.deepEqual(sent, [['/issues/dom-1/requests', { role: 'Artist', items, approvalId: undefined }]]);
+  assert.deepEqual(asked.requests, [{ role: 'Artist', state: 'granted', results: [{ id: 'DOM-5', title: 'Pig', model: true, status: 'Done', done: true }] }]);
+  assert.match(asked.next, /Finish and leave your work/);
+  assert.ok(work.asked);
+  const groom = run({ grooms: true });
+  assert.match((await ask(groom, 'DOM-1')).next, /move it on/);
+  const other = run();
+  await ask(other, 'DOM-2');
+  assert.ok(!other.asked, 'the run is not about that issue');
+
+  granted = false;
+  const unsure = await ask(run(), 'DOM-1', '--approval', 'c7');
+  assert.equal(sent.at(-1)[1].approvalId, 'c7');
+  assert.deepEqual(unsure.requests, [{ role: 'Artist', state: 'waits for the owner', items: ['Pig'] }]);
+  assert.match(unsure.next, /owner has decided/);
+
+  granted = true;
+  const again = run();
+  await runCommand(again, ['send-back', 'DOM-5'], 'The tail is missing.', []);
+  assert.deepEqual(sent.at(-1), ['/issues/DOM-5/request/return', { comment: 'The tail is missing.' }]);
+  assert.ok(again.asked, 'its own issue waits again');
+  sent.length = 0;
+  await assert.rejects(runCommand(run(), ['ask', 'DOM-1', '--role', 'Artist'], 'a pig', []), /JSON/);
+  await assert.rejects(runCommand(run(), ['ask', 'DOM-1'], '[]', []), /--role/);
+  assert.deepEqual(sent, []);
+});
+
 test('wrong arguments do not reach the site', async () => {
   calls.length = 0;
   for (const [name, args, reason] of [

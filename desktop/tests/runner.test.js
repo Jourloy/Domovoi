@@ -1195,6 +1195,47 @@ test('an accepted 3D model is handed on only once its commits are in the main br
   assert.equal(submitted.length, 3);
 });
 
+test('a stage whose agent has asked another role goes on in the same session once the result is there', async (t) => {
+  const { claude } = require('../src/agents');
+  const { runCommand } = require('../src/commands');
+  const drawn = { type: 'unstarted' };
+  const said = [];
+  const app = {
+    dropQuestion: async () => {}, ws: async (url) => url, comment: async (id, text) => void said.push(text),
+    stageOf: async () => ({ stage: 'modeling', stageAt: model.stageAt, assignee: 'c', parts: [] }),
+    request: async () => ({ granted: true, requests: [] }),
+  };
+  let asks = true;
+  const calls = [];
+  t.mock.method(require('../src/commands'), 'serve', (given) => {
+    if (asks) runCommand(given, ['ask', 'DOM-1', '--role', 'Artist'], '[{"title": "Tail", "task": "From four sides."}]', []);
+    return { dir: path.join(dir, 'asks'), stop() {} };
+  });
+  t.mock.method(claude, 'command', (options) => {
+    calls.push(options);
+    return { bin: process.execPath, args: ['-e', "console.log(JSON.stringify({ type: 'result', is_error: false }))"] };
+  });
+  const r = Object.assign(runner(), { tracker: async () => ({ app, viewerId: 'c' }), soon() {} });
+  const s = { ...settings, projects: { Farm: { id: 'farm', enabled: true, folder: dir } } };
+  const now = () => staged([{ ...model, stage: 'modeling', assignee: person, blockedBy: [{ identifier: 'DOM-2', status: drawn }] }]);
+  const jobs = async () => r.projectJobs(s, ['claude'], 'Farm', [], await now());
+  assert.deepEqual((await now())[0].blockedBy, ['DOM-2']);
+
+  const [first] = await jobs();
+  await r.run(s, 'Farm', first);
+  const [again] = await jobs();
+  assert.ok(again, 'the stage is not done');
+  assert.deepEqual(said, [], 'nobody is told that it was not handed on');
+
+  asks = false;
+  drawn.type = 'completed';
+  assert.deepEqual((await now())[0].blockedBy, []);
+  await r.run(s, 'Farm', again);
+  assert.deepEqual([calls[1].session, calls[1].resume], [calls[0].session, true]);
+  assert.deepEqual(await jobs(), []);
+  assert.equal(said.length, 1);
+});
+
 test('without a main branch on a server the run fails with the reason and leaves no conversation to resume', async (t) => {
   const { execFileSync } = require('node:child_process');
   const folder = path.join(dir, 'no-server');

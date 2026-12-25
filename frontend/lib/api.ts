@@ -229,6 +229,8 @@ export type Issue = {
 	parent: IssueBrief | null;
 	/** What the issue waits for, closed ones included; an API older than this page gives none. */
 	blockedBy?: IssueBrief[];
+	/** Only on the page of the issue. */
+	requests?: RoleRequest[] | null;
 	childCount: number;
 	dueDate: string | null;
 	sortOrder: number;
@@ -511,6 +513,10 @@ export type Model = {
 	parts: ModelPart[];
 	creator: User;
 	questionId: string | null;
+	/** The issue or model another role needs it for. Absent from older APIs, like `requests`. */
+	requestedFor?: string | null;
+	/** Only on the page of the model. */
+	requests?: RoleRequest[] | null;
 	commentCount: number;
 	createdAt: string;
 	updatedAt: string;
@@ -1127,10 +1133,28 @@ export type RoleInput = {
 	autoAccept: AutoAccept | null;
 	/** Ids of uploaded files its agents work by on 3D models. */
 	files: string[];
+	/** Whom it may ask, where the owner has changed the standard; left out, it stays. */
+	asks?: AskRule[];
+};
+/** Whether a role may ask another: `ask`, a person decides each time; `free`, by itself, up to `max` things for one issue. */
+export type AskRule = {roleId: string; mode: "no" | "ask" | "free"; max: number};
+/** What an agent has asked another role for. */
+export type RoleRequest = {
+	id: string;
+	state: "asked" | "granted" | "declined";
+	role: {id: string; name: string; skill: Skill};
+	items: {title: string; task: string}[];
+	/** What came of it, once granted. */
+	issues: (IssueBrief & {model: boolean})[];
 };
 /** A role of the workspace, or of one project: its own one, or its version of the workspace's role `baseId`. */
 export type TeamRole = Omit<RoleInput, "files"> & {files: StageFile[]; id: string; projectId: string | null; baseId: string | null; skill: Skill};
-export type Roles = {roles: TeamRole[]; standards: Record<Skill, string>};
+export type Roles = {
+	roles: TeamRole[];
+	standards: Record<Skill, string>;
+	/** Who may ask whom until the owner changes it; what is not here is `no`. Absent from older APIs. */
+	askStandards?: (Omit<AskRule, "roleId"> & {from: Skill; to: Skill})[];
+};
 export type EvaluationCriteria = Record<"model" | "video" | "video_check" | "build", {name: string; check: string}[]>;
 export type AutomationInput = Omit<Automation, "paused" | "pauses">;
 export type AgentReport = {
@@ -1784,6 +1808,8 @@ export const api = {
 	seeIssues: (ws: string, ids: string[]) => request<void>(`/workspaces/${enc(ws)}/issues/seen`, send("PUT", {ids})),
 	dismissQuestion: (ws: string, identifier: string) =>
 		request<{issue: Issue}>(`/workspaces/${enc(ws)}/issues/${enc(identifier)}/question`, send("DELETE")),
+	decideRequest: (ws: string, identifier: string, id: string, allow: boolean) =>
+		request<{requests: RoleRequest[]}>(`/workspaces/${enc(ws)}/issues/${enc(identifier)}/requests/${enc(id)}`, send("POST", {allow})),
 	deleteIssue: (ws: string, identifier: string) =>
 		request<void>(`/workspaces/${enc(ws)}/issues/${enc(identifier)}`, send("DELETE")),
 	/** Many changes and deletions in one request: an issue that fails is in `failed`, the others are saved. */

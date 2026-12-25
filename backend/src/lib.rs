@@ -36,6 +36,7 @@ pub mod posts;
 pub mod projects;
 pub mod pulse;
 pub mod recurrences;
+pub mod requests;
 pub mod roles;
 pub mod rules;
 pub mod runs;
@@ -837,6 +838,18 @@ pub fn build_router(app: App) -> Router {
             post(m::accept_waiting),
         )
         .route(&format!("{ws}/role-files"), post(sf::create_for_role))
+        .route(
+            &format!("{ws}/issues/{{identifier}}/requests"),
+            post(requests::create),
+        )
+        .route(
+            &format!("{ws}/issues/{{identifier}}/requests/{{id}}"),
+            post(requests::decide),
+        )
+        .route(
+            &format!("{ws}/issues/{{identifier}}/request/return"),
+            post(requests::send_back),
+        )
         .route(
             &format!("{ws}/role-files/{{id}}/complete"),
             post(sf::complete_for_role),

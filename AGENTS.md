@@ -109,7 +109,9 @@ Agents may not create other statuses.
 Who does the work is the team ("Team" in `docs/api.md`): the lead and the roles, `backend/src/roles.rs`, set in "Settings →
 Team" (`frontend/components/team.tsx`, templates in `frontend/lib/roles.ts`). Whose an issue or a step is, only the database
 decides (`team`, `skilled`, `step_agent`, `performers`); the app takes the ready `performers`, the site draws the same way in
-`issueRoute`: change them together. How a kind of work is done is the text of its role in `backend/src/roles/`, what to do in a
+`issueRoute`: change them together. What one role asks of another while it works is
+`backend/src/requests.rs` ("Requests between roles" in `docs/api.md`): who may ask whom is `may` there and `askOf` in `frontend/lib/roles.ts`,
+change them together. The app only passes a request on and lets the stage start again (`asked` in `run()`). How a kind of work is done is the text of its role in `backend/src/roles/`, what to do in a
 step and with which commands stays in `desktop/prompts/`. What a person has chosen nobody changes.
 
 The owner's rules for agents ("Rules for agents" in `docs/api.md`) are put together only by `backend/src/rules.rs`: the site shows and

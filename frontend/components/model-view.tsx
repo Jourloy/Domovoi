@@ -29,7 +29,7 @@ import {
 } from "@/lib/api";
 import {formatDateTime} from "@/lib/format";
 import {issueNames, issuePage} from "@/lib/issues";
-import {t} from "@/lib/language";
+import {rich, t} from "@/lib/language";
 import {assetList, modelConversation, modelPage, modelPicture, modelReviewVersion, modelStageNames, modelStartTab, modelSteps, modelUndo, modelWaitsFor} from "@/lib/models";
 import {isMaking, roleName, stageRole, teamOf, wayOf} from "@/lib/roles";
 import {ArchiveNotice} from "./archive";
@@ -46,6 +46,7 @@ import {Markdown} from "./markdown";
 import {Versions} from "./model-version";
 import {PerformerDialog, StartWork} from "./performer";
 import {ReferenceTurn} from "./reference-turn";
+import {AskedOf, Requests} from "./requests";
 import {SetVariant} from "./set-variant";
 import {StageBar, StageNotes, teamLink} from "./stage";
 import {useRoles} from "./use-roles";
@@ -170,6 +171,7 @@ function ModelPage({state, run, load}: {state: Loaded; run: Run; load: () => Pro
 	const [selected, setSelected] = useState<Partial<Record<ModelVersion["stage"], string>>>({});
 	const [history, setHistory] = useState(false);
 	const question = comments.find(comment => comment.id === model.questionId);
+	const asked = model.requests?.find(request => request.state === "asked");
 	const conversation = modelConversation(comments, model.questionId, activity);
 	const stages: ModelVersion["stage"][] = model.isAnimation ? ["animating", "motion_references", "finding", "references"] : ["modeling", "references", "brief"];
 	const groups = stages.map(stage => model.versions.filter(version => version.stage === stage)).filter(group => group.length);
@@ -304,7 +306,17 @@ function ModelPage({state, run, load}: {state: Loaded; run: Run; load: () => Pro
 			{model.deletesAt ? (
 				<ArchiveNotice what={issueNames[kind]} kind="issues" id={model.id} name={model.title} deletesAt={model.deletesAt} />
 			) : null}
-			{question ? <Question question={question} identifier={model.identifier} /> : null}
+			{question && asked && !question.retry ? (
+				<AskedOf request={asked} question={question} identifier={model.identifier} />
+			) : question ? (
+				<Question question={question} identifier={model.identifier} />
+			) : null}
+			{model.requestedFor ? (
+				<p className={issueStyles.muted}>
+					{rich("Made at the request of an agent for <a>{id}</a>, which waits for it.", {id: model.requestedFor, a: text => <Link href={`/w/${ws.slug}/issue/${model.requestedFor}`}>{text}</Link>})}
+				</p>
+			) : null}
+			{model.requests?.length ? <Requests requests={model.requests} /> : null}
 			<div className={page.layout}>
 				<Step
 					model={model}
@@ -582,6 +594,7 @@ function Step({
 	) : null;
 
 	const {undoTo} = model;
+	const forAsker = t("The agent that asked for this looks at the pictures, so they do not wait for you.");
 	const content: Record<ModelStage, {title: string; text: string; body?: ReactNode}> = {
 		idea: {
 			title: t("Hand the description over"),
@@ -615,7 +628,7 @@ function Step({
 		},
 		motion_references: {
 			title: t("{agent} is drawing the key poses", {agent}),
-			text: t("You will be able to check the motion frame by frame before work on the animation starts."),
+			text: model.requestedFor ? forAsker : t("You will be able to check the motion frame by frame before work on the animation starts."),
 		},
 		motion_review: {
 			title: t("Review the motion references"),
@@ -638,7 +651,8 @@ function Step({
 		},
 		references: {
 			title: model.isSet ? t("{agent} is drawing the shared reference", {agent}) : t("{agent} is drawing references", {agent}),
-			text: model.isSet && model.variantOf ? t("When the image is ready, you will review the new look of the models in the set.")
+			text: model.requestedFor ? forAsker
+				: model.isSet && model.variantOf ? t("When the image is ready, you will review the new look of the models in the set.")
 				: model.isSet ? t("When the image is ready, you will choose how many assets the set has and which ones.")
 				: model.setIdentifier && !undoTo ? t("The agent draws this asset in the style of the set. Work on the model starts right after.")
 				: model.automatic ? t("The assignee will check the images and build the model on its own.") : model.isReference ? t("The finished images and their description will come to you for review.") : t("The finished references and the model sheet will come to you for review."),

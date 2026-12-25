@@ -535,7 +535,7 @@ class Runner extends EventEmitter {
     for (const id of pauses.assetsOf(staged)) this.assets.add(id);
     const paused = s.pauses ?? []; // state saved by an older version has none
     const light = new Map(issues.map((i) => [i.identifier, i.light]));
-    const blockers = new Map(issues.map((i) => [i.identifier, i.blockedBy]));
+    const blockers = new Map([...issues, ...staged].map((i) => [i.identifier, i.blockedBy]));
     for (const job of this.queue) {
       // An issue in a status that is not read (a reply, a retry) has the mark it came to the queue with.
       job.light = job.kind === 'check' || (['work', 'comment'].includes(job.kind) && Boolean(light.get(issueOf(job.id)) ?? job.light));
@@ -1141,6 +1141,7 @@ class Runner extends EventEmitter {
         waits = heavy.waited;
         runApp = Object.assign(Object.create(app), {
           serviceIssue: issue,
+          grooms: job.kind === 'groom',
           heavy: {
             ...heavy,
             take: (request) => {
@@ -1336,9 +1337,15 @@ class Runner extends EventEmitter {
     if (this.state.marks[issue]?.givenUp) marks.givenUp = '';
     const stage = job.part ? `stage#${job.part}` : 'stage';
     if (counted && job.kind === job.staged) this.state.videos[job.id] = marks[stage] = job.stageAt;
+    // It has asked another role for a part of the stage (commands.js): the stage goes on once that is done or declined.
+    const waiting = counted && job.staged && runApp?.asked;
+    if (waiting) {
+      delete this.state.videos[job.id];
+      marks[stage] = '';
+    }
     // What the run left on the issue, the agent's own words first: its outcome is shown there.
     let commentId = runApp?.commentId;
-    if (counted && job.staged && !evaluating) {
+    if (counted && job.staged && !evaluating && !waiting) {
       const note = await this.handedOn(s, job, say);
       commentId ??= note;
     }

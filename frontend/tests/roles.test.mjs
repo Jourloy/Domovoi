@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-	countsAssets, givable, issueQuality, issueRoute, judgedRole, modelQuality, modelRoute, namesAgents, pathByTeam, roleName, stageRole, teamOf,
+	askOf, countsAssets, givable, issueQuality, issueRoute, judgedRole, modelQuality, modelRoute, namesAgents, pathByTeam, roleName, stageRole, teamOf,
 	templates, wayOf, writesUp,
 } from "../lib/roles.ts";
 import {sameInput, workStatusOf} from "../lib/automation.ts";
@@ -38,6 +38,15 @@ test("the way of an issue goes by the path and shows who is missing", () => {
 	assert.deepEqual(full[2].told.map(part => Boolean(part.own)), [false, false, true, false]);
 	const named = issueRoute([lead, artist], [step("work", null, {agentId: "codex"})], artist, name);
 	assert.deepEqual([named[1].who, named[1].name, named[1].role], ["agent", "CODEX", undefined], "a named agent does it whatever the role");
+});
+
+test("whom a role may ask is the standard until the owner sets it, for a project's version too", () => {
+	const standards = [{from: "modeller", to: "artist", mode: "free", max: 5}];
+	const version = role("version", "artist", {projectId: "farm", baseId: "artist"});
+	assert.deepEqual([askOf(modeller, version, standards).mode, askOf(modeller, version, standards).max], ["free", 5]);
+	assert.equal(askOf(artist, modeller, standards).mode, "no");
+	const set = {...modeller, asks: [{roleId: "artist", mode: "ask", max: 2}]};
+	assert.equal(askOf(set, version, standards).mode, "ask", "a rule names the role of the workspace");
 });
 
 test("a team without a checker is told to add one", () => {

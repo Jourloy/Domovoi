@@ -10,6 +10,7 @@ use crate::{
     labels::{self, Label},
     models::MODEL_JSON,
     present,
+    requests::{REQUESTS_JSON, settled},
     roles::{self, ROLE_JSON},
     statuses::{STATUS_TYPES, Status},
     storage, text,
@@ -112,6 +113,10 @@ pub struct Issue {
     pub post_stage: Option<String>,
     /// What made the issue by its schedule (`recurrences.rs`).
     pub recurrence: Option<Value>,
+    /// Only in a single issue: what its agent has asked other roles for (`requests.rs`).
+    #[sqlx(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub requests: Option<Value>,
     /// Only for an archived issue: when it is deleted (`archive.rs`).
     pub deletes_at: Option<DateTime<Utc>>,
     /// Only in a list: finished, and the viewer has not opened it since (`waiting.rs`).
@@ -122,6 +127,15 @@ pub struct Issue {
 
 pub(crate) const STATUS_JSON: &str =
     "json_build_object('id', s.id, 'name', s.name, 'type', s.type, 'position', s.position)";
+
+/// What the issue `i` waits for, for a query with its workspace `t`.
+pub(crate) const BLOCKED_JSON: &str =
+    "COALESCE((SELECT json_agg(json_build_object('id', x.id, 'identifier', t.key || '-' || x.number, 'title', x.title,
+     'status', json_build_object('id', xs.id, 'name', xs.name,
+     'type', xs.type, 'position', xs.position))
+     ORDER BY x.number)
+     FROM issue_blockers b JOIN issues x ON x.id = b.blocker_id JOIN statuses xs ON xs.id = x.status_id
+     WHERE b.issue_id = i.id), '[]'::json)";
 
 /// What the issue `i` is, for a query with its row `vid` of `videos` and `md` of `models`.
 pub(crate) const KIND: &str =
@@ -164,6 +178,11 @@ fn issue_select(full: bool, performers: bool) -> String {
     } else {
         ""
     };
+    let requests = if full {
+        format!(", {REQUESTS_JSON} AS requests")
+    } else {
+        String::new()
+    };
     format!(
         "SELECT i.id, t.key || '-' || i.number AS identifier, i.number, i.title,
             {description} AS description, {STATUS_JSON} AS status, i.priority, i.light, i.requires,
@@ -180,12 +199,7 @@ fn issue_select(full: bool, performers: bool) -> String {
                                                 'type', xs.type, 'position', xs.position))
              FROM issues x JOIN workspaces xt ON xt.id = x.workspace_id JOIN statuses xs ON xs.id = x.status_id
              WHERE x.id = i.parent_id) AS parent,
-            COALESCE((SELECT json_agg(json_build_object('id', x.id, 'identifier', t.key || '-' || x.number, 'title', x.title,
-                                      'status', json_build_object('id', xs.id, 'name', xs.name,
-                                                                  'type', xs.type, 'position', xs.position))
-                                      ORDER BY x.number)
-                      FROM issue_blockers b JOIN issues x ON x.id = b.blocker_id JOIN statuses xs ON xs.id = x.status_id
-                      WHERE b.issue_id = i.id), '[]'::json) AS blocked_by,
+            {BLOCKED_JSON} AS blocked_by,
             (SELECT count(*) FROM issues x WHERE x.parent_id = i.id) AS child_count,
             i.due_date, i.sort_order, i.created_at, i.updated_at, i.completed_at, i.canceled_at,
             (SELECT count(*) FROM comments m WHERE m.issue_id = i.id) AS comment_count,
@@ -202,7 +216,7 @@ fn issue_select(full: bool, performers: bool) -> String {
             (SELECT json_build_object('id', r.id, 'schedule', json_build_object('unit', r.unit, 'every', r.every,
                     'weekdays', r.weekdays, 'startsOn', r.starts_on, 'timeZone', r.time_zone))
              FROM recurrences r WHERE r.id = i.recurrence_id) AS recurrence,
-            {ISSUE_DELETES} AS deletes_at, {ROLE_JSON} AS role{performers}{unseen}
+            {ISSUE_DELETES} AS deletes_at, {ROLE_JSON} AS role{performers}{unseen}{requests}
     FROM issues i
     JOIN workspaces t ON t.id = i.workspace_id
     JOIN statuses s ON s.id = i.status_id
@@ -712,6 +726,22 @@ async fn check_blockers(conn: &mut PgConnection, issue: Uuid, blockers: &[Uuid])
     Ok(())
 }
 
+/// The issue waits for these too.
+pub(crate) async fn add_blockers(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+    actor: Uuid,
+    issue: Uuid,
+    ids: &[Uuid],
+) -> R<()> {
+    let before = blocker_ids(conn, issue).await?;
+    let all = distinct([before.as_slice(), ids].concat());
+    set_blockers(conn, issue, &all).await?;
+    let from = joined(blocker_names(conn, workspace, &before).await?);
+    let to = joined(blocker_names(conn, workspace, &all).await?);
+    record(conn, issue, actor, "blockers", from, to).await
+}
+
 async fn set_blockers(conn: &mut PgConnection, issue: Uuid, ids: &[Uuid]) -> R<()> {
     sqlx::query("DELETE FROM issue_blockers WHERE issue_id = $1")
         .bind(issue)
@@ -949,6 +979,15 @@ struct Current {
     staged: bool,
 }
 
+async fn by_app(conn: &mut PgConnection, user: Uuid) -> R<bool> {
+    Ok(
+        sqlx::query_scalar("SELECT kind = 'app' FROM users WHERE id = $1")
+            .bind(user)
+            .fetch_one(conn)
+            .await?,
+    )
+}
+
 /// Applies the changes and logs one activity row per changed field.
 pub async fn update_issue(
     app: &App,
@@ -1045,7 +1084,11 @@ async fn apply_changes(
     if description != current.description {
         log.push(("description", None, None));
     }
-    let (status, kind) = match changes.status_id {
+    let moved = match changes.status_id {
+        Some(status) if by_app(tx, actor).await? => Some(settled(tx, id, status).await?),
+        moved => moved,
+    };
+    let (status, kind) = match moved {
         Some(status) if status != current.status_id => {
             let (name, kind) = workspace_status(tx, workspace, status).await?;
             log.push(("status", Some(current.status_name.clone()), Some(name)));

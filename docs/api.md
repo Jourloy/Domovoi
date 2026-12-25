@@ -103,6 +103,7 @@ type Issue = {
   project: { id: string; name: string; stack?: ProjectStack; rules?: string } | null;
   parent: IssueBrief | null; childCount: number;
   blockedBy: IssueBrief[]; // the issues it waits for, by number, closed ones too; see "Dependencies"
+  requests?: RoleRequest[] | null; // only on a single issue: what its agents have asked other roles for, see "Requests between roles"
   dueDate: string | null; sortOrder: number;
   createdAt: string; updatedAt: string; completedAt: string | null; canceledAt: string | null;
   commentCount: number;
@@ -901,7 +902,8 @@ gets to the end without a person if the issue path ends with a completed status,
 step.
 
 - An issue can wait for any issue of the workspace, including a video, a 3D model or a goal. Videos, 3D models and
-  project builds themselves cannot wait (400): agents take them by stage.
+  project builds themselves cannot be made to wait (400): agents take them by stage. Only a 3D model whose agent has asked
+  another role for something waits for that, see "Requests between roles".
 - An issue cannot wait for itself or for an issue that waits for it, including through others (400).
 - A closed issue stays in `blockedBy`. If it is reopened, the dependent one waits again. A deleted one disappears from
   the list.
@@ -1658,6 +1660,9 @@ type Model = {
     result: string; doneAt: string | null; // result is Markdown with attachments, like the body of a version
   }[];
   creator: User; questionId: string | null; commentCount: number; createdAt: string; updatedAt: string;
+  blockedBy: IssueBrief[]; // what its agent has asked other roles for and waits for, see "Requests between roles"
+  requestedFor: string | null; // the number of the issue whose agent has asked for this one
+  requests: RoleRequest[]; // empty in a list
   versions: { // newest first, each stage has its own numbers
     id: string; stage: "brief" | "references" | "modeling" | "finding" | "motion_references" | "animating"; number: number; author: User;
     body: string; // Markdown, files in it are attachments of the issue: attachment:<id>
@@ -2512,7 +2517,7 @@ roles until somebody adds them. Without agents there is no need for a lead: Domo
 
 | Method and path | Body | Response | Who |
 | --- | --- | --- | --- |
-| `GET /workspaces/{slug}/roles` | | `{ roles: Role[], standards: Record<Skill, string> }`: of the workspace and of all its projects, the lead first | member, agent |
+| `GET /workspaces/{slug}/roles` | | `{ roles: Role[], standards: Record<Skill, string>, askStandards: { from: Skill; to: Skill; mode; max }[] }`: of the workspace and of all its projects, the lead first | member, agent |
 | `POST /workspaces/{slug}/roles` | `RoleInput` and `projectId?`, `baseId?`, `skill?` | `{ role }` | owner |
 | `PUT /workspaces/{slug}/roles/{id}` | the whole `RoleInput` | `{ role }` | owner |
 | `POST /workspaces/{slug}/roles/{id}/accept` | | `{ accepted: number, waiting: number }`: 3D models that waited for a person pass by `autoAccept` | owner |
@@ -2530,6 +2535,7 @@ type RoleInput = {
   hands?: { agentId: string; model: string }[]; // who does the work, up to 6; an empty model: the one from the settings
   autoAccept?: AutoAccept | null; // null: a person accepts its work on 3D models; only for artist, modeller, animator
   files?: string[];               // ids of files its agents get with every 3D model, up to 20; for lead, checker and those three
+  asks?: AskRule[];               // whom it may ask, where that is not the standard; left out, it stays
 };
 // always: every time; average and minimum, only for a modeller: when the average or every score of the checker is not below
 // threshold (from 0.1 to 10, to one decimal). See "3D models"
@@ -2561,6 +2567,47 @@ type Role = Omit<Required<RoleInput>, "files"> & {
 - An agent that is disconnected leaves its roles.
 - On a new workspace the app sets a path for the team and names the lead (`leadId`). Paths from before the team keep the agents
   named in them until the owner presses "Go by the team" on the site, and whoever wrote issues up there became the lead.
+
+### Requests between roles
+
+An agent at work may ask another role for something its issue needs: a modeler asks the artist for references, the lead asks
+for a sound (`backend/src/requests.rs`). It writes the task itself, ends its run and is started again in the same session once
+everything it has asked for is done.
+
+| Method and path | Body | Response | Who |
+| --- | --- | --- | --- |
+| `POST /workspaces/{slug}/issues/{id}/requests` | `{ role, items: { title, task }[], approvalId? }`: the name or id of a role and 1–5 things | `{ granted, requests: RoleRequest[] }` | the agent that does the issue |
+| `POST /workspaces/{slug}/issues/{id}/requests/{requestId}` | `{ allow: boolean }` | `{ requests }`; 409 if it is decided already | person |
+| `POST /workspaces/{slug}/issues/{id}/request/return` | `{ comment }`; `id` is the result | `{ requests }` of the issue that asked | the agent that asked |
+
+```ts
+// no: may not; ask: a person decides each time; free: by itself, up to max (1–5) things for one issue, after that a person decides
+type AskRule = { roleId: string; mode: "no" | "ask" | "free"; max: number }; // roleId: always of the role of the workspace, if it has one
+type RoleRequest = {
+  id: string; state: "asked" | "granted" | "declined";
+  role: { id: string; name: string; skill: Skill };
+  items: { title: string; task: string }[];
+  issues: (IssueBrief & { model: boolean; returns: number })[]; // what came of it; model: read it as a 3D model
+};
+```
+
+- Who may ask whom is set in `asks` of the role that asks. What is not there goes by `askStandards`, by the skills of the two
+  roles; a pair that is not there either is `no`. Nobody asks the lead and the checker. An agent named in an issue without a
+  role asks by the rules of the lead. An agent hears whom it may ask together with the rules for agents.
+- Everything asked for becomes a sub-issue with the priority of the issue that asked, and that one is blocked by it. A request to
+  the `artist` makes a reference, to the `modeller` a 3D model, to the `animator` an animation, all of them without a
+  brief; the other roles, and a second role of the same skill, get an ordinary issue in the status for work.
+- The agent that asked judges the result, not a person: drawings pass by themselves, and an ordinary issue that an agent
+  moves to a status where only a person would look at it is completed. A model and an animation still wait for a
+  person unless the role has `autoAccept`. A result can be sent back twice.
+- An ordinary issue that was in progress goes back to the status it is taken from; a 3D model stays at its stage.
+- What the rules do not let the agent decide becomes its question: a comment, `questionId` and a request in the state `asked`. The
+  agent goes on either way, with the result or without it. A new request replaces the one that is still `asked`. If a person
+  answers with a comment instead, the agent passes its id as `approvalId`: it allows one request, even one that is `no`.
+- Only an ordinary issue or a 3D model may ask, not a video, a goal, an evaluation, a build or a part of a model. No more than
+  three requests stand one behind another, and a role that waits for the work itself cannot be asked (409).
+- In the CLI these are `domovoi ask` and `domovoi send-back`, in the local MCP `ask_role` and `send_back`. While writing an issue up
+  the lead may ask too: the issue moves on, and whoever does it starts when the results are there.
 
 ### Rules for agents
 

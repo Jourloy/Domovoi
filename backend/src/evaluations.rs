@@ -381,6 +381,7 @@ async fn review(
             false => back,
         }
     };
+    let target = crate::requests::settled(conn, id, target).await?;
     let (name, kind): (String, String) =
         sqlx::query_as("SELECT name, type FROM statuses WHERE id = $1")
             .bind(target)

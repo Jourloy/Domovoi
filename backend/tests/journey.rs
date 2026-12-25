@@ -14458,3 +14458,321 @@ async fn the_team_makes_a_model_from_a_brief() {
     drawer["files"] = json!([]);
     assert_eq!(team("artist", drawer).await["files"], json!([]));
 }
+
+#[tokio::test]
+async fn a_role_asks_another_for_a_part_of_the_work() {
+    let s3 = minio().await;
+    let files = s3.is_some();
+    let Some(api) = start(s3).await else {
+        return;
+    };
+    use Method as M;
+    let run = Uuid::new_v4().simple().to_string();
+    let owner = format!("human-owner-{run}");
+    let slug = format!("ws-{}", &run[..12]);
+    let ws = format!("/api/v1/workspaces/{slug}");
+    let made = async |path: &str, body: Value| api.ok(M::POST, path, &owner, Some(body)).await;
+    made(
+        "/api/v1/workspaces",
+        json!({"name": "Game", "slug": slug, "key": "ASK"}),
+    )
+    .await;
+    let mut agents = Vec::new();
+    for name in ["Claude", "Codex", "Antigravity"] {
+        let agent = made(&format!("{ws}/agents"), json!({"name": name})).await;
+        agents.push((
+            agent["agent"]["id"].clone(),
+            agent["key"].as_str().unwrap().to_owned(),
+        ));
+    }
+    let [(claude, coder), (codex, writer), (gemini, modeller)] = &agents[..] else {
+        unreachable!()
+    };
+    let project =
+        made(&format!("{ws}/projects"), json!({"name": "Farm"})).await["project"]["id"].clone();
+    let home = api.ok(M::GET, &ws, &owner, None).await;
+    let status = |name: &str| {
+        let list = home["statuses"].as_array().unwrap();
+        list.iter().find(|s| s["name"] == name).unwrap()["id"].clone()
+    };
+    let path = json!([
+        {"kind": "groom", "statusId": status("Backlog"), "agentId": claude, "who": "lead", "toId": status("Todo")},
+        {"kind": "work", "statusId": status("Todo"), "agentId": claude, "who": "performer",
+         "progressId": status("In Progress"), "toId": status("In Review")},
+    ]);
+    let settings = json!({"maxParallel": 2, "maxPerProject": null, "maxRunsPerDay": 20, "projects": [project],
+        "leadId": claude, "path": path,
+        "agents": [{"id": claude, "enabled": true}, {"id": codex, "enabled": true}, {"id": gemini, "enabled": true}]});
+    api.ok(M::PUT, &format!("{ws}/automation"), coder, Some(settings))
+        .await;
+    let team =
+        async |skill: &str, input: Value| role(&api, &ws, &owner, &project, skill, input).await;
+    let texts = team("writer", hands(&[codex])).await["id"].clone();
+    team("modeller", hands(&[gemini])).await;
+    let developer = team("developer", hands(&[claude])).await["id"].clone();
+
+    let issues = format!("{ws}/issues");
+    let issue = async |path: &str| api.ok(M::GET, path, &owner, None).await["issue"].clone();
+    let mut body = json!({"title": "Shop", "projectId": project, "statusId": status("In Progress"),
+        "assigneeId": claude, "role": developer, "priority": 2});
+    let shop = made(&issues, body.clone()).await["issue"]["identifier"].clone();
+    let shop = format!("{issues}/{}", shop.as_str().unwrap());
+    let asks = format!("{shop}/requests");
+    let order = |role: &str, titles: &[&str]| {
+        let items: Vec<Value> = titles
+            .iter()
+            .map(|title| json!({"title": title, "task": "Short and funny."}))
+            .collect();
+        json!({"role": role, "items": items})
+    };
+
+    // By the standard a developer does not ask a writer; the owner may let it.
+    let signs = order("writer", &["Signs", "Greetings"]);
+    let refused =
+        async |path: &str, key: &str, body: Value| api.status(M::POST, path, key, Some(body)).await;
+    assert_eq!(
+        refused(&asks, coder, signs.clone()).await,
+        StatusCode::CONFLICT
+    );
+    let rule = |id: &Value, mode: &str, max: i32| json!({"roleId": id, "mode": mode, "max": max});
+    let mut input = hands(&[claude]);
+    input["asks"] = json!([rule(&texts, "free", 9)]);
+    let role_path = format!("{ws}/roles/{}", developer.as_str().unwrap());
+    let mut wrong = input.clone();
+    wrong["name"] = json!("developer");
+    assert_eq!(
+        api.status(M::PUT, &role_path, &owner, Some(wrong)).await,
+        StatusCode::BAD_REQUEST
+    );
+    input["asks"] = json!([
+        rule(&texts, "free", 2),
+        rule(&json!(Uuid::new_v4()), "free", 2)
+    ]);
+    let saved = team("developer", input).await;
+    assert_eq!(saved["asks"], json!([rule(&texts, "free", 2)]));
+    let kept = team("developer", hands(&[claude])).await;
+    assert_eq!(
+        kept["asks"], saved["asks"],
+        "the rules stay unless they are sent"
+    );
+    let told = api
+        .ok(
+            M::GET,
+            &format!(
+                "{ws}/rules/text?project={}&role=developer",
+                project.as_str().unwrap()
+            ),
+            coder,
+            None,
+        )
+        .await;
+    let told = told["text"].as_str().unwrap();
+    assert!(
+        told.contains("- writer: you may ask by yourself, up to 2 for one issue."),
+        "{told}"
+    );
+    assert!(
+        told.contains("- modeller: the owner decides each time."),
+        "{told}"
+    );
+
+    assert_eq!(
+        refused(&asks, &owner, signs.clone()).await,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        refused(&asks, modeller, signs.clone()).await,
+        StatusCode::CONFLICT,
+        "the issue is not its own"
+    );
+    for (wrong, code) in [
+        (order("cook", &["Soup"]), StatusCode::BAD_REQUEST),
+        (order("lead", &["Plan"]), StatusCode::BAD_REQUEST),
+        (order("writer", &[]), StatusCode::BAD_REQUEST),
+        (order("developer", &["Code"]), StatusCode::CONFLICT),
+    ] {
+        assert_eq!(refused(&asks, coder, wrong).await, code);
+    }
+
+    // It gets what it asks for as issues it waits for, and goes back to where work is taken from.
+    let answer = api.ok(M::POST, &asks, coder, Some(signs)).await;
+    assert_eq!(answer["granted"], true);
+    let waiting = issue(&shop).await;
+    assert_eq!(waiting["status"]["name"], "Todo");
+    assert_eq!(
+        names(&waiting["blockedBy"], "title"),
+        ["Signs", "Greetings"]
+    );
+    let made_of = names(&answer["requests"][0]["issues"], "identifier");
+    let sign = format!("{issues}/{}", made_of[0]);
+    let child = issue(&sign).await;
+    assert_eq!(child["status"]["name"], "Todo");
+    assert_eq!(child["role"]["name"], "writer");
+    assert_eq!(child["priority"], 2);
+    assert_eq!(child["parent"]["title"], "Shop");
+    assert_eq!(child["performers"][0]["id"], *codex);
+    assert!(child["description"].as_str().unwrap().contains("ASK-1"));
+
+    // The third is one too many: the person decides, and one comment of theirs allows one request.
+    let more = order("writer", &["Farewells"]);
+    let question = api.ok(M::POST, &asks, coder, Some(more.clone())).await;
+    assert_eq!(question["granted"], false);
+    assert!(issue(&shop).await["questionId"].is_string());
+    let asked = question["requests"][1]["id"].as_str().unwrap();
+    let decide = format!("{asks}/{asked}");
+    let no = json!({"allow": false});
+    assert_eq!(
+        refused(&decide, coder, no.clone()).await,
+        StatusCode::FORBIDDEN
+    );
+    let declined = made(&decide, no.clone()).await;
+    assert_eq!(declined["requests"][1]["state"], "declined");
+    assert_eq!(refused(&decide, &owner, no).await, StatusCode::CONFLICT);
+    let now = issue(&shop).await;
+    assert_eq!(now["questionId"], Value::Null);
+    assert_eq!(now["blockedBy"].as_array().unwrap().len(), 2);
+    let yes =
+        made(&format!("{shop}/comments"), json!({"body": "All right."})).await["comment"].clone();
+    let mut allowed = more;
+    allowed["approvalId"] = yes["id"].clone();
+    let answer = api.ok(M::POST, &asks, coder, Some(allowed.clone())).await;
+    assert_eq!(answer["granted"], true);
+    assert_eq!(
+        refused(&asks, coder, allowed).await,
+        StatusCode::BAD_REQUEST
+    );
+
+    // Nobody asks back up the chain.
+    let mut input = hands(&[codex]);
+    input["asks"] = json!([rule(&developer, "free", 1)]);
+    team("writer", input).await;
+    assert_eq!(
+        refused(
+            &format!("{sign}/requests"),
+            writer,
+            order("developer", &["Code"])
+        )
+        .await,
+        StatusCode::CONFLICT
+    );
+
+    // What another role asked for needs no person: the asker takes it, or sends it back twice.
+    let back = format!("{sign}/request/return");
+    let remark = json!({"comment": "Funnier."});
+    let hand_in = Some(json!({"statusId": status("In Review")}));
+    assert_eq!(
+        refused(&back, coder, remark.clone()).await,
+        StatusCode::CONFLICT
+    );
+    for _ in 0..2 {
+        let done = api.ok(M::PATCH, &sign, writer, hand_in.clone()).await;
+        assert_eq!(done["issue"]["status"]["type"], "completed");
+        api.ok(
+            M::PATCH,
+            &shop,
+            coder,
+            Some(json!({"statusId": status("In Progress")})),
+        )
+        .await;
+        assert_eq!(
+            refused(&back, writer, remark.clone()).await,
+            StatusCode::CONFLICT
+        );
+        api.ok(M::POST, &back, coder, Some(remark.clone())).await;
+        assert_eq!(issue(&sign).await["status"]["name"], "Todo");
+        assert_eq!(issue(&shop).await["status"]["name"], "Todo");
+    }
+    api.ok(M::PATCH, &sign, writer, hand_in.clone()).await;
+    assert_eq!(refused(&back, coder, remark).await, StatusCode::CONFLICT);
+    let own = api.ok(M::PATCH, &shop, coder, hand_in).await;
+    assert_eq!(own["issue"]["status"]["name"], "In Review");
+
+    // A modeler waits for drawings at its stage; the team has got an artist only now.
+    let models = format!("{ws}/models");
+    let barrel = made(
+        &models,
+        json!({"projectId": project, "title": "Barrel", "description": "Old."}),
+    )
+    .await["model"]["identifier"]
+        .clone();
+    let model = format!("{models}/{}", barrel.as_str().unwrap());
+    let begun = api
+        .ok(M::POST, &format!("{model}/submit"), &owner, None)
+        .await;
+    assert_eq!(begun["model"]["stage"], "modeling");
+    team("artist", hands(&[codex])).await;
+    let asks = format!("{issues}/{}/requests", barrel.as_str().unwrap());
+    let views = order("artist", &["From above", "The hoop"]);
+    assert_eq!(
+        refused(&asks, coder, views.clone()).await,
+        StatusCode::CONFLICT
+    );
+    api.ok(M::POST, &asks, modeller, Some(views)).await;
+    let waiting = api.ok(M::GET, &model, modeller, None).await["model"].clone();
+    assert_eq!(waiting["stage"], "modeling");
+    assert_eq!(waiting["blockedBy"].as_array().unwrap().len(), 2);
+    let view = waiting["requests"][0]["issues"][0].clone();
+    assert_eq!(view["model"], true);
+    let view = view["identifier"].as_str().unwrap();
+    let drawing = api
+        .ok(M::GET, &format!("{models}/{view}"), writer, None)
+        .await["model"]
+        .clone();
+    assert_eq!(
+        drawing["stage"], "references",
+        "the asker has written it up"
+    );
+    assert_eq!(drawing["isReference"], true);
+    assert_eq!(drawing["assignee"]["id"], *codex);
+    assert_eq!(drawing["requestedFor"], barrel);
+    let listed = api.ok(M::GET, &models, modeller, None).await;
+    let listed = listed["models"].as_array().unwrap().clone();
+    let listed = listed.iter().find(|m| m["identifier"] == barrel).unwrap();
+    assert_eq!(listed["blockedBy"].as_array().unwrap().len(), 2);
+
+    if files {
+        let attachments = format!("{issues}/{view}/attachments");
+        let file = Some(json!({"fileName": "sheet.png", "size": 2}));
+        let upload = api.ok(M::POST, &attachments, writer, file).await["upload"].clone();
+        let link = upload["parts"][0].as_str().unwrap();
+        api.http.put(link).body("ok").send().await.unwrap();
+        let done = format!("{attachments}/{}/complete", upload["id"].as_str().unwrap());
+        let sheet = api.ok(M::POST, &done, writer, None).await["attachment"]["markdown"].clone();
+        let versions = format!("{models}/{view}/versions");
+        api.ok(M::POST, &versions, writer, Some(json!({"body": sheet})))
+            .await;
+        let submit = format!("{models}/{view}/submit");
+        let saved = api.ok(M::POST, &submit, writer, None).await;
+        assert_eq!(saved["model"]["stage"], "saved", "no person looks at it");
+        let back = format!("{issues}/{view}/request/return");
+        let remark = Some(json!({"comment": "From higher up."}));
+        let answer = api.ok(M::POST, &back, modeller, remark).await;
+        assert_eq!(answer["requests"][0]["issues"][0]["returns"], 1);
+        let again = api
+            .ok(M::GET, &format!("{models}/{view}"), writer, None)
+            .await;
+        assert_eq!(again["model"]["stage"], "references");
+    }
+
+    // Allowed by the person, a model somebody has asked for starts without the lead.
+    body["title"] = json!("Yard");
+    body["role"] = Value::Null;
+    let yard = made(&issues, body).await["issue"]["identifier"].clone();
+    let asks = format!("{issues}/{}/requests", yard.as_str().unwrap());
+    let fence = api
+        .ok(M::POST, &asks, coder, Some(order("modeller", &["A fence"])))
+        .await;
+    assert_eq!(fence["granted"], false);
+    let asked = fence["requests"][0]["id"].as_str().unwrap();
+    let allowed = made(&format!("{asks}/{asked}"), json!({"allow": true})).await;
+    let fence = allowed["requests"][0]["issues"][0]["identifier"]
+        .as_str()
+        .unwrap();
+    let fence = api
+        .ok(M::GET, &format!("{models}/{fence}"), &owner, None)
+        .await;
+    assert_eq!(fence["model"]["stage"], "references");
+    let yard = issue(&format!("{issues}/{}", yard.as_str().unwrap())).await;
+    assert_eq!(yard["questionId"], Value::Null);
+    assert_eq!(names(&yard["blockedBy"], "title"), ["A fence"]);
+}

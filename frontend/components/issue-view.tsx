@@ -48,6 +48,7 @@ import {Markdown} from "./markdown";
 import {MentionTextarea} from "./mention-textarea";
 import {AssigneePicker, DueDatePicker, LabelsPicker, PriorityPicker, ProjectPicker, StatusPicker} from "./pickers";
 import {PostPanel} from "./post-panel";
+import {AskedOf, Requests} from "./requests";
 import {RequirementsPicker, RequirementsTrouble} from "./requirements-picker";
 import {RolePicker} from "./role-picker";
 import {RunOutcome} from "./run-outcome";
@@ -174,6 +175,9 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 	const project = issue.project ? (ws.projects.find(item => item.id === issue.project?.id) ?? issue.project) : null;
 
 	const question = comments.find(comment => comment.id === issue.questionId);
+	const asked = issue.requests?.find(request => request.state === "asked");
+	/** What has been asked of other roles is in a list of its own. */
+	const own = children.filter(child => !issue.requests?.some(request => request.issues.some(item => item.id === child.id)));
 	const kind = issueKind(issue);
 	const goal = kind === "goal";
 	const blockers = openBlockers(issue);
@@ -351,7 +355,9 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 				{issue.deletesAt ? (
 					<ArchiveNotice what={issueNames[kind]} kind="issues" id={issue.id} name={issue.title} deletesAt={issue.deletesAt} />
 				) : null}
-				{question ? (
+				{question && asked && !question.retry ? (
+					<AskedOf request={asked} question={question} identifier={issue.identifier} />
+				) : question ? (
 					<Question question={question} identifier={issue.identifier}>
 						{kind === "task" && question.author.kind === "app" ? (
 							<PassOn issue={issue} from={question.author.id} onPass={(statusId, assigneeId) => void patch({statusId, assigneeId})} />
@@ -409,6 +415,8 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 				{kind === "post" ? <PostPanel identifier={issue.identifier} /> : null}
 				<IssueBuilds identifier={issue.identifier} />
 
+				{issue.requests?.length ? <Requests requests={issue.requests} /> : null}
+
 				<section className={styles.section} aria-labelledby="subissues-title">
 					<div className={styles.sectionHeader}>
 						<h2 id="subissues-title" className={styles.h2}>
@@ -427,9 +435,9 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 							{goal ? t("Add step") : t("Add sub-issue")}
 						</Button>
 					</div>
-					{children.length ? (
+					{own.length ? (
 						<ul className={styles.children}>
-							{children.map(child => (
+							{own.map(child => (
 								<li key={child.id}>
 									<StatusIcon
 										type={child.status.type}

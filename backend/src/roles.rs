@@ -6,7 +6,7 @@ use crate::{
     App, E, J, P, R,
     auth::{Viewer, access},
     automation::{announce, plain},
-    models, rules,
+    models, requests, rules,
     stage_files::{self, StageFile},
     storage, text, unique,
 };
@@ -76,6 +76,9 @@ struct Role {
     hands: Vec<Hand>,
     #[sqlx(json(nullable))]
     auto_accept: Option<AutoAccept>,
+    /// Whom it may ask, where the owner has changed the standard (`requests.rs`).
+    #[sqlx(json)]
+    asks: Vec<requests::Rule>,
     /// What it has to take into account in its work on 3D models.
     #[sqlx(skip)]
     files: Vec<StageFile>,
@@ -91,7 +94,7 @@ pub struct AutoAccept {
 }
 
 const COLUMNS: &str =
-    "id, project_id, base_id, skill, name, summary, craft, instructions, enabled, hands,
+    "id, project_id, base_id, skill, name, summary, craft, instructions, enabled, hands, asks,
      CASE WHEN auto_accept IS NOT NULL THEN json_build_object('rule', auto_accept, 'threshold', auto_threshold) END AS auto_accept";
 
 /// Those of the workspace and of all its projects.
@@ -129,31 +132,37 @@ pub(crate) async fn find(
 
 #[derive(FromRow)]
 struct Teller {
+    id: Uuid,
     skill: String,
     name: String,
     craft: Option<String>,
     instructions: String,
 }
 
-/// What an agent is told of its role: how to work and what the owner has added. `role` is an id or a skill.
+/// What an agent is told of its role: how to work, what the owner has added and whom it may ask. `role` is an id or a skill.
 pub(crate) async fn told(
     conn: &mut PgConnection,
     workspace: Uuid,
     project: Option<Uuid>,
     role: &str,
 ) -> R<String> {
+    let named = role == "performer";
     let role: Option<Teller> = sqlx::query_as(
-        "SELECT t.skill, t.name, t.craft, t.instructions FROM team($1, $2) t
+        "SELECT COALESCE(t.base_id, t.id) AS id, t.skill, t.name, t.craft, t.instructions FROM team($1, $2) t
          WHERE t.enabled AND (t.id::text = $3 OR t.base_id::text = $3 OR t.skill = $3)
          ORDER BY t.project_id NULLS LAST, t.created_at LIMIT 1",
     )
     .bind(workspace)
     .bind(project)
     .bind(role)
-    .fetch_optional(conn)
+    .fetch_optional(&mut *conn)
     .await?;
     let Some(role) = role else {
-        return Ok(String::new());
+        // An agent named in the issue has no role there. It may ask whom the lead may.
+        return match named {
+            true => requests::told(conn, workspace, project, None).await,
+            false => Ok(String::new()),
+        };
     };
     let parts = [
         role.craft
@@ -164,10 +173,15 @@ pub(crate) async fn told(
     ];
     let text = parts.into_iter().filter(|p| !p.is_empty());
     let text = text.collect::<Vec<_>>().join("\n\n");
-    if text.is_empty() {
-        return Ok(String::new());
+    let mut told = Vec::new();
+    if !text.is_empty() {
+        told.push(format!("# Your role: {}\n\n{text}", role.name));
     }
-    Ok(format!("# Your role: {}\n\n{text}", role.name))
+    let asks = requests::told(conn, workspace, project, Some(role.id)).await?;
+    if !asks.is_empty() {
+        told.push(asks);
+    }
+    Ok(told.join("\n\n"))
 }
 
 /// Who else works in the project, for an agent to give work to; empty when there is only the lead.
@@ -233,6 +247,8 @@ pub struct Input {
     #[serde(default)]
     hands: Vec<Hand>,
     auto_accept: Option<AutoAccept>,
+    /// Without it the rules stay as they are.
+    asks: Option<Vec<requests::Rule>>,
     /// Files uploaded for it (`stage_files.rs`).
     #[serde(default)]
     files: Vec<Uuid>,
@@ -288,6 +304,9 @@ async fn checked(
         return Err(E::Bad("The model, reasoning effort or mode is not valid."));
     }
     input.auto_accept = accepts(skill, input.auto_accept)?;
+    if let Some(asks) = input.asks.take() {
+        input.asks = Some(requests::checked(conn, workspace, asks).await?);
+    }
     if !input.files.is_empty() && !WITH_FILES.contains(&skill) {
         return Err(E::Bad("This role takes no files."));
     }
@@ -362,7 +381,9 @@ pub async fn list(viewer: Viewer, State(app): State<App>, P(slug): P<String>) ->
         .iter()
         .map(|(skill, _)| ((*skill).to_owned(), json!(craft(skill))))
         .collect();
-    Ok(Json(json!({"roles": roles, "standards": standards})))
+    Ok(Json(
+        json!({"roles": roles, "standards": standards, "askStandards": requests::standard()}),
+    ))
 }
 
 /// The lead of a workspace that has none, when the app sets it up.
@@ -431,8 +452,8 @@ pub async fn create(
     let input = checked(&mut tx, ws.id, &skill, new.input).await?;
     let mut role: Role = sqlx::query_as(&format!(
         "INSERT INTO roles (workspace_id, project_id, base_id, skill, name, summary, craft, instructions, enabled, hands,
-                            auto_accept, auto_threshold)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING {COLUMNS}"
+                            auto_accept, auto_threshold, asks)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, COALESCE($13, '[]')) RETURNING {COLUMNS}"
     ))
     .bind(ws.id)
     .bind(new.project_id)
@@ -446,6 +467,7 @@ pub async fn create(
     .bind(sqlx::types::Json(&input.hands))
     .bind(input.auto_accept.as_ref().map(|a| &a.rule))
     .bind(input.auto_accept.as_ref().and_then(|a| a.threshold))
+    .bind(input.asks.as_ref().map(sqlx::types::Json))
     .fetch_one(&mut *tx)
     .await
     .map_err(taken)?;
@@ -481,7 +503,7 @@ pub async fn put(
     let input = checked(&mut tx, ws.id, &skill, input).await?;
     let mut role: Role = sqlx::query_as(&format!(
         "UPDATE roles SET name = $2, summary = $3, craft = $4, instructions = $5, enabled = $6, hands = $7,
-                          auto_accept = $8, auto_threshold = $9
+                          auto_accept = $8, auto_threshold = $9, asks = COALESCE($10, asks)
          WHERE id = $1 RETURNING {COLUMNS}"
     ))
     .bind(id)
@@ -493,6 +515,7 @@ pub async fn put(
     .bind(sqlx::types::Json(&input.hands))
     .bind(input.auto_accept.as_ref().map(|a| &a.rule))
     .bind(input.auto_accept.as_ref().and_then(|a| a.threshold))
+    .bind(input.asks.as_ref().map(sqlx::types::Json))
     .fetch_one(&mut *tx)
     .await
     .map_err(taken)?;
