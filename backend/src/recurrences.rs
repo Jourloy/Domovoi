@@ -4,6 +4,7 @@
 use crate::{
     App, E, J, P, R,
     auth::{Viewer, access},
+    computers,
     issues::{self, Changes, IssueBrief, STATUS_JSON},
     measurements, unique,
 };
@@ -106,6 +107,8 @@ pub struct Recurrence {
     priority: i16,
     assignee_id: Option<Uuid>,
     label_ids: Vec<Uuid>,
+    /// What a computer has to have for each issue (`computers.rs`).
+    requires: Vec<String>,
     project_id: Option<Uuid>,
     #[sqlx(flatten)]
     schedule: Schedule,
@@ -220,6 +223,7 @@ async fn fire(conn: &mut PgConnection, id: Uuid) -> R<()> {
             priority: Some(template.priority),
             assignee_id: Some(template.assignee_id),
             label_ids: Some(template.label_ids),
+            requires: Some(template.requires),
             project_id: Some(template.project_id),
             ..Changes::default()
         };
@@ -255,6 +259,8 @@ pub struct Input {
     assignee_id: Option<Uuid>,
     #[serde(default)]
     label_ids: Vec<Uuid>,
+    #[serde(default)]
+    requires: Vec<String>,
     project_id: Option<Uuid>,
     schedule: Schedule,
     #[serde(default)]
@@ -275,17 +281,18 @@ async fn save(
     let schedule = input.schedule.checked()?;
     let labels = issues::distinct(input.label_ids);
     let mut tx = app.pool.begin().await?;
-    let last: Option<NaiveDate> = match id {
-        Some(id) => sqlx::query_scalar(
-            "SELECT last_on FROM recurrences WHERE id = $1 AND workspace_id = $2 FOR UPDATE",
+    let (last, kept): (Option<NaiveDate>, Vec<String>) = match id {
+        Some(id) => sqlx::query_as(
+            "SELECT last_on, requires FROM recurrences WHERE id = $1 AND workspace_id = $2 FOR UPDATE",
         )
         .bind(id)
         .bind(workspace)
         .fetch_optional(&mut *tx)
         .await?
         .ok_or(E::NotFound(MISSING))?,
-        None => None,
+        None => (None, Vec::new()),
     };
+    let requires = computers::requirements(&mut tx, workspace, input.requires, &kept).await?;
     let status = match input.measure {
         // Its agent may be gone by now, and the schedule is paused all the same.
         true if input.paused => {
@@ -318,11 +325,11 @@ async fn save(
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO recurrences (id, workspace_id, creator_id, title, description, status_id, priority,
                                   assignee_id, project_id, unit, every, weekdays, starts_on, time_zone, paused, next_on,
-                                  measure)
-         VALUES (COALESCE($1, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+                                  measure, requires)
+         VALUES (COALESCE($1, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
          ON CONFLICT (id) DO UPDATE SET title = $4, description = $5, status_id = $6, priority = $7,
              assignee_id = $8, project_id = $9, unit = $10, every = $11, weekdays = $12, starts_on = $13,
-             time_zone = $14, paused = $15, next_on = $16, measure = $17
+             time_zone = $14, paused = $15, next_on = $16, measure = $17, requires = $18
          RETURNING id",
     )
     .bind(id)
@@ -342,6 +349,7 @@ async fn save(
     .bind(input.paused)
     .bind(next)
     .bind(input.measure)
+    .bind(requires)
     .fetch_one(&mut *tx)
     .await
     .map_err(|error| unique(error, "The project already has a measurement schedule."))?;

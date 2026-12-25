@@ -91,6 +91,7 @@ type Issue = {
   status: Status; priority: Priority;
   light: boolean | null; // load on the computer: true — light, false — usual, null — an agent has not determined it yet;
                          // see "How agents work"
+  requires: string[]; // what a computer has to have for its agents to work on it, see "What an issue requires"
   assignee: User | null; creator: User;
   labels: Label[];
   // stack — only on a single issue (GET …/issues/{id}, MCP get_issue): what the project is made with, agents stick to it
@@ -139,6 +140,7 @@ type Activity = {
       | "labels" | "project" | "parent" | "due_date"
       | "blockers" // numbers of the issues it waits for, separated by commas
       | "light" // load: "light" or "usual", from: null — before the first check
+      | "requires" // systems and tags of computers, separated by commas
       | "stage" | "version"; // the stage and version number of a video or a 3D model
   from: string | null; to: string | null; // names for display: status, assignee, project…
 };
@@ -834,9 +836,9 @@ The order is the position of the status, then the priority (1, 2, 3, 4, then 0),
 
 | Method and path | Body | Response |
 | --- | --- | --- |
-| `POST /workspaces/{slug}/issues` | `{ title, description?, statusId?, priority?, light?, assigneeId?, labelIds?, projectId?, parentId?, blockedByIds?, dueDate?, goal?, evaluateProject?, measure? }` | `{ issue }` |
+| `POST /workspaces/{slug}/issues` | `{ title, description?, statusId?, priority?, light?, assigneeId?, labelIds?, projectId?, parentId?, blockedByIds?, requires?, dueDate?, goal?, evaluateProject?, measure? }` | `{ issue }` |
 | `GET /workspaces/{slug}/issues/{identifier}` | | `{ issue, children: IssueBrief[] }` |
-| `PATCH /workspaces/{slug}/issues/{identifier}` | `{ title?, description?, statusId?, priority?, light?, assigneeId?, labelIds?, projectId?, parentId?, blockedByIds?, dueDate?, sortOrder? }`; `null` clears a field | `{ issue }` |
+| `PATCH /workspaces/{slug}/issues/{identifier}` | `{ title?, description?, statusId?, priority?, light?, assigneeId?, labelIds?, projectId?, parentId?, blockedByIds?, requires?, dueDate?, sortOrder? }`; `null` clears a field | `{ issue }` |
 | `DELETE /workspaces/{slug}/issues/{identifier}` | | 204; sub-issues lose their parent, files are deleted from the storage |
 | `POST /workspaces/{slug}/issues/{identifier}/labels` | `{ name }` | `{ issue }`; a label that does not exist is created |
 | `DELETE /workspaces/{slug}/issues/{identifier}/labels/{labelId}` | | `{ issue }` |
@@ -851,6 +853,7 @@ A member and an agent can do everything in this table. The rules:
 - The assignee is a member or an agent of this workspace. The parent is an issue of the same workspace; a cycle of
   parents is not allowed (400).
 - `blockedByIds` — ids or numbers of the issues that this one waits for; it replaces the whole list, see "Dependencies".
+- `requires` — systems and tags of computers; it replaces the whole list, see "What an issue requires".
 - A title has 1–255 characters, a description up to 100,000, a comment 1–50,000.
 - Every change except `questionId` writes an `Activity` (one entry per field). `updatedAt` changes when the issue is
   edited, when an agent adds a comment or when an agent is called. People's discussion that calls no agent is kept in
@@ -900,6 +903,26 @@ step.
 - The API does not prevent changing the status and the assignee of a waiting issue. Apps that do not know `blockedBy`
   take it at once.
 
+### What an issue requires
+
+Some issues cannot be done on just any computer: one needs macOS, another a certain version of a game engine. `requires` of an
+issue lists systems (`macOS`, `Windows`, `Linux`) and tags of computers ("Workspace computers"). Only the agents of a computer that
+has all of them work on the issue; an empty list means any computer.
+
+- Letters are compared without case, and the issue keeps the name as the computer has it. A name that no computer of the workspace
+  has gives 400: a typo would keep the issue waiting for good. What the issue required before may stay after the computer or
+  its tag is gone.
+- Which computer has what is decided by `lacks` in the database. The app gets the issues it cannot take in `lacks` of
+  `GET …/leases`, shows them in the queue as `unfit` and does not start them, also by hand. A lease with `begins` gives 409 there.
+- A write-up, a check of the load and a council need nothing of the computer, so any computer of the project does them. Work,
+  replies to comments, evaluations, measurements and the stages of videos, 3D models and project builds go only where the
+  requirements are met.
+- The requirement does not give the project to another computer: if none of those that work on it fits, the issue waits, and the
+  site says so on its page.
+- A change does not stop a run that has already started. When the home of the issue ("A project on several computers") does not
+  fit any more, it stops being the home, and the issue goes to a computer that does.
+- Issues of a recurring one get `requires` of its template.
+
 ### Recurring issues
 
 A recurring issue is a template and a schedule by which the API itself creates regular issues
@@ -927,6 +950,7 @@ type RecurrenceInput = {
   statusId?: string | null; // required, except for a measurement: the API chooses its status itself, null in the response
   measure?: boolean;        // each issue is a project measurement, see "Measurements"
   assigneeId?: string | null; labelIds?: string[]; projectId?: string | null;
+  requires?: string[];      // see "What an issue requires"
   schedule: Schedule; paused?: boolean;
 };
 type Recurrence = Required<RecurrenceInput> & {
@@ -2236,8 +2260,8 @@ folders, the paths to the agents' programs, sounds and launch at login.
 | `POST /workspaces/{slug}/automation/pauses` | `PauseInput` | 201 `{ pauses: Pause[] }`; 409 without settings | owner |
 | `DELETE /workspaces/{slug}/automation/pauses/{id}` | | 204 | owner |
 | `PUT /workspaces/{slug}/computer` | `{ version, agents, projects }` as in `Computer`, `shipping` from "Releases" | 204 | agent |
-| `POST /workspaces/{slug}/computers` | `{ installation, os, name }` | 204 | agent |
-| `PATCH /workspaces/{slug}/computers/{id}` | `{ name?, paused?, notes? }`: up to 80 characters of the name, 2,000 of the notes | 204 | owner |
+| `POST /workspaces/{slug}/computers` | `{ installation, os, name, specs? }` | 204 | agent |
+| `PATCH /workspaces/{slug}/computers/{id}` | `{ name?, paused?, notes?, tags? }`: up to 80 characters of the name, 2,000 of the notes, 20 tags of up to 40 characters, which replace all of them | 204 | owner |
 | `DELETE /workspaces/{slug}/computers/{id}` | | 204: the app's keys are revoked, its projects have moved to the main computer | owner |
 
 ```ts
@@ -2317,10 +2341,14 @@ type Computer = {
   projects: string[];             // projects a folder is chosen for
   leases?: boolean;               // the app takes leases of issues, so it can share a project; earlier ones do not
   live?: boolean;                 // the app can show what it is busy with now; earlier ones do not report it
+  specs: ComputerSpecs | null;    // the hardware; null: the app is old and does not report it
+  tags: string[];                 // what the owner says it has, "What an issue requires"
   notes: string;                  // what agents are told of this computer, "Rules for agents"
   pausedAt: string | null;        // since when this computer alone takes no work; null: it is not paused
   reportedAt: string | null; online: boolean; // online: the report is at most 150 seconds old
 };
+// What the app has found out; empty or 0: the system does not tell. memory is in bytes, texts are cut to 120 characters.
+type ComputerSpecs = { osVersion: string; arch: string; cpu: string; cores: number; memory: number; gpu: string };
 ```
 
 - A project from `projects` without a folder on the computer (it is not in `Computer.projects`) takes issues too: the
@@ -2468,6 +2496,10 @@ Each installation of the tray app is a separate computer with its own system, na
   ("Signing in the tray app") and by `POST …/computers`. The second way is for apps that signed in before the update.
 - `name` from the app is only the first name: the computer's name in its system. After that the owner changes it on the
   site, and signing in again does not touch it.
+- The app tells the system and the hardware (`specs`) when it signs in and each time it starts. People see the hardware on the
+  computer's card in "Settings → Agents"; nothing is decided by it.
+- `tags` are set by an owner on the same card: a game engine with its version, a program, a device. Issues may require them and
+  the system of the computer ("What an issue requires").
 - One computer works on a project, the one chosen in `projectComputers` or the main one, unless the project is shared ("A
   project on several computers"). The main one also takes
   analyses without a project. It is `computerId` or, until the owner has chosen it, the computer connected first.
@@ -2545,8 +2577,8 @@ that has told its computer may ask, others get 403.
 
 | Request | Body | Response |
 | --- | --- | --- |
-| `GET /workspaces/{slug}/leases` | | `{ now, leases: { issue, part, computer, until }[], marks: { [issue]: { [name]: value } }, homes: { [issue]: computerId }, unfinished: { [issue]: status }, order: string[] \| null }` |
-| `POST /workspaces/{slug}/leases` | `{ issue, part?, readAt?, begins?, moves?, home? }` | `{ seconds }`; 409: another computer works on it or is its home, 404: it is not for this computer |
+| `GET /workspaces/{slug}/leases` | | `{ now, leases: { issue, part, computer, until }[], marks: { [issue]: { [name]: value } }, homes: { [issue]: computerId }, unfinished: { [issue]: status }, lacks: { [issue]: string[] }, order: string[] \| null }` |
+| `POST /workspaces/{slug}/leases` | `{ issue, part?, readAt?, begins?, moves?, home? }` | `{ seconds }`; 409: another computer works on it or is its home, or, with `begins`, this one lacks what it requires, 404: it is not for this computer |
 | `PUT /workspaces/{slug}/leases` | `{ leases: { issue, part }[] }`, up to 200 | `{ kept: { issue, part }[] }` |
 | `POST /workspaces/{slug}/leases/release` | `{ issue, part?, marks?, home?, stopped? }` | 204; 409: this computer no longer holds it |
 | `PUT /workspaces/{slug}/queue` | `{ order: string[] }`, up to 2000 | 204 |
@@ -2560,6 +2592,7 @@ that has told its computer may ask, others get 403.
 - `stopped`: a person has just stopped the run. The lease then lasts one more minute, which only this computer may use.
 - `order` are the ids of the queue (DOM-12, DOM-12#2) in the order the owner has given it on any of the computers; `null`: nobody
   has yet. `PUT …/queue` replaces it. What it does not name follows the usual order.
+- `lacks` are the issues that require what this computer does not have, with that ("What an issue requires").
 - `homes` are the issues that wait for another computer of the project, their home. `begins` makes the computer that takes the issue its
   home; `moves`, with it, takes the issue from its home: the app sends it for a start by hand and when the home does not have
   the agent.
@@ -2617,7 +2650,8 @@ type Live = {
     state: "next" | "waits" | "paused" | "no_folder" | "blocked" | "agent_limit" | "daily_limit" | "project_limit"
       | "memory"                  // memoryGuard: there is not enough free memory for one more run
       | "elsewhere"               // another computer works on it; only earlier apps, others leave it out of the queue
-      | "home";                   // only another computer can go on with it, see "A project on several computers"
+      | "home"                    // only another computer can go on with it, see "A project on several computers"
+      | "unfit";                  // this computer lacks what the issue requires, see "What an issue requires"
   })[];
   queueTotal: number;             // the whole queue
   runsToday: number;
@@ -2842,7 +2876,7 @@ and the text of the error.
 | `list_users` | | members and agents |
 | `list_issues` | `project?`, `state?`, `assignee?`, `label?`, `query?`, `limit?` | like `GET …/issues` |
 | `get_issue` | `id` (identifier) | an issue with its description, sub-issues, labels and attachments |
-| `save_issue` | `id?`, `title?`, `description?`, `state?` (a status name), `priority?`, `light?`, `assignee?` (a name, id, `me`, `null`), `labels?` (names, replace the set; unknown ones are created), `project?` (a name or `null`), `parentId?` (an identifier or `null`), `blockedBy?` (identifiers, replace the set), `dueDate?` | without `id` creates (`title` is required), with `id` changes |
+| `save_issue` | `id?`, `title?`, `description?`, `state?` (a status name), `priority?`, `light?`, `assignee?` (a name, id, `me`, `null`), `labels?` (names, replace the set; unknown ones are created), `project?` (a name or `null`), `parentId?` (an identifier or `null`), `blockedBy?` (identifiers, replace the set), `requires?` (systems and tags of computers, replace the set), `dueDate?` | without `id` creates (`title` is required), with `id` changes |
 | `list_comments` | `issueId` | comments |
 | `save_comment` | `issueId?`, `body`, `parentId?`, `question?`, `id?` | without `id` creates one on the issue, with `id` edits your own; `question` means a person's answer is needed, see "Questions" |
 | `prepare_attachment_upload` | `issueId`, `fileName`, `size` | start uploading a file, like `POST …/attachments` |

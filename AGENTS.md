@@ -68,6 +68,10 @@ When a computer goes silent, another one takes over its issue ("Taking over from
 `desktop/src/saves.js` keeps the issue's commits on the git server in `refs/domovoi/`, `keeps_home` in the database decides when the
 issue is free for the others. Never push there commits that are not of the issue: the owner may have kept them back.
 
+An issue may require a system or tags of a computer (`requires`, "What an issue requires" in `docs/api.md`). Whether a computer has
+them is decided only by `lacks` in the database; the app takes the ready answer from `GET …/leases`. A new kind of run needs them
+unless it is in `ANYWHERE` in `leases.js`. The app tells the hardware (`desktop/src/computer.js`), an owner sets the tags on the site.
+
 For the projects in `pushMain` the work on an issue ends in the server's main branch ("The main branch on the server" in `docs/api.md`):
 `desktop/src/mainline.js` fetches it before a run and compares commits, `landed` in `desktop/src/runner.js` holds back the status in
 `domovoi update` and, while an accepted 3D model is being saved, `domovoi model-submit`; the agent's rules are in

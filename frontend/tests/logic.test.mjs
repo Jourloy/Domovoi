@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test, {mock} from "node:test";
 import {issueQuery} from "../lib/api.ts";
 import {buildActivity, buildAgents, buildDefaults, buildRoles, buildScopes, buildSteps, plannedStages, scopeText} from "../lib/builds.ts";
-import {agentTrouble, backText, commonReport, computerOf, inputOf, limitOf, pathOf, sameInput, workStatusOf} from "../lib/automation.ts";
+import {ableComputers, agentTrouble, backText, commonReport, computerOf, inputOf, limitOf, pathOf, requirementsOf, sameInput, specsText, workStatusOf} from "../lib/automation.ts";
 import {readyAgents} from "../lib/analyses.ts";
 import {billingPeriods, largerPlans, planPrice} from "../lib/billing.ts";
 import {channelGrids, channelHref, channelNames, channelText, linkChannels} from "../lib/channels.ts";
@@ -927,4 +927,28 @@ test("a new project shows the stages it is set up for and who does each", () => 
 		]
 	);
 	assert.deepEqual(plannedStages({...solo, allowModels: true, modelArtistId: "b"}).at(1), {stage: "assets", by: ["b"]});
+});
+
+test("an issue may require the system of a computer and its tags", () => {
+	const mac = {id: "mac", name: "MacBook", os: "macos", tags: ["Blender"], leases: true, agents: [], projects: []};
+	const pc = {id: "pc", name: "Gaming", os: "windows", tags: ["Unreal 5.9", "blender"], leases: true, agents: [], projects: []};
+	const old = {id: "old", name: "Old", os: null, agents: [], projects: []};
+	const computers = [pc, mac, old];
+	const names = item => item.computers.map(computer => computer.id);
+	assert.deepEqual(requirementsOf(computers).map(item => [item.name.toLowerCase(), names(item)]), [
+		["macos", ["mac"]], ["windows", ["pc"]], ["blender", ["pc", "mac"]], ["unreal 5.9", ["pc"]],
+	]);
+	const state = {automation: {projectComputers: {game: "mac"}, projectHelpers: {game: ["pc"]}}, computer: mac, computers};
+	const able = (...requires) => ableComputers(state, "game", requires).map(computer => computer.id);
+	assert.deepEqual(able(), ["mac", "pc"]);
+	assert.deepEqual(able("WINDOWS", "unreal 5.9"), ["pc"]);
+	assert.deepEqual(able("macOS", "Unreal 5.9"), []);
+	assert.deepEqual(ableComputers(state, "site", ["Windows"]), [], "the project is not on that computer");
+});
+
+test("the hardware is told as far as it is known, and a chip with its own graphics once", () => {
+	const specs = {osVersion: "27.0", arch: "arm64", cpu: "Apple M4 Max", cores: 16, memory: 64 * 1024 ** 3, gpu: "Apple M4 Max"};
+	const text = specs => specsText(specs).replaceAll("\u00a0", " ");
+	assert.equal(text(specs), "Apple M4 Max, 16 cores, 64 GB of memory");
+	assert.equal(text({...specs, gpu: "RTX 5090"}), "Apple M4 Max, 16 cores, 64 GB of memory, RTX 5090");
 });

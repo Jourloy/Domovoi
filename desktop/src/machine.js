@@ -48,6 +48,15 @@ async function gpu() {
   return parseNvidia(out);
 }
 
+// The name of the graphics card, empty when the system does not tell. Of several the first one is named.
+async function gpuName() {
+  if (process.platform === 'darwin') return (await run('/usr/sbin/ioreg', ['-r', '-d', '1', '-w', '0', '-c', 'IOAccelerator']))?.match(/"model" = <?"([^"]+)"/)?.[1] ?? '';
+  const out = process.platform === 'win32'
+    ? await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '(Get-CimInstance Win32_VideoController).Name'])
+    : await run('nvidia-smi', ['--query-gpu=name', '--format=csv,noheader']);
+  return out?.trim().split(/\r?\n/)[0] ?? '';
+}
+
 function parseIoreg(out) {
   const percent = out?.match(/"Device Utilization %"=(\d+)/)?.[1];
   const used = out?.match(/"In use system memory"=(\d+)/)?.[1];
@@ -100,4 +109,4 @@ function load() {
   return last.reading;
 }
 
-module.exports = { load, memory, gpu, processes, gpuTimes, parseIoreg, parseNvidia, parseSwap, parsePs, parseGpuTimes };
+module.exports = { load, memory, gpu, gpuName, processes, gpuTimes, parseIoreg, parseNvidia, parseSwap, parsePs, parseGpuTimes };

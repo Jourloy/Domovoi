@@ -347,3 +347,23 @@ test('a published Telegram post is taken back, repeated and read with its number
     { method: 'POST', at: '/issues/DOM-5/post/repeat', body: { title: undefined, projectId: null, channelIds: ['ch1'], publishAt: '2026-12-24T09:00:00Z' } },
   ]);
 });
+
+test('an agent sees what the computers have and asks for it in an issue', async () => {
+  const { runCommand } = require('../src/commands');
+  const sent = [];
+  const issue = { identifier: 'DOM-1', title: 'Pig', description: '', status: { name: 'Todo' }, priority: 0, labels: [], requires: ['macOS', 'Unreal 5.9'], dueDate: null };
+  const app = {
+    ws: async (at) => at,
+    request: async (method, at, body) => {
+      if (method === 'PATCH') sent.push(body);
+      if (at === '/automation') return { computers: [{ name: 'Mac', os: 'macos', tags: ['Unreal 5.9'] }, { name: 'Old', os: null }] };
+      if (at) return { issue };
+      return { viewer: { name: 'Claude' }, workspace: { key: 'DOM' }, statuses: [], projects: [], labels: [], members: [] };
+    },
+  };
+  const run = async (...args) => JSON.parse(await runCommand(app, args, undefined, []));
+  assert.deepEqual((await run('workspace')).computers, [{ name: 'Mac', system: 'macOS', tags: ['Unreal 5.9'] }, { name: 'Old', system: null, tags: [] }]);
+  assert.deepEqual((await run('update', 'DOM-1', '--requires', 'macOS', '--requires', 'Unreal 5.9')).requires, ['macOS', 'Unreal 5.9']);
+  await run('update', 'DOM-1', '--requires', 'none');
+  assert.deepEqual(sent, [{ requires: ['macOS', 'Unreal 5.9'] }, { requires: [] }]);
+});

@@ -81,3 +81,14 @@
 	clip-path: inset(50%);
 	white-space: nowrap;
 }
+.owners {
+	color: var(--a00-muted);
+	font-size: 13px;
+}
+.trouble {
+	margin: 0;
+	padding: 0 8px 4px;
+	color: var(--a00-muted);
+	font-size: 13px;
+	line-height: 1.4;
+}

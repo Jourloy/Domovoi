@@ -22,6 +22,7 @@ import {useAutomation} from "./automation";
 import {BlockersPicker} from "./blockers-picker";
 import {DraftFiles, useDraftFiles} from "./draft-files";
 import {AssigneePicker, DueDatePicker, LabelsPicker, PriorityPicker, ProjectPicker, RepeatPicker, StatusPicker} from "./pickers";
+import {RequirementsPicker} from "./requirements-picker";
 import {RepeatFields} from "./repeat-fields";
 import {useTelegram} from "./telegram-channels";
 import {useWorkspace} from "./workspace";
@@ -202,6 +203,7 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 	);
 	const [dueDate, setDueDate] = useState<string | null>(null);
 	const [blockedBy, setBlockedBy] = useState<IssueBrief[]>([]);
+	const [requires, setRequires] = useState<string[]>(saved?.requires ?? []);
 	const [labels, setLabels] = useState<Label[]>(ws.labels);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<ReactNode>(null);
@@ -267,7 +269,7 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 			if (schedule && status) {
 				const input = {
 					title: name, description: text, statusId: measure ? null : status.id, measure, priority,
-					assigneeId: measure ? selected.id : assigneeId, labelIds, projectId, schedule,
+					assigneeId: measure ? selected.id : assigneeId, labelIds, requires: measure ? [] : requires, projectId, schedule,
 					paused: saved?.paused ?? false,
 				};
 				const {recurrence} = saved
@@ -326,6 +328,7 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 					projectId,
 					parentId: defaults.parent?.id ?? null,
 					blockedByIds: goal ? undefined : blockedBy.map(item => item.id),
+					requires: goal || measure ? undefined : requires,
 					dueDate,
 				});
 				identifier = issue.identifier;
@@ -497,6 +500,7 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 							/>
 						)}
 						{goal || schedule || post ? null : <BlockersPicker value={blockedBy} onChange={setBlockedBy} projectId={projectId} layout="chip" />}
+						{goal || post || measure ? null : <RequirementsPicker value={requires} onChange={setRequires} layout="chip" />}
 						{schedule || post ? null : <DueDatePicker value={dueDate} onChange={setDueDate} layout="chip" />}
 						{repeatable ? (
 							<RepeatPicker

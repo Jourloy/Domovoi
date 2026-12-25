@@ -45,6 +45,7 @@ const ARGS = {
   light: { enum: ['yes', 'no'], description: 'yes: the issue needs no heavy program (game engine, Blender, build, render), so it runs while others wait for a heavy slot. Agents set it as they write the issue up or, if nobody has, look at it before the work.' },
   parent: { description: 'ID of the parent issue, or none.' },
   blocked_by: { description: 'IDs of the issues this one waits for: the app starts no agent on it until each of them is completed or canceled. Replaces the whole list; ["none"] clears it.' },
+  requires: { description: 'Only for an issue that cannot be done on just any computer: a system (macOS, Windows, Linux) or tags of computers, such as a game engine with its version: get_workspace lists them. Only the agents of a computer that has all of them work on it. Replaces the whole list; ["none"] clears it.' },
   due: { description: 'Due date as YYYY-MM-DD, or none.' },
   add_label: { description: 'Names of labels to put on; a new name makes a new label.' },
   remove_label: { description: 'Names of labels to take off.' },
@@ -112,7 +113,7 @@ const PICTURES = 'Generate pictures (gemini_image, Scenario), use the issue\'s f
 // Tool → the command behind it. args: what differs from ARGS; needs: what cannot be left out, besides the ID.
 const TOOLS = {
   ...services.tools,
-  get_workspace: { command: 'workspace', reads: true, about: 'Who you are here, the issue key, statuses, projects, labels and members.' },
+  get_workspace: { command: 'workspace', reads: true, about: 'Who you are here, the issue key, statuses, projects, labels, members and computers with their tags.' },
   list_issues: { command: 'issues', reads: true, about: 'Issues without their descriptions.' },
   get_issue: { command: 'issue', reads: true, about: 'An issue with its description, labels, sub-issues, comments and attached files.' },
   create_issue: { command: 'create', needs: ['title'], args: { text: { description: 'Description, Markdown.' } }, about: 'Create an issue.' },

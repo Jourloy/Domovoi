@@ -215,6 +215,8 @@ export type Issue = {
 	priority: Priority;
 	/** What the agent found in the write-up or before the work: a light issue barely loads the computer; null: it has not looked yet. */
 	light?: boolean | null;
+	/** The system and the tags a computer has to have for its agents to work on the issue. Absent from older APIs. */
+	requires?: string[];
 	assignee: User | null;
 	creator: User;
 	labels: Label[];
@@ -255,6 +257,8 @@ export type RecurrenceInput = {
 	priority: Priority;
 	assigneeId: string | null;
 	labelIds: string[];
+	/** What a computer has to have for each issue. Absent from older APIs. */
+	requires?: string[];
 	projectId: string | null;
 	schedule: Schedule;
 	paused: boolean;
@@ -651,7 +655,8 @@ export type ActivityKind =
 	| "stage"
 	| "version"
 	| "light"
-	| "blockers";
+	| "blockers"
+	| "requires";
 export type Activity = {
 	id: string;
 	actor: User;
@@ -1126,6 +1131,8 @@ export type AgentLimit = {until: string; known: boolean};
 /** The owner's rules for agents. `text`: the common ones, the standard text while `custom` is false; `projects`: those that have their own. */
 export type AgentRules = {custom: boolean; text: string; standard: string; projects: Record<string, string>};
 export type ComputerOs = "macos" | "windows" | "linux";
+/** What the app has found out about the hardware; an empty text is what the system does not tell. `memory` is in bytes. */
+export type ComputerSpecs = {osVersion: string; arch: string; cpu: string; cores: number; memory: number; gpu: string};
 /** A computer with the tray app and what the app last told about it. */
 export type Computer = {
 	id: string;
@@ -1154,6 +1161,10 @@ export type Computer = {
 	pausedAt?: string | null;
 	/** What agents are told of this computer. Absent from older APIs. */
 	notes?: string;
+	/** `null`: the app is too old to tell. Absent from older APIs. */
+	specs?: ComputerSpecs | null;
+	/** What an owner says it has, such as a game engine with its version. Absent from older APIs. */
+	tags?: string[];
 	/** `null`: signed in and has not reported yet. */
 	reportedAt: string | null;
 	online: boolean;
@@ -1227,6 +1238,8 @@ export type IssueInput = {
 	parentId?: string | null;
 	/** Replaces the whole list. */
 	blockedByIds?: string[];
+	/** Systems and tags of computers; replaces the whole list. */
+	requires?: string[];
 	dueDate?: string | null;
 };
 /** An issue a batch could not change or delete, with the message of the same error for that issue alone. */
@@ -1901,6 +1914,8 @@ export const api = {
 		request<void>(`/workspaces/${enc(ws)}/computers/${enc(id)}`, send("PATCH", {paused})),
 	saveComputerNotes: (ws: string, id: string, notes: string) =>
 		request<void>(`/workspaces/${enc(ws)}/computers/${enc(id)}`, send("PATCH", {notes})),
+	saveComputerTags: (ws: string, id: string, tags: string[]) =>
+		request<void>(`/workspaces/${enc(ws)}/computers/${enc(id)}`, send("PATCH", {tags})),
 	rules: (ws: string) => request<AgentRules>(`/workspaces/${enc(ws)}/rules`),
 	/** The rules as an agent gets them in this project on this computer. */
 	rulesText: (ws: string, project: string, computer: string) => {

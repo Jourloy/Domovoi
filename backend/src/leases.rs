@@ -91,7 +91,7 @@ async fn find(conn: &mut PgConnection, workspace: Uuid, key: &Key) -> R<Uuid> {
 }
 
 /// What other computers work on, the marks of issues in the projects of this one, those whose work is on another, those
-/// another has left unfinished, and the order of the queue.
+/// another has left unfinished, what this one lacks for issues, and the order of the queue.
 pub async fn list(viewer: Viewer, State(app): State<App>, P(slug): P<String>) -> R<Json<Value>> {
     let (ws, computer) = caller(&app, &viewer, &slug).await?;
     let mut conn = app.pool.acquire().await?;
@@ -151,13 +151,26 @@ pub async fn list(viewer: Viewer, State(app): State<App>, P(slug): P<String>) ->
     .bind(computer)
     .fetch_one(&mut *conn)
     .await?;
+    let lacks: Value = sqlx::query_scalar(
+        "SELECT COALESCE(jsonb_object_agg(w.key || '-' || i.number, lacks(i.id, $2)), '{}')
+         FROM issues i JOIN workspaces w ON w.id = i.workspace_id JOIN projects p ON p.id = i.project_id
+         JOIN statuses s ON s.id = i.status_id
+         WHERE i.workspace_id = $1 AND p.agents AND p.archived_at IS NULL AND i.archived_at IS NULL
+           AND i.requires <> '{}' AND works_on(p.id, $2) AND lacks(i.id, $2) <> '{}'
+           AND (s.type NOT IN ('completed', 'canceled') OR i.updated_at > now() - $3::interval)",
+    )
+    .bind(ws)
+    .bind(computer)
+    .bind(RECENT)
+    .fetch_one(&mut *conn)
+    .await?;
     let order: Option<Option<Vec<String>>> =
         sqlx::query_scalar("SELECT queue_order FROM automation WHERE workspace_id = $1")
             .bind(ws)
             .fetch_optional(&mut *conn)
             .await?;
     Ok(Json(
-        json!({"now": now, "leases": leases, "marks": marks, "homes": homes, "unfinished": unfinished, "order": order.flatten()}),
+        json!({"now": now, "leases": leases, "marks": marks, "homes": homes, "unfinished": unfinished, "lacks": lacks, "order": order.flatten()}),
     ))
 }
 
@@ -229,6 +242,17 @@ pub async fn take(
         return Err(E::NotFound("This computer does not work on this issue."));
     }
     if input.begins {
+        // The app does not ask for these; one from before the requirements would.
+        let able: bool = sqlx::query_scalar("SELECT lacks($1, $2) = '{}'")
+            .bind(issue)
+            .bind(computer)
+            .fetch_one(&mut *tx)
+            .await?;
+        if !able {
+            return Err(E::Conflict(
+                "This computer does not have what the issue requires.",
+            ));
+        }
         let home = sqlx::query(
             "INSERT INTO issue_homes (issue_id, computer_id) VALUES ($1, $2)
              ON CONFLICT (issue_id) DO UPDATE SET computer_id = excluded.computer_id, saved = false, unfinished = NULL

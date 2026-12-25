@@ -4,7 +4,7 @@ const KEEP_MS = 60_000;
 // Without an answer from the site the agent is stopped this long before the lease runs out and another computer may start.
 const MARGIN_MS = 3 * 60_000;
 
-// What does not need the files and the conversation of the work before it.
+// What does not need the files and the conversation of the work before it, nor what the issue requires of a computer.
 const ANYWHERE = ['check', 'groom', 'council', 'summary', 'analysis'];
 
 // DOM-12, DOM-12#2 for a part of a 3D model; the criteria of an evaluation, DOM-12#e3, are held together.
@@ -57,6 +57,7 @@ class Leases {
     this.others = new Map(); // key → the name of the computer that works on it
     this.unfinished = {}; // issue → the status its work was taken from by a computer that is away now
     this.homes = {}; // issue → the id of the computer its work is on, when it is another one
+    this.lacks = {}; // issue → what it requires and this computer does not have: a system, tags
     this.told = new Map(); // key → when the queue was last found old because of it
     this.held = new Map(); // key → { site, runs: ids of runs, until }
     this.last = Promise.resolve();
@@ -80,6 +81,7 @@ class Leases {
       this.others = new Map((found?.leases ?? []).map((l) => [l.part ? `${l.issue}#${l.part}` : l.issue, l.computer]));
       this.homes = found?.homes ?? {};
       this.unfinished = found?.unfinished ?? {};
+      this.lacks = found?.lacks ?? {};
       if (found?.order) this.runner.state.queueOrder = found.order; // null: nobody has set it since computers share it
       learn(this.runner.state, found?.marks ?? {});
     });
@@ -92,6 +94,11 @@ class Leases {
   // The other computer that has the work the job goes on from: commits, a conversation.
   home(job) {
     return ANYWHERE.includes(job.kind) ? '' : (this.homes[job.id.split('#')[0]] ?? '');
+  }
+
+  // What keeps the job from this computer: "Windows, Unreal 5.9".
+  lacking(job) {
+    return ANYWHERE.includes(job.kind) ? '' : (this.lacks[job.id.split('#')[0]] ?? []).join(', ');
   }
 
   // Resolves to whether this computer may start the run. begins: it leaves work to go on from; moves: the owner has chosen this

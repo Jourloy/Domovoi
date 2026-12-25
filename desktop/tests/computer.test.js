@@ -19,6 +19,10 @@ test('the computer is told by one installation, its system and a name the site t
   assert.equal(first.os, { darwin: 'macos', win32: 'windows', linux: 'linux' }[process.platform]);
   assert.ok(first.name && first.name.length <= 80);
   assert.match(first.installation, /^[a-f0-9-]{36}$/);
+  assert.equal(first.specs.cores, os.cpus().length);
+  assert.equal(first.specs.memory, os.totalmem());
+  assert.ok(first.specs.osVersion && first.specs.arch);
+  assert.equal(typeof first.specs.gpu, 'string');
   store.saveSettings({ ...store.loadSettings(), theme: 'dark' });
   assert.equal((await computer.describe()).installation, first.installation);
   assert.equal(computer.clean(' \n', 'DESKTOP-1', 'Windows'), 'DESKTOP-1');

@@ -227,6 +227,23 @@
 .deviceAction {
 	margin-left: auto;
 }
+.deviceTags {
+	display: grid;
+	gap: 8px;
+}
+.deviceTags ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.deviceTags li {
+	display: flex;
+	align-items: center;
+	min-width: 0;
+}
 .deviceNotes {
 	display: flex;
 	align-items: center;

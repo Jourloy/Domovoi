@@ -13420,3 +13420,208 @@ async fn a_plan_is_paid_renewed_changed_and_refunded() {
         }
     }
 }
+
+#[tokio::test]
+async fn an_issue_goes_to_a_computer_that_has_what_it_requires() {
+    let Some(api) = start(None).await else { return };
+    use Method as M;
+    let run = Uuid::new_v4().simple().to_string();
+    let owner = format!("human-q{run}");
+    let slug = format!("q{}", &run[..12]);
+    let made = json!({"name": "Tags", "slug": slug, "key": "DOM"});
+    api.ok(M::POST, "/api/v1/workspaces", &owner, Some(made))
+        .await;
+    let ws = format!("/api/v1/workspaces/{slug}");
+    let (settings, leases) = (format!("{ws}/automation"), format!("{ws}/leases"));
+    let project = json!({"name": "Game"});
+    let game = api
+        .ok(M::POST, &format!("{ws}/projects"), &owner, Some(project))
+        .await["project"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let sign_in = async |computer: Value| -> String {
+        let ask = json!({"agents": ["Claude"], "challenge": domovoi::auth::sha256_hex("verifier")});
+        let code = api
+            .ok(M::POST, &format!("{ws}/connections"), &owner, Some(ask))
+            .await["code"]
+            .clone();
+        let body = json!({"verifier": "verifier", "computer": computer});
+        let path = "/api/v1/connections/exchange";
+        let signed = api
+            .ok(M::POST, path, code.as_str().unwrap(), Some(body))
+            .await;
+        signed["agents"][0]["key"].as_str().unwrap().to_owned()
+    };
+    let specs = json!({"osVersion": "27.0", "arch": "arm64", "cpu": "Apple M3", "cores": 8,
+                       "memory": 17_179_869_184_u64, "gpu": "Apple M3"});
+    let installation = Uuid::new_v4();
+    let mac = sign_in(
+        json!({"installation": installation, "os": "macos", "name": "Mac", "specs": specs}),
+    )
+    .await;
+    let pc = sign_in(json!({"installation": Uuid::new_v4(), "os": "windows", "name": "PC"})).await;
+    let computer = async |name: &str| {
+        let state = api.ok(M::GET, &settings, &owner, None).await;
+        let list = state["computers"].as_array().unwrap();
+        list.iter().find(|c| c["name"] == name).unwrap().clone()
+    };
+
+    // The app tells of the hardware when it signs in and at every start; an older one tells nothing and takes nothing back.
+    assert_eq!(computer("Mac").await["specs"], specs);
+    assert_eq!(computer("PC").await["specs"], Value::Null);
+    let computers = format!("{ws}/computers");
+    let mut again = json!({"installation": installation, "os": "macos", "name": "Mac"});
+    api.ok(M::POST, &computers, &mac, Some(again.clone())).await;
+    assert_eq!(computer("Mac").await["specs"], specs);
+    again["specs"] = json!({"osVersion": "27.1", "cpu": "x".repeat(500)});
+    api.ok(M::POST, &computers, &mac, Some(again)).await;
+    let newer = computer("Mac").await["specs"].clone();
+    assert_eq!(newer["osVersion"], "27.1");
+    assert_eq!(newer["cpu"].as_str().unwrap().len(), 120);
+
+    // Tags are the owner's.
+    let of = |computer: &Value| format!("{computers}/{}", computer["id"].as_str().unwrap());
+    let (on_mac, on_pc) = (of(&computer("Mac").await), of(&computer("PC").await));
+    let tags = |list: Value| Some(json!({ "tags": list }));
+    api.ok(
+        M::PATCH,
+        &on_pc,
+        &owner,
+        tags(json!([" Unreal 5.9 ", "unreal 5.9", "RTX"])),
+    )
+    .await;
+    assert_eq!(computer("PC").await["tags"], json!(["Unreal 5.9", "RTX"]));
+    assert_eq!(computer("Mac").await["tags"], json!([]));
+    assert_eq!(
+        api.status(M::PATCH, &on_pc, &pc, tags(json!([]))).await,
+        StatusCode::FORBIDDEN
+    );
+    for bad in [json!([" "]), json!(["x".repeat(41)]), json!(vec!["x"; 21])] {
+        assert_eq!(
+            api.status(M::PATCH, &on_pc, &owner, tags(bad)).await,
+            StatusCode::BAD_REQUEST
+        );
+    }
+
+    // Both computers work on the project.
+    let id = async |name: &str| computer(name).await["id"].clone();
+    let share = json!({
+        "maxParallel": 1, "maxPerProject": null, "maxRunsPerDay": null, "agents": [], "path": [], "projects": [game],
+        "pushMain": [game], "projectComputers": { game.as_str(): id("Mac").await },
+        "projectHelpers": { game.as_str(): [id("PC").await] },
+    });
+    api.ok(M::PUT, &settings, &owner, Some(share)).await;
+    for who in [&mac, &pc] {
+        let report = json!({"version": "1.0.0", "projects": [game], "agents": [], "leases": true});
+        api.ok(M::PUT, &format!("{ws}/computer"), who, Some(report))
+            .await;
+    }
+
+    // Written as the computer has it; what no computer has is refused.
+    let issues = format!("{ws}/issues");
+    let create =
+        |requires: Value| Some(json!({"title": "Pig", "projectId": game, "requires": requires}));
+    let first = api
+        .ok(
+            M::POST,
+            &issues,
+            &owner,
+            create(json!(["windows", "UNREAL 5.9", "Windows"])),
+        )
+        .await["issue"]
+        .clone();
+    assert_eq!(first["requires"], json!(["Windows", "Unreal 5.9"]));
+    assert_eq!(
+        api.status(M::POST, &issues, &owner, create(json!(["Unreal 5.8"])))
+            .await,
+        StatusCode::BAD_REQUEST
+    );
+    let plain = api.ok(M::POST, &issues, &owner, create(Value::Null)).await["issue"].clone();
+    assert_eq!(plain["requires"], json!([]));
+
+    let lacks = async |who: &str| api.ok(M::GET, &leases, who, None).await["lacks"].clone();
+    let take = async |who: &str, more: Value| {
+        let mut body = json!({"issue": "DOM-1", "begins": true});
+        body.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        api.status(M::POST, &leases, who, Some(body)).await
+    };
+    assert_eq!(
+        lacks(&mac).await,
+        json!({"DOM-1": ["Windows", "Unreal 5.9"]})
+    );
+    assert_eq!(lacks(&pc).await, json!({}));
+    assert_eq!(take(&mac, json!({})).await, StatusCode::CONFLICT);
+    assert_eq!(
+        take(&mac, json!({"moves": true})).await,
+        StatusCode::CONFLICT
+    );
+    // A write-up needs nothing of the computer.
+    assert_eq!(take(&mac, json!({"begins": false})).await, StatusCode::OK);
+    let release = format!("{leases}/release");
+    let back = || Some(json!({"issue": "DOM-1"}));
+    api.ok(M::POST, &release, &mac, back()).await;
+    assert_eq!(take(&pc, json!({})).await, StatusCode::OK);
+    api.ok(M::POST, &release, &pc, back()).await;
+
+    // The work is on the PC, not saved on the server, until the issue asks for what only the Mac has.
+    let homes = async |who: &str| api.ok(M::GET, &leases, who, None).await["homes"].clone();
+    let dom = format!("{issues}/DOM-1");
+    api.ok(M::PATCH, &dom, &owner, Some(json!({"requires": null})))
+        .await;
+    assert_eq!(homes(&mac).await, json!({"DOM-1": id("PC").await}));
+    assert_eq!(take(&mac, json!({})).await, StatusCode::CONFLICT);
+    let to_mac = Some(json!({"requires": ["macOS"]}));
+    api.ok(M::PATCH, &dom, &owner, to_mac).await;
+    assert_eq!(homes(&mac).await, json!({}));
+    assert_eq!(lacks(&pc).await, json!({"DOM-1": ["macOS"]}));
+    assert_eq!(take(&mac, json!({})).await, StatusCode::OK);
+    let log = api
+        .ok(M::GET, &format!("{dom}/activity"), &owner, None)
+        .await;
+    let log = log["activity"].as_array().unwrap();
+    let changes: Vec<_> = log
+        .iter()
+        .filter(|a| a["kind"] == "requires")
+        .map(|a| (&a["from"], &a["to"]))
+        .collect();
+    assert!(changes.contains(&(&json!("Windows, Unreal 5.9"), &Value::Null)));
+    assert!(changes.contains(&(&Value::Null, &json!("macOS"))));
+
+    // Agents write it through MCP too.
+    let call = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {"name": "save_issue", "arguments": {"id": "DOM-2", "requires": ["rtx"]}}});
+    api.ok(M::POST, "/api/v1/mcp", &pc, Some(call)).await;
+    let second = format!("{issues}/DOM-2");
+    let requires =
+        async || api.ok(M::GET, &second, &owner, None).await["issue"]["requires"].clone();
+    assert_eq!(requires().await, json!(["RTX"]));
+
+    // Issues of a schedule have it from the template, also once no computer has the tag any more.
+    let repeats = format!("{ws}/recurrences");
+    let state = api.ok(M::GET, &ws, &owner, None).await;
+    let mut template = json!({
+        "title": "Build", "statusId": state["statuses"][0]["id"], "projectId": game, "requires": ["RTX"],
+        "schedule": {"unit": "day", "every": 1, "startsOn": "2026-01-01", "timeZone": "UTC"},
+    });
+    let made = api
+        .ok(M::POST, &repeats, &owner, Some(template.clone()))
+        .await["recurrence"]
+        .clone();
+    assert_eq!(made["requires"], json!(["RTX"]));
+    let issue = format!("{issues}/{}", made["issue"]["identifier"].as_str().unwrap());
+    let issue = api.ok(M::GET, &issue, &owner, None).await["issue"].clone();
+    assert_eq!(issue["requires"], json!(["RTX"]));
+    api.ok(M::PATCH, &on_pc, &owner, tags(json!([]))).await;
+    api.ok(M::PATCH, &on_mac, &owner, tags(json!(["Blender"])))
+        .await;
+    template["paused"] = json!(true);
+    let path = format!("{repeats}/{}", made["id"].as_str().unwrap());
+    api.ok(M::PUT, &path, &owner, Some(template)).await;
+    assert_eq!(lacks(&pc).await["DOM-2"], json!(["RTX"]));
+    let more = Some(json!({"requires": ["RTX", "Blender"]}));
+    api.ok(M::PATCH, &second, &owner, more).await;
+    assert_eq!(requires().await, json!(["RTX", "Blender"]));
+}

@@ -6,9 +6,11 @@ import type {
 	AutomationInput,
 	Computer,
 	ComputerOs,
+	ComputerSpecs,
 	EvaluationCriteria,
 	PathStep,
 } from "./api";
+import {count} from "./format";
 
 /** Names of the permission modes the tray app reports; a mode of a newer version is shown as it is called there. */
 const modes: Record<string, string> = {
@@ -59,6 +61,42 @@ export function helpersOf(state: AutomationState, projectId: string): Computer[]
 	const ids = state.automation?.projectHelpers?.[projectId] ?? [];
 	const helpers = computersOf(state).filter(computer => ids.includes(computer.id) && computer.leases);
 	return computerOf(state, projectId)?.leases ? helpers : [];
+}
+
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/** Whether an issue may require this of the computer: its system or one of its tags. */
+const has = (computer: Computer, name: string) =>
+	[...(computer.os ? [osNames[computer.os]] : []), ...(computer.tags ?? [])].some(item => same(item, name));
+
+/** All there is to require in the workspace, each with the computers that have it: systems, then tags by name. */
+export function requirementsOf(computers: Computer[]): {name: string; computers: Computer[]}[] {
+	const names = Object.values(osNames);
+	for (const tag of computers.flatMap(computer => computer.tags ?? []).sort((a, b) => a.localeCompare(b)))
+		if (!names.some(name => same(name, tag))) names.push(tag);
+	return names
+		.map(name => ({name, computers: computers.filter(computer => has(computer, name))}))
+		.filter(item => item.computers.length);
+}
+
+/** The computers of the project that have all an issue requires; without any the issue waits. */
+export function ableComputers(state: AutomationState, projectId: string, requires: string[]): Computer[] {
+	const first = computerOf(state, projectId);
+	return [...(first ? [first] : []), ...helpersOf(state, projectId)].filter(computer =>
+		requires.every(name => has(computer, name))
+	);
+}
+
+/** "Apple M4 Max, 16 cores, 64 GB of memory": what is known of the hardware. */
+export function specsText({cpu, cores, memory, gpu}: ComputerSpecs): string {
+	return [
+		cpu,
+		cores && count(cores, ["core", "cores"]),
+		memory && `${Math.round(memory / 1024 ** 3)} GB of memory`,
+		gpu !== cpu && gpu,
+	]
+		.filter(Boolean)
+		.join(", ");
 }
 
 export function reportOf(computer: Computer | null, agentId: string): AgentReport | undefined {

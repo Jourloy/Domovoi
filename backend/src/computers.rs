@@ -12,13 +12,14 @@ use axum::{
     extract::State,
     http::{HeaderMap, StatusCode},
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sqlx::PgConnection;
+use sqlx::{PgConnection, types::Json};
 use std::collections::HashMap;
 use uuid::Uuid;
 
 const MISSING: &str = "Device not found. It may have been disconnected.";
+const UNKNOWN: &str = "No computer in the workspace has what the issue requires. Give the system of one of them or a tag from its card in the agent settings.";
 
 #[derive(Deserialize)]
 pub struct Computer {
@@ -26,6 +27,36 @@ pub struct Computer {
     installation: Uuid,
     os: Os,
     name: String,
+    /// Apps before this field do not tell.
+    specs: Option<Specs>,
+}
+
+/// The hardware and the version of the system, as far as the app could find out. People only look at it.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+#[derive(Default)]
+struct Specs {
+    os_version: String,
+    arch: String,
+    cpu: String,
+    cores: u32,
+    /// Bytes.
+    memory: u64,
+    gpu: String,
+}
+
+impl Specs {
+    /// Long names are cut: a strange device must not keep the app from signing in.
+    fn clean(&self) -> Self {
+        let short = |text: &str| text.trim().chars().take(120).collect();
+        Self {
+            os_version: short(&self.os_version),
+            arch: short(&self.arch),
+            cpu: short(&self.cpu),
+            gpu: short(&self.gpu),
+            ..*self
+        }
+    }
 }
 
 #[derive(Deserialize, sqlx::Type)]
@@ -41,6 +72,58 @@ fn clean_name(name: &str) -> R<String> {
     text(name, 80, "Enter a device name, up to 80 characters.")
 }
 
+/// What an owner says the computer has. The same tag twice, also in other letters, counts once.
+fn clean_tags(tags: &[String]) -> R<Vec<String>> {
+    if tags.len() > 20 {
+        return Err(E::Bad("A computer takes up to 20 tags."));
+    }
+    let mut clean: Vec<String> = Vec::new();
+    for tag in tags {
+        let tag = text(tag, 40, "A tag takes 1 to 40 characters.")?;
+        if !clean.iter().any(|t| same(t, &tag)) {
+            clean.push(tag);
+        }
+    }
+    Ok(clean)
+}
+
+fn same(a: &str, b: &str) -> bool {
+    a.to_lowercase() == b.to_lowercase()
+}
+
+/// Checks what an issue requires: each has to be the system or a tag of a computer of the workspace, or a typo would keep the
+/// issue waiting for good. `kept` is what it has required so far: that may stay after the computer is gone.
+pub async fn requirements(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+    wanted: Vec<String>,
+    kept: &[String],
+) -> R<Vec<String>> {
+    if wanted.is_empty() {
+        return Ok(wanted);
+    }
+    let mut known: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT tag FROM computers c, unnest(c.tags || CASE c.os
+             WHEN 'macos' THEN 'macOS' WHEN 'windows' THEN 'Windows' WHEN 'linux' THEN 'Linux' END) tag
+         WHERE c.workspace_id = $1 AND tag IS NOT NULL ORDER BY tag",
+    )
+    .bind(workspace)
+    .fetch_all(conn)
+    .await?;
+    known.extend_from_slice(kept);
+    let mut found: Vec<String> = Vec::new();
+    for tag in wanted {
+        let tag = known
+            .iter()
+            .find(|k| same(k, tag.trim()))
+            .ok_or(E::Bad(UNKNOWN))?;
+        if !found.contains(tag) {
+            found.push(tag.clone());
+        }
+    }
+    Ok(found)
+}
+
 /// The computer of this installation, made if there is none. The name it brings is only its first one.
 pub async fn connect(conn: &mut PgConnection, workspace: Uuid, input: &Computer) -> R<Uuid> {
     Ok(sqlx::query_scalar(
@@ -53,6 +136,20 @@ pub async fn connect(conn: &mut PgConnection, workspace: Uuid, input: &Computer)
     .bind(clean_name(&input.name)?)
     .fetch_one(conn)
     .await?)
+}
+
+/// Keeps what the app has found out about the hardware. Returns whether there was anything new.
+pub async fn describe(conn: &mut PgConnection, computer: Uuid, input: &Computer) -> R<bool> {
+    let Some(specs) = &input.specs else {
+        return Ok(false);
+    };
+    let done =
+        sqlx::query("UPDATE computers SET specs = $2 WHERE id = $1 AND specs IS DISTINCT FROM $2")
+            .bind(computer)
+            .bind(Json(specs.clean()))
+            .execute(conn)
+            .await?;
+    Ok(done.rows_affected() > 0)
 }
 
 /// The app says where it runs, with each of its keys. One updated from a version that did not say takes over the row it
@@ -84,6 +181,10 @@ pub async fn register(
         .await?;
     }
     let computer = connect(&mut tx, ws.id, &input).await?;
+    // A new graphics card or a newer system since the last start.
+    if describe(&mut tx, computer, &input).await? {
+        announce(&mut tx, ws.id).await?;
+    }
     if viewer.computer != Some(computer) {
         sqlx::query("UPDATE agent_keys SET computer_id = $2 WHERE key_hash = $1")
             .bind(auth::sha256_hex(bearer(&headers)?))
@@ -115,6 +216,7 @@ pub async fn list(conn: &mut PgConnection, workspace: Uuid) -> R<Vec<Value>> {
         r#"SELECT COALESCE(report, '{"version": "", "agents": [], "projects": []}')
              || jsonb_build_object('id', id, 'name', name, 'os', os, 'main', id = main_computer($1),
                                    'pausedAt', paused_at, 'notes', notes,
+                                   'specs', specs, 'tags', tags,
                                    'reportedAt', reported_at,
                                    'online', COALESCE(reported_at > now() - $2::interval, false))
          FROM computers WHERE workspace_id = $1 ORDER BY id = main_computer($1) DESC, created_at, id"#,
@@ -145,6 +247,8 @@ pub struct Changes {
     paused: Option<bool>,
     /// What its agents have to know of it (`rules.rs`).
     notes: Option<String>,
+    /// Replace all of them.
+    tags: Option<Vec<String>>,
 }
 
 pub async fn patch(
@@ -162,14 +266,16 @@ pub async fn patch(
         .as_deref()
         .map(|notes| rules::clean(notes, 2_000, "Notes take up to 2,000 characters."))
         .transpose()?;
+    let tags = input.tags.as_deref().map(clean_tags).transpose()?;
     let done = sqlx::query(
-        "UPDATE computers SET name = COALESCE($3, name), notes = COALESCE($4, notes)
+        "UPDATE computers SET name = COALESCE($3, name), notes = COALESCE($4, notes), tags = COALESCE($5, tags)
          WHERE id = $1 AND workspace_id = $2",
     )
     .bind(id)
     .bind(ws.id)
     .bind(name)
     .bind(notes)
+    .bind(tags)
     .execute(&mut *tx)
     .await?;
     if done.rows_affected() == 0 {

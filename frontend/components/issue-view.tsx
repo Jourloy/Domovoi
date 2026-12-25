@@ -47,6 +47,7 @@ import {Markdown} from "./markdown";
 import {MentionTextarea} from "./mention-textarea";
 import {AssigneePicker, DueDatePicker, LabelsPicker, PriorityPicker, ProjectPicker, StatusPicker} from "./pickers";
 import {PostPanel} from "./post-panel";
+import {RequirementsPicker, RequirementsTrouble} from "./requirements-picker";
 import {RunOutcome} from "./run-outcome";
 import {useAppearance, usePageProject, useWorkspace} from "./workspace";
 import draft from "./draft-files.module.css";
@@ -278,6 +279,16 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 							projectId={issue.project?.id ?? null}
 						/>
 					</dd>
+					{/* An older API does not know them. */}
+					{issue.requires ? (
+						<>
+							<dt>Computer</dt>
+							<dd>
+								<RequirementsPicker value={issue.requires} onChange={requires => void patch({requires})} />
+								<RequirementsTrouble requires={issue.requires} projectId={issue.project?.id ?? null} />
+							</dd>
+						</>
+					) : null}
 				</>
 			)}
 			<dt>Due date</dt>
@@ -775,6 +786,8 @@ function activityText(entry: Activity, created: string): string {
 			return entry.to === "light" ? "load: light" : "load: normal";
 		case "blockers":
 			return entry.to ? `blocked by ${entry.to}` : "no longer blocked by other issues";
+		case "requires":
+			return entry.to ? `computer: ${entry.to}` : "computer: any";
 	}
 }
 

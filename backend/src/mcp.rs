@@ -281,6 +281,7 @@ fn tools() -> Value {
                     "state": string("Status name (a status type also works)."),
                     "priority": {"type": ["integer", "null"], "minimum": 0, "maximum": 4, "description": "0 none, 1 urgent, 2 high, 3 medium, 4 low."},
                     "light": {"type": "boolean", "description": "The issue needs no heavy program (game engine, Blender, build, render): the app may start it while other agents wait for a heavy slot."},
+                    "requires": {"type": ["array", "null"], "items": {"type": "string"}, "description": "Only for an issue that cannot be done on just any computer: its system (macOS, Windows, Linux) and tags of computers, such as a game engine with its version. Only the agents of a computer that has all of them work on it. Replaces the whole set; the tags are set by the owner in the agent settings."},
                     "assignee": nullable("User name or id, or me; null unassigns."),
                     "labels": {"type": ["array", "null"], "items": {"type": "string"}, "description": "Label names; replace the whole set. Unknown names are created."},
                     "project": nullable("Project name or id; null removes the project."),
@@ -690,6 +691,8 @@ struct SaveIssueArgs {
     priority: Option<Option<i16>>,
     light: Option<bool>,
     #[serde(default, deserialize_with = "present")]
+    requires: Option<Option<Vec<String>>>,
+    #[serde(default, deserialize_with = "present")]
     assignee: Option<Option<String>>,
     #[serde(default, deserialize_with = "present")]
     labels: Option<Option<Vec<String>>>,
@@ -1015,6 +1018,7 @@ async fn save_issue(ctx: &Ctx<'_>, input: Value) -> Tool {
         status_id,
         priority: input.priority.map(|priority| priority.unwrap_or(0)),
         light: input.light,
+        requires: input.requires.map(Option::unwrap_or_default),
         assignee_id,
         label_ids,
         project_id,

@@ -80,7 +80,7 @@ const ASIDE = { build: ['analysis', 'references'], model: ['references', 'motion
 const savesModel = (v) => v?.kind === 'model' && ['saving', 'saving_animation'].includes(v.stage);
 
 // Nothing but a free place keeps the job in the queue.
-const canStart = (job) => !job.elsewhere && !job.home && !job.paused && !job.limitedUntil && !job.noFolder && !job.blockedBy.length;
+const canStart = (job) => !job.elsewhere && !job.home && !job.lacks && !job.paused && !job.limitedUntil && !job.noFolder && !job.blockedBy.length;
 
 // A project without a folder here runs in the user's home directory, never in the app's own working directory.
 const canRun = (p) => p?.enabled;
@@ -537,6 +537,7 @@ class Runner extends EventEmitter {
       job.noFolder = needsFolder(s.projects[job.project], job, this.assets);
       job.elsewhere = this.leases.elsewhere(job.id); // the computer that works on it
       job.home = this.waitsFor(job); // the one that has work on it nobody else can go on from
+      job.lacks = this.leases.lacking(job); // only a computer that has it can take the job
       // An issue waits until its blockers are closed; the owner's comments on it are answered all the same.
       job.blockedBy = (job.kind !== 'comment' && blockers.get(issueOf(job.id))) || [];
     }
@@ -883,13 +884,13 @@ class Runner extends EventEmitter {
     await this.site?.reorder(ids);
   }
 
-  // Started by hand: past the pause, the blockers, the agent's limit and the parallel and daily limits, but not without the folder a new project needs.
+  // Started by hand: past the pause, the blockers, the agent's limit and the parallel and daily limits, but not without the folder a new project needs or what the issue requires of a computer.
   async startNow(id) {
     await this.refresh();
     if (this.lastError) return;
     const job = this.queue.find((j) => j.id === id);
     // A measurement is first in line already, and nothing joins one that goes on.
-    if (!job || this.measuring() || (job.kind === 'measure' && this.running.size)) return;
+    if (!job || job.lacks || this.measuring() || (job.kind === 'measure' && this.running.size)) return;
     // The owner may have got more of the limit. If not, the run is refused and the limit is back.
     delete this.state.limits[job.agent];
     await this.begin(this.settings(), Object.assign(job, { byHand: true }));
@@ -1486,7 +1487,7 @@ class Runner extends EventEmitter {
           inProject[job.project] = (inProject[job.project] ?? 0) + 1;
         }
       }
-      const state = next ? 'next' : ready ? 'memory' : job.home ? 'home' : job.noFolder ? 'no_folder' : job.paused ? 'paused' : job.blockedBy.length ? 'blocked' : job.limitedUntil ? 'agent_limit' : left <= 0 ? 'daily_limit' : projectFull ? 'project_limit' : 'waits';
+      const state = next ? 'next' : ready ? 'memory' : job.lacks ? 'unfit' : job.home ? 'home' : job.noFolder ? 'no_folder' : job.paused ? 'paused' : job.blockedBy.length ? 'blocked' : job.limitedUntil ? 'agent_limit' : left <= 0 ? 'daily_limit' : projectFull ? 'project_limit' : 'waits';
       return { ...job, state };
     });
   }

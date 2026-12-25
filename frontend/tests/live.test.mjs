@@ -40,14 +40,16 @@ test("a command waits for the computer it was sent to", () => {
 
 test("all computers take from one queue, and an issue leaves it once one of them has it", () => {
 	const jobs = list => list.map(([id, state]) => ({id, state}));
-	const mac = {running: [{id: "DOM-1"}], queue: jobs([["DOM-2", "agent_limit"], ["DOM-3", "home"], ["DOM-5", "no_folder"], ["DOM-9", "waits"]])};
-	const pc = {running: [], queue: jobs([["DOM-1", "elsewhere"], ["DOM-2", "next"], ["DOM-4", "waits"], ["DOM-3", "waits"], ["DOM-7", "elsewhere"], ["DOM-9", "waits"]])};
+	const mac = {running: [{id: "DOM-1"}], queue: jobs([["DOM-2", "agent_limit"], ["DOM-3", "home"], ["DOM-5", "no_folder"], ["DOM-6", "unfit"], ["DOM-8", "unfit"], ["DOM-9", "waits"]])};
+	const pc = {running: [], queue: jobs([["DOM-1", "elsewhere"], ["DOM-2", "next"], ["DOM-4", "waits"], ["DOM-3", "waits"], ["DOM-7", "elsewhere"], ["DOM-8", "waits"], ["DOM-9", "waits"]])};
 	const shared = sharedQueue([{id: "mac", live: mac}, {id: "pc", live: pc}]);
 	assert.deepEqual(shared.map(({id, state, computers}) => [id, state, computers]), [
 		["DOM-2", "next", ["pc", "mac"]],
 		["DOM-4", "waits", ["pc"]],
 		["DOM-3", "waits", ["pc", "mac"]],
 		["DOM-5", "no_folder", []],
+		["DOM-6", "unfit", []],
+		["DOM-8", "waits", ["pc"]],
 		["DOM-9", "waits", ["mac", "pc"]],
 	]);
 });

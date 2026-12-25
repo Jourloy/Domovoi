@@ -31,7 +31,7 @@ ${services.usage}`;
 const USAGE = `domovoi issue <ID>                 the issue with its description, labels, sub-issues, comments and attached files
 domovoi issues [filters]           issues without descriptions
     --project NAME --status NAME --assignee NAME|me|none --label NAME --query TEXT --limit N
-domovoi workspace                  the issue key, statuses, projects, labels and members
+domovoi workspace                  the issue key, statuses, projects, labels, members and computers
 domovoi comment <ID> --file -      post a comment; --reply-to COMMENT_ID answers in that comment's thread;
                                    --question marks the issue as waiting for the owner until they reply
 domovoi edit-comment <COMMENT_ID> --file -
@@ -41,6 +41,10 @@ domovoi create --title TEXT [fields] [--goal | --evaluate-project --project NAME
             --light yes|no  yes: needs no heavy program, so it runs while others wait for a heavy slot
             --blocked-by ID|none  the issue waits: no agent is started on it until that one is completed or canceled;
                                   repeat it for more issues, the list replaces the one before
+            --requires NAME|none  only for an issue that cannot be done on just any computer: a system (macOS, Windows, Linux) or
+                                  a tag of a computer, such as a game engine with its version; \`domovoi workspace\` lists them.
+                                  Only the agents of a computer that has it work on the issue. Repeat it for more, the list
+                                  replaces the one before
             --project NAME|none --parent ID|none --due YYYY-MM-DD|none --add-label NAME --remove-label NAME
             --file -  the new description
 --attach PATH with comment, update or create puts a file (a screenshot, a recording, a log) into the comment or the
@@ -153,7 +157,7 @@ Long text (a comment, a description) is Markdown: --file - reads it from stdin, 
 const text = { type: 'string' };
 const many = { type: 'string', multiple: true };
 const TEXT = { text };
-const FIELDS = { ...TEXT, title: text, status: text, priority: text, light: text, assignee: text, project: text, parent: text, 'blocked-by': many, due: text, 'add-label': many, 'remove-label': many };
+const FIELDS = { ...TEXT, title: text, status: text, priority: text, light: text, assignee: text, project: text, parent: text, 'blocked-by': many, requires: many, due: text, 'add-label': many, 'remove-label': many };
 const CONTACT = { ...TEXT, name: text, organization: text, email: text, 'add-link': many, 'remove-link': many };
 const MESSAGE = { ...TEXT, from: text, status: text, at: text };
 const POST = { ...TEXT, channel: many, media: many, spoiler: many, poll: text, buttons: text, silent: text, protect: text, pin: text, 'caption-above': text, 'link-preview': text, 'publish-at': text };
@@ -264,6 +268,7 @@ const brief = (i) => ({
   project: i.project?.name ?? null,
   parent: i.parent?.identifier ?? null,
   ...(i.blockedBy?.length && { blockedBy: i.blockedBy.map((b) => ({ id: b.identifier, title: b.title, status: b.status.name })) }),
+  ...(i.requires?.length && { requires: i.requires }),
   dueDate: i.dueDate,
 });
 // What "attachment:<id>" in a text stands for.
@@ -296,8 +301,9 @@ async function listIssues(app, v) {
   return (await call(app, 'GET', `/issues?${query}`)).issues.map(brief);
 }
 
+const SYSTEMS = { macos: 'macOS', windows: 'Windows', linux: 'Linux' };
 async function showWorkspace(app) {
-  const b = await bootstrap(app);
+  const [b, { computers }] = await Promise.all([bootstrap(app), call(app, 'GET', '/automation')]);
   return {
     you: b.viewer.name,
     key: b.workspace.key,
@@ -305,6 +311,7 @@ async function showWorkspace(app) {
     projects: b.projects.map((p) => ({ name: p.name, state: p.state, description: p.description })),
     labels: b.labels.map((l) => l.name),
     members: b.members.map((m) => ({ name: m.name, agent: m.kind === 'app' })),
+    computers: (computers ?? []).map((c) => ({ name: c.name, system: SYSTEMS[c.os] ?? null, tags: c.tags ?? [] })),
   };
 }
 
@@ -351,6 +358,7 @@ function changes(v, b) {
   if (v.project !== undefined) out.projectId = or(v.project, (name) => byName(b.projects, name, 'project').id);
   if (v.parent !== undefined) out.parentId = or(v.parent, (id) => id);
   if (v['blocked-by'] !== undefined) out.blockedByIds = v['blocked-by'].filter((id) => id !== 'none');
+  if (v.requires !== undefined) out.requires = v.requires.filter((name) => name !== 'none');
   if (v.due !== undefined) out.dueDate = or(v.due, (date) => date);
   return out;
 }

@@ -1,12 +1,14 @@
 "use client";
 
-import {PencilIcon} from "lucide-react";
-import {useState} from "react";
+import {PencilIcon, XIcon} from "lucide-react";
+import {useId, useState, type FormEvent} from "react";
 import {Badge} from "@jourloy/00/ui/badge";
 import {Button} from "@jourloy/00/ui/button";
+import {Field, FieldLabel} from "@jourloy/00/ui/field";
+import {Input} from "@jourloy/00/ui/input";
 import {toast} from "@jourloy/00/ui/toast";
 import {api, errorText, type Computer} from "@/lib/api";
-import {osNames} from "@/lib/automation";
+import {osNames, specsText} from "@/lib/automation";
 import {ago} from "@/lib/format";
 import {ComputerNotesDialog} from "./agent-rules";
 import {Confirm} from "./confirm";
@@ -25,7 +27,8 @@ export function Devices({computers, onChange}: {computers: Computer[]; onChange:
 				</h3>
 				<p className={app.muted}>
 					To add a computer, install the Domovoi app on it and sign in to this workspace. Choose which projects each
-					computer takes below, in “Projects”.
+					computer takes below, in “Projects”. Add tags for what a computer has, such as a game engine: an issue can then
+					ask for a computer with that tag or system.
 				</p>
 			</div>
 			<ul className={styles.devices}>
@@ -51,7 +54,7 @@ function Device({
 	const [noting, setNoting] = useState(false);
 	const running = computer.agents.reduce((sum, agent) => sum + agent.running.length, 0);
 	const details = [
-		computer.os ? osNames[computer.os] : "Unknown system, update the app",
+		computer.os ? `${osNames[computer.os]} ${computer.specs?.osVersion ?? ""}`.trim() : "Unknown system, update the app",
 		computer.version ? `Domovoi ${computer.version}` : null,
 		!computer.reportedAt
 			? "never connected"
@@ -122,6 +125,16 @@ function Device({
 				) : null}
 			</div>
 			<p className={app.muted}>{details.join(" · ")}</p>
+			{computer.specs ? <p className={app.muted}>{specsText(computer.specs)}</p> : null}
+			{/* An older API keeps no tags. */}
+			{computer.tags ? (
+				<DeviceTags
+					name={computer.name}
+					tags={computer.tags}
+					busy={busy}
+					onChange={tags => act(api.saveComputerTags(ws.slug, computer.id, tags), "Could not save the tags.")}
+				/>
+			) : null}
 			{/* An older API keeps no notes. */}
 			{computer.notes === undefined ? null : (
 				<div className={styles.deviceNotes}>
@@ -148,5 +161,69 @@ function Device({
 				/>
 			) : null}
 		</li>
+	);
+}
+
+/** What the computer has, for issues that cannot be done on just any: a game engine, a program, a graphics card. */
+function DeviceTags({
+	name,
+	tags,
+	busy,
+	onChange,
+}: {
+	name: string;
+	tags: string[];
+	busy: boolean;
+	onChange: (tags: string[]) => Promise<void>;
+}) {
+	const id = useId();
+	const [draft, setDraft] = useState("");
+	const tag = draft.trim();
+
+	const add = async (event: FormEvent) => {
+		event.preventDefault();
+		if (!tag) return;
+		await onChange([...tags, tag]);
+		setDraft("");
+	};
+
+	return (
+		<div className={styles.deviceTags}>
+			<form className={app.inline} onSubmit={add}>
+				<Field>
+					<FieldLabel htmlFor={id}>Tags</FieldLabel>
+					<Input
+						id={id}
+						value={draft}
+						maxLength={40}
+						placeholder="For example, Unreal 5.9"
+						onChange={event => setDraft(event.target.value)}
+					/>
+				</Field>
+				{tag ? (
+					<Button type="submit" variant="outline" disabled={busy}>
+						Add
+					</Button>
+				) : null}
+			</form>
+			{tags.length ? (
+				<ul aria-label={`Tags of “${name}”`}>
+					{tags.map(item => (
+						<li key={item}>
+							<Badge variant="outline">{item}</Badge>
+							<Button
+								variant="ghost"
+								size="icon-sm"
+								disabled={busy}
+								aria-label={`Remove the tag “${item}”`}
+								onClick={() => void onChange(tags.filter(other => other !== item))}
+							>
+								<XIcon aria-hidden="true" strokeWidth={1.5} />
+							</Button>
+						</li>
+					))}
+				</ul>
+			) : null}
+		</div>
 	);
 }

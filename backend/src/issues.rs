@@ -6,7 +6,7 @@ use crate::{
     archive::ISSUE_DELETES,
     attachments,
     auth::{Role, Viewer, Ws, access},
-    billing,
+    billing, computers,
     labels::{self, Label},
     models::MODEL_JSON,
     present,
@@ -63,6 +63,8 @@ pub struct Issue {
     /// What an agent found before the work: true — it barely loads the computer, and the app starts it in place of a run
     /// that waits for a heavy slot; `None` — no agent has looked yet.
     pub light: Option<bool>,
+    /// The system and the tags a computer has to have for its agents to work on the issue (`computers.rs`).
+    pub requires: Vec<String>,
     #[sqlx(json(nullable))]
     pub assignee: Option<User>,
     #[sqlx(json)]
@@ -152,7 +154,7 @@ fn issue_select(full: bool) -> String {
     };
     format!(
         "SELECT i.id, t.key || '-' || i.number AS identifier, i.number, i.title,
-            {description} AS description, {STATUS_JSON} AS status, i.priority, i.light,
+            {description} AS description, {STATUS_JSON} AS status, i.priority, i.light, i.requires,
             CASE WHEN a.id IS NULL THEN NULL
                  ELSE json_build_object('id', a.id, 'name', a.name, 'kind', a.kind) END AS assignee,
             json_build_object('id', c.id, 'name', c.name, 'kind', c.kind) AS creator,
@@ -449,6 +451,8 @@ pub struct Changes {
     pub status_id: Option<Uuid>,
     pub priority: Option<i16>,
     pub light: Option<bool>,
+    /// `insert_issue` takes them as they are: those of a recurring issue were checked when it was set up.
+    pub requires: Option<Vec<String>>,
     pub assignee_id: Option<Option<Uuid>>,
     pub label_ids: Option<Vec<Uuid>>,
     pub project_id: Option<Option<Uuid>>,
@@ -739,8 +743,16 @@ pub(crate) fn distinct(mut ids: Vec<Uuid>) -> Vec<Uuid> {
     ids
 }
 
-pub async fn create_issue(app: &App, workspace: Uuid, actor: Uuid, changes: Changes) -> R<Uuid> {
+pub async fn create_issue(
+    app: &App,
+    workspace: Uuid,
+    actor: Uuid,
+    mut changes: Changes,
+) -> R<Uuid> {
     let mut tx = app.pool.begin().await?;
+    if let Some(tags) = changes.requires {
+        changes.requires = Some(computers::requirements(&mut tx, workspace, tags, &[]).await?);
+    }
     let id = insert_issue(&mut tx, workspace, actor, changes).await?;
     tx.commit().await?;
     Ok(id)
@@ -832,11 +844,11 @@ async fn insert(
     let (id,): (Uuid,) = sqlx::query_as(
         "INSERT INTO issues (workspace_id, number, title, description, status_id, priority,
                              assignee_id, creator_id, project_id, parent_id, due_date, sort_order,
-                             completed_at, canceled_at, evaluate_project, is_goal, light, measure)
+                             completed_at, canceled_at, evaluate_project, is_goal, light, measure, requires)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
                  COALESCE((SELECT min(sort_order) - 1 FROM issues WHERE status_id = $5), 0),
                  CASE WHEN $12 = 'completed' THEN now() END,
-                 CASE WHEN $12 = 'canceled' THEN now() END, $13, $14, $15, $16)
+                 CASE WHEN $12 = 'canceled' THEN now() END, $13, $14, $15, $16, $17)
          RETURNING id",
     )
     .bind(workspace)
@@ -855,6 +867,7 @@ async fn insert(
     .bind(changes.goal)
     .bind(changes.light)
     .bind(changes.measure)
+    .bind(changes.requires.unwrap_or_default())
     .fetch_one(&mut *conn)
     .await?;
     set_labels(conn, id, &labels).await?;
@@ -904,6 +917,7 @@ struct Current {
     status_type: String,
     priority: i16,
     light: Option<bool>,
+    requires: Vec<String>,
     assignee_id: Option<Uuid>,
     project_id: Option<Uuid>,
     parent_id: Option<Uuid>,
@@ -952,7 +966,7 @@ async fn apply_changes(
     }
     let current: Current = sqlx::query_as(
         "SELECT i.title, i.description, i.status_id, s.name AS status_name,
-                s.type AS status_type, i.priority, i.light, i.assignee_id, i.project_id, i.parent_id,
+                s.type AS status_type, i.priority, i.light, i.requires, i.assignee_id, i.project_id, i.parent_id,
                 i.due_date, i.sort_order,
                 EXISTS (SELECT 1 FROM videos v WHERE v.issue_id = i.id)
                     OR EXISTS (SELECT 1 FROM project_builds b WHERE b.issue_id = i.id)
@@ -1025,6 +1039,17 @@ async fn apply_changes(
         let shown = |light: bool| if light { "light" } else { "usual" }.to_owned();
         log.push(("light", current.light.map(shown), light.map(shown)));
     }
+    let requires = match changes.requires {
+        Some(tags) => computers::requirements(tx, workspace, tags, &current.requires).await?,
+        None => current.requires.clone(),
+    };
+    if requires != current.requires {
+        log.push((
+            "requires",
+            joined(current.requires),
+            joined(requires.clone()),
+        ));
+    }
     let assignee = changes.assignee_id.unwrap_or(current.assignee_id);
     if assignee != current.assignee_id {
         let to = match assignee {
@@ -1092,7 +1117,7 @@ async fn apply_changes(
     sqlx::query(&format!(
         "UPDATE issues SET title = $2, description = $3, status_id = $4, priority = $5,
                 assignee_id = $6, project_id = $7, parent_id = $8, due_date = $9, sort_order = $10,
-                light = $12, {}, updated_at = now()
+                light = $12, requires = $13, {}, updated_at = now()
          WHERE id = $1",
         stamps("$11")
     ))
@@ -1108,6 +1133,7 @@ async fn apply_changes(
     .bind(sort_order)
     .bind(&kind)
     .bind(light)
+    .bind(&requires)
     .execute(&mut *tx)
     .await?;
     // A person who moves the issue on has decided what the agent asked about.
@@ -1250,6 +1276,9 @@ pub struct IssueInput {
     #[serde(default, deserialize_with = "present")]
     priority: Option<Option<i16>>,
     light: Option<bool>,
+    /// Systems and tags of computers; replace the whole set.
+    #[serde(default, deserialize_with = "present")]
+    requires: Option<Option<Vec<String>>>,
     #[serde(default, deserialize_with = "present")]
     assignee_id: Option<Option<Uuid>>,
     #[serde(default, deserialize_with = "present")]
@@ -1305,6 +1334,7 @@ async fn changes(pool: &PgPool, workspace: Uuid, input: IssueInput) -> R<Changes
         status_id: input.status_id,
         priority: input.priority.map(|p| p.unwrap_or(0)),
         light: input.light,
+        requires: input.requires.map(Option::unwrap_or_default),
         assignee_id: input.assignee_id,
         label_ids: input.label_ids.map(Option::unwrap_or_default),
         project_id: input.project_id,

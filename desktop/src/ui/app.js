@@ -232,17 +232,17 @@ let queueHtml = '';
 let dragged = null; // the row being dragged; the queue is not drawn again meanwhile
 
 // What an issue waits for, as the runner worked it out.
-const QUEUE_STATE = { next: ['next', 'success'], home: ['', ''], no_folder: ['no folder', 'warning'], paused: ['paused', 'warning'], blocked: ['', ''], agent_limit: ['limit', 'warning'], daily_limit: ['daily limit', 'warning'], project_limit: ['project limit', 'warning'], memory: ['low memory', 'warning'], waits: ['waits', ''] };
+const QUEUE_STATE = { next: ['next', 'success'], home: ['', ''], unfit: ['', ''], no_folder: ['no folder', 'warning'], paused: ['paused', 'warning'], blocked: ['', ''], agent_limit: ['limit', 'warning'], daily_limit: ['daily limit', 'warning'], project_limit: ['project limit', 'warning'], memory: ['low memory', 'warning'], waits: ['waits', ''] };
 function renderQueue() {
   if (dragged) return;
   const s = snap.settings;
   const rows = snap.runner.queue.map((j, i) => {
     const [label, tone] = QUEUE_STATE[j.state];
-    const text = j.state === 'blocked' ? `after ${esc(j.blockedBy.join(', '))}` : j.state === 'home' ? `waits for ${esc(j.home)}` : label;
+    const text = j.state === 'blocked' ? `after ${esc(j.blockedBy.join(', '))}` : j.state === 'home' ? `waits for ${esc(j.home)}` : j.state === 'unfit' ? `needs ${esc(j.lacks)}` : label;
     return `<div class="queue-row" draggable="true" tabindex="0" data-id="${esc(j.id)}" aria-label="${i + 1}. ${esc(j.id)} ${esc(j.title)}">
       <svg class="grip" width="10" height="16" viewBox="0 0 5 8" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h1v1H0zM3 0h1v1H3zM0 3h1v1H0zM3 3h1v1H3zM0 6h1v1H0zM3 6h1v1H3z"/></svg><span class="num" aria-hidden="true">${i + 1}</span><strong>${esc(j.id)}</strong><span class="title">${esc(j.title)}</span>
       <span class="title hide-narrow">${esc(j.project)}</span><span class="title">${agentLabel(j.agent)}<span class="hide-narrow"> · ${esc(KIND[j.kind] ?? j.kind)}${j.light && j.kind !== 'check' ? ' · light' : ''}</span></span>
-      <span class="badge" data-tone="${tone}">${text}</span>${j.noFolder ? `<button class="text-button" data-folder="${esc(s.projects[j.project]?.id ?? '')}">Set folder</button>` : `<button class="text-button" data-start="${esc(j.id)}">Start now</button>`}</div>`;
+      <span class="badge" data-tone="${tone}">${text}</span>${j.noFolder ? `<button class="text-button" data-folder="${esc(s.projects[j.project]?.id ?? '')}">Set folder</button>` : j.lacks ? '' : `<button class="text-button" data-start="${esc(j.id)}">Start now</button>`}</div>`;
   });
   const html = rows.length ? rows.join('') : empty('The queue is empty', 'Issues waiting for an agent show up here, in the order they will be taken.');
   if (html === queueHtml) return;

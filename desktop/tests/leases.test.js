@@ -29,7 +29,7 @@ beforeEach(() => {
 
 // The site as backend/src/leases.rs has it, with a clock of its own. `away`: it is out of reach.
 function server() {
-  const db = { rows: new Map(), marks: {}, homes: {}, left: {}, silent: '', order: null, now: 1000, away: false, issues: [{ ...issue }], comments: [], log: [] };
+  const db = { rows: new Map(), marks: {}, homes: {}, left: {}, silent: '', lacks: {}, order: null, now: 1000, away: false, issues: [{ ...issue }], comments: [], log: [] };
   db.client = (computer) => {
     const answer = (work) => async (...args) => {
       if (db.away) throw new TypeError('fetch failed');
@@ -41,6 +41,7 @@ function server() {
       leases: answer(() => ({
         now: db.now++,
         order: db.order,
+        lacks: db.lacks[computer] ?? {},
         leases: [...db.rows].filter(([, r]) => r.computer !== computer && r.until > db.now).map(([k, r]) => ({ issue: k.split('#')[0], part: k.split('#')[1], computer: r.computer })),
         marks: structuredClone(db.marks),
         homes: Object.fromEntries(Object.entries(db.homes).filter(([id, c]) => c !== computer && keeps(id))),
@@ -101,6 +102,23 @@ const ended = async (r) => {
   if (r.running.size) await once(r, 'idle');
   await settled(r);
 };
+
+test('an issue is worked on only where there is what it requires', async () => {
+  const db = server();
+  const [mac, pc] = [computer(db, 'Mac'), computer(db, 'PC')];
+  db.lacks.Mac = { 'DOM-1': ['Windows', 'Unreal 5.9'] };
+  works();
+  await mac.tick();
+  assert.deepEqual(mac.queued().map((j) => [j.state, j.lacks]), [['unfit', 'Windows, Unreal 5.9']]);
+  await mac.startNow('DOM-1');
+  assert.deepEqual([mac.running.size, db.log], [0, []], 'not by hand either');
+  for (const [kind, lacks] of [['groom', ''], ['check', ''], ['evaluation', 'Windows, Unreal 5.9'], ['comment', 'Windows, Unreal 5.9']]) {
+    assert.equal(mac.leases.lacking({ kind, id: 'DOM-1#e1' }), lacks, kind);
+  }
+  await pc.tick();
+  await ended(pc);
+  assert.deepEqual(db.log, ['PC takes DOM-1#', 'PC gives DOM-1#']);
+});
 
 test('two computers with one project work on an issue only one after the other', async () => {
   const db = server();

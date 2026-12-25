@@ -95,7 +95,11 @@ pub async fn exchange(
     .await?
     .ok_or(E::Forbidden)?;
     let computer = match &input.computer {
-        Some(computer) => Some(computers::connect(&mut tx, workspace, computer).await?),
+        Some(computer) => {
+            let id = computers::connect(&mut tx, workspace, computer).await?;
+            computers::describe(&mut tx, id, computer).await?;
+            Some(id)
+        }
         None => None,
     };
     let mut connected = Vec::with_capacity(names.len());

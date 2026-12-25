@@ -12,7 +12,7 @@ export type LiveRun = LiveJob & {
 	/** The last lines of its log; empty for those who are not owners. */
 	lines: string[];
 };
-export type QueueState = "next" | "waits" | "paused" | "no_folder" | "blocked" | "agent_limit" | "daily_limit" | "project_limit" | "memory" | "elsewhere" | "home";
+export type QueueState = "next" | "waits" | "paused" | "no_folder" | "blocked" | "agent_limit" | "daily_limit" | "project_limit" | "memory" | "elsewhere" | "home" | "unfit";
 export type QueuedJob = LiveJob & {state: QueueState};
 /** One computer of the workspace and what its app has told. */
 export type Told = {id: string; live: Live};
@@ -68,11 +68,12 @@ export const queueStates: Record<QueueState, {label: string; tone: "success" | "
 	memory: {label: "Low memory", tone: "warning"},
 	elsewhere: {label: "On another computer", tone: "outline"},
 	home: {label: "Waits for its computer", tone: "outline"},
+	unfit: {label: "Needs another computer", tone: "outline"},
 };
 
 /** Of what several computers say of one issue the first in this list counts: any of them may take it. */
 const NEAREST: QueueState[] = [
-	"next", "waits", "memory", "project_limit", "agent_limit", "daily_limit", "blocked", "paused", "home", "no_folder", "elsewhere",
+	"next", "waits", "memory", "project_limit", "agent_limit", "daily_limit", "blocked", "paused", "home", "no_folder", "unfit", "elsewhere",
 ];
 
 /** The queue all computers take from: an issue is there once, and not at all as soon as one of them has it. */
@@ -95,7 +96,7 @@ export function sharedQueue(told: Told[]): SharedJob[] {
 	}
 	return queue.map(({states, ...job}) => {
 		const near = [...states].sort(([, a], [, b]) => NEAREST.indexOf(a) - NEAREST.indexOf(b));
-		return {...job, state: near[0][1], computers: near.filter(([, state]) => state !== "no_folder").map(([id]) => id)};
+		return {...job, state: near[0][1], computers: near.filter(([, state]) => state !== "no_folder" && state !== "unfit").map(([id]) => id)};
 	});
 }
 
