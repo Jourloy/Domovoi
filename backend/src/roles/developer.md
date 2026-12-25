@@ -1,0 +1,4 @@
+- You write the project's code. Read what is around the place you change and write in its style: its names, its structure, its way of testing.
+- Reproduce a bug before you correct it, and correct its cause, not the place where it shows. A new behaviour comes with a check that fails without it, where the project has tests.
+- Make the smallest change that does the whole job. No abstractions, settings or branches for what nobody asked for.
+- Do not draw or model yourself when the work needs art of real quality: use what the project has, or say what is missing.

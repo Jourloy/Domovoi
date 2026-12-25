@@ -12,6 +12,7 @@ import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {ApiError, api, errorText, type IssueBrief, type IssueKind, type Label, type Priority, type Recurrence, type Status} from "@/lib/api";
 import {agentTrouble, workStatusOf} from "@/lib/automation";
+import {givable, roleKey, teamOf} from "@/lib/roles";
 import {formatDay, today} from "@/lib/format";
 import {issueNames} from "@/lib/issues";
 import {rich, t} from "@/lib/language";
@@ -26,6 +27,8 @@ import {AssigneePicker, DueDatePicker, LabelsPicker, PriorityPicker, ProjectPick
 import {RequirementsPicker} from "./requirements-picker";
 import {RepeatFields} from "./repeat-fields";
 import {useTelegram} from "./telegram-channels";
+import {RolePicker} from "./role-picker";
+import {useRoles} from "./use-roles";
 import {useWorkspace} from "./workspace";
 import styles from "./app.module.css";
 import draft from "./draft-files.module.css";
@@ -195,6 +198,8 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 	const post = kind === "post";
 	const [assignee, setAssigneeId] = useState(saved ? saved.assigneeId : defaults.assigneeId);
 	const assigneeId = assignee === undefined ? (goal ? ws.viewer.id : null) : assignee;
+	const [roleId, setRoleId] = useState(saved?.roleId ?? null);
+	const [roles] = useRoles();
 	const [chosenAgent, setChosenAgent] = useState((saved?.measure && saved.assigneeId) || "");
 	const [settings] = useAutomation(byAgent);
 	const [labelIds, setLabelIds] = useState<string[]>(saved?.labelIds ?? []);
@@ -214,6 +219,9 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 	const statuses = ws.statuses;
 	const status = statuses.find(item => item.id === statusId) ?? firstStatus(statuses);
 	const project = ws.projects.find(item => item.id === projectId) ?? null;
+	const team = teamOf(roles?.roles ?? [], projectId);
+	/** Another project may have no such role. */
+	const role = givable(team).find(item => roleKey(item) === roleId) ?? null;
 	const {setup: telegram, failed: telegramFailed} = useTelegram();
 	/** A post goes only to the channels of its project. */
 	const channels = project ? projectChannels(telegram, project.id) : [];
@@ -270,7 +278,7 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 			if (schedule && status) {
 				const input = {
 					title: name, description: text, statusId: measure ? null : status.id, measure, priority,
-					assigneeId: measure ? selected.id : assigneeId, labelIds, requires: measure ? [] : requires, projectId, schedule,
+					assigneeId: measure ? selected.id : assigneeId, roleId: measure || !role ? null : roleKey(role), labelIds, requires: measure ? [] : requires, projectId, schedule,
 					paused: saved?.paused ?? false,
 				};
 				const {recurrence} = saved
@@ -325,6 +333,7 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 					statusId: byAgent ? undefined : status?.id,
 					priority,
 					assigneeId: byAgent ? selected.id : assigneeId,
+					role: byAgent || goal || !role ? undefined : roleKey(role),
 					labelIds,
 					projectId,
 					parentId: defaults.parent?.id ?? null,
@@ -472,6 +481,18 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 								members={ws.members}
 								value={assigneeId ? (ws.member(assigneeId) ?? null) : null}
 								onChange={setAssigneeId}
+								layout="chip"
+							/>
+						) : null}
+						{kind === "task" && givable(team).length ? (
+							<RolePicker
+								team={team}
+								value={role && {id: roleKey(role), name: role.name, skill: role.skill}}
+								onChange={next => {
+									setRoleId(next);
+									// An agent chosen before would do it instead of the role.
+									if (next && assigneeId && ws.member(assigneeId)?.kind === "app") setAssigneeId(null);
+								}}
 								layout="chip"
 							/>
 						) : null}

@@ -43,6 +43,7 @@ import {
 } from "@/lib/automation";
 import {ago} from "@/lib/format";
 import {inside, rich, t} from "@/lib/language";
+import {roleName, teamOf} from "@/lib/roles";
 import {PauseButton, PauseList} from "./agent-pauses";
 import {useIssuesChanged} from "./create-issue";
 import {RulesSettings} from "./agent-rules";
@@ -50,6 +51,7 @@ import {Devices} from "./devices";
 import {UserAvatar} from "./icons";
 import {LabelMark} from "./label";
 import {kindName, TaskPath} from "./task-path";
+import {useRoles} from "./use-roles";
 import {useWorkspace} from "./workspace";
 import app from "./app.module.css";
 import pauses from "./agent-pauses.module.css";
@@ -355,6 +357,7 @@ function SettingsForm({
 }) {
 	const ws = useWorkspace();
 	const saved = inputOf(automation);
+	const [roles] = useRoles();
 	/** Only what has been changed here: the rest shows the saved settings, whoever changes them. */
 	const [draft, setDraft] = useState<Partial<AutomationInput>>({});
 	const [busy, setBusy] = useState<Part | null>(null);
@@ -426,6 +429,7 @@ function SettingsForm({
 								others={agents.filter(other => other.id !== agent.id).map(other => other.user)}
 								agent={agent}
 								saved={saved.agents.find(item => item.id === agent.id)}
+								roles={teamOf(roles?.roles ?? [], null).filter(role => role.hands.some(hand => hand.agentId === agent.id)).map(roleName)}
 								input={input}
 								computers={computers}
 								onChange={part => changeAgent(agent.id, part)}
@@ -513,6 +517,7 @@ function AgentCard({
 	others,
 	agent,
 	saved,
+	roles,
 	input,
 	computers,
 	onChange,
@@ -522,6 +527,8 @@ function AgentCard({
 	others: User[];
 	agent: AutomationInput["agents"][number];
 	saved?: AutomationInput["agents"][number];
+	/** Its roles in the team of the workspace. */
+	roles: string[];
 	input: AutomationInput;
 	computers: Computer[];
 	onChange: (part: Partial<AutomationInput["agents"][number]>) => void;
@@ -543,8 +550,9 @@ function AgentCard({
 	const defaultMode = report?.modes[0];
 
 	// Where the agent acts: in the common path, and in how many projects of their own.
-	const mine = (step: PathStep) => step.agentId === agent.id || step.memberIds.includes(agent.id);
+	const mine = (step: PathStep) => (!step.who && step.agentId === agent.id) || step.memberIds.includes(agent.id);
 	const common = input.path.filter(mine);
+	const given = input.path.some(step => step.who === "performer");
 	const elsewhere = Object.values(input.projectPaths).filter(steps => steps.some(mine)).length;
 	const status = (statusId: string) => ws.status(statusId)?.name ?? t("deleted status");
 
@@ -662,6 +670,10 @@ function AgentCard({
 					<p className={app.muted}>
 						{common.length
 							? t("In the common path: {common}.", {common: common.map(step => t("{kindName} from “{status}”", {kindName: inside(kindName(step.kind)), status: status(step.statusId)})).join(", ")})
+							: given
+								? roles.length
+									? t("In the team: {roles}.", {roles: roles.join(", ")})
+									: t("Takes only the issues given to it by name. Add it to a role in the team, and it gets the role's issues too.")
 							: elsewhere
 								? t("The common path has no steps for this agent.")
 								: saved?.enabled

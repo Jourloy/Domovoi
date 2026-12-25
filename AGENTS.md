@@ -106,6 +106,12 @@ workspace or a project's own. It is read by the API (evaluation, the issue for e
 an agent switched on for the first time without a step of work, the API adds a status with its name and a step from it.
 Agents may not create other statuses.
 
+Who does the work is the team ("Team" in `docs/api.md`): the lead and the roles, `backend/src/roles.rs`, set in "Settings →
+Team" (`frontend/components/team.tsx`, templates in `frontend/lib/roles.ts`). Whose an issue or a step is, only the database
+decides (`team`, `skilled`, `step_agent`, `performers`); the app takes the ready `performers`, the site draws the same way in
+`issueRoute`: change them together. How a kind of work is done is the text of its role in `backend/src/roles/`, what to do in a
+step and with which commands stays in `desktop/prompts/`. What a person has chosen nobody changes.
+
 The owner's rules for agents ("Rules for agents" in `docs/api.md`) are put together only by `backend/src/rules.rs`: the site shows and
 the app passes on the ready text (`withRules` in `desktop/src/runner.js`). Never write them into the files of a project. The standard
 text is `backend/src/rules.md`: general habits of work go there, what an agent needs to use Domovoi goes to `desktop/prompts/`.

@@ -6,20 +6,23 @@ import {Button} from "@jourloy/00/ui/button";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
-import {api, errorText, type Recurrence} from "@/lib/api";
+import {api, errorText, type Recurrence, type TeamRole} from "@/lib/api";
 import {formatDay} from "@/lib/format";
 import {t} from "@/lib/language";
 import {scheduleText} from "@/lib/recurrences";
+import {roleKey, roleName, teamOf} from "@/lib/roles";
 import {Confirm} from "./confirm";
 import {announceIssuesChanged, useCreateIssue} from "./create-issue";
 import {PageHeader} from "./page-header";
 import {PAGE, PagedList} from "./paged-list";
+import {useRoles} from "./use-roles";
 import {useWorkspace} from "./workspace";
 import styles from "./recurrences.module.css";
 
 /** Every recurring issue of the workspace: what comes, when, and the last issue made. */
 export function RecurrencesPage() {
 	const ws = useWorkspace();
+	const [roles] = useRoles();
 	const create = useCreateIssue();
 	const load = useCallback(
 		(offset: number) =>
@@ -61,7 +64,7 @@ export function RecurrencesPage() {
 					{(recurrences: Recurrence[]) => (
 						<ul className={styles.rows}>
 							{recurrences.map(recurrence => (
-								<Row key={recurrence.id} recurrence={recurrence} />
+								<Row key={recurrence.id} recurrence={recurrence} roles={roles?.roles ?? []} />
 							))}
 						</ul>
 					)}
@@ -71,12 +74,13 @@ export function RecurrencesPage() {
 	);
 }
 
-function Row({recurrence}: {recurrence: Recurrence}) {
+function Row({recurrence, roles}: {recurrence: Recurrence; roles: TeamRole[]}) {
 	const ws = useWorkspace();
 	const edit = useCreateIssue();
 	const [busy, setBusy] = useState(false);
 	const {id, title, schedule, paused, nextOn, issue} = recurrence;
 	const assignee = recurrence.assigneeId ? ws.member(recurrence.assigneeId) : undefined;
+	const role = teamOf(roles, recurrence.projectId).find(item => roleKey(item) === recurrence.roleId);
 	const project = ws.projects.find(item => item.id === recurrence.projectId);
 
 	const run = async (work: () => Promise<unknown>, failure: string) => {
@@ -99,7 +103,7 @@ function Row({recurrence}: {recurrence: Recurrence}) {
 					{title}
 				</button>
 				<span className={styles.quiet}>
-					{[scheduleText(schedule), project?.name, assignee?.name].filter(Boolean).join(" · ")}
+					{[scheduleText(schedule), project?.name, role && roleName(role), assignee?.name].filter(Boolean).join(" · ")}
 				</span>
 			</div>
 			<div className={styles.last}>

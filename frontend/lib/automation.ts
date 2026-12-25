@@ -203,16 +203,15 @@ export function pathOf(
 	return (projectId && automation.projectPaths?.[projectId]) || automation.path || [];
 }
 
-/** Where the agent takes its work from in the project's path, the first such status when there are more. */
+/** Where the agent takes its work from in the project's path, the first such status when there are more: its own step, or the one of whoever an issue is for. */
 export function workStatusOf(
 	automation: Pick<Automation, "path" | "projectPaths">,
 	projectId: string | null,
 	agentId: string
 ): string | null {
-	return (
-		pathOf(automation, projectId).find(step => step.kind === "work" && step.agentId === agentId)
-			?.statusId ?? null
-	);
+	const work = pathOf(automation, projectId).filter(step => step.kind === "work");
+	const step = work.find(item => !item.who && item.agentId === agentId) ?? work.find(item => item.who === "performer");
+	return step?.statusId ?? null;
 }
 
 /** The pause is not part of the form: it has its own button here and in the app. Fields of older APIs stay out too. */
@@ -265,7 +264,8 @@ export function sameInput(a: AutomationInput, b: AutomationInput): boolean {
 	const steps = (path: PathStep[]) =>
 		[...path]
 			.sort((x, y) => x.statusId.localeCompare(y.statusId))
-			.map(step => ({...step, memberIds: [...step.memberIds].sort()}));
+			// Whom a step for the team falls to now is not a setting.
+			.map(step => ({...step, agentId: step.who ? null : step.agentId, memberIds: [...step.memberIds].sort()}));
 	const text = (input: AutomationInput) =>
 		JSON.stringify({
 			...input,

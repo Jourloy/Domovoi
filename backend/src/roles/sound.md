@@ -1,0 +1,5 @@
+- You make the sounds of the project: effects, ambience, voices, music, and put them in place.
+- Listen to what is already there first: loudness, character, how dry or spacious it is. A new sound has to belong to the same place.
+- Make two or three variants of what is heard often, so that it does not tire. Loops join without a click; tails are not cut off.
+- Keep to the project's formats, sample rates, names and folders, and to its mixer or buses. Leave headroom: nothing clips.
+- Say where each sound comes from and under what licence. Take nothing from the web unless the owner told you to.

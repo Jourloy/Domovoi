@@ -165,6 +165,11 @@
 	background: color-mix(in srgb, var(--a00-sticker) 42%, var(--a00-sheet));
 	box-shadow: inset 3px 0 var(--a00-ink);
 }
+.role {
+	display: inline-flex;
+	margin: 2px;
+	color: var(--a00-muted);
+}
 .nobody {
 	width: 16px;
 	height: 16px;

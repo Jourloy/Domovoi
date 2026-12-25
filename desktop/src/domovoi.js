@@ -88,12 +88,23 @@ class DomovoiApp {
     return automation && { ...automation, computer, computers };
   }
 
-  // The owner's rules for agents on this computer, as the site puts them together; those of the project too when it is named.
-  async rules(project) {
+  // The owner's rules for agents on this computer, as the site puts them together; those of the project too when it is named,
+  // and what the role the agent works in is told, with the team it may give work to: the id of a role, lead, or '' for none.
+  async rules(project, role) {
+    return (await this.told(project, role)).text;
+  }
+
+  // Only what the owner has told the role; '' from a site without the team.
+  async craft(project, role) {
+    return (await this.told(project, role)).role ?? '';
+  }
+
+  async told(project, role) {
+    const query = new URLSearchParams({ ...(project && { project }), ...(role !== undefined && { role }) }).toString();
     try {
-      return (await this.request('GET', await this.ws(`/rules/text${project ? `?project=${project}` : ''}`), undefined, AbortSignal.timeout(RULES_MS))).text;
+      return await this.request('GET', await this.ws(`/rules/text${query && `?${query}`}`), undefined, AbortSignal.timeout(RULES_MS));
     } catch (error) {
-      if (error.status === 404) return ''; // older API
+      if (error.status === 404) return { text: '' }; // older API
       throw error;
     }
   }
@@ -248,7 +259,7 @@ class DomovoiApp {
   queued(i) {
     return { identifier: i.identifier, title: i.title, url: this.issueUrl(i.identifier), priority: i.priority, createdAt: i.createdAt, updatedAt: i.updatedAt, state: { name: i.status.name }, project: { name: i.project?.name },
       kind: i.kind, postStage: i.postStage ?? null, light: i.light, evaluateProject: i.evaluateProject, measure: i.measure, focused: Boolean(i.evaluateProject && i.description.trim()), assignee: i.assignee?.id, asks: Boolean(i.questionId),
-      blockedBy: waitsFor(i) };
+      performers: i.performers ?? [], blockedBy: waitsFor(i) };
   }
 
   // Videos or 3D models (kind) at a stage where an agent can work, planned videos first. assignee: who answers for the

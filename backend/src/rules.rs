@@ -6,7 +6,7 @@ use crate::{
     App, E, J, P, Q, R,
     auth::{Role, Viewer, access},
     automation::announce,
-    computers, present,
+    computers, present, roles,
 };
 use axum::{Json, extract::State, http::StatusCode};
 use serde::Deserialize;
@@ -61,7 +61,8 @@ struct Row {
     notes: Option<String>,
 }
 
-/// What an agent is told as it starts in this project on this computer.
+/// What an agent is told as it starts in this project on this computer. Its role and the team come only from an app that
+/// asks for them: one before them has no `--role`.
 pub async fn compose(
     conn: &mut PgConnection,
     workspace: Uuid,
@@ -111,6 +112,8 @@ pub struct Place {
     project: Option<Uuid>,
     /// An app is told of its own computer, whatever it asks for.
     computer: Option<Uuid>,
+    /// The role the agent works in, by its id or skill; empty for work without one. The answer has the team then.
+    role: Option<String>,
 }
 
 pub async fn text(
@@ -125,8 +128,15 @@ pub async fn text(
         Role::App => computers::of(&mut conn, ws.id, &viewer).await?,
         _ => place.computer,
     };
-    let text = compose(&mut conn, ws.id, place.project, computer).await?;
-    Ok(Json(json!({ "text": text })))
+    let mut parts = vec![compose(&mut conn, ws.id, place.project, computer).await?];
+    let mut role = String::new();
+    if let Some(name) = &place.role {
+        role = roles::told(&mut conn, ws.id, place.project, name).await?;
+        parts.push(role.clone());
+        parts.push(roles::roster(&mut conn, ws.id, place.project).await?);
+    }
+    parts.retain(|part| !part.is_empty());
+    Ok(Json(json!({ "text": parts.join("\n\n"), "role": role })))
 }
 
 #[derive(Deserialize)]

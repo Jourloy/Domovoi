@@ -13917,3 +13917,338 @@ async fn an_issue_goes_to_a_computer_that_has_what_it_requires() {
     api.ok(M::PATCH, &second, &owner, more).await;
     assert_eq!(requires().await, json!(["RTX", "Blender"]));
 }
+
+#[tokio::test]
+async fn the_team_decides_who_takes_an_issue() {
+    let Some(api) = start(None).await else {
+        return;
+    };
+    use Method as M;
+    let run = Uuid::new_v4().simple().to_string();
+    let owner = format!("human-owner-{run}");
+    let slug = format!("ws-{}", &run[..12]);
+    let ws = format!("/api/v1/workspaces/{slug}");
+    let made = async |path: &str, body: Value| api.ok(M::POST, path, &owner, Some(body)).await;
+    made(
+        "/api/v1/workspaces",
+        json!({"name": "Game", "slug": slug, "key": "TEA"}),
+    )
+    .await;
+    let agents = format!("{ws}/agents");
+    let claude = made(&agents, json!({"name": "Claude"})).await;
+    let codex = made(&agents, json!({"name": "Codex"})).await;
+    let (claude, key) = (&claude["agent"]["id"], claude["key"].as_str().unwrap());
+    let checker = codex["key"].as_str().unwrap().to_owned();
+    let codex = &codex["agent"]["id"];
+    let farm =
+        made(&format!("{ws}/projects"), json!({"name": "Farm"})).await["project"]["id"].clone();
+    let site =
+        made(&format!("{ws}/projects"), json!({"name": "Site"})).await["project"]["id"].clone();
+    let home = api.ok(M::GET, &ws, &owner, None).await;
+    let person = home["viewer"]["id"].clone();
+    let status = |name: &str| {
+        let list = home["statuses"].as_array().unwrap();
+        list.iter().find(|s| s["name"] == name).unwrap()["id"].clone()
+    };
+
+    // The app sets the workspace up: the lead writes issues up, and whoever an issue is for does it.
+    let path = json!([
+        {"kind": "groom", "statusId": status("Backlog"), "agentId": claude, "who": "lead", "toId": status("Todo")},
+        {"kind": "work", "statusId": status("Todo"), "agentId": claude, "who": "performer", "toId": status("In Review")},
+        {"kind": "review", "statusId": status("In Review"), "agentId": claude, "who": "checker",
+         "toId": status("Done"), "returnId": status("Todo"), "reviewThreshold": 7},
+    ]);
+    let settings = json!({"maxParallel": 2, "maxPerProject": null, "maxRunsPerDay": 20, "projects": [farm, site],
+        "leadId": claude, "path": path,
+        "agents": [{"id": claude, "enabled": true}, {"id": codex, "enabled": true}]});
+    let automation = format!("{ws}/automation");
+    let set = api
+        .ok(M::PUT, &automation, key, Some(settings.clone()))
+        .await["automation"]
+        .clone();
+    assert_eq!(
+        set["path"].as_array().unwrap().len(),
+        3,
+        "no statuses under names of agents"
+    );
+    assert_eq!(set["path"][0]["agentId"], *claude);
+    assert_eq!(set["path"][2]["agentId"], Value::Null, "nobody checks yet");
+    let mut wrong = settings.clone();
+    wrong["path"][0]["who"] = json!("performer");
+    assert_eq!(
+        api.status(M::PUT, &automation, &owner, Some(wrong)).await,
+        StatusCode::BAD_REQUEST
+    );
+
+    let roles = format!("{ws}/roles");
+    let listed = api.ok(M::GET, &roles, key, None).await;
+    assert_eq!(listed["roles"][0]["skill"], "lead");
+    assert_eq!(
+        listed["roles"][0]["hands"],
+        json!([{"agentId": claude, "model": ""}])
+    );
+    assert!(
+        listed["standards"]["artist"]
+            .as_str()
+            .unwrap()
+            .contains("pictures")
+    );
+    let hands = |list: &[(&Value, &str)]| {
+        json!(
+            list.iter()
+                .map(|(id, model)| json!({"agentId": id, "model": model}))
+                .collect::<Vec<_>>()
+        )
+    };
+    let artist = json!({"skill": "artist", "name": "Artist", "summary": "Anything drawn.",
+        "instructions": "Low poly.", "hands": hands(&[(codex, "gpt-a"), (claude, "")])});
+    assert_eq!(
+        api.status(M::POST, &roles, key, Some(artist.clone())).await,
+        StatusCode::FORBIDDEN
+    );
+    let artist = made(&roles, artist).await["role"].clone();
+    for (bad, code) in [
+        (
+            json!({"skill": "artist", "name": "artist"}),
+            StatusCode::CONFLICT,
+        ),
+        (
+            json!({"skill": "cook", "name": "Cook"}),
+            StatusCode::BAD_REQUEST,
+        ),
+        (
+            json!({"skill": "lead", "name": "Second", "hands": hands(&[(codex, "")])}),
+            StatusCode::CONFLICT,
+        ),
+        (
+            json!({"skill": "sound", "name": "Sound", "hands": hands(&[(&person, "")])}),
+            StatusCode::BAD_REQUEST,
+        ),
+        (
+            json!({"skill": "sound", "name": "Sound", "hands": hands(&[(codex, "--yolo")])}),
+            StatusCode::BAD_REQUEST,
+        ),
+    ] {
+        assert_eq!(
+            api.status(M::POST, &roles, &owner, Some(bad.clone())).await,
+            code,
+            "{bad}"
+        );
+    }
+
+    // Nobody named: the lead. A role: its agents by turns. A named agent: that one. A person: nobody else.
+    let issues = format!("{ws}/issues");
+    let create = async |more: Value| {
+        let mut body = json!({"title": "Barrel", "projectId": farm, "statusId": status("Todo")});
+        body.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        made(&issues, body).await["issue"].clone()
+    };
+    let who = |issue: &Value| {
+        let list = issue["performers"].as_array().unwrap().clone();
+        list.into_iter()
+            .map(|p| (p["id"].clone(), p["model"].clone(), p["roleId"].clone()))
+            .collect::<Vec<_>>()
+    };
+    let lead = listed["roles"][0]["id"].clone();
+    let plain = create(json!({})).await;
+    assert_eq!(plain["role"], Value::Null);
+    assert_eq!(who(&plain), [(claude.clone(), json!(""), lead.clone())]);
+    let drawn = [
+        create(json!({"role": "artist"})).await,
+        create(json!({"role": artist["id"]})).await,
+    ];
+    assert_eq!(
+        drawn[0]["role"],
+        json!({"id": artist["id"], "name": "Artist", "skill": "artist"})
+    );
+    let firsts: Vec<_> = drawn.iter().map(|i| who(i)[0].0.clone()).collect();
+    assert!(
+        firsts.contains(claude) && firsts.contains(codex),
+        "by turns"
+    );
+    assert_eq!(who(&drawn[0]).len(), 2);
+    let named = create(json!({"assigneeId": codex})).await;
+    assert_eq!(who(&named), [(codex.clone(), json!(""), Value::Null)]);
+    let named = create(json!({"assigneeId": codex, "role": "Artist"})).await;
+    assert_eq!(
+        who(&named)[0],
+        (codex.clone(), json!("gpt-a"), artist["id"].clone())
+    );
+    assert_eq!(
+        who(&create(json!({"assigneeId": person, "role": "Artist"})).await),
+        []
+    );
+    let mut gone = json!({"title": "x", "projectId": farm, "role": "Cook"});
+    assert_eq!(
+        api.status(M::POST, &issues, &owner, Some(gone.clone()))
+            .await,
+        StatusCode::BAD_REQUEST
+    );
+    gone["role"] = json!("Lead");
+    assert_eq!(
+        api.status(M::POST, &issues, &owner, Some(gone)).await,
+        StatusCode::BAD_REQUEST
+    );
+    let queue = format!("{issues}?project=Farm&status=Todo");
+    let seen = api.ok(M::GET, &queue, key, None).await;
+    assert!(
+        seen["issues"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|i| i["performers"].is_array())
+    );
+    let seen = api.ok(M::GET, &queue, &owner, None).await;
+    assert_eq!(seen["issues"][0]["performers"], Value::Null);
+
+    // The lead gives an issue to a role: the agent that wrote it up is not its assignee any more.
+    let at = format!("{issues}/{}", plain["identifier"].as_str().unwrap());
+    let patch = async |body: Value| api.ok(M::PATCH, &at, key, Some(body)).await["issue"].clone();
+    patch(json!({"assigneeId": claude})).await;
+    let given = patch(json!({"role": "Artist"})).await;
+    assert_eq!(given["assignee"], Value::Null);
+    assert_eq!(given["role"]["name"], "Artist");
+    let log = api
+        .ok(M::GET, &format!("{at}/activity"), &owner, None)
+        .await;
+    assert!(
+        log["activity"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|a| a["kind"] == "role" && a["to"] == "Artist")
+    );
+
+    // A project has a version of its own of a role, and roles nobody else sees.
+    let own = made(
+        &roles,
+        json!({"projectId": site, "baseId": artist["id"], "name": "Illustrator",
+        "summary": "Pictures for pages.", "hands": hands(&[(claude, "opus")])}),
+    )
+    .await["role"]
+        .clone();
+    assert_eq!(own["skill"], "artist");
+    made(&roles, json!({"projectId": site, "skill": "writer", "name": "Writer", "hands": hands(&[(codex, "")])})).await;
+    let moved = patch(json!({"projectId": site})).await;
+    assert_eq!(
+        moved["role"],
+        json!({"id": artist["id"], "name": "Illustrator", "skill": "artist"})
+    );
+    assert_eq!(
+        who(&moved),
+        [(claude.clone(), json!("opus"), artist["id"].clone())]
+    );
+    patch(json!({"role": "Writer"})).await;
+    let back = patch(json!({"projectId": farm})).await;
+    assert_eq!(
+        back["role"],
+        Value::Null,
+        "the other project has no such role"
+    );
+    assert_eq!(who(&back)[0].0, *claude);
+
+    // What an agent is told: how its role works and whom it can give work to.
+    let text = async |query: String| {
+        api.ok(M::GET, &format!("{ws}/rules/text?{query}"), key, None)
+            .await
+    };
+    let told = text(format!("project={}&role=artist", farm.as_str().unwrap())).await;
+    assert!(
+        told["role"]
+            .as_str()
+            .unwrap()
+            .starts_with("# Your role: Artist\n\n- You make pictures")
+    );
+    assert!(told["role"].as_str().unwrap().ends_with("\n\nLow poly."));
+    assert!(
+        told["text"]
+            .as_str()
+            .unwrap()
+            .contains("- Artist: Anything drawn.")
+    );
+    let told = text(format!(
+        "project={}&role={}",
+        site.as_str().unwrap(),
+        artist["id"].as_str().unwrap()
+    ))
+    .await;
+    assert!(
+        told["role"]
+            .as_str()
+            .unwrap()
+            .starts_with("# Your role: Illustrator")
+    );
+    let old = text(format!("project={}", farm.as_str().unwrap())).await;
+    assert!(
+        !old["text"].as_str().unwrap().contains("Your role")
+            && !old["text"].as_str().unwrap().contains("The team")
+    );
+
+    // A checker of the project takes the reviews there.
+    made(&roles, json!({"projectId": farm, "skill": "checker", "name": "Checker", "hands": hands(&[(codex, "")])})).await;
+    let paths = api.ok(M::GET, &automation, key, None).await["automation"]["projectPaths"].clone();
+    assert_eq!(paths[farm.as_str().unwrap()][2]["agentId"], *codex);
+    assert_eq!(
+        paths[site.as_str().unwrap()],
+        Value::Null,
+        "goes by the common path"
+    );
+    assert_eq!(
+        api.ok(M::GET, &automation, &owner, None).await["automation"]["projectPaths"],
+        json!({})
+    );
+    let review = create(json!({"statusId": status("In Review")})).await;
+    let check = format!(
+        "{issues}/{}/evaluation",
+        review["identifier"].as_str().unwrap()
+    );
+    let mut scores = assessment("project", &review, 3);
+    scores["kind"] = json!("review");
+    assert_eq!(
+        api.status(M::POST, &check, key, Some(scores.clone())).await,
+        StatusCode::CONFLICT
+    );
+
+    let answer = api.ok(M::POST, &check, &checker, Some(scores)).await;
+    assert_eq!(answer["passed"], true, "9 on average, the bar is 7");
+
+    // The switched off role and the removed one leave the issue to the lead; a removed agent leaves its roles.
+    let role = format!("{roles}/{}", artist["id"].as_str().unwrap());
+    let off = json!({"name": "Artist", "enabled": false, "hands": hands(&[(codex, "")])});
+    api.ok(M::PUT, &role, &owner, Some(off.clone())).await;
+    let one = format!("{issues}/{}", drawn[0]["identifier"].as_str().unwrap());
+    assert_eq!(
+        who(&api.ok(M::GET, &one, &owner, None).await["issue"])[0].0,
+        *claude
+    );
+    let mut on = off;
+    on["enabled"] = json!(true);
+    api.ok(M::PUT, &role, &owner, Some(on)).await;
+    api.ok(
+        M::DELETE,
+        &format!("{agents}/{}", codex.as_str().unwrap()),
+        &owner,
+        None,
+    )
+    .await;
+    let left = api.ok(M::GET, &roles, &owner, None).await;
+    let left = left["roles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == artist["id"])
+        .unwrap()
+        .clone();
+    assert_eq!(left["hands"], json!([]));
+    api.ok(M::DELETE, &role, &owner, None).await;
+    let issue = api.ok(M::GET, &one, &owner, None).await["issue"].clone();
+    assert_eq!(issue["role"], Value::Null);
+    let names = names(&api.ok(M::GET, &roles, &owner, None).await["roles"], "name");
+    assert_eq!(
+        names,
+        ["Lead", "Writer", "Checker"],
+        "the project's version goes with the role"
+    );
+}

@@ -357,6 +357,7 @@ test('an agent sees what the computers have and asks for it in an issue', async 
     request: async (method, at, body) => {
       if (method === 'PATCH') sent.push(body);
       if (at === '/automation') return { computers: [{ name: 'Mac', os: 'macos', tags: ['Unreal 5.9'] }, { name: 'Old', os: null }] };
+      if (at === '/roles') return { roles: [{ skill: 'lead', name: 'Lead', enabled: true }, { skill: 'artist', name: 'Artist', summary: 'Pictures.', projectId: null, enabled: true }] };
       if (at) return { issue };
       return { viewer: { name: 'Claude' }, workspace: { key: 'DOM' }, statuses: [], projects: [], labels: [], members: [] };
     },
@@ -365,5 +366,8 @@ test('an agent sees what the computers have and asks for it in an issue', async 
   assert.deepEqual((await run('workspace')).computers, [{ name: 'Mac', system: 'macOS', tags: ['Unreal 5.9'] }, { name: 'Old', system: null, tags: [] }]);
   assert.deepEqual((await run('update', 'DOM-1', '--requires', 'macOS', '--requires', 'Unreal 5.9')).requires, ['macOS', 'Unreal 5.9']);
   await run('update', 'DOM-1', '--requires', 'none');
-  assert.deepEqual(sent, [{ requires: ['macOS', 'Unreal 5.9'] }, { requires: [] }]);
+  assert.deepEqual((await run('workspace')).roles, [{ name: 'Artist', project: null, summary: 'Pictures.' }]);
+  await run('update', 'DOM-1', '--role', 'Artist');
+  await run('update', 'DOM-1', '--role', 'none');
+  assert.deepEqual(sent, [{ requires: ['macOS', 'Unreal 5.9'] }, { requires: [] }, { role: 'Artist' }, { role: null }]);
 });

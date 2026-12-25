@@ -406,8 +406,8 @@ class Runner extends EventEmitter {
   }
 
   // The owner's rules for agents go before the task and are read anew for every run. Nothing is written into the project.
-  async withRules(app, project, agent, runDir, prompt) {
-    let rules = await app.rules(project);
+  async withRules(app, project, agent, runDir, prompt, role) {
+    let rules = await app.rules(project, role);
     if (!rules) return prompt;
     if (agent === 'antigravity') {
       // Its prompt is a command line argument, and Windows does not take one that long.
@@ -530,7 +530,7 @@ class Runner extends EventEmitter {
     this.queue = this.ordered([...research, ...this.candidates(s, agents, projects, issues, staged)]).map((job) => {
       // An issue goes to the agent the owner chose to stand in. The rest waits: a reply, a vote or a stage is of its agent.
       const other = ['check', 'work'].includes(job.kind) && this.limited(job.agent) && s.agents[job.agent].fallback;
-      return free.includes(other) ? { ...job, agent: other } : job;
+      return free.includes(other) ? { ...job, agent: other, runsOn: undefined } : job;
     });
     for (const id of pauses.assetsOf(staged)) this.assets.add(id);
     const paused = s.pauses ?? []; // state saved by an older version has none
@@ -791,8 +791,15 @@ class Runner extends EventEmitter {
     // `from`: the status of the step, where the owner puts the issue to start it again.
     const add = (kind, agent, issue, template, vars, from) => jobs.push({ kind, agent, project, id: issue.part ? `${issue.identifier}#${issue.part}` : issue.identifier, title: issue.title, url: issue.url, template, vars, light: issue.light, ...(from && { from }) });
     const path = s.paths?.[project] ?? [];
-    const steps = (kind) => path.filter((x) => x.kind === kind && x.agent);
-    const workOf = (agent) => steps('work').find((x) => x.agent === agent);
+    const anyone = (x) => x.who === 'performer';
+    const steps = (kind) => path.filter((x) => x.kind === kind && (x.agent || anyone(x)));
+    const workOf = (agent) => steps('work').find((x) => x.agent === agent && !anyone(x)) ?? steps('work').find(anyone);
+    // Who does the issue in a step that is for whoever it is for: the first of its performers that is here, preferably one
+    // that has some of its limit left.
+    const performer = (issue) => {
+      const here = (issue.performers ?? []).map((p) => ({ ...p, agent: agents.find((a) => this.mine[a] === p.id) })).filter((p) => p.agent);
+      return here.find((p) => !this.limited(p.agent)) ?? here[0];
+    };
     for (const [id, p] of Object.entries(this.state.pending)) {
       if (p.project !== project) continue;
       const kind = Object.keys(STAGES).find((k) => p[k]);
@@ -812,18 +819,18 @@ class Runner extends EventEmitter {
     };
     issues = issues.filter(open);
     for (const issue of issues.filter((i) => i.evaluateProject && !i.asks)) {
-      if (agents.includes(issue.agent) && steps('work').some((x) => x.agent === issue.agent && x.from === issue.state.name)) {
+      if (agents.includes(issue.agent) && steps('work').some((x) => (anyone(x) || x.agent === issue.agent) && x.from === issue.state.name)) {
         jobs.push(...evaluations.jobs(this.state.evaluations, issue, issue.agent, this.site.criteria));
       }
     }
     for (const issue of issues.filter((i) => !i.asks)) {
       const step = evaluations.reviewStep(path, issue);
-      if (step && agents.includes(step.agent)) jobs.push(...evaluations.jobs(this.state.evaluations, { ...issue, review: true }, step.agent));
+      if (step && agents.includes(step.agent)) jobs.push(...evaluations.jobs(this.state.evaluations, { ...issue, review: true }, step.agent).map((j) => ({ ...j, role: step.who })));
     }
     // Numbers are compared only within one computer, and a council needs all its members: both are for the first computer.
     const helps = Boolean(s.projects?.[project]?.helps);
     for (const issue of issues.filter((i) => !helps && i.measure && !i.asks && agents.includes(i.agent))) {
-      const step = steps('work').find((x) => x.agent === issue.agent && x.from === issue.state.name);
+      const step = steps('work').find((x) => (anyone(x) || x.agent === issue.agent) && x.from === issue.state.name);
       if (step) add('measure', issue.agent, issue, 'measure', { id: issue.identifier, title: issue.title, project }, step.from);
     }
     issues = issues.filter((i) => !i.evaluateProject && !i.measure && !evaluations.reviewStep(path, i));
@@ -852,9 +859,11 @@ class Runner extends EventEmitter {
       Object.assign(jobs.at(-1), { staged: v.kind, saves: savesModel(v), stageAt: v.stageAt, place: placeOf(v), part: v.part, runsOn: v.runsOn, aside: Boolean(ASIDE[v.kind]?.includes(v.stage)), apart: v.part ? v.stageAt : apart(v.kind, v.stage, v.taskIndex) });
     }
     for (const a of agents) {
-      for (const step of steps('work').filter((x) => x.agent === a)) {
+      for (const step of steps('work').filter((x) => anyone(x) || x.agent === a)) {
         // One left by another computer is in the status for work already.
         for (const issue of issues.filter((i) => i.state.name === step.from || (i.unfinished === step.from && i.state.name === step.progress))) {
+          const hand = anyone(step) ? performer(issue) : { agent: a };
+          if (hand?.agent !== a) continue;
           // The agent first says whether the issue is light, unless the write-up has; a site before that sends nothing here instead of null.
           if (issue.light === null) {
             add('check', a, issue, 'check', { id: issue.identifier, title: issue.title, project });
@@ -864,13 +873,14 @@ class Runner extends EventEmitter {
           const started = step.progress ? `Domovoi has moved it to ${step.progress} as you start. ` : '';
           // A Telegram post is written and handed on in Domovoi, with no code, branch or merge.
           add('work', a, issue, issue.kind === 'post' ? 'post' : 'work', { id: issue.identifier, title: issue.title, project, status: step.from, to: step.to, started }, step.from);
+          Object.assign(jobs.at(-1), hand.model && { runsOn: hand.model }, { role: hand.roleId ?? step.who });
           if (step.progressId) jobs.at(-1).progressId = step.progressId;
           if (issue.unfinished) jobs.at(-1).taken = true;
         }
       }
     }
     for (const step of steps('groom').filter((x) => agents.includes(x.agent))) {
-      for (const issue of issues.filter((i) => i.state.name === step.from && !this.state.groomed.includes(i.identifier))) add('groom', step.agent, issue, 'groom', { id: issue.identifier, title: issue.title, project, from: step.from, to: step.to }, step.from);
+      for (const issue of issues.filter((i) => i.state.name === step.from && !this.state.groomed.includes(i.identifier))) add('groom', step.agent, issue, 'groom', { id: issue.identifier, title: issue.title, project, from: step.from, to: step.to }, step.from), Object.assign(jobs.at(-1), { role: 'lead' });
     }
     const seen = new Set(this.running.keys());
     return jobs.filter((j) => !seen.has(j.id) && seen.add(j.id));
@@ -1159,8 +1169,12 @@ class Runner extends EventEmitter {
         if (evaluating) runApp.evaluation = { command: job.vars.command, id: issue, project: s.projects[project].brief };
         desk = commands.serve(runApp);
         if (!evaluating) {
-          prompt = await this.withRules(app, p.id, job.agent, desk.dir, prompt);
+          prompt = await this.withRules(app, p.id, job.agent, desk.dir, prompt, job.role ?? '');
           runApp.ruled = true;
+        } else if (job.role) {
+          // Scores have nothing to do with the common rules, only with what the owner has told the checker.
+          const craft = await app.craft(p.id, job.role);
+          if (craft) prompt = `${craft}\n\n# Your task\n\n${prompt}`;
         }
         if (!evaluating && job.agent !== 'antigravity') tools = mcp.forRun(job.agent, runApp, desk.dir);
         instructions = p.folder ? system : `${system}\n\n${scope}`;

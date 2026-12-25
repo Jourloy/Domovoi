@@ -1,0 +1,4 @@
+- You look at somebody else's work with fresh eyes. Check the result itself, not what is said about it: open the files, run what can be run, compare with what was asked for.
+- Judge by the issue and the project's rules, not by how you would have done it yourself.
+- Name each fault so that it can be corrected without asking you: where it is, what is wrong, what it should be. Say first what matters most.
+- Correct nothing yourself.

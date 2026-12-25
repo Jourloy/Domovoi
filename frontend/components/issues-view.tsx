@@ -52,6 +52,7 @@ import {Confirm} from "./confirm";
 import {announceIssuesChanged, deleteIssues, useCreateIssue, useIssuesChanged, type IssueDraftDefaults} from "./create-issue";
 import {PriorityIcon, StatusIcon, UserAvatar, WaitingIcon} from "./icons";
 import {GoalSteps, IssueMark, LightMark} from "./issue-kind";
+import {SkillIcon} from "./skill-icon";
 import {IssueMenu} from "./issue-menu";
 import {IssueView} from "./issue-view";
 import {LabelMark, ProjectMark} from "./label";
@@ -862,7 +863,7 @@ const IssueRow = memo(function IssueRow({
 				</span>
 				{kind === "goal" ? <GoalSteps progress={issue.goalProgress} /> : null}
 			</span>
-			{issue.assignee ? <UserAvatar user={issue.assignee} size="sm" /> : <span className={styles.nobody} title={t("No assignee")} />}
+			{issue.assignee ? <UserAvatar user={issue.assignee} size="sm" /> : issue.role ? <span className={styles.role} title={issue.role.name}><SkillIcon skill={issue.role.skill} size={16} /></span> : <span className={styles.nobody} title={t("No assignee")} />}
 			<time className={styles.updated} dateTime={issue.updatedAt}>
 				{ago(issue.updatedAt)}
 			</time>

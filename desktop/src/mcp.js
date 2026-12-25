@@ -36,6 +36,7 @@ const ARGS = {
   project: { description: 'Project name, or none.' },
   status: { description: 'Name of one of the statuses: get_workspace lists them.' },
   assignee: { description: 'Name of a member, me or none.' },
+  role: { description: "Name of a role of the project's team the issue is for, or none. Without a role and an assignee the lead of the project does it." },
   label: { description: 'Label name.' },
   query: { description: 'Text to look for.' },
   limit: { type: 'integer', description: 'How many to return at most.' },
@@ -114,7 +115,7 @@ const PICTURES = 'Generate pictures (gemini_image, Scenario), use the issue\'s f
 // Tool → the command behind it. args: what differs from ARGS; needs: what cannot be left out, besides the ID.
 const TOOLS = {
   ...services.tools,
-  get_workspace: { command: 'workspace', reads: true, about: 'Who you are here, the issue key, statuses, projects, labels, members and computers with their tags.' },
+  get_workspace: { command: 'workspace', reads: true, about: 'Who you are here, the issue key, statuses, projects, labels, members, computers with their tags and roles of the team.' },
   list_issues: { command: 'issues', reads: true, about: 'Issues without their descriptions.' },
   get_issue: { command: 'issue', reads: true, about: 'An issue with its description, labels, sub-issues, comments and attached files.' },
   create_issue: { command: 'create', needs: ['title'], args: { text: { description: 'Description, Markdown.' } }, about: 'Create an issue.' },

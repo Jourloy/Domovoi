@@ -94,6 +94,9 @@ type Issue = {
                          // see "How agents work"
   requires: string[]; // what a computer has to have for its agents to work on it, see "What an issue requires"
   assignee: User | null; creator: User;
+  role: { id: string; name: string; skill: Skill } | null; // whose work it is, see "Team"
+  // performers — for agents only: who may do it, the best first; roleId: null — given to the agent by name
+  performers?: { id: string; model: string; roleId: string | null }[];
   labels: Label[];
   // stack — only on a single issue (GET …/issues/{id}, MCP get_issue): what the project is made with, agents stick to it
   // rules — there too, if the project has any: "Rules for agents"
@@ -142,6 +145,7 @@ type Activity = {
       | "blockers" // numbers of the issues it waits for, separated by commas
       | "light" // load: "light" or "usual", from: null — before the first check
       | "requires" // systems and tags of computers, separated by commas
+      | "role" // the role of the team
       | "stage" | "version"; // the stage and version number of a video or a 3D model
   from: string | null; to: string | null; // names for display: status, assignee, project…
 };
@@ -837,9 +841,9 @@ The order is the position of the status, then the priority (1, 2, 3, 4, then 0),
 
 | Method and path | Body | Response |
 | --- | --- | --- |
-| `POST /workspaces/{slug}/issues` | `{ title, description?, statusId?, priority?, light?, assigneeId?, labelIds?, projectId?, parentId?, blockedByIds?, requires?, dueDate?, goal?, evaluateProject?, measure? }` | `{ issue }` |
+| `POST /workspaces/{slug}/issues` | `{ title, description?, statusId?, priority?, light?, assigneeId?, role?, labelIds?, projectId?, parentId?, blockedByIds?, requires?, dueDate?, goal?, evaluateProject?, measure? }` | `{ issue }` |
 | `GET /workspaces/{slug}/issues/{identifier}` | | `{ issue, children: IssueBrief[] }` |
-| `PATCH /workspaces/{slug}/issues/{identifier}` | `{ title?, description?, statusId?, priority?, light?, assigneeId?, labelIds?, projectId?, parentId?, blockedByIds?, requires?, dueDate?, sortOrder? }`; `null` clears a field | `{ issue }` |
+| `PATCH /workspaces/{slug}/issues/{identifier}` | `{ title?, description?, statusId?, priority?, light?, assigneeId?, role?, labelIds?, projectId?, parentId?, blockedByIds?, requires?, dueDate?, sortOrder? }`; `null` clears a field | `{ issue }` |
 | `DELETE /workspaces/{slug}/issues/{identifier}` | | 204; sub-issues lose their parent, files are deleted from the storage |
 | `POST /workspaces/{slug}/issues/{identifier}/labels` | `{ name }` | `{ issue }`; a label that does not exist is created |
 | `DELETE /workspaces/{slug}/issues/{identifier}/labels/{labelId}` | | `{ issue }` |
@@ -853,6 +857,7 @@ A member and an agent can do everything in this table. The rules:
 - `completedAt` is set on moving to `completed`, `canceledAt` on moving to `canceled`; leaving these types clears them.
 - The assignee is a member or an agent of this workspace. The parent is an issue of the same workspace; a cycle of
   parents is not allowed (400).
+- `role` — the id or the name of a role in the team of the issue's project, `null` for none; an unknown one gives 400.
 - `blockedByIds` — ids or numbers of the issues that this one waits for; it replaces the whole list, see "Dependencies".
 - `requires` — systems and tags of computers; it replaces the whole list, see "What an issue requires".
 - A title has 1–255 characters, a description up to 100,000, a comment 1–50,000.
@@ -951,6 +956,7 @@ type RecurrenceInput = {
   statusId?: string | null; // required, except for a measurement: the API chooses its status itself, null in the response
   measure?: boolean;        // each issue is a project measurement, see "Measurements"
   assigneeId?: string | null; labelIds?: string[]; projectId?: string | null;
+  roleId?: string | null;   // see "Team"
   requires?: string[];      // see "What an issue requires"
   schedule: Schedule; paused?: boolean;
 };
@@ -2364,13 +2370,15 @@ type Automation = {
   projectHelpers: Record<string, string[]>; // the other computers a project is shared with, without the first one
   path: Step[];                   // the shared issue path, in the order of statuses
   projectPaths: Record<string, Step[]>; // projects with a path of their own; the rest follow the shared one
+  leadId?: string;                // PUT only: who leads if the workspace has no lead yet, see "Team"
 };
 
-// In the status statusId the agent agentId does kind and moves the issue to toId.
+// In the status statusId the agent agentId, or whoever `who` stands for, does kind and moves the issue to toId.
 type Step = {
   kind: "groom" | "work" | "council" | "review"; // grooming, work, council (agentId sums up), evaluation
   statusId: string;               // where the step takes issues from; not a completed or canceled one
-  agentId: string;
+  agentId: string | null;         // with `who` the API fills in the agent of that role now; null: there is none
+  who: "lead" | "performer" | "checker" | null; // the step is for the team, not for a named agent, see "Team"
   memberIds: string[];            // council: the members in turn, not empty; [] for other steps
   progressId: string | null;      // work: where the app moves the issue when the agent starts; null: it stays
   toId: string;                   // where the issue goes next; for evaluation, if the work is not below the threshold
@@ -2499,6 +2507,55 @@ type ComputerSpecs = { osVersion: string; arch: string; cpu: string; cores: numb
 - The app creates the first settings on its first launch after signing in. If it kept them itself before that (versions
   up to and including 0.4), those are the ones that get to the site.
 
+### Team
+
+The team is who does the work of agents: the lead and the roles (`backend/src/roles.rs`). A workspace has one team for all
+its projects; a project may add roles of its own and have its own version of a role of the workspace. A workspace has no
+roles until somebody adds them. Without agents there is no need for a lead: Domovoi is a plain issue tracker then.
+
+| Method and path | Body | Response | Who |
+| --- | --- | --- | --- |
+| `GET /workspaces/{slug}/roles` | | `{ roles: Role[], standards: Record<Skill, string> }`: of the workspace and of all its projects, the lead first | member, agent |
+| `POST /workspaces/{slug}/roles` | `RoleInput` and `projectId?`, `baseId?`, `skill?` | `{ role }` | owner |
+| `PUT /workspaces/{slug}/roles/{id}` | the whole `RoleInput` | `{ role }` | owner |
+| `DELETE /workspaces/{slug}/roles/{id}` | | 204: its issues are left without a role, so the lead takes them | owner |
+
+```ts
+type Skill = "lead" | "artist" | "modeller" | "animator" | "checker" | "developer" | "sound" | "writer" | "custom";
+type RoleInput = {
+  name: string;                   // 1–40 characters, unique in the workspace or in the project
+  summary?: string;               // when to give work to it, up to 500 characters: the lead chooses by these words
+  craft?: string | null;          // how it works, up to 10,000 characters; null: the standard text of its skill
+  instructions?: string;          // what the owner adds, up to 10,000 characters
+  enabled?: boolean;
+  hands?: { agentId: string; model: string }[]; // who does the work, up to 6; an empty model: the one from the settings
+};
+type Role = Required<RoleInput> & {
+  id: string; skill: Skill;
+  projectId: string | null;       // null: a role of the whole workspace
+  baseId: string | null;          // the role of the workspace this is the project's version of
+};
+```
+
+- The lead (`skill: "lead"`) is one agent. It writes issues up, chooses a role for them and does the ones that have neither
+  a role nor an assignee. A project may have a lead of its own. Without a lead agents do only what is given to them by name.
+- `skill` tells Domovoi which work comes to a role by itself: a `checker` gets the evaluation of issues. The other roles get
+  what the lead or a person gives them. The standard texts are `backend/src/roles/<skill>.md`; they change with the server
+  until the owner edits them, and a text saved word for word counts as unedited.
+- In a project a version (`baseId`) replaces the role of the workspace, and the lead of the project replaces the lead. The
+  role of an issue is always the id of the role of the workspace: its version is found by the project of the issue.
+- A step of the path is for a named agent (`agentId`) or for somebody of the team (`who`). `groom` and `council` may be for
+  the `lead`, `work` for the `performer` or the `lead`, `review` for the `checker` or the `lead`. Other pairs give 400.
+- `performer` is whoever the issue is for, decided by `performers` in the database. An issue given to a person waits for
+  that person. An issue given to an agent is done by it, with the model of its hand in the role if it has one. Otherwise the
+  hands of the role take issues by turns, by the number of the issue, and those after the first stand in for it. Without a
+  role, or when the role is off or has nobody, the lead does it.
+- Where a step is for the `checker` and there is none, no agent takes issues from that status: a person looks at them.
+- What a person has chosen, a role or an assignee, stays: the lead only fills in what is empty.
+- An agent that is disconnected leaves its roles.
+- On a new workspace the app sets a path for the team and names the lead (`leadId`). Paths from before the team keep the agents
+  named in them until the owner presses "Go by the team" on the site, and whoever wrote issues up there became the lead.
+
 ### Rules for agents
 
 What the owner wants of agents is kept by the API (`backend/src/rules.rs`), so that it is the same on every computer. The app
@@ -2509,6 +2566,7 @@ repository, and the agent's own program reads them.
 | --- | --- | --- |
 | Domovoi's own instructions | `desktop/prompts/`, with a version of the app | the `domovoi` command, questions, heavy programs |
 | Common rules | "Settings → Agents" | the order of work, commits, language |
+| Role in the team | "Settings → Team" | how this kind of work is done, see "Team" |
 | Rules of a project | the menu of the project's page | what is particular to agents' work in it |
 | AGENTS.md, CLAUDE.md | the repository | the code: how it is built, checked and written |
 | Notes on a computer | its card in "Settings → Agents" | paths, programs, what must not be touched |
@@ -2518,7 +2576,7 @@ repository, and the agent's own program reads them.
 | `GET /workspaces/{slug}/rules` | | `Rules` | member, agent |
 | `PUT /workspaces/{slug}/rules` | `{ text: string \| null }`, up to 10,000 characters | 204; `null` brings the standard text back | owner |
 | `PUT /workspaces/{slug}/projects/{id}/rules` | `{ text }`, up to 10,000 characters, empty: none | 204 | owner |
-| `GET /workspaces/{slug}/rules/text?project=&computer=` | | `{ text }`; 400 for an unknown project or computer | member, agent |
+| `GET /workspaces/{slug}/rules/text?project=&computer=&role=` | | `{ text, role }`; 400 for an unknown project or computer | member, agent |
 
 ```ts
 type Rules = {
@@ -2534,6 +2592,9 @@ type Rules = {
 - `rules/text` is the only place that puts the rules together, so the site shows what an agent gets. A part without a text is
   left out, and without any the answer is an empty string. An agent always gets the notes of its own computer; for a person
   `computer` says whose.
+- `role` is the id or the skill of the role the agent works in, or empty for work without one. With it `text` also has what
+  the role is told and the list of roles an agent may give work to. The field `role` of the answer is only what the role is
+  told: evaluations get it before their own task. Without `role` the answer has neither, as for apps before the team.
 - Domovoi's own instructions come first. Then the narrower wins: the issue, the rules of the project, its AGENTS.md or
   CLAUDE.md, the common rules. The text says so to the agent.
 - The app reads the text before every run, also when it resumes a conversation, and starts no run if the site does not give it;

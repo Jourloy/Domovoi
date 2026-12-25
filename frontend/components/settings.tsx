@@ -34,6 +34,7 @@ import {PageHeader} from "./page-header";
 import {PasswordSettings} from "./password-settings";
 import {PlanSettings} from "./plan-settings";
 import {useSession} from "./session";
+import {TeamSettings} from "./team";
 import {TelegramChannels} from "./telegram-channels";
 import {ServerSettings} from "./server-settings";
 import {ServerUpdateSettings} from "./server-update";
@@ -871,7 +872,7 @@ export function SettingsPage() {
 					</Link>
 				) : null}
 			/>
-			<Tabs defaultValue={tab === "workspace" || tab === "telegram" || (tab === "plan" && !me.selfHosted) || (tab === "server" && me.selfHosted && me.admin) || (ws.isOwner && (tab === "agents" || tab === "channels" || tab === "services")) ? tab : "profile"} className={styles.tabs}>
+			<Tabs defaultValue={tab === "workspace" || tab === "telegram" || (tab === "plan" && !me.selfHosted) || (tab === "server" && me.selfHosted && me.admin) || (ws.isOwner && (tab === "team" || tab === "agents" || tab === "channels" || tab === "services")) ? tab : "profile"} className={styles.tabs}>
 				<TabsList variant="line">
 					<TabsTrigger value="profile">{t("Profile")}</TabsTrigger>
 					{me.selfHosted ? null : <TabsTrigger value="plan">{t("Plan")}</TabsTrigger>}
@@ -880,6 +881,7 @@ export function SettingsPage() {
 					<TabsTrigger value="labels">{t("Labels")}</TabsTrigger>
 					{ws.isOwner ? <TabsTrigger value="channels">{t("Channels")}</TabsTrigger> : null}
 					<TabsTrigger value="telegram">Telegram</TabsTrigger>
+					{ws.isOwner ? <TabsTrigger value="team">{t("Team")}</TabsTrigger> : null}
 					{ws.isOwner ? <TabsTrigger value="agents">{t("Agents")}</TabsTrigger> : null}
 					{ws.isOwner ? <TabsTrigger value="services">{t("Services")}</TabsTrigger> : null}
 					{me.selfHosted && me.admin ? <TabsTrigger value="server">{t("Server")}</TabsTrigger> : null}
@@ -920,6 +922,11 @@ export function SettingsPage() {
 				<TabsContent value="labels">
 					<LabelsTab />
 				</TabsContent>
+				{ws.isOwner ? (
+					<TabsContent value="team" className={styles.agentsTab}>
+						<TeamSettings />
+					</TabsContent>
+				) : null}
 				{ws.isOwner ? (
 					<TabsContent value="agents" className={styles.agentsTab}>
 						<AutomationSettings />

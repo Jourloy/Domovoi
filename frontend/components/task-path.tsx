@@ -17,11 +17,12 @@ import {Field, FieldDescription, FieldError, FieldLabel} from "@jourloy/00/ui/fi
 import {Input} from "@jourloy/00/ui/input";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {ToggleGroup, ToggleGroupItem} from "@jourloy/00/ui/toggle-group";
-import {api, type PathStep, type ReviewRule, type Status, type StepKind, type User} from "@/lib/api";
+import {api, type PathStep, type ReviewRule, type Status, type StepKind, type StepWho, type User} from "@/lib/api";
 import {startedStep} from "@/lib/format";
 import {scoreText} from "@/lib/issues";
 import {t} from "@/lib/language";
 import {StatusIcon, UserAvatar} from "./icons";
+import {SkillIcon} from "./skill-icon";
 import {useWorkspace} from "./workspace";
 import styles from "./task-path.module.css";
 
@@ -51,6 +52,14 @@ const KINDS: {value: StepKind; label: string; hint: string}[] = [
 ];
 export const kindName = (kind: StepKind) => KINDS.find(item => item.value === kind)?.label ?? kind;
 
+/** Whom of the team a step of each kind may be for. */
+const TEAM: Record<StepKind, StepWho[]> = {groom: ["lead"], work: ["performer", "lead"], council: ["lead"], review: ["checker", "lead"]};
+const whoNames: Record<StepWho, string> = {
+	get lead() { return t("Lead agent"); },
+	get performer() { return t("Whoever the issue is for"); },
+	get checker() { return t("Checker"); },
+};
+
 const RULES: {value: ReviewRule; label: string}[] = [
 	{value: "average", get label() { return t("Average score"); }},
 	{value: "minimum", get label() { return t("Every score"); }},
@@ -77,13 +86,14 @@ function StatusChip({id}: {id: string | null}) {
 	);
 }
 
-function Who({id}: {id: string}) {
+function Who({step}: {step: PathStep}) {
 	const ws = useWorkspace();
-	const user = ws.member(id) ?? null;
+	const user = (step.agentId && ws.member(step.agentId)) || null;
+	const name = user?.name ?? t("disconnected agent");
 	return (
 		<span className={styles.who}>
-			<UserAvatar user={user} size="sm" />
-			{user?.name ?? t("disconnected agent")}
+			{step.who === "performer" ? <SkillIcon skill="custom" size={16} /> : <UserAvatar user={user} size="sm" />}
+			{!step.who ? name : step.who === "performer" || !user ? whoNames[step.who] : `${whoNames[step.who]} · ${name}`}
 		</span>
 	);
 }
@@ -91,9 +101,11 @@ function Who({id}: {id: string}) {
 /** What happens to an issue in the step, in one or two lines. */
 function StepSummary({step, agents}: {step: PathStep; agents: PathAgent[]}) {
 	const ws = useWorkspace();
-	const off = [step.agentId, ...step.memberIds].some(
+	const off = [...(step.who ? [] : [step.agentId]), ...step.memberIds].some(
 		id => !agents.find(agent => agent.id === id)?.enabled
 	);
+	/** The team has nobody for the step. */
+	const nobody = step.who && !step.agentId;
 	const next = (label: string, id: string | null) => (
 		<span className={styles.next}>
 			<ArrowRightIcon aria-hidden="true" strokeWidth={1.5} />
@@ -120,7 +132,7 @@ function StepSummary({step, agents}: {step: PathStep; agents: PathAgent[]}) {
 						{t("Opinions: {memberIds}", {memberIds: step.memberIds.map(id => ws.member(id)?.name ?? t("disconnected agent")).join(", ")})}
 					</span>
 					{next(
-						t("summed up by {name}, then —", {name: ws.member(step.agentId)?.name ?? t("disconnected agent")}),
+						t("summed up by {name}, then —", {name: step.who ? whoNames[step.who] : ((step.agentId && ws.member(step.agentId)?.name) ?? t("disconnected agent"))}),
 						step.toId
 					)}
 				</>
@@ -169,9 +181,14 @@ function StepSummary({step, agents}: {step: PathStep; agents: PathAgent[]}) {
 		<div className={styles.step}>
 			<div className={styles.stepHead}>
 				<Badge variant="outline">{kindName(step.kind)}</Badge>
-				{step.kind === "council" ? null : <Who id={step.agentId} />}
+				{step.kind === "council" ? null : <Who step={step} />}
 			</div>
 			<div className={styles.lines}>{lines}</div>
+			{nobody ? (
+				<p className={styles.warning}>
+					{step.who === "checker" ? t("The team has no checker: the issue waits here for a person.") : t("The team has no lead: the step does not work until you choose one.")}
+				</p>
+			) : null}
 			{off ? (
 				<p className={styles.warning}>
 					{t("The agent of this step is turned off or disconnected: the step does not work until it is turned on.")}
@@ -361,7 +378,9 @@ function guess(status: Status, statuses: Status[], agents: PathAgent[], steps: P
 	return {
 		kind,
 		statusId: status.id,
-		agentId: agent?.id ?? "",
+		agentId: agent?.id ?? null,
+		// A status with the name of an agent is that agent's own.
+		who: named ? null : TEAM[kind][0],
 		memberIds: [],
 		progressId: null,
 		toId,
@@ -423,9 +442,9 @@ function StepDialog({
 		item => !taken.has(item.id) && item.id !== draft.toId && !isEnd(item)
 	);
 	const kind = KINDS.find(item => item.value === draft.kind)!;
-	const agent = agents.find(item => item.id === draft.agentId);
+	const agent = draft.who ? undefined : agents.find(item => item.id === draft.agentId);
 	const ready =
-		Boolean(draft.agentId && draft.toId && draft.toId !== status.id) &&
+		Boolean((draft.who || draft.agentId) && draft.toId && draft.toId !== status.id) &&
 		(draft.kind !== "council" || draft.memberIds.length > 0) &&
 		(draft.kind !== "review" || (Boolean(draft.returnId) && thresholdOk && returnsOk));
 	const nextLabel = {
@@ -439,7 +458,11 @@ function StepDialog({
 	}[draft.kind];
 	// Any other status than the agent's own may be full of issues, and the agent would start on them at once.
 	const takesAll =
-		draft.kind !== "council" && agent && agent.user.name.toLowerCase() !== status.name.toLowerCase();
+		draft.kind === "council" || (agent && agent.user.name.toLowerCase() === status.name.toLowerCase())
+			? null
+			: draft.who
+				? whoNames[draft.who]
+				: agent?.user.name;
 
 	return (
 		<Dialog open onOpenChange={open => (open ? null : onClose())}>
@@ -455,7 +478,7 @@ function StepDialog({
 						aria-label={t("What the agent does")}
 						variant="outline"
 						value={[draft.kind]}
-						onValueChange={([value]) => value && change({kind: value as StepKind})}
+						onValueChange={([value]) => value && change({kind: value as StepKind, ...(draft.who && {who: TEAM[value as StepKind][0]})})}
 					>
 						{KINDS.map(item => (
 							<ToggleGroupItem key={item.value} value={item.value}>
@@ -466,14 +489,22 @@ function StepDialog({
 					<p className={styles.hint}>{kind.hint}</p>
 					<Field>
 						<FieldLabel htmlFor={`${id}-agent`}>
-							{draft.kind === "council" ? t("Who sums up") : t("Agent")}
+							{draft.kind === "council" ? t("Who sums up") : t("Who does it")}
 						</FieldLabel>
 						<NativeSelect
 							id={`${id}-agent`}
-							value={draft.agentId}
-							onChange={event => change({agentId: event.target.value})}
+							value={draft.who ?? draft.agentId ?? ""}
+							onChange={event => {
+								const who = TEAM[draft.kind].find(item => item === event.target.value);
+								change(who ? {who} : {who: null, agentId: event.target.value});
+							}}
 						>
-							{draft.agentId ? null : (
+							{TEAM[draft.kind].map(who => (
+								<NativeSelectOption key={who} value={who}>
+									{whoNames[who]}
+								</NativeSelectOption>
+							))}
+							{draft.who || draft.agentId ? null : (
 								<NativeSelectOption value="">{t("Choose an agent")}</NativeSelectOption>
 							)}
 							{agents.map(item => (
@@ -483,6 +514,11 @@ function StepDialog({
 								</NativeSelectOption>
 							))}
 						</NativeSelect>
+						{draft.who === "performer" ? (
+							<FieldDescription>
+								{t("The agent an issue is given to, or one of its role, or the lead when it has neither.")}
+							</FieldDescription>
+						) : null}
 						{agent && !agent.enabled ? (
 							<FieldDescription>
 								{t("The agent is off: the step will work once its “Picks up issues” setting is on.")}
@@ -605,7 +641,7 @@ function StepDialog({
 						</>
 					) : null}
 					{takesAll ? (
-						<TakesAll name={agent.user.name} status={status} projects={countIn} />
+						<TakesAll name={takesAll} status={status} projects={countIn} />
 					) : null}
 				</div>
 				<DialogFooter>

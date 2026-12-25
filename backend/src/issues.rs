@@ -10,6 +10,7 @@ use crate::{
     labels::{self, Label},
     models::MODEL_JSON,
     present,
+    roles::{self, ROLE_JSON},
     statuses::{STATUS_TYPES, Status},
     storage, text,
     videos::{self, StageMark, VIDEO_JSON},
@@ -67,6 +68,12 @@ pub struct Issue {
     pub requires: Vec<String>,
     #[sqlx(json(nullable))]
     pub assignee: Option<User>,
+    /// The role of the team the issue is for (`roles.rs`).
+    pub role: Option<Value>,
+    /// Who may do it, the best first. Only in a single issue and for the app.
+    #[sqlx(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub performers: Option<Value>,
     #[sqlx(json)]
     pub creator: User,
     #[sqlx(json)]
@@ -134,7 +141,12 @@ pub fn priority_rank(priority: i16) -> i16 {
 }
 
 /// In a list `$25` is the viewer.
-fn issue_select(full: bool) -> String {
+fn issue_select(full: bool, performers: bool) -> String {
+    let performers = if performers {
+        ", performers(i.id) AS performers"
+    } else {
+        ""
+    };
     let unseen = if full {
         String::new()
     } else {
@@ -190,7 +202,7 @@ fn issue_select(full: bool) -> String {
             (SELECT json_build_object('id', r.id, 'schedule', json_build_object('unit', r.unit, 'every', r.every,
                     'weekdays', r.weekdays, 'startsOn', r.starts_on, 'timeZone', r.time_zone))
              FROM recurrences r WHERE r.id = i.recurrence_id) AS recurrence,
-            {ISSUE_DELETES} AS deletes_at{unseen}
+            {ISSUE_DELETES} AS deletes_at, {ROLE_JSON} AS role{performers}{unseen}
     FROM issues i
     JOIN workspaces t ON t.id = i.workspace_id
     JOIN statuses s ON s.id = i.status_id
@@ -257,7 +269,7 @@ pub async fn issue_id(pool: &PgPool, workspace: Uuid, reference: &str) -> R<Uuid
 pub async fn fetch(pool: &PgPool, workspace: Uuid, id: Uuid) -> R<Issue> {
     sqlx::query_as(&format!(
         "{} WHERE i.workspace_id = $1 AND i.id = $2",
-        issue_select(true)
+        issue_select(true, true)
     ))
     .bind(workspace)
     .bind(id)
@@ -406,7 +418,7 @@ pub async fn query_issues(
            AND ($19::text IS NULL OR strpos(lower(i.title), lower($19)) > 0
                 OR t.key || '-' || i.number = $20::text)
          {ORDER} LIMIT $21 OFFSET $23",
-        issue_select(false)
+        issue_select(false, !filter.include_board_items)
     );
     Ok(sqlx::query_as(&sql)
         .bind(workspace)
@@ -454,6 +466,8 @@ pub struct Changes {
     /// `insert_issue` takes them as they are: those of a recurring issue were checked when it was set up.
     pub requires: Option<Vec<String>>,
     pub assignee_id: Option<Option<Uuid>>,
+    /// A role of the project's team, by its name or id.
+    pub role: Option<Option<String>>,
     pub label_ids: Option<Vec<Uuid>>,
     pub project_id: Option<Option<Uuid>>,
     pub parent_id: Option<Option<Uuid>>,
@@ -835,6 +849,10 @@ async fn insert(
     label_names(conn, workspace, &labels).await?;
     let project = changes.project_id.flatten();
     project_name(conn, workspace, project).await?;
+    let role = match changes.role.flatten() {
+        Some(role) => Some(roles::find(conn, workspace, project, &role).await?.0),
+        None => None,
+    };
     let parent = changes.parent_id.flatten();
     if let Some(parent) = parent {
         check_parent(conn, workspace, None, parent).await?;
@@ -844,11 +862,11 @@ async fn insert(
     let (id,): (Uuid,) = sqlx::query_as(
         "INSERT INTO issues (workspace_id, number, title, description, status_id, priority,
                              assignee_id, creator_id, project_id, parent_id, due_date, sort_order,
-                             completed_at, canceled_at, evaluate_project, is_goal, light, measure, requires)
+                             completed_at, canceled_at, evaluate_project, is_goal, light, measure, requires, role_id)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
                  COALESCE((SELECT min(sort_order) - 1 FROM issues WHERE status_id = $5), 0),
                  CASE WHEN $12 = 'completed' THEN now() END,
-                 CASE WHEN $12 = 'canceled' THEN now() END, $13, $14, $15, $16, $17)
+                 CASE WHEN $12 = 'canceled' THEN now() END, $13, $14, $15, $16, $17, $18)
          RETURNING id",
     )
     .bind(workspace)
@@ -868,6 +886,7 @@ async fn insert(
     .bind(changes.light)
     .bind(changes.measure)
     .bind(changes.requires.unwrap_or_default())
+    .bind(role)
     .fetch_one(&mut *conn)
     .await?;
     set_labels(conn, id, &labels).await?;
@@ -919,6 +938,9 @@ struct Current {
     light: Option<bool>,
     requires: Vec<String>,
     assignee_id: Option<Uuid>,
+    by_agent: bool,
+    role_id: Option<Uuid>,
+    role_name: Option<String>,
     project_id: Option<Uuid>,
     parent_id: Option<Uuid>,
     due_date: Option<NaiveDate>,
@@ -967,7 +989,10 @@ async fn apply_changes(
     let current: Current = sqlx::query_as(
         "SELECT i.title, i.description, i.status_id, s.name AS status_name,
                 s.type AS status_type, i.priority, i.light, i.requires, i.assignee_id, i.project_id, i.parent_id,
-                i.due_date, i.sort_order,
+                i.due_date, i.sort_order, i.role_id,
+                EXISTS (SELECT 1 FROM users u WHERE u.id = i.assignee_id AND u.kind = 'app') AS by_agent,
+                (SELECT t.name FROM team(i.workspace_id, i.project_id) t
+                 WHERE COALESCE(t.base_id, t.id) = i.role_id) AS role_name,
                 EXISTS (SELECT 1 FROM videos v WHERE v.issue_id = i.id)
                     OR EXISTS (SELECT 1 FROM project_builds b WHERE b.issue_id = i.id)
                     OR EXISTS (SELECT 1 FROM integration_orders d WHERE d.issue_id = i.id)
@@ -985,7 +1010,9 @@ async fn apply_changes(
         let elsewhere = changes
             .project_id
             .is_some_and(|id| id != current.project_id);
-        if moved || elsewhere || changes.assignee_id.flatten().is_some() {
+        let given = changes.assignee_id.flatten().is_some()
+            || changes.role.as_ref().is_some_and(Option::is_some);
+        if moved || elsewhere || given {
             return Err(E::Bad(
                 "The stages of the work set the status, assignee and project of this issue.",
             ));
@@ -1050,7 +1077,31 @@ async fn apply_changes(
             joined(requires.clone()),
         ));
     }
-    let assignee = changes.assignee_id.unwrap_or(current.assignee_id);
+    let project = changes.project_id.unwrap_or(current.project_id);
+    let role = match &changes.role {
+        Some(Some(role)) => Some(roles::find(tx, workspace, project, role).await?),
+        Some(None) => None,
+        // The other project may have no such role.
+        None => match current.role_id {
+            Some(role) if project != current.project_id => {
+                roles::find(tx, workspace, project, &role.to_string())
+                    .await
+                    .ok()
+            }
+            role => role.zip(current.role_name.clone()),
+        },
+    };
+    let (role, role_name) = role.unzip();
+    let given = role.is_some() && role != current.role_id;
+    if role != current.role_id {
+        log.push(("role", current.role_name.clone(), role_name));
+    }
+    let assignee = match changes.assignee_id {
+        Some(assignee) => assignee,
+        // The agent before did it in another role or as the lead; a person keeps the issue.
+        None if given && current.by_agent => None,
+        None => current.assignee_id,
+    };
     if assignee != current.assignee_id {
         let to = match assignee {
             Some(user) => Some(assignee_name(tx, workspace, user).await?),
@@ -1069,7 +1120,6 @@ async fn apply_changes(
             log.push(("labels", joined(from), joined(to)));
         }
     }
-    let project = changes.project_id.unwrap_or(current.project_id);
     if project != current.project_id {
         let to = project_name(tx, workspace, project).await?;
         // It may be archived, unlike the one the issue goes to.
@@ -1117,7 +1167,7 @@ async fn apply_changes(
     sqlx::query(&format!(
         "UPDATE issues SET title = $2, description = $3, status_id = $4, priority = $5,
                 assignee_id = $6, project_id = $7, parent_id = $8, due_date = $9, sort_order = $10,
-                light = $12, requires = $13, {}, updated_at = now()
+                light = $12, requires = $13, role_id = $14, {}, updated_at = now()
          WHERE id = $1",
         stamps("$11")
     ))
@@ -1134,6 +1184,7 @@ async fn apply_changes(
     .bind(&kind)
     .bind(light)
     .bind(&requires)
+    .bind(role)
     .execute(&mut *tx)
     .await?;
     // A person who moves the issue on has decided what the agent asked about.
@@ -1216,6 +1267,7 @@ pub async fn unassign(conn: &mut PgConnection, workspace: Uuid, user: Uuid, acto
     .bind(user)
     .execute(&mut *conn)
     .await?;
+    roles::forget(conn, workspace, user).await?;
     sqlx::query("DELETE FROM model_workers WHERE agent_id = $1")
         .bind(user)
         .execute(&mut *conn)
@@ -1281,6 +1333,9 @@ pub struct IssueInput {
     requires: Option<Option<Vec<String>>>,
     #[serde(default, deserialize_with = "present")]
     assignee_id: Option<Option<Uuid>>,
+    /// A role of the project's team, by its name or id.
+    #[serde(default, deserialize_with = "present")]
+    role: Option<Option<String>>,
     #[serde(default, deserialize_with = "present")]
     label_ids: Option<Option<Vec<Uuid>>>,
     #[serde(default, deserialize_with = "present")]
@@ -1336,6 +1391,7 @@ async fn changes(pool: &PgPool, workspace: Uuid, input: IssueInput) -> R<Changes
         light: input.light,
         requires: input.requires.map(Option::unwrap_or_default),
         assignee_id: input.assignee_id,
+        role: input.role,
         label_ids: input.label_ids.map(Option::unwrap_or_default),
         project_id: input.project_id,
         parent_id,

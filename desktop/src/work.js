@@ -34,8 +34,9 @@ function resolve(automation, workspace, mine) {
   const status = (id) => workspace.statuses.find((s) => s.id === id)?.name ?? '';
   const agent = (user) => IDS.find((id) => mine[id] && mine[id] === user) ?? '';
   // In `from` the agent does `kind`, then moves the issue to `to`; a step of another computer's agent has none here.
+  // who: the step is for somebody of the team (performer: whoever the issue is for), not for a named agent.
   const step = (x) => ({
-    kind: x.kind, from: status(x.statusId), agent: agent(x.agentId), members: (x.memberIds ?? []).map(agent).filter(Boolean),
+    kind: x.kind, from: status(x.statusId), agent: agent(x.agentId), ...(x.who && { who: x.who }), members: (x.memberIds ?? []).map(agent).filter(Boolean),
     progress: status(x.progressId), progressId: x.progressId ?? null, to: status(x.toId),
   });
   const path = (a.path ?? []).map(step);
@@ -44,7 +45,7 @@ function resolve(automation, workspace, mine) {
   const elsewhere = (project) => (!a.projects.includes(project) && first(project) !== a.computer?.id && a.computers?.find((c) => c.id === first(project))?.name) || '';
   const shared = (project) => Boolean(a.projectHelpers?.[project]?.length);
   const here = a.computer?.pausedAt; // a site before it pauses all computers together
-  const work = (id) => path.find((x) => x.kind === 'work' && x.agent === id);
+  const work = (id) => path.find((x) => x.kind === 'work' && !x.who && x.agent === id) ?? path.find((x) => x.who === 'performer');
   return {
     paused: a.paused,
     pausedHere: here === undefined ? a.paused : here !== null,
@@ -94,6 +95,13 @@ function initial(s, workspace, mine) {
   if (!groom.fromId || !groom.toId) groom.agentId = null;
   if (!review.statusId || !review.toId || !review.returnId) review.agentId = null;
   if (!council.summarizerId || !council.toId || !council.memberIds.length) council.statusId = null;
+  // Nothing left by an older version: the lead writes issues up, whoever an issue is for does it, and a checker, once there
+  // is one, looks at it. A site before the team takes the named agent instead.
+  const lead = groom.agentId ?? Object.values(mine)[0];
+  const [backlog, todo, progress, check, done] = ['Backlog', 'Todo', 'In Progress', 'In Review', 'Done'].map(status);
+  const fresh = !s.groom && !s.council && !s.afterTesting && lead && backlog && todo && progress && check && done;
+  const step = (kind, who, statusId, toId, more) => ({ kind, who, agentId: lead, statusId, toId, ...more });
+  const path = fresh && [step('groom', 'lead', backlog, todo), step('work', 'performer', todo, check, { progressId: progress }), step('review', 'checker', check, done, { returnId: todo })];
   const within = (n, max) => Math.min(max, Math.max(1, Math.round(n) || 1));
   return {
     paused: Boolean(older.paused),
@@ -109,6 +117,7 @@ function initial(s, workspace, mine) {
     groom,
     council,
     review,
+    ...(path && { path, leadId: lead }),
   };
 }
 

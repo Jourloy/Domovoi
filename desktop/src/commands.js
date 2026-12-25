@@ -31,13 +31,14 @@ ${services.usage}`;
 const USAGE = `domovoi issue <ID>                 the issue with its description, labels, sub-issues, comments and attached files
 domovoi issues [filters]           issues without descriptions
     --project NAME --status NAME --assignee NAME|me|none --label NAME --query TEXT --limit N
-domovoi workspace                  the issue key, statuses, projects, labels, members and computers
+domovoi workspace                  the issue key, statuses, projects, labels, members, computers and roles of the team
 domovoi comment <ID> --file -      post a comment; --reply-to COMMENT_ID answers in that comment's thread;
                                    --question marks the issue as waiting for the owner until they reply
 domovoi edit-comment <COMMENT_ID> --file -
 domovoi update <ID> [fields]       change only the given fields
 domovoi create --title TEXT [fields] [--goal | --evaluate-project --project NAME --assignee AGENT | --measure --project NAME --assignee AGENT]
     fields: --title TEXT --status NAME --priority 0-4 (0 none, 1 urgent, 4 low) --assignee NAME|me|none
+            --role NAME|none  the role of the project's team the issue is for; without a role and an assignee the lead does it
             --light yes|no  yes: needs no heavy program, so it runs while others wait for a heavy slot
             --blocked-by ID|none  the issue waits: no agent is started on it until that one is completed or canceled;
                                   repeat it for more issues, the list replaces the one before
@@ -157,7 +158,7 @@ Long text (a comment, a description) is Markdown: --file - reads it from stdin, 
 const text = { type: 'string' };
 const many = { type: 'string', multiple: true };
 const TEXT = { text };
-const FIELDS = { ...TEXT, title: text, status: text, priority: text, light: text, assignee: text, project: text, parent: text, 'blocked-by': many, requires: many, due: text, 'add-label': many, 'remove-label': many };
+const FIELDS = { ...TEXT, title: text, status: text, priority: text, light: text, assignee: text, role: text, project: text, parent: text, 'blocked-by': many, requires: many, due: text, 'add-label': many, 'remove-label': many };
 const CONTACT = { ...TEXT, name: text, organization: text, email: text, 'add-link': many, 'remove-link': many };
 const MESSAGE = { ...TEXT, from: text, status: text, at: text };
 const POST = { ...TEXT, channel: many, media: many, spoiler: many, poll: text, buttons: text, silent: text, protect: text, pin: text, 'caption-above': text, 'link-preview': text, 'publish-at': text };
@@ -264,6 +265,7 @@ const brief = (i) => ({
   priority: i.priority,
   ...(typeof i.light === 'boolean' && { light: i.light }),
   assignee: i.assignee?.name ?? null,
+  ...(i.role && { role: i.role.name }),
   labels: i.labels.map((l) => l.name),
   project: i.project?.name ?? null,
   parent: i.parent?.identifier ?? null,
@@ -303,7 +305,8 @@ async function listIssues(app, v) {
 
 const SYSTEMS = { macos: 'macOS', windows: 'Windows', linux: 'Linux' };
 async function showWorkspace(app) {
-  const [b, { computers }] = await Promise.all([bootstrap(app), call(app, 'GET', '/automation')]);
+  const team = call(app, 'GET', '/roles').catch(() => ({ roles: [] })); // a site before the team
+  const [b, { computers }, { roles }] = await Promise.all([bootstrap(app), call(app, 'GET', '/automation'), team]);
   return {
     you: b.viewer.name,
     key: b.workspace.key,
@@ -312,6 +315,8 @@ async function showWorkspace(app) {
     labels: b.labels.map((l) => l.name),
     members: b.members.map((m) => ({ name: m.name, agent: m.kind === 'app' })),
     computers: (computers ?? []).map((c) => ({ name: c.name, system: SYSTEMS[c.os] ?? null, tags: c.tags ?? [] })),
+    // Whom an issue can be for; without a project it is a role of the whole workspace.
+    roles: roles.filter((r) => r.enabled && r.skill !== 'lead').map((r) => ({ name: r.name, project: b.projects.find((p) => p.id === r.projectId)?.name ?? null, summary: r.summary })),
   };
 }
 
@@ -355,6 +360,7 @@ function changes(v, b) {
     out.light = v.light === 'yes';
   }
   if (v.assignee !== undefined) out.assigneeId = or(v.assignee, (name) => (name === 'me' ? b.viewer : byName(b.members, name, 'member')).id);
+  if (v.role !== undefined) out.role = or(v.role, (name) => name); // the site looks for it in the team of the project
   if (v.project !== undefined) out.projectId = or(v.project, (name) => byName(b.projects, name, 'project').id);
   if (v.parent !== undefined) out.parentId = or(v.parent, (id) => id);
   if (v['blocked-by'] !== undefined) out.blockedByIds = v['blocked-by'].filter((id) => id !== 'none');

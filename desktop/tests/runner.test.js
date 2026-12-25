@@ -935,6 +935,36 @@ test('a project follows its own path, the others the common one', () => {
   assert.match(r.task(groom), /is in Backlog of the Shop project.*move the issue to Todo/s);
 });
 
+test('whoever an issue is for does it: the first of its performers that is here and has some of its limit left', async (t) => {
+  const r = Object.assign(runner(), { mine: { claude: 'c', codex: 'x' } });
+  const s = on(step('groom', 'claude', 'Backlog', 'Todo', { who: 'lead' }), step('work', 'claude', 'Todo', 'In Review', { who: 'performer' }), step('review', 'codex', 'In Review', 'Done', { who: 'checker' }));
+  const issue = (identifier, performers, state = 'Todo') => ({ ...model, identifier, performers, kind: 'task', state: { name: state } });
+  const artist = [{ id: 'x', model: 'gpt-a', roleId: 'r1' }, { id: 'c', model: '', roleId: 'r1' }];
+  const issues = [issue('DOM-1', [{ id: 'c', model: '', roleId: 'l' }]), issue('DOM-2', artist), issue('DOM-3', []), issue('DOM-4', [{ id: 'gemini', model: '', roleId: 'r2' }]), issue('DOM-5', [], 'Backlog')];
+  const jobs = (agents = ['claude', 'codex']) => r.projectJobs(s, agents, 'Farm', issues, []).map((j) => [j.kind, j.id, j.agent, j.runsOn, j.role]);
+  assert.deepEqual(jobs(), [['work', 'DOM-1', 'claude', undefined, 'l'], ['work', 'DOM-2', 'codex', 'gpt-a', 'r1'], ['groom', 'DOM-5', 'claude', undefined, 'lead']],
+    'one for a person or for an agent of another computer is left alone');
+  r.state.limits.codex = { until: Date.now() + 60_000, known: true };
+  assert.deepEqual(jobs()[1], ['work', 'DOM-2', 'claude', undefined, 'r1'], 'the other one of the role goes on');
+  assert.deepEqual(jobs(['codex'])[0], ['work', 'DOM-2', 'codex', 'gpt-a', 'r1'], 'or it waits');
+  const [first] = r.projectJobs({ ...s, projects: {} }, ['codex'], 'Farm', [issue('DOM-6', [], 'In Review')], []);
+  assert.deepEqual([first.kind, first.role], ['evaluation', 'checker']);
+
+  // The run is told its role, the checker only that; a model of the role goes before the agent's own.
+  const seen = [];
+  t.mock.method(require('../src/agents').codex, 'command', ({ prompt, model }) => (seen.push([prompt, model]), { bin: process.execPath, args: ['-e', ''] }));
+  const asked = [];
+  const app = { rules: async (project, role) => (asked.push(role), 'Never push.'), craft: async (_, role) => `# Your role: ${role}`, assign: async () => {}, dropQuestion: async () => {} };
+  Object.assign(r, { withRules: Runner.prototype.withRules, tracker: async () => ({ app }), soon() {} });
+  const conf = { ...s, projects: { Farm: { id: 'farm', enabled: true, folder: dir } } };
+  const [work] = r.projectJobs(conf, ['codex'], 'Farm', issues, []);
+  await r.run(conf, 'Farm', work);
+  await r.run(conf, 'Farm', first);
+  assert.deepEqual(asked, ['r1']);
+  assert.equal(seen[0][1], 'gpt-a');
+  assert.match(seen[1][0], /^# Your role: checker\n\n# Your task\n\n/);
+});
+
 test('an issue whose write-up says how heavy it is goes to work without a check', async () => {
   const store = require('../src/store');
   const { claude, codex } = require('../src/agents');
@@ -1562,7 +1592,7 @@ test("the owner's rules go before the task, through a file for Antigravity, and 
   const { withRules } = Runner.prototype;
   const runDir = fs.mkdtempSync(path.join(dir, 'rules-'));
   const asked = [];
-  const app = (text) => ({ rules: async (project) => (asked.push(project), text) });
+  const app = (text) => ({ rules: async (project, role) => (asked.push(role === undefined ? project : [project, role]), text) });
   assert.equal(await withRules(app(''), 'farm', 'claude', runDir, 'Do it'), 'Do it');
   assert.equal(await withRules(app('Never push.'), 'farm', 'codex', runDir, 'Do it'), 'Never push.\n\n# Your task\n\nDo it');
   assert.deepEqual(fs.readdirSync(runDir), []);
@@ -1595,6 +1625,9 @@ test('a site before the rules gives none', async () => {
   answer(500);
   await assert.rejects(site.rules(), { status: 500 });
   assert.deepEqual(paths, ['/workspaces/ws/rules/text?project=farm', '/workspaces/ws/rules/text']);
+  site.request = async (_, url) => (paths.push(url), { text: 'All.', role: 'Draw.' });
+  assert.deepEqual([await site.rules('farm', ''), await site.craft('farm', 'checker')], ['All.', 'Draw.']);
+  assert.deepEqual(paths.slice(2), ['/workspaces/ws/rules/text?project=farm&role=', '/workspaces/ws/rules/text?project=farm&role=checker']);
 });
 
 test('a pause keeps its jobs in the queue and stops the runs started before it, not one started by hand since', async () => {

@@ -225,7 +225,8 @@ impl Report {
 pub(crate) const PATH_OF: &str = "w.workspace_id = (SELECT workspace_id FROM projects WHERE id = $1)
     AND w.project_id IS NOT DISTINCT FROM (SELECT CASE WHEN own_path THEN id END FROM projects WHERE id = $1)";
 
-/// The status the enabled agent takes its work from in the project's path, the first one when there are more.
+/// The status the enabled agent takes its work from in the project's path, the first one when there are more: of its own
+/// step, or of the one that is for whoever does the issue.
 pub(crate) async fn agent_status(
     conn: &mut PgConnection,
     workspace: Uuid,
@@ -235,11 +236,11 @@ pub(crate) async fn agent_status(
     let project = project.ok_or(E::Bad("Choose a project to evaluate."))?;
     sqlx::query_scalar(&format!(
         "SELECT w.status_id FROM workflow_steps w
-         JOIN agent_settings s ON s.agent_id = w.agent_id AND s.enabled
-         JOIN users u ON u.id = w.agent_id AND u.disabled_at IS NULL AND u.workspace_id = $3
+         JOIN agent_settings s ON s.agent_id = $2 AND s.enabled
+         JOIN users u ON u.id = $2 AND u.disabled_at IS NULL AND u.workspace_id = $3
          JOIN statuses st ON st.id = w.status_id
-         WHERE {PATH_OF} AND w.kind = 'work' AND w.agent_id = $2
-         ORDER BY st.position LIMIT 1"
+         WHERE {PATH_OF} AND w.kind = 'work' AND (w.who = 'performer' OR step_agent(w.who, w.agent_id, $3, $1) = $2)
+         ORDER BY w.who IS NOT DISTINCT FROM 'performer', st.position LIMIT 1"
     ))
     .bind(project)
     .bind(agent)
@@ -303,8 +304,8 @@ const REVIEWED: &str = "NOT i.is_goal AND NOT i.evaluate_project AND NOT i.measu
 
 /// The review step of the issue's status in the path of its project, taken by `$2`.
 const STEP: &str = "JOIN projects p ON p.id = i.project_id AND p.agents
-    JOIN workflow_steps w ON w.kind = 'review' AND w.status_id = i.status_id AND w.agent_id = $2
-         AND w.workspace_id = i.workspace_id
+    JOIN workflow_steps w ON w.kind = 'review' AND w.status_id = i.status_id AND w.workspace_id = i.workspace_id
+         AND step_agent(w.who, w.agent_id, i.workspace_id, i.project_id) = $2
          AND w.project_id IS NOT DISTINCT FROM (CASE WHEN p.own_path THEN p.id END)";
 
 /// The step's bar, read before the report is made: the report says what it was measured against.

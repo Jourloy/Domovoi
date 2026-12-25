@@ -36,6 +36,7 @@ pub mod posts;
 pub mod projects;
 pub mod pulse;
 pub mod recurrences;
+pub mod roles;
 pub mod rules;
 pub mod runs;
 pub mod secrets;
@@ -839,6 +840,11 @@ pub fn build_router(app: App) -> Router {
         .route(
             &format!("{ws}/automation/pauses/{{id}}"),
             delete(pauses::remove),
+        )
+        .route(&format!("{ws}/roles"), get(roles::list).post(roles::create))
+        .route(
+            &format!("{ws}/roles/{{id}}"),
+            put(roles::put).delete(roles::remove),
         )
         .route(&format!("{ws}/rules"), get(rules::get).put(rules::put))
         .route(&format!("{ws}/rules/text"), get(rules::text))

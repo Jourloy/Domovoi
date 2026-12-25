@@ -5,7 +5,7 @@
 use crate::{
     App, E, J, P, R,
     auth::{Role, Viewer, access},
-    computers, pauses, shipments,
+    computers, pauses, roles, shipments,
     statuses::{self, Status},
     text,
 };
@@ -24,13 +24,25 @@ const KINDS: [&str; 4] = ["groom", "work", "council", "review"];
 /// How review scores meet the bar: their average, or each score on its own.
 const REVIEW_RULES: [&str; 2] = ["average", "minimum"];
 
+/// Whom of the team (`roles.rs`) a step may be for, by its kind. `performer`: whoever the issue is for.
+const WHO: [(&str, &[&str]); 4] = [
+    ("groom", &["lead"]),
+    ("work", &["performer", "lead"]),
+    ("council", &["lead"]),
+    ("review", &["checker", "lead"]),
+];
+
 /// One step of a path: in `status_id` the agent grooms, works, sums a council up or reviews, then moves the issue on.
 #[derive(Clone, Deserialize, Serialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct Step {
     kind: String,
     status_id: Uuid,
-    agent_id: Uuid,
+    /// The agent of the step. Where the step is for somebody of the team, the answer has whoever that is now.
+    #[serde(default)]
+    agent_id: Option<Uuid>,
+    #[serde(default)]
+    who: Option<String>,
     /// A council's members.
     #[serde(default)]
     member_ids: Vec<Uuid>,
@@ -72,7 +84,8 @@ impl Step {
         Step {
             kind: kind.into(),
             status_id,
-            agent_id,
+            agent_id: Some(agent_id),
+            who: None,
             member_ids: vec![],
             progress_id: None,
             to_id,
@@ -86,6 +99,9 @@ impl Step {
 
     /// Only what the kind of step uses is kept.
     fn clean(mut self) -> Self {
+        if self.who.is_some() {
+            self.agent_id = None;
+        }
         if self.kind != "council" {
             self.member_ids.clear();
         }
@@ -151,7 +167,8 @@ async fn load(conn: &mut PgConnection, workspace: Uuid) -> sqlx::Result<Option<V
         return Ok(None);
     };
     let rows: Vec<Row> = sqlx::query_as(
-        "SELECT w.project_id, w.kind, w.status_id, w.agent_id, w.member_ids, w.progress_id, w.to_id, w.return_id,
+        "SELECT w.project_id, w.kind, w.status_id, w.who,
+                step_agent(w.who, w.agent_id, w.workspace_id, w.project_id) AS agent_id, w.member_ids, w.progress_id, w.to_id, w.return_id,
                 w.agent_back, w.review_threshold, w.review_rule, w.review_returns
          FROM workflow_steps w JOIN statuses s ON s.id = w.status_id
          WHERE w.workspace_id = $1 ORDER BY s.position, s.name",
@@ -182,7 +199,7 @@ async fn load(conn: &mut PgConnection, workspace: Uuid) -> sqlx::Result<Option<V
         let id = agent["id"].clone();
         let status = path
             .iter()
-            .find(|s| s.kind == "work" && json!(s.agent_id) == id)
+            .find(|s| s.kind == "work" && s.who.is_none() && json!(s.agent_id) == id)
             .map(|s| s.status_id);
         agent["statusId"] = json!(status);
     }
@@ -241,6 +258,27 @@ pub async fn get(viewer: Viewer, State(app): State<App>, P(slug): P<String>) -> 
                 .fetch_all(&mut *conn)
                 .await?
             );
+            // The common path as each project goes by it: its team may be another one.
+            let resolved: Vec<(Uuid, Option<Uuid>, Option<Uuid>)> = sqlx::query_as(
+                "SELECT id, skilled(workspace_id, id, 'lead'), skilled(workspace_id, id, 'checker') FROM projects
+                 WHERE id = ANY($1) AND NOT own_path",
+            )
+            .bind(&projects)
+            .fetch_all(&mut *conn)
+            .await?;
+            for (id, lead, checker) in resolved {
+                let mut path = automation["path"].clone();
+                for step in path.as_array_mut().unwrap() {
+                    match step["who"].as_str() {
+                        None => {}
+                        Some("checker") => step["agentId"] = json!(checker),
+                        Some(_) => step["agentId"] = json!(lead),
+                    }
+                }
+                if path != automation["path"] {
+                    automation["projectPaths"][id.to_string()] = path;
+                }
+            }
             automation["projects"] = json!(projects);
             // For its app the pause of a computer is one of everything.
             if let Some(at) = computer.map(|c| &c["pausedAt"]).filter(|at| !at.is_null()) {
@@ -336,6 +374,8 @@ pub struct Input {
     /// The projects that follow a path of their own, and those paths.
     #[serde(default)]
     project_paths: HashMap<Uuid, Vec<Step>>,
+    /// Who leads a workspace the app sets up; one that has a lead keeps it.
+    lead_id: Option<Uuid>,
     after_testing_id: Option<Uuid>,
     #[serde(default)]
     groom: Groom,
@@ -526,7 +566,18 @@ fn check_path(path: &[Step], statuses: &[Status], names: &[(Uuid, String)]) -> R
         if step.kind == "council" && step.member_ids.is_empty() {
             return Err(E::Bad("Choose the members of the council."));
         }
-        for agent in std::iter::once(&step.agent_id).chain(&step.member_ids) {
+        let whom = WHO.iter().find(|(kind, _)| *kind == step.kind);
+        if step
+            .who
+            .as_deref()
+            .is_some_and(|who| !whom.unwrap().1.contains(&who))
+        {
+            return Err(E::Bad("Unknown step of the issue path."));
+        }
+        if step.who.is_none() && step.agent_id.is_none() {
+            return Err(E::Bad("Choose an agent for each step."));
+        }
+        for agent in step.agent_id.iter().chain(&step.member_ids) {
             name(names, *agent)?;
         }
     }
@@ -593,8 +644,13 @@ pub async fn put(
     if known as usize != selected.len() {
         return Err(E::Bad("Project not found. It may have been deleted."));
     }
-    // A newly enabled agent that has no work in any path takes issues from the status under its own name.
-    if !older {
+    // A newly enabled agent that has no work in any path takes issues from the status under its own name. Where issues go
+    // by the team it gets its work from there.
+    let by_team = path
+        .iter()
+        .chain(projects.iter().flat_map(|(_, steps)| steps))
+        .any(|s| s.who.as_deref() == Some("performer"));
+    if !older && !by_team {
         let enabled: Vec<Uuid> = sqlx::query_scalar(
             "SELECT s.agent_id FROM agent_settings s JOIN users u ON u.id = s.agent_id
              WHERE u.workspace_id = $1 AND s.enabled",
@@ -610,7 +666,7 @@ pub async fn put(
             let works = path
                 .iter()
                 .chain(projects.iter().flat_map(|(_, steps)| steps))
-                .any(|s| s.kind == "work" && s.agent_id == agent.id);
+                .any(|s| s.kind == "work" && s.agent_id == Some(agent.id));
             if works {
                 continue;
             }
@@ -697,8 +753,8 @@ pub async fn put(
     for (project, step) in steps {
         sqlx::query(
             "INSERT INTO workflow_steps (workspace_id, project_id, kind, status_id, agent_id, member_ids,
-                 progress_id, to_id, return_id, agent_back, review_threshold, review_rule, review_returns)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
+                 progress_id, to_id, return_id, agent_back, review_threshold, review_rule, review_returns, who)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
         )
         .bind(ws.id)
         .bind(project)
@@ -713,8 +769,13 @@ pub async fn put(
         .bind(step.review_threshold)
         .bind(&step.review_rule)
         .bind(step.review_returns)
+        .bind(&step.who)
         .execute(&mut *tx)
         .await?;
+    }
+    if let Some(lead) = input.lead_id {
+        name(&names, lead)?;
+        roles::first_lead(&mut tx, ws.id, lead).await?;
     }
     sqlx::query(
         "UPDATE projects SET agents = id = ANY($2) WHERE workspace_id = $1 AND archived_at IS NULL",

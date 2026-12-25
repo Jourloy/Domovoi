@@ -221,6 +221,8 @@ export type Issue = {
 	/** The system and the tags a computer has to have for its agents to work on the issue. Absent from older APIs. */
 	requires?: string[];
 	assignee: User | null;
+	/** Whom of the team it is for; without a role and an assignee the lead does it. Absent from older APIs. */
+	role?: {id: string; name: string; skill: Skill} | null;
 	creator: User;
 	labels: Label[];
 	project: {id: string; name: string} | null;
@@ -259,6 +261,8 @@ export type RecurrenceInput = {
 	measure?: boolean;
 	priority: Priority;
 	assigneeId: string | null;
+	/** The role each issue is for. Absent from older APIs. */
+	roleId?: string | null;
 	labelIds: string[];
 	/** What a computer has to have for each issue. Absent from older APIs. */
 	requires?: string[];
@@ -659,7 +663,8 @@ export type ActivityKind =
 	| "version"
 	| "light"
 	| "blockers"
-	| "requires";
+	| "requires"
+	| "role";
 export type Activity = {
 	id: string;
 	actor: User;
@@ -1032,11 +1037,14 @@ export type ServiceInvite = {name: string; slug: string; owner: string};
 /** How agents work in the workspace. The tray app follows it; folders and paths are set in the app. */
 export type StepKind = "groom" | "work" | "council" | "review";
 /** One step of an issue's path: in `statusId` the agent does `kind`, then moves the issue to `toId`. */
+export type StepWho = "lead" | "performer" | "checker";
 export type PathStep = {
 	kind: StepKind;
 	statusId: string;
-	/** Who grooms, works or reviews; the one who sums a council up. */
-	agentId: string;
+	/** Who grooms, works or reviews; the one who sums a council up. With `who`, whoever that is now, if anybody. */
+	agentId: string | null;
+	/** The step is for somebody of the team, not for a named agent; `performer` is whoever the issue is for. */
+	who?: StepWho | null;
 	/** A council's members, in turn. */
 	memberIds: string[];
 	/** Work: where the app moves the issue as the agent starts; `null` — it stays. */
@@ -1111,6 +1119,23 @@ export type Automation = {
 	/** The computers that work on a project next to the one it is given to. Absent from older APIs. */
 	projectHelpers: Record<string, string[]>;
 };
+export type Skill = "lead" | "artist" | "modeller" | "animator" | "checker" | "developer" | "sound" | "writer" | "custom";
+/** Who does the work of a role: the agent and the model it does it on; an empty one is its own. */
+export type Hand = {agentId: string; model: string};
+export type RoleInput = {
+	name: string;
+	/** When to give work to it: the lead chooses by these words. */
+	summary: string;
+	/** How it works; `null` is the standard text of its skill, which changes with updates. */
+	craft: string | null;
+	/** What the owner adds to it. */
+	instructions: string;
+	enabled: boolean;
+	hands: Hand[];
+};
+/** A role of the workspace, or of one project: its own one, or its version of the workspace's role `baseId`. */
+export type TeamRole = RoleInput & {id: string; projectId: string | null; baseId: string | null; skill: Skill};
+export type Roles = {roles: TeamRole[]; standards: Record<Skill, string>};
 export type EvaluationCriteria = Record<"model" | "video" | "video_check" | "build", {name: string; check: string}[]>;
 export type AutomationInput = Omit<Automation, "paused" | "pauses">;
 export type AgentReport = {
@@ -1274,6 +1299,8 @@ export type IssueInput = {
 	statusId?: string;
 	priority?: Priority;
 	assigneeId?: string | null;
+	/** The id or the name of a role of the project's team. */
+	role?: string | null;
 	labelIds?: string[];
 	projectId?: string | null;
 	parentId?: string | null;
@@ -1973,6 +2000,12 @@ export const api = {
 		request<void>(`/workspaces/${enc(ws)}/computers/${enc(id)}`, send("PATCH", {notes})),
 	saveComputerTags: (ws: string, id: string, tags: string[]) =>
 		request<void>(`/workspaces/${enc(ws)}/computers/${enc(id)}`, send("PATCH", {tags})),
+	roles: (ws: string) => request<Roles>(`/workspaces/${enc(ws)}/roles`),
+	createRole: (ws: string, input: RoleInput & {projectId: string | null; baseId?: string; skill?: Skill}) =>
+		request<{role: TeamRole}>(`/workspaces/${enc(ws)}/roles`, send("POST", input)),
+	saveRole: (ws: string, id: string, input: RoleInput) =>
+		request<{role: TeamRole}>(`/workspaces/${enc(ws)}/roles/${enc(id)}`, send("PUT", input)),
+	deleteRole: (ws: string, id: string) => request<void>(`/workspaces/${enc(ws)}/roles/${enc(id)}`, send("DELETE")),
 	rules: (ws: string) => request<AgentRules>(`/workspaces/${enc(ws)}/rules`),
 	/** The rules as an agent gets them in this project on this computer. */
 	rulesText: (ws: string, project: string, computer: string) => {

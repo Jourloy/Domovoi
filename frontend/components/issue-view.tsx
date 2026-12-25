@@ -25,6 +25,7 @@ import {
 	type Priority,
 } from "@/lib/api";
 import {workStatusOf} from "@/lib/automation";
+import {givable, teamOf} from "@/lib/roles";
 import {ago, formatDateTime, formatDay, priorityNames, startedStep} from "@/lib/format";
 import {issueKind, issueNames, issuePage, openBlockers, readReport, reportNames} from "@/lib/issues";
 import {rich, t} from "@/lib/language";
@@ -48,8 +49,10 @@ import {MentionTextarea} from "./mention-textarea";
 import {AssigneePicker, DueDatePicker, LabelsPicker, PriorityPicker, ProjectPicker, StatusPicker} from "./pickers";
 import {PostPanel} from "./post-panel";
 import {RequirementsPicker, RequirementsTrouble} from "./requirements-picker";
+import {RolePicker} from "./role-picker";
 import {RunOutcome} from "./run-outcome";
 import {IssueBuilds} from "./test-builds";
+import {useRoles} from "./use-roles";
 import {useAppearance, usePageProject, useWorkspace} from "./workspace";
 import draft from "./draft-files.module.css";
 import styles from "./issue.module.css";
@@ -93,6 +96,8 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 	useIssuesChanged(load, identifier);
 	// The tray app and old links know only the address of an issue.
 	const loadedIssue = typeof state === "object" ? state.issue : null;
+	const [roles] = useRoles();
+	const team = teamOf(roles?.roles ?? [], loadedIssue?.project?.id ?? null);
 	usePageProject(loadedIssue?.project?.id, !panel);
 	const buildProject = ws.projects.find(project => project.build?.identifier === identifier);
 	const page = loadedIssue && issuePage(loadedIssue);
@@ -252,6 +257,14 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 			<dd>
 				<AssigneePicker members={ws.members} value={issue.assignee} onChange={assigneeId => void patch({assigneeId})} />
 			</dd>
+			{!goal && (issue.role || givable(team).length) ? (
+				<>
+					<dt>{t("Role")}</dt>
+					<dd>
+						<RolePicker team={team} value={issue.role} onChange={role => void patch({role})} />
+					</dd>
+				</>
+			) : null}
 			<dt>{t("Labels")}</dt>
 			<dd>
 				<LabelsPicker
@@ -341,7 +354,7 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 				{question ? (
 					<Question question={question} identifier={issue.identifier}>
 						{kind === "task" && question.author.kind === "app" ? (
-							<PassOn issue={issue} from={question.author.id} onPass={statusId => void patch({statusId})} />
+							<PassOn issue={issue} from={question.author.id} onPass={(statusId, assigneeId) => void patch({statusId, assigneeId})} />
 						) : null}
 					</Question>
 				) : null}
@@ -458,7 +471,7 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 
 /** An agent's question above the issue: it leads to the comment or takes the question off. */
 /** Another agent takes an issue from its own status: the issue goes there, and the question is dropped with the move. */
-function PassOn({issue, from, onPass}: {issue: Issue; from: string; onPass: (statusId: string) => void}) {
+function PassOn({issue, from, onPass}: {issue: Issue; from: string; onPass: (statusId: string, agentId: string) => void}) {
 	const ws = useWorkspace();
 	const [state] = useAutomation();
 	const {automation} = state ?? {};
@@ -474,7 +487,7 @@ function PassOn({issue, from, onPass}: {issue: Issue; from: string; onPass: (sta
 			<DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>{t("Replace agent")}</DropdownMenuTrigger>
 			<DropdownMenuContent align="end">
 				{others.map(({agent, statusId}) => (
-					<DropdownMenuItem key={agent.id} onClick={() => onPass(statusId)}>
+					<DropdownMenuItem key={agent.id} onClick={() => onPass(statusId, agent.id)}>
 						<UserAvatar user={agent} size="sm" />
 						{agent.name}
 					</DropdownMenuItem>
@@ -761,6 +774,8 @@ function activityText(entry: Activity, created: string): string {
 			return change(t("priority"), priority);
 		case "assignee":
 			return entry.to ? t("assignee: {to}", {to: entry.to}) : t("assignee removed");
+		case "role":
+			return entry.to ? t("role: {to}", {to: entry.to}) : t("role removed");
 		case "labels":
 			return entry.to ? t("labels: {to}", {to: entry.to}) : t("labels removed");
 		case "project":

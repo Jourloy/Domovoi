@@ -1,0 +1,440 @@
+//! The team of agents ("Team" in `docs/api.md`): the lead and the roles of a workspace or a project. Who takes which work
+//! is decided in the database (`team`, `skilled`, `performers` in `0110_roles.sql`), so the site, the app and the paths
+//! agree on it.
+
+use crate::{
+    App, E, J, P, R,
+    auth::{Viewer, access},
+    automation::{announce, plain},
+    rules, text, unique,
+};
+use axum::{Json, extract::State, http::StatusCode};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use sqlx::{FromRow, PgConnection};
+use uuid::Uuid;
+
+const MISSING: &str = "Role not found.";
+/// Agents of one role: more of them would only wait for each other.
+const MAX_HANDS: usize = 6;
+const MAX_ROLES: i64 = 50;
+const LONGEST: usize = 10_000;
+
+/// What a role can do, each with the standard text of how to work. A custom role has none.
+pub(crate) const CRAFTS: [(&str, &str); 9] = [
+    ("lead", include_str!("roles/lead.md")),
+    ("artist", include_str!("roles/artist.md")),
+    ("modeller", include_str!("roles/modeller.md")),
+    ("animator", include_str!("roles/animator.md")),
+    ("checker", include_str!("roles/checker.md")),
+    ("developer", include_str!("roles/developer.md")),
+    ("sound", include_str!("roles/sound.md")),
+    ("writer", include_str!("roles/writer.md")),
+    ("custom", ""),
+];
+
+pub(crate) fn craft(skill: &str) -> &'static str {
+    CRAFTS
+        .iter()
+        .find(|(name, _)| *name == skill)
+        .map_or("", |(_, text)| text.trim())
+}
+
+/// The role of the issue `i` for a query: as its project has it.
+pub(crate) const ROLE_JSON: &str = "CASE WHEN i.role_id IS NOT NULL THEN (
+    SELECT json_build_object('id', i.role_id, 'name', t.name, 'skill', t.skill)
+    FROM team(i.workspace_id, i.project_id) t WHERE COALESCE(t.base_id, t.id) = i.role_id) END";
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Hand {
+    agent_id: Uuid,
+    /// Which model the agent does this work on; empty — its own.
+    #[serde(default)]
+    model: String,
+}
+
+#[derive(Serialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+struct Role {
+    id: Uuid,
+    project_id: Option<Uuid>,
+    /// The role of the workspace this is the project's version of.
+    base_id: Option<Uuid>,
+    skill: String,
+    name: String,
+    summary: String,
+    /// `None` — the standard text.
+    craft: Option<String>,
+    instructions: String,
+    enabled: bool,
+    #[sqlx(json)]
+    hands: Vec<Hand>,
+}
+
+const COLUMNS: &str =
+    "id, project_id, base_id, skill, name, summary, craft, instructions, enabled, hands";
+
+/// Those of the workspace and of all its projects.
+async fn load(conn: &mut PgConnection, workspace: Uuid) -> R<Vec<Role>> {
+    Ok(sqlx::query_as(&format!(
+        "SELECT {COLUMNS} FROM roles r WHERE workspace_id = $1
+           AND NOT EXISTS (SELECT 1 FROM projects p WHERE p.id = r.project_id AND p.archived_at IS NOT NULL)
+         ORDER BY skill <> 'lead', created_at, id"
+    ))
+    .bind(workspace)
+    .fetch_all(conn)
+    .await?)
+}
+
+/// The role a name or an id stands for in the project's team. The lead is not one of them: an issue without a role is its.
+pub(crate) async fn find(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+    project: Option<Uuid>,
+    reference: &str,
+) -> R<(Uuid, String)> {
+    sqlx::query_as(
+        "SELECT COALESCE(t.base_id, t.id), t.name FROM team($1, $2) t
+         WHERE t.enabled AND t.skill <> 'lead'
+           AND (t.id::text = $3 OR t.base_id::text = $3 OR lower(t.name) = lower($3))
+         ORDER BY t.project_id NULLS LAST LIMIT 1",
+    )
+    .bind(workspace)
+    .bind(project)
+    .bind(reference.trim())
+    .fetch_optional(conn)
+    .await?
+    .ok_or(E::Bad("The project's team has no such role."))
+}
+
+#[derive(FromRow)]
+struct Teller {
+    skill: String,
+    name: String,
+    craft: Option<String>,
+    instructions: String,
+}
+
+/// What an agent is told of its role: how to work and what the owner has added. `role` is an id or a skill.
+pub(crate) async fn told(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+    project: Option<Uuid>,
+    role: &str,
+) -> R<String> {
+    let role: Option<Teller> = sqlx::query_as(
+        "SELECT t.skill, t.name, t.craft, t.instructions FROM team($1, $2) t
+         WHERE t.enabled AND (t.id::text = $3 OR t.base_id::text = $3 OR t.skill = $3)
+         ORDER BY t.project_id NULLS LAST, t.created_at LIMIT 1",
+    )
+    .bind(workspace)
+    .bind(project)
+    .bind(role)
+    .fetch_optional(conn)
+    .await?;
+    let Some(role) = role else {
+        return Ok(String::new());
+    };
+    let parts = [
+        role.craft
+            .as_deref()
+            .unwrap_or_else(|| craft(&role.skill))
+            .trim(),
+        role.instructions.trim(),
+    ];
+    let text = parts.into_iter().filter(|p| !p.is_empty());
+    let text = text.collect::<Vec<_>>().join("\n\n");
+    if text.is_empty() {
+        return Ok(String::new());
+    }
+    Ok(format!("# Your role: {}\n\n{text}", role.name))
+}
+
+/// Who else works in the project, for an agent to give work to; empty when there is only the lead.
+pub(crate) async fn roster(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+    project: Option<Uuid>,
+) -> R<String> {
+    let team: Vec<(String, String)> = sqlx::query_as(
+        "SELECT t.name, t.summary FROM team($1, $2) t
+         WHERE t.enabled AND t.skill NOT IN ('lead', 'checker') AND t.hands <> '[]' ORDER BY t.created_at, t.id",
+    )
+    .bind(workspace)
+    .bind(project)
+    .fetch_all(conn)
+    .await?;
+    if team.is_empty() {
+        return Ok(String::new());
+    }
+    let list: Vec<String> = team
+        .iter()
+        .map(|(name, summary)| match summary.as_str() {
+            "" => format!("- {name}"),
+            summary => format!("- {name}: {summary}"),
+        })
+        .collect();
+    Ok(format!(
+        "# The team\n\nThe roles of this project and when to give them work. An issue goes to a role with `--role NAME` in \
+         `domovoi create` or `domovoi update`; without a role and an assignee the lead does it. A role or an assignee the \
+         owner has chosen stays.\n\n{}",
+        list.join("\n")
+    ))
+}
+
+/// An agent that is gone leaves its roles too.
+pub(crate) async fn forget(conn: &mut PgConnection, workspace: Uuid, agent: Uuid) -> R<()> {
+    sqlx::query(
+        "UPDATE roles r SET hands = COALESCE((SELECT jsonb_agg(x.hand ORDER BY x.n)
+             FROM jsonb_array_elements(r.hands) WITH ORDINALITY AS x(hand, n)
+             WHERE x.hand ->> 'agentId' <> $2::text), '[]')
+         WHERE r.workspace_id = $1 AND r.hands @> jsonb_build_array(jsonb_build_object('agentId', $2::text))",
+    )
+    .bind(workspace)
+    .bind(agent)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+/* ---------- Handlers ---------- */
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Input {
+    name: String,
+    #[serde(default)]
+    summary: String,
+    craft: Option<String>,
+    #[serde(default)]
+    instructions: String,
+    #[serde(default = "yes")]
+    enabled: bool,
+    #[serde(default)]
+    hands: Vec<Hand>,
+}
+
+fn yes() -> bool {
+    true
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct New {
+    project_id: Option<Uuid>,
+    /// Makes the project's version of this role of the workspace; the skill comes from it.
+    base_id: Option<Uuid>,
+    #[serde(default)]
+    skill: String,
+    #[serde(flatten)]
+    input: Input,
+}
+
+/// The input as it is stored.
+async fn checked(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+    skill: &str,
+    mut input: Input,
+) -> R<Input> {
+    let long = "The instructions of a role take up to 10,000 characters.";
+    input.name = text(&input.name, 40, "A role name takes 1 to 40 characters.")?;
+    input.summary = rules::clean(
+        &input.summary,
+        500,
+        "When to give work to a role takes up to 500 characters.",
+    )?;
+    input.instructions = rules::clean(&input.instructions, LONGEST, long)?;
+    input.craft = input
+        .craft
+        .map(|text| rules::clean(&text, LONGEST, long))
+        .transpose()?
+        // Saved unchanged, it goes on changing with the server.
+        .filter(|text| text != craft(skill));
+    if input.hands.len() > MAX_HANDS {
+        return Err(E::Bad("A role can have up to 6 agents."));
+    }
+    if skill == "lead" {
+        if input.hands.len() != 1 {
+            return Err(E::Bad("Choose the agent that leads."));
+        }
+        input.enabled = true;
+    }
+    if !input.hands.iter().all(|h| plain(&h.model)) {
+        return Err(E::Bad("The model, reasoning effort or mode is not valid."));
+    }
+    let mut agents: Vec<Uuid> = input.hands.iter().map(|h| h.agent_id).collect();
+    agents.sort_unstable();
+    agents.dedup();
+    let known: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM users WHERE id = ANY($1) AND workspace_id = $2 AND kind = 'app' AND disabled_at IS NULL",
+    )
+    .bind(&agents)
+    .bind(workspace)
+    .fetch_one(conn)
+    .await?;
+    if known as usize != agents.len() {
+        return Err(E::Bad("Agent not found. It may have been disconnected."));
+    }
+    Ok(input)
+}
+
+fn taken(error: sqlx::Error) -> E {
+    unique(error, "There is a role with this name already.")
+}
+
+pub async fn list(viewer: Viewer, State(app): State<App>, P(slug): P<String>) -> R<Json<Value>> {
+    let ws = access(&app, &viewer, &slug).await?;
+    let roles = load(&mut *app.pool.acquire().await?, ws.id).await?;
+    let standards: serde_json::Map<String, Value> = CRAFTS
+        .iter()
+        .map(|(skill, _)| ((*skill).to_owned(), json!(craft(skill))))
+        .collect();
+    Ok(Json(json!({"roles": roles, "standards": standards})))
+}
+
+/// The lead of a workspace that has none, when the app sets it up.
+pub(crate) async fn first_lead(conn: &mut PgConnection, workspace: Uuid, agent: Uuid) -> R<()> {
+    sqlx::query(
+        "INSERT INTO roles (workspace_id, skill, name, hands)
+         VALUES ($1, 'lead', 'Lead', jsonb_build_array(jsonb_build_object('agentId', $2::uuid, 'model', '')))
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(workspace)
+    .bind(agent)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+pub async fn create(
+    viewer: Viewer,
+    State(app): State<App>,
+    P(slug): P<String>,
+    J(new): J<New>,
+) -> R<Json<Value>> {
+    let ws = access(&app, &viewer, &slug).await?;
+    ws.owner()?;
+    let mut tx = app.pool.begin().await?;
+    if let Some(project) = new.project_id {
+        let known: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM projects WHERE id = $1 AND workspace_id = $2 AND archived_at IS NULL)",
+        )
+        .bind(project)
+        .bind(ws.id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if !known {
+            return Err(E::Bad("Project not found. It may have been deleted."));
+        }
+    }
+    let skill = match new.base_id {
+        Some(base) => {
+            let skill: Option<String> = sqlx::query_scalar(
+                "SELECT skill FROM roles WHERE id = $1 AND workspace_id = $2 AND project_id IS NULL",
+            )
+            .bind(base)
+            .bind(ws.id)
+            .fetch_optional(&mut *tx)
+            .await?;
+            skill
+                .filter(|_| new.project_id.is_some())
+                .ok_or(E::NotFound(MISSING))?
+        }
+        None => new.skill,
+    };
+    if !CRAFTS.iter().any(|(name, _)| *name == skill) {
+        return Err(E::Bad("Unknown kind of role."));
+    }
+    let count: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM roles WHERE workspace_id = $1 AND project_id IS NOT DISTINCT FROM $2",
+    )
+    .bind(ws.id)
+    .bind(new.project_id)
+    .fetch_one(&mut *tx)
+    .await?;
+    if count >= MAX_ROLES {
+        return Err(E::Conflict("A team can have up to 50 roles."));
+    }
+    let input = checked(&mut tx, ws.id, &skill, new.input).await?;
+    let role: Role = sqlx::query_as(&format!(
+        "INSERT INTO roles (workspace_id, project_id, base_id, skill, name, summary, craft, instructions, enabled, hands)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING {COLUMNS}"
+    ))
+    .bind(ws.id)
+    .bind(new.project_id)
+    .bind(new.base_id)
+    .bind(&skill)
+    .bind(&input.name)
+    .bind(&input.summary)
+    .bind(&input.craft)
+    .bind(&input.instructions)
+    .bind(input.enabled)
+    .bind(sqlx::types::Json(&input.hands))
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(taken)?;
+    announce(&mut tx, ws.id).await?;
+    tx.commit().await?;
+    Ok(Json(json!({ "role": role })))
+}
+
+pub async fn put(
+    viewer: Viewer,
+    State(app): State<App>,
+    P((slug, id)): P<(String, Uuid)>,
+    J(input): J<Input>,
+) -> R<Json<Value>> {
+    let ws = access(&app, &viewer, &slug).await?;
+    ws.owner()?;
+    let mut tx = app.pool.begin().await?;
+    let skill: String = sqlx::query_scalar(
+        "SELECT skill FROM roles WHERE id = $1 AND workspace_id = $2 FOR UPDATE",
+    )
+    .bind(id)
+    .bind(ws.id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(E::NotFound(MISSING))?;
+    let input = checked(&mut tx, ws.id, &skill, input).await?;
+    let role: Role = sqlx::query_as(&format!(
+        "UPDATE roles SET name = $2, summary = $3, craft = $4, instructions = $5, enabled = $6, hands = $7
+         WHERE id = $1 RETURNING {COLUMNS}"
+    ))
+    .bind(id)
+    .bind(&input.name)
+    .bind(&input.summary)
+    .bind(&input.craft)
+    .bind(&input.instructions)
+    .bind(input.enabled)
+    .bind(sqlx::types::Json(&input.hands))
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(taken)?;
+    announce(&mut tx, ws.id).await?;
+    tx.commit().await?;
+    Ok(Json(json!({ "role": role })))
+}
+
+/// Without its version a project takes the role of the workspace again; issues of a removed role go to the lead.
+pub async fn remove(
+    viewer: Viewer,
+    State(app): State<App>,
+    P((slug, id)): P<(String, Uuid)>,
+) -> R<StatusCode> {
+    let ws = access(&app, &viewer, &slug).await?;
+    ws.owner()?;
+    let mut tx = app.pool.begin().await?;
+    let done = sqlx::query("DELETE FROM roles WHERE id = $1 AND workspace_id = $2")
+        .bind(id)
+        .bind(ws.id)
+        .execute(&mut *tx)
+        .await?;
+    if done.rows_affected() == 0 {
+        return Err(E::NotFound(MISSING));
+    }
+    announce(&mut tx, ws.id).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}

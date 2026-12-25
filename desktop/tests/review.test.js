@@ -68,6 +68,11 @@ test('the first settings of a new workspace end the path with an evaluator', () 
   assert.deepEqual(first.groom, { agentId: 'u1', fromId: 's0', toId: 's1' });
   assert.deepEqual(first.review, { agentId: 'u1', statusId: 's3', toId: 's4', returnId: 's1' });
   assert.equal(first.afterTestingId, 's3');
+  // The lead writes issues up, whoever an issue is for does it. A site before the team takes the agent named with them.
+  assert.equal(first.leadId, 'u1');
+  assert.deepEqual(first.path.map((x) => [x.kind, x.who, x.agentId, x.statusId, x.toId, x.progressId ?? x.returnId]),
+    [['groom', 'lead', 'u1', 's0', 's1', undefined], ['work', 'performer', 'u1', 's1', 's3', 's2'], ['review', 'checker', 'u1', 's3', 's4', 's1']]);
+  assert.equal(work.initial({ ...local, afterTesting: 'Done' }, { statuses, projects: [] }, { claude: 'u1' }).path, undefined, 'an older version has its own');
   const bare = work.initial(local, { statuses: statuses.filter((s) => s.name !== 'In Review'), projects: [] }, { codex: 'u2' });
   assert.equal(bare.review.agentId, null, 'without a review status nobody evaluates');
 });

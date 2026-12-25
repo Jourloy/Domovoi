@@ -6,7 +6,7 @@ use crate::{
     auth::{Viewer, access},
     computers,
     issues::{self, Changes, IssueBrief, STATUS_JSON},
-    measurements, unique,
+    measurements, roles, unique,
 };
 use axum::{Json, extract::State, http::StatusCode};
 use chrono::{Datelike, NaiveDate, Utc, Weekday};
@@ -106,6 +106,8 @@ pub struct Recurrence {
     measure: bool,
     priority: i16,
     assignee_id: Option<Uuid>,
+    /// The role of the team each issue is for (`roles.rs`).
+    role_id: Option<Uuid>,
     label_ids: Vec<Uuid>,
     /// What a computer has to have for each issue (`computers.rs`).
     requires: Vec<String>,
@@ -215,6 +217,17 @@ async fn fire(conn: &mut PgConnection, id: Uuid) -> R<()> {
         };
     let next = template.schedule.from(today + chrono::Days::new(1))?;
     if !open && possible {
+        // A role that is switched off by now does not hold the issue up: the lead gets it.
+        let role = match template.role_id.map(|id| id.to_string()) {
+            Some(id)
+                if roles::find(conn, workspace, template.project_id, &id)
+                    .await
+                    .is_ok() =>
+            {
+                Some(id)
+            }
+            _ => None,
+        };
         let changes = Changes {
             title: Some(template.title),
             description: Some(template.description),
@@ -222,6 +235,7 @@ async fn fire(conn: &mut PgConnection, id: Uuid) -> R<()> {
             measure: template.measure,
             priority: Some(template.priority),
             assignee_id: Some(template.assignee_id),
+            role: Some(role),
             label_ids: Some(template.label_ids),
             requires: Some(template.requires),
             project_id: Some(template.project_id),
@@ -257,6 +271,7 @@ pub struct Input {
     #[serde(default)]
     priority: i16,
     assignee_id: Option<Uuid>,
+    role_id: Option<Uuid>,
     #[serde(default)]
     label_ids: Vec<Uuid>,
     #[serde(default)]
@@ -314,6 +329,9 @@ async fn save(
     if let Some(user) = input.assignee_id {
         issues::assignee_name(&mut tx, workspace, user).await?;
     }
+    if let Some(role) = input.role_id.filter(|_| !input.paused) {
+        roles::find(&mut tx, workspace, input.project_id, &role.to_string()).await?;
+    }
     issues::label_names(&mut tx, workspace, &labels).await?;
     issues::project_name(&mut tx, workspace, input.project_id).await?;
     // A day that was handled does not come twice, whatever changes in the schedule.
@@ -325,11 +343,11 @@ async fn save(
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO recurrences (id, workspace_id, creator_id, title, description, status_id, priority,
                                   assignee_id, project_id, unit, every, weekdays, starts_on, time_zone, paused, next_on,
-                                  measure, requires)
-         VALUES (COALESCE($1, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+                                  measure, requires, role_id)
+         VALUES (COALESCE($1, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
          ON CONFLICT (id) DO UPDATE SET title = $4, description = $5, status_id = $6, priority = $7,
              assignee_id = $8, project_id = $9, unit = $10, every = $11, weekdays = $12, starts_on = $13,
-             time_zone = $14, paused = $15, next_on = $16, measure = $17, requires = $18
+             time_zone = $14, paused = $15, next_on = $16, measure = $17, requires = $18, role_id = $19
          RETURNING id",
     )
     .bind(id)
@@ -350,6 +368,7 @@ async fn save(
     .bind(next)
     .bind(input.measure)
     .bind(requires)
+    .bind(input.role_id)
     .fetch_one(&mut *tx)
     .await
     .map_err(|error| unique(error, "The project already has a measurement schedule."))?;

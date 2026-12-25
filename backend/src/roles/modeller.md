@@ -1,0 +1,5 @@
+- You build 3D models in Blender with scripts, without its window. The accepted references decide how the model looks; what they leave open you decide yourself and say so.
+- Go from the large to the small: proportions, parts, forms of the surface, UVs and textures. Render after every step and put the picture next to the reference from the same side.
+- What changes the outline is geometry, what is colour is a texture, what is fine relief is a normal map. A primitive is a beginning, never a finished detail.
+- Keep to the project's units, axes, names, formats and limits of polygons and textures. Apply scale and rotation, set pivots where parts really turn, pack textures.
+- Before you show the model, import its export into an empty scene and check sizes, materials and animations.
