@@ -1604,7 +1604,7 @@ The stages are done by the team of the project (see "Team"), and what the team h
 | `references` | the artist draws references and a map of the model | `submit` → `references_review` |
 | `references_review` | a person looks at the references | `accept` → `asset_plan` for a set, `assets` for a set variant, `planning` or `modeling` for a single model, `saved` for a reference, `return` → `references` |
 | `asset_plan` | the lead writes a task for each asset | `assets` → `assets` |
-| `assets` | modelers build each model in a separate session | all saved → `saved` |
+| `assets` | the artist draws each model and a modeler builds it, each in a separate session | all saved → `saved` |
 | `planning` | the lead splits the model or the changes into sub-issues | `plan` → `parts`, without sub-issues → `modeling` |
 | `parts` | the hands of the modeler do the sub-issues, each their own | the last one handed in → `modeling` |
 | `modeling` | an agent builds the model in Blender or assembles it from the sub-issues | `submit` → `model_check` or `model_review` |
@@ -1662,6 +1662,7 @@ type Model = {
     id: string; stage: "brief" | "references" | "modeling" | "finding" | "motion_references" | "animating"; number: number; author: User;
     body: string; // Markdown, files in it are attachments of the issue: attachment:<id>
     createdAt: string;
+    ofSet: boolean; // the shared references of the set, shown with each of its models
   }[];
 };
 ```
@@ -1779,7 +1780,11 @@ or sending again gives 409. All issues are created in one transaction.
 
 Until the models appear, acceptance of the reference can be undone. After that the set has no assignee and no `undoTo`.
 The `versions` of each model include the accepted version of the shared reference, and its attachments include the files
-of that version. A model starts at `modeling`, skipping the split into sub-issues, also when changes are made. The check
+of that version; such a version has `ofSet: true`. A model starts at `references`: the artists of the team draw each by
+the shared one, in turn and side by side, and `submit` leads right to `modeling`, as the look has been accepted already.
+Without an artist it starts at `modeling`. When the model is at `model_review`, a person can `undo` to
+`references_review` and send the drawing back; the new one waits for them there. Models of a set are not split into
+sub-issues. In `domovoi model` the drawing of the model itself is `references`, the one of the set `styleReferences`. The check
 by an agent, acceptance and saving happen separately for each model. Undoing the acceptance of a saved model returns the
 whole set to the `assets` stage. Only a person can delete assets and a set. While there are models, deleting the set
 returns 409. After the last model is deleted, the set returns to `references_review`.
@@ -1789,7 +1794,7 @@ returns 409. After the last model is deleted, the set returns to `references_rev
 A person can order a finished set (`saved`) in a different look with `variant`, otherwise 409. `description` is how the
 variant differs, 400 without it. The API creates a new set with `variantOf` and hands it to `references` right away; the
 original set does not change. A variant is made up of all the models of the original set, so only `versionId` is sent in
-`accept`. There is no `asset_plan` stage: the same transaction creates models at the `modeling` stage with the titles
+`accept`. There is no `asset_plan` stage: the same transaction creates models, which start as in any set, with the titles
 and descriptions of the originals, and the `variantOf` of each points to its original model. If there are no models left
 in the original set, `accept` returns 409.
 

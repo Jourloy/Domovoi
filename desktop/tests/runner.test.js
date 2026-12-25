@@ -93,6 +93,10 @@ test('the set planner sees the requests, sends the observed stage time and share
   assert.equal(child.setIdentifier, 'DOM-1');
   assert.equal(child.variantOf, 'DOM-9');
   assert.ok(!('variantOf' in plan));
+  // The sheet of the set is not the asset's own drawing. A server that does not mark it has only that one.
+  assert.equal(child.styleReferences, '![style](attachment:sheet)');
+  assert.equal(child.references, null);
+  assert.ok(!('styleReferences' in plan));
   assert.deepEqual(child.files.map(f => f.path), ['sheet']);
 });
 

@@ -17,13 +17,13 @@ import {Markdown} from "./markdown";
 import styles from "./model.module.css";
 
 export function Versions({
-	sharedStyle,
+	isSet,
 	active,
 	versions,
 	shown,
 	onSelect,
 }: {
-	sharedStyle: boolean;
+	isSet: boolean;
 	active: boolean;
 	versions: ModelVersion[];
 	shown: ModelVersion;
@@ -31,7 +31,8 @@ export function Versions({
 }) {
 	const attachments = useAttachments();
 	const {media, files, text} = versionContents(shown.body, attachments ?? []);
-	const items = versions.map(version => ({value: version.id, label: t("Version {number}", {number: version.number})}));
+	const nameOf = (version: ModelVersion) => (version.ofSet ? t("Set style") : t("Version {number}", {number: version.number}));
+	const items = versions.map(version => ({value: version.id, label: nameOf(version)}));
 
 	return (
 		<div className={styles.version}>
@@ -51,7 +52,7 @@ export function Versions({
 						</SelectContent>
 					</Select>
 				) : (
-					<strong>{t("Version {number}", {number: shown.number})}</strong>
+					<strong>{nameOf(shown)}</strong>
 				)}
 				<span className={styles.byline}>
 					<UserAvatar user={shown.author} size="sm" />
@@ -88,7 +89,7 @@ export function Versions({
 								<ChevronDownIcon aria-hidden="true" size={16} strokeWidth={1.5} />
 								{shown.stage === "finding" ? t("Model file") :
 									shown.stage === "motion_references" ? t("Motion by frame") :
-									shown.stage === "references" ? (sharedStyle ? t("Set style") : t("Model sheet")) : t("Version description")}
+									shown.stage === "references" ? (isSet || shown.ofSet ? t("Set style") : t("Model sheet")) : t("Version description")}
 							</CollapsibleTrigger>
 							<CollapsibleContent>
 								<Markdown text={text} />

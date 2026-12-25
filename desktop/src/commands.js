@@ -541,7 +541,10 @@ async function showModel(app, _, id, files, keep) {
   const latest = {};
   const stages = m.isAnimation ? ['finding', 'motion_references', 'animating'] : ['brief', 'references', 'modeling'];
   // After a new source or pose sheet, later work from the previous round belongs only in the history.
-  let versions = m.versions;
+  // The shared sheet of a set comes with each of its models. An earlier server does not mark it, and there it is the only one.
+  const ofSet = (v) => v.stage === 'references' && (v.ofSet ?? Boolean(m.setIdentifier));
+  if (m.setIdentifier) latest.styleReferences = m.versions.find(ofSet)?.body ?? null;
+  let versions = m.versions.filter((v) => !ofSet(v));
   for (const stage of stages) {
     const index = versions.findIndex((v) => v.stage === stage);
     latest[versionOf[stage]] = versions[index]?.body ?? null;

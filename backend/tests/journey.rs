@@ -6404,25 +6404,45 @@ async fn description_to_saved_model() {
     for name in ["GAM-4", "GAM-5"] {
         let child = format!("{models}/{name}");
         let issue = format!("{ws}/issues/{name}");
-        let model = api.ok(M::GET, &child, claude, None).await["model"].clone();
-        assert_eq!(model["stage"], "modeling");
+        // The artist draws each one by the shared sheet, and nobody has to look at that.
+        let model = api.ok(M::GET, &child, codex, None).await["model"].clone();
+        assert_eq!(model["stage"], "references");
         assert_eq!(model["undoTo"], Value::Null);
         assert_eq!(model["setIdentifier"], "GAM-3");
+        assert_eq!(model["assignee"]["id"], *codex_id);
+        assert_eq!(model["versions"][0]["id"], style["id"]);
+        assert_eq!(model["versions"][0]["ofSet"], true);
+        assert_eq!(style["ofSet"], false);
+        let submit = format!("{child}/submit");
+        assert_eq!(
+            api.status(M::POST, &submit, codex, None).await,
+            StatusCode::CONFLICT,
+            "the sheet of the set is not a drawing of the asset"
+        );
+        let draw = async || {
+            let sheet = attach_to(&issue, codex, "sheet.png").await;
+            api.ok(M::POST, &format!("{child}/versions"), codex, shows(sheet))
+                .await;
+            api.ok(M::POST, &submit, codex, None).await["model"].clone()
+        };
+        let model = draw().await;
+        assert_eq!(model["stage"], "modeling");
+        assert_eq!(model["undoTo"], Value::Null);
         assert_eq!(model["assignee"]["id"], *claude_id);
-        assert_eq!(model["versions"], json!([style]));
         if name == "GAM-4" {
             assert_eq!(model["description"], "Dented kettle\n\nCopper handle.");
         }
         let files = api
             .ok(M::GET, &format!("{issue}/attachments"), claude, None)
             .await;
-        assert_eq!(names(&files["attachments"], "fileName"), ["style.png"]);
+        let mut files = names(&files["attachments"], "fileName");
+        files.sort();
+        assert_eq!(files, ["sheet.png", "style.png"]);
         let mut body = String::new();
         for file in ["model.blend", "render.png", "turn.mp4"] {
             body.push_str(&attach_to(&issue, claude, file).await);
         }
         let versions = format!("{child}/versions");
-        let submit = format!("{child}/submit");
         let accept = format!("{child}/accept");
         let show = async || {
             let made = api
@@ -6432,9 +6452,26 @@ async fn description_to_saved_model() {
             api.ok(M::POST, &submit, claude, None).await;
             let review = api.ok(M::POST, &accept, codex, version.clone()).await["model"].clone();
             assert_eq!(review["assignee"]["id"], person);
-            assert_eq!(review["undoTo"], Value::Null);
+            assert_eq!(review["undoTo"], "references_review");
             version
         };
+        show().await;
+        // It is the drawing that is wrong: the person has it made again, and sees this one.
+        let undo = format!("{child}/undo");
+        let sheet = api
+            .ok(M::POST, &undo, &owner, to("references_review"))
+            .await["model"]
+            .clone();
+        assert_eq!(sheet["stage"], "references_review");
+        assert_eq!(sheet["undoTo"], Value::Null);
+        let fix = made(&format!("{child}/return"), json!({"comment":"Rounder."})).await;
+        assert_eq!(fix["model"]["stage"], "references");
+        let sheet = draw().await;
+        assert_eq!(sheet["stage"], "references_review");
+        let version = takes(&sheet["versions"][0]);
+        let model = api.ok(M::POST, &accept, &owner, version).await["model"].clone();
+        assert_eq!(model["stage"], "modeling");
+        assert_eq!(model["undoTo"], "references_review");
         show().await;
         let fix = made(&format!("{child}/return"), json!({"comment":"Smaller."})).await;
         assert_eq!(fix["model"]["stage"], "modeling");
@@ -6498,12 +6535,15 @@ async fn description_to_saved_model() {
                 .clone()
         };
         let (copy, source) = (get(name).await, get(original).await);
-        assert_eq!(copy["stage"], "modeling");
+        assert_eq!(copy["stage"], "references");
         assert_eq!(copy["setIdentifier"], "GAM-6");
         assert_eq!(copy["variantOf"], original);
         assert_eq!(copy["description"], source["description"]);
-        assert_eq!(copy["assignee"]["id"], *claude_id);
-        assert_eq!(copy["versions"], json!([look]));
+        assert_eq!(copy["assignee"]["id"], *codex_id);
+        assert_eq!(
+            names(&copy["versions"], "id"),
+            [look["id"].as_str().unwrap()]
+        );
         assert_eq!(source["variantOf"], Value::Null);
     }
     assert_eq!(get_set().await["stage"], "saved");

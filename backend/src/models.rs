@@ -62,11 +62,12 @@ pub(crate) const MODEL_JSON: &str =
 
 /// Where a person can take the model `md` back to: the last decision of theirs.
 const UNDO: &str = "CASE WHEN md.stage = 'idea' OR (md.is_set AND md.stage IN ('assets','saved')) THEN NULL
-                         WHEN md.stage IN ('references_review','source_review') THEN 'idea'
+                         WHEN md.stage IN ('references_review','source_review') THEN
+                             CASE WHEN md.set_id IS NULL THEN 'idea' END
                          WHEN md.stage = 'model_review' THEN CASE
-                             WHEN md.set_id IS NOT NULL THEN NULL
                              WHEN EXISTS (SELECT 1 FROM model_versions v WHERE v.issue_id = md.issue_id
-                                          AND v.stage = 'references') THEN 'references_review' ELSE 'idea' END
+                                          AND v.stage = 'references') THEN 'references_review'
+                             WHEN md.set_id IS NULL THEN 'idea' END
                          WHEN md.stage = 'motion_review' THEN 'source_review'
                          WHEN md.stage = 'animation_review' THEN CASE
                              WHEN EXISTS (SELECT 1 FROM model_versions v WHERE v.issue_id = md.issue_id
@@ -194,6 +195,8 @@ pub struct Version {
     /// Markdown that shows files of the issue as `attachment:<id>`.
     body: String,
     created_at: DateTime<Utc>,
+    /// The shared references of the set, shown with each of its models.
+    of_set: bool,
 }
 
 /// A part of the model, made apart from the others by a worker of the plan.
@@ -330,7 +333,7 @@ async fn answer(app: &App, ws: &Ws, id: Uuid) -> R<Json<Value>> {
         .ok_or(E::NotFound(MISSING))?;
     model.versions = sqlx::query_as(
         "SELECT x.id, x.stage, x.number, json_build_object('id', u.id, 'name', u.name, 'kind', u.kind) AS author,
-                x.body, x.created_at
+                x.body, x.created_at, x.issue_id <> $1 AS of_set
          FROM model_versions x JOIN users u ON u.id = x.author_id
          WHERE x.issue_id = $1 OR x.id = (SELECT v.id FROM models m JOIN model_versions v ON v.issue_id = m.set_id
              WHERE m.issue_id = $1 AND v.stage = 'references' ORDER BY v.number DESC LIMIT 1)
@@ -966,7 +969,7 @@ pub struct AssetsInput {
     assets: Vec<Asset>,
 }
 
-/// One transaction starts every asset at modeling, with the same accepted references and human reviewer.
+/// One transaction starts every asset, with the same accepted references and human reviewer.
 pub async fn assets(
     viewer: Viewer,
     State(app): State<App>,
@@ -1009,7 +1012,7 @@ pub async fn assets(
     answer(&app, &ws, id).await
 }
 
-/// A model of the set goes straight to its builder.
+/// A model of the set is drawn on its own first, if the team has an artist, and goes to its builder.
 async fn start_asset(
     conn: &mut PgConnection,
     actor: Uuid,
@@ -1045,7 +1048,12 @@ async fn start_asset(
     .execute(&mut *conn)
     .await?;
     let model = lock(conn, child).await?;
-    set_stage(conn, child, actor, &model, "modeling").await
+    let first = if model.draws {
+        "references"
+    } else {
+        "modeling"
+    };
+    set_stage(conn, child, actor, &model, first).await
 }
 
 /// The assets of a variant are those of the original: nobody chooses them again.
@@ -1268,6 +1276,9 @@ pub async fn submit(
                 "motion_references" => "motion_review",
                 "animating" => "animation_review",
                 "references" if model.build_id.is_some() => "modeling",
+                // The person has accepted the look of the whole set. They judge a drawing of one asset only after asking
+                // for another one.
+                "references" if model.set_id.is_some() && model.undo_to.is_none() => "modeling",
                 "references" => "references_review",
                 _ if model.build_id.is_some() => "saved",
                 _ if model.checks => "model_check",

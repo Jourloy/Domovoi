@@ -262,7 +262,7 @@ export const isMaking = (model: Pick<Model, "stage" | "isReference">) =>
 /** What the way of a model has: what has been done already, and before that whom the team has for it. */
 export function wayOf(team: TeamRole[], model: Model): ModelWay {
 	const {stage, versions, performer} = model;
-	const has = (...stages: ModelStage[]) => stages.includes(stage) || versions.some(version => stages.includes(version.stage));
+	const has = (...stages: ModelStage[]) => stages.includes(stage) || versions.some(version => !version.ofSet && stages.includes(version.stage));
 	const ahead = ["idea", "brief", "finding", "source_review"].includes(stage) && Boolean(skilled(team, "artist"));
 	return {
 		briefed: has("brief") || (stage === "idea" && !model.variantOf && writesUp(team, kindOf(model), performer)),
@@ -381,6 +381,17 @@ export function modelRoute(team: TeamRole[], kind: ModelKind, performer: User | 
 			gets: t("The accepted style and your list"),
 			gives: t("A task per asset"),
 		}));
+		if (artist) {
+			stops.push(by(artist, [], "", t("References"), {
+				key: "sheets",
+				label: t("Draws each asset"),
+				about: artist.hands.length > 1
+					? t("Agents of the role take the assets in turn and draw a model sheet for each in the common style. The modeler starts right after, without your review.")
+					: t("Draws a model sheet for each asset in the common style. The modeler starts right after, without your review."),
+				gets: t("The accepted style and a task"),
+				gives: t("Pictures and a description"),
+			}));
+		}
 	}
 	if (kind === "model" && lead && !performer && maker && maker.hands.length > 1) {
 		stops.push(by(lead, [], "", t("Splitting into sub-issues"), {
@@ -403,7 +414,7 @@ export function modelRoute(team: TeamRole[], kind: ModelKind, performer: User | 
 		about: kind === "set" && maker && maker.hands.length > 1
 			? t("Agents of the role take the assets in turn and build them side by side. Each saves its own in the project once it is accepted.")
 			: t("Builds it in Blender and shows it from all sides. Once accepted, saves the files in the project."),
-		gets: artist ? t("Accepted pictures and the brief") : t("Description and brief"),
+		gets: !artist ? t("Description and brief") : kind === "set" ? t("Pictures of the asset and its task") : t("Accepted pictures and the brief"),
 		gives: t("A video, pictures and files"),
 	}, kind === "animation" ? t("Animation") : t("Modeling"), kind === "animation" ? "animator" : "modeller");
 	if (kind !== "animation") {

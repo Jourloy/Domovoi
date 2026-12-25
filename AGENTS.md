@@ -155,6 +155,8 @@ app with a number like `DOM-12#2` and a session of its own.
 A reference (`is_reference`) is the same row that ends with accepted drawings, with its own section on the site. A person can turn it
 into an issue, a model, a set or an animation (`models::turn`): the number and the files stay, and an issue no longer has a row in
 `models`.
+A set (`is_set`) has one drawing a person accepts, its style. Then every model of it is drawn by it and built without another review
+of drawings; `ofSet` marks the shared sheet among the versions of a model.
 A set variant (`models::variant`, `variant_of`) is a new set with the same models in another look: its contents are not chosen, the
 models start right after the reference is accepted, the original set does not change.
 An agent may also create a model, an animation or a set (`domovoi create-model`), but only with a person's permission, and the person

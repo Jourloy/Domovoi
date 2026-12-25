@@ -58,6 +58,8 @@ export function modelSteps(
 	else if (automatic) steps.push("references", "modeling");
 	else {
 		if (!setIdentifier) steps.push("idea", ...(briefed ? ["brief" as const] : []), ...drawing);
+		// The look of a set is accepted once: a person sees the drawings of one asset only after sending them back.
+		else if (drawn) steps.push(...(stage === "references_review" ? drawing : drawing.slice(0, 1)));
 		// The assets of a variant are those of the original: there is nothing to plan.
 		if (isSet && variantOf) steps.push("assets");
 		else if (isSet) steps.push("asset_plan", "assets");
@@ -206,7 +208,7 @@ export function versionContents(body: string, attachments: Attachment[]) {
 
 /** How the latest version of a model looks: from an angle if the agent has shown it so, a video only without pictures. */
 export function modelPicture(versions: ModelVersion[], attachments: Attachment[]) {
-	const version = versions.find(item => item.stage === "modeling");
+	const version = versions.find(item => item.stage === "modeling") ?? versions.find(item => item.stage === "references" && !item.ofSet);
 	if (!version) return undefined;
 	const {media} = versionContents(version.body, attachments);
 	const pictures = media.filter(item => !item.video);

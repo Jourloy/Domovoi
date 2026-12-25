@@ -205,7 +205,7 @@ function ModelPage({state, run, load}: {state: Loaded; run: Run; load: () => Pro
 		return (
 			<TabsContent key={stage} value={stage} keepMounted>
 				<Versions
-					sharedStyle={model.isSet || Boolean(model.setIdentifier)}
+					isSet={model.isSet}
 					active={stage === active}
 					versions={versions}
 					shown={versions.find(item => item.id === selected[stage]) ?? versions[0]}
@@ -560,7 +560,7 @@ function Step({
 			key={shown.id}
 			version={shown.number}
 			identifier={model.identifier}
-			acceptLabel={stage === "source_review" ? t("This is the model") : model.variantOf && stage === "references_review" ? t("Accept and start the models") : undefined}
+			acceptLabel={stage === "source_review" ? t("This is the model") : model.isSet && model.variantOf && stage === "references_review" ? t("Accept and start the models") : undefined}
 			placeholder={{
 				brief: "",
 				finding: t("How to recognize the right model and where to look for it"),
@@ -581,6 +581,7 @@ function Step({
 		/>
 	) : null;
 
+	const {undoTo} = model;
 	const content: Record<ModelStage, {title: string; text: string; body?: ReactNode}> = {
 		idea: {
 			title: t("Hand the description over"),
@@ -639,12 +640,13 @@ function Step({
 			title: model.isSet ? t("{agent} is drawing the shared reference", {agent}) : t("{agent} is drawing references", {agent}),
 			text: model.isSet && model.variantOf ? t("When the image is ready, you will review the new look of the models in the set.")
 				: model.isSet ? t("When the image is ready, you will choose how many assets the set has and which ones.")
+				: model.setIdentifier && !undoTo ? t("The agent draws this asset in the style of the set. Work on the model starts right after.")
 				: model.automatic ? t("The assignee will check the images and build the model on its own.") : model.isReference ? t("The finished images and their description will come to you for review.") : t("The finished references and the model sheet will come to you for review."),
 		},
 		references_review: {
 			title: model.isSet && !model.variantOf ? t("Choose what goes into the set") : t("Review the references"),
 			text: model.isSet && model.variantOf ? t("Once you accept, agents will start all models of set {variantOf} in this look.", {variantOf: model.variantOf})
-				: model.isSet ? t("A separate agent will build each model from this reference.")
+				: model.isSet ? t("Each asset will get a drawing of its own in this style, and then an agent will build it.")
 				: model.isReference ? t("You can keep an accepted reference as it is or turn it into an issue, a 3D model, an asset set, or an animation.") : t("Once you accept, the agent will start building the model from these images."),
 			body: review,
 		},
@@ -703,7 +705,6 @@ function Step({
 		},
 	};
 	const {title, text, body} = content[stage];
-	const {undoTo} = model;
 	/** Whoever has a step of the way: the agent at work, a person at a review, or the one of the role whose turn it is. */
 	const doer = (step: ModelStage, place: number) => {
 		if (place === current) return assignee;

@@ -360,9 +360,11 @@ test("a set has one shared reference, then independent models with their own rev
 	assert.equal(modelStartTab({...set, stage: "saved"}), "assets");
 	assert.equal(modelWaitsFor(set, "owner"), false);
 	assert.equal(modelWaitsFor({...set, questionId: "q"}, "owner"), true);
-	assert.deepEqual(modelSteps("modeling", FULL, {setIdentifier: "DOM-1"}), {
-		steps: ["modeling", "model_check", "model_review", "saving"], current: 0,
-	});
+	const asset = ["references", "modeling", "model_check", "model_review", "saving"];
+	assert.deepEqual(modelSteps("modeling", FULL, {setIdentifier: "DOM-1"}), {steps: asset, current: 1});
+	assert.deepEqual(modelSteps("modeling", {checked: true}, {setIdentifier: "DOM-1"}), {steps: asset.slice(1), current: 0}, "nobody draws");
+	// A person sees the drawing of one asset only when they have sent it back.
+	assert.deepEqual(modelSteps("references_review", FULL, {setIdentifier: "DOM-1"}), {steps: ["references", "references_review", ...asset.slice(1)], current: 1});
 });
 
 test("references end at the review, and an animation made from them opens on them", () => {
@@ -393,10 +395,12 @@ test("an asset is shown by its latest model, from an angle if there is such a pi
 	const file = (id, fileName, contentType) => ({id, fileName, contentType, url: `/${id}`, downloadUrl: `/${id}`});
 	const files = [file("t", "turntable.mp4", "video/mp4"), file("f", "front.png", "image/png"), file("q", "three-quarter.png", "image/png")];
 	const version = (...ids) => ({stage: "modeling", body: ids.map(id => `![](attachment:${id})`).join("\n")});
-	const shared = {stage: "references", body: "![](attachment:f)"};
+	const drawn = {stage: "references", body: "![](attachment:f)"};
+	const shared = {...drawn, ofSet: true};
 	assert.equal(modelPicture([shared, version("t", "f", "q"), version("f")], files).id, "q");
 	assert.equal(modelPicture([version("t", "f")], files).id, "f");
 	assert.equal(modelPicture([version("t")], files).id, "t");
+	assert.equal(modelPicture([drawn, shared], files).id, "f", "its own drawing until it is built");
 	assert.equal(modelPicture([shared], files), undefined);
 });
 

@@ -73,7 +73,8 @@ test("a model goes from the lead to the artist and the modeler, and comes to a p
 	assert.deepEqual(keys([lead], "model"), ["start", "brief", "+artist", "+modeller", "+checker", "end"]);
 	const codex = {id: "codex", name: "Codex", kind: "app"};
 	assert.deepEqual(modelRoute([lead], "model", codex).find(stop => stop.key === "make").faces, ["codex"], "a person has chosen who makes it");
-	assert.deepEqual(keys(full, "set"), ["start", "brief", "draw", "look", "plan", "make", "check", "end"]);
+	assert.deepEqual(keys(full, "set"), ["start", "brief", "draw", "look", "plan", "sheets", "make", "check", "end"]);
+	assert.deepEqual(keys([lead, modeller, checker], "set"), ["start", "+artist", "plan", "make", "check", "end"]);
 	assert.deepEqual(keys(full, "reference"), ["start", "brief", "draw", "look", "end"]);
 	assert.deepEqual(keys(full, "animation"), ["start", "finding", "source", "draw", "look", "make", "end"]);
 	const two = {...modeller, hands: [...modeller.hands, ...lead.hands]};

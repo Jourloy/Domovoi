@@ -465,6 +465,8 @@ export type ModelVersion = {
 	author: User;
 	body: string;
 	createdAt: string;
+	/** The shared references of the set, shown with each of its models. */
+	ofSet: boolean;
 };
 export type AssetOrder = {assetCount: number; requestedAssets: string[]};
 /** What accepted references become: the same issue goes on as something else. */
