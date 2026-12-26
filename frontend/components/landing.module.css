@@ -1,147 +1,166 @@
-/* The landing page: the "Merge" edition of 00 (00.md §20.16). Surfaces are drops, the ground goes through a day. */
+/* The landing page: the cast of 00 (00.md §20.17). Figures of one material grow together, the main ones are filled with foil. */
 .landing {
-	--gutter: clamp(18px, 5vw, 84px);
-	overflow: clip;
+	--gutter: max(clamp(16px, 5vw, 72px), (100% - 1296px) / 2);
+	overflow-x: clip;
 	font-size: 17px;
 	line-height: 1.5;
+	font-variant-numeric: tabular-nums;
 }
 .landing a {
 	text-decoration: none;
 }
-.landing :is(a, button)[data-a00-drop] {
-	font: 600 16px/1.2 var(--a00-font-ui);
-}
 .landing h3 {
 	margin: 0;
-	font: 700 clamp(21px, 1.8vw, 27px)/1.15 var(--a00-font-display);
-	letter-spacing: -0.02em;
+	font: 600 clamp(21px, 1.8vw, 25px)/1.18 var(--a00-font-display);
+	letter-spacing: -0.01em;
 }
 .bar,
 .hero,
 .section {
+	position: relative;
 	padding-inline: var(--gutter);
 }
 .section {
-	padding-block: clamp(80px, 10vw, 150px);
+	padding-top: clamp(80px, 9vw, 136px);
 }
-.passage {
-	height: 160px;
-}
+
 .bar {
+	z-index: 3;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 10px 24px;
-	padding-block: 20px;
+	gap: 20px;
+	padding-block: 16px;
 }
 .brand {
 	display: inline-flex;
 	align-items: center;
-	gap: 0.4em;
+	gap: 12px;
 	min-height: 44px;
-	font: 700 26px/1.1 var(--a00-font-display);
-	letter-spacing: -0.03em;
+	font: 700 26px/1 var(--a00-font-display);
 }
-.bar nav {
+.landing .bar nav {
 	display: flex;
-	gap: clamp(16px, 2.2vw, 32px);
-	font-weight: 520;
 }
-.bar nav a {
+.landing .bar nav a {
 	display: inline-flex;
 	align-items: center;
 	min-height: 44px;
+	padding: 0 10px;
+	font: 500 16px/1.2 var(--a00-font-ui);
 	white-space: nowrap;
 }
 .barActions {
 	display: flex;
-	align-items: center;
-	gap: 6px;
+	gap: 12px;
 }
-.landing .round {
-	width: 52px;
+.landing .barActions > * {
+	min-height: 48px;
+	padding-inline: 22px;
+	white-space: nowrap;
+}
+.landing .round.round {
+	width: 48px;
+	min-height: 48px;
 	padding: 0;
 }
-.landing .github {
-	gap: 8px;
+/* The theme is known before React: the stylesheet picks the icon. */
+.theme svg + svg,
+:global([data-a00-theme="dark"]) .theme svg {
+	display: none;
 }
+:global([data-a00-theme="dark"]) .theme svg + svg {
+	display: block;
+}
+
+/* The smoke of the hero goes under the bar. */
 .hero {
-	display: flex;
-	flex-direction: column;
-	box-sizing: border-box;
-	min-height: calc(100svh - 92px);
-	padding-block: 10px 50px;
-}
-.hero h1 {
-	margin: 0;
-	font: 700 clamp(48px, min(9.2vw, 14.4vh), 170px)/0.92 var(--a00-font-display);
-	letter-spacing: -0.04em;
-	text-wrap: balance;
-}
-.intro {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: end;
-	justify-content: space-between;
-	gap: 14px 40px;
-	margin: 30px 0 36px;
-}
-.intro a {
-	display: inline-flex;
-	align-items: center;
-	gap: 8px;
-	min-height: 44px;
-	font-weight: 600;
+	margin-top: -84px;
+	padding-block: calc(84px + clamp(16px, 2vw, 32px)) 72px;
 }
 .title {
 	margin: 0;
-	font: 700 clamp(46px, 7.4vw, 124px)/0.96 var(--a00-font-display);
+	font: 700 clamp(40px, 6vw, 88px)/1 var(--a00-font-display);
 	letter-spacing: -0.035em;
 	text-wrap: balance;
+	overflow-wrap: break-word;
+}
+.title span {
+	display: inline-block;
+	max-width: 100%;
 }
 .lead {
-	max-width: 30em;
-	margin: 22px 0 0;
-	font-size: clamp(17px, 1.35vw, 20px);
+	max-width: 34em;
+	margin: 0;
+	font-size: clamp(17px, 1.35vw, 19px);
 	text-wrap: pretty;
 }
 .head {
-	display: flex;
-	flex-wrap: wrap;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 27em);
 	align-items: end;
-	justify-content: space-between;
-	gap: 0 40px;
-}
-.head > * {
-	max-width: 100%;
-}
-.head .lead {
-	max-width: 27em;
+	gap: 24px 48px;
 }
 .duo {
 	display: grid;
 	grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
 	align-items: center;
-	gap: 50px clamp(30px, 6vw, 110px);
+	gap: clamp(36px, 6vw, 88px);
+}
+.flip {
+	grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+}
+.flip > :first-child {
+	order: 2;
 }
 .duo .title {
-	font-size: clamp(46px, 5.6vw, 96px);
+	font-size: clamp(38px, 4.6vw, 66px);
+}
+.duo .lead {
+	margin-top: 20px;
+}
+.acts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 20px;
+	margin-top: 32px;
 }
 .pick {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 6px;
-	margin-top: 36px;
+	gap: 8px;
+	margin-top: 40px;
 }
-.pick + .lead {
-	margin-top: 32px;
+.landing .pick button {
+	min-height: 52px;
+	padding: 0 22px;
+	font: 600 16px/1.2 var(--a00-font-ui);
 }
+.landing .pick button:not([data-a00-cast]) {
+	border: 0;
+	background: none;
+	color: inherit;
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+}
+.pick[data-tabs] {
+	gap: 0;
+}
+.landing .pick[data-tabs] button {
+	min-height: 60px;
+	padding: 0 28px;
+}
+.duo .pick:first-child {
+	margin-top: 0;
+}
+
 .game {
 	position: relative;
-	flex: 1 1 230px;
+	width: 100%;
 	max-width: 420px;
 	aspect-ratio: 3;
-	margin-top: 60px;
+	margin-top: 40px;
 	image-rendering: pixelated;
 	background: url("/game-scene.png") center / contain no-repeat;
 }
@@ -163,89 +182,101 @@
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	padding: 8px 16px;
+	padding: 6px 14px;
 	transform: translateX(-50%);
-	border-radius: var(--a00-radius-drop);
+	border: 2px solid var(--a00-ink);
 	background: var(--a00-sheet);
 	font-size: 14px;
 	font-weight: 550;
 	line-height: 1.3;
 	white-space: nowrap;
 }
+
 @media (hover: hover) and (pointer: fine) {
-	.landing :is(.bar nav, .intro) a:hover {
+	.landing .pick button:not([data-a00-cast]):hover {
 		text-decoration: underline;
 		text-underline-offset: 6px;
 	}
 }
-@media (max-width: 1180px) {
-	.bar {
-		flex-wrap: wrap;
+@media (prefers-reduced-motion: no-preference) {
+	/* Without the script (landing-life.tsx) a heading simply stands in its place. */
+	:global([data-moving]) .title[data-title] span {
+		transition: 0.7s cubic-bezier(0.22, 0.61, 0.36, 1) calc(var(--word) * 70ms);
+		transition-property: opacity, transform, filter;
 	}
-	.bar nav {
-		order: 3;
-		justify-content: space-between;
-		width: 100%;
+	:global([data-moving]) .title[data-title]:not([data-seen]) span {
+		opacity: 0;
+		transform: translateY(0.35em);
+		filter: blur(6px);
 	}
 }
-@media (max-width: 860px) {
-	.title,
-	.duo .title {
-		font-size: clamp(38px, 12.4vw, 80px);
+/* "Se connecter" and "Fonctionnalités" are the longest labels. The source is linked below and in the footer. */
+@media (max-width: 1360px) {
+	.landing .barActions .github {
+		display: none;
 	}
-	.hero h1 {
-		font-size: 14.6vw;
+}
+@media (max-width: 1260px) {
+	.landing .bar nav {
+		display: none;
 	}
+}
+@media (max-width: 1080px) {
+	.head,
 	.duo {
 		grid-template-columns: minmax(0, 1fr);
 	}
-	.bar nav {
-		flex-wrap: wrap;
-		gap: 0 7px;
-		font-size: 14px;
+	.flip > :first-child {
+		order: 0;
 	}
 }
-@media (max-width: 560px) {
-	/* The switch of animations is in the footer too. */
-	.landing .barActions .round + .round {
-		display: none;
+@media (max-width: 760px) {
+	.landing {
+		font-size: 16px;
 	}
-	.landing .barActions .github {
-		width: 52px;
-		padding: 0;
-	}
-	.landing .barActions .github span {
-		position: absolute;
-		overflow: hidden;
-		width: 1px;
-		height: 1px;
-		clip-path: inset(50%);
-	}
-}
-/* Six links do not fit one line of a phone: Download leads to the same app. */
-@media (max-width: 480px) {
-	.bar nav a[href$="#desktop"] {
-		display: none;
-	}
-	.bar {
-		column-gap: 12px;
-	}
-	.barActions {
-		gap: 4px;
-	}
-	.landing .barActions [data-a00-drop]:not(.round, .github) {
-		padding-inline: 14px;
-	}
-	.landing .barActions :is(.round, .github) {
-		width: 44px;
-		padding: 0;
-	}
-}
-@media (max-width: 389px) {
 	.brand {
+		gap: 8px;
 		font-size: 21px;
 	}
-	.bar nav {
-		font-size: 12px;
+	.barActions {
+		gap: 8px;
+	}
+	.landing .barActions > * {
+		padding-inline: 14px;
+	}
+	/* The footer has the switches too. */
+	.landing .barActions .motion {
+		display: none;
+	}
+	.landing .pick button {
+		padding-inline: 16px;
+	}
+	.pick[data-tabs] {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: auto;
+	}
+	.landing .pick[data-tabs] button {
+		justify-content: center;
+		padding: 0 6px;
+		font-size: 13px;
+	}
+}
+@media (max-width: 430px) {
+	.landing .barActions .theme {
+		display: none;
+	}
+}
+@media (max-width: 374px) {
+	.pick[data-tabs] {
+		display: flex;
+	}
+}
+@media (max-width: 350px) {
+	.brand svg {
+		display: none;
+	}
+	.landing .round.round {
+		width: 44px;
 	}
 }

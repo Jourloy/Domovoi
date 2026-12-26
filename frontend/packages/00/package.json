@@ -28,15 +28,6 @@
 			]
 		}
 	},
-	"scripts": {
-		"build": "echo 'No build needed for source-only package'",
-		"lint": "eslint . --ext .ts,.tsx --max-warnings 0",
-		"check-types": "tsc --noEmit",
-		"check:design": "node scripts/check-design.mjs",
-		"icons:pixel": "node scripts/pixel-icons/generate.mjs",
-		"icons:pixel:check": "node scripts/pixel-icons/generate.mjs --check",
-		"test:icons": "node --test scripts/pixel-icons/pixel-icons.test.mjs"
-	},
 	"peerDependencies": {
 		"next": ">=16.0.0",
 		"react": ">=19.0.0",
@@ -56,14 +47,5 @@
 		"react-resizable-panels": "4.11.1",
 		"recharts": "3.8.1",
 		"tailwind-merge": "3.6.0"
-	},
-	"devDependencies": {
-		"@types/node": "25.9.1",
-		"@types/react": "19.2.15",
-		"@types/react-dom": "19.2.3",
-		"eslint": "10.4.0",
-		"eslint-config-prettier": "10.1.8",
-		"typescript-eslint": "8.59.4",
-		"typescript": "6.0.3"
 	}
 }

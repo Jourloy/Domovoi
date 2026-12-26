@@ -1,15 +1,19 @@
 "use client";
 
-import {useEffect, useRef, useState} from "react";
-import {PauseIcon, PlayIcon, RotateCcwIcon} from "lucide-react";
-import {useAtmosphereMotion} from "@jourloy/00/components";
-import {atmosphereDropGroupProps, atmosphereDropProps, atmosphereSkyProps} from "@jourloy/00/components/AtmosphereMerge";
+import {useEffect, useRef, useState, type PointerEvent} from "react";
+import {atmosphereInkSurfaceProps, useAtmosphereMotion} from "@jourloy/00/components";
+import {atmosphereCastProps} from "@jourloy/00/components/AtmosphereCast";
+import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
 import {t} from "@/lib/language";
-import {AgentMark, type marks} from "./agent-mark";
+import {AgentMark} from "./agent-mark";
+import {clamp, mix, useEntrance, useLoop} from "./landing-motion";
+import {createSky} from "./landing-sky";
+import {Soul, type Agent} from "./landing-soul";
+import {Head} from "./landing-title";
+import {Typed} from "./landing-typed";
 import landing from "./landing.module.css";
 import styles from "./landing-night.module.css";
 
-type Agent = keyof typeof marks;
 type Block = {from: number; to: number; kind: "work" | "check" | "away"; agent: Agent};
 
 const names: Record<Agent, string> = {get claude() { return t("Claude"); }, codex: "Codex", antigravity: "Antigravity"};
@@ -19,8 +23,8 @@ const START = 23 * 60;
 const END = 32 * 60;
 const at = (hours: number, minutes: number) => (hours < 12 ? hours + 24 : hours) * 60 + minutes;
 const clock = (minute: number) =>
-	`${String(Math.floor(minute / 60) % 24).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
-const share = (minute: number) => `${((minute - START) / (END - START)) * 100}%`;
+	`${String(Math.floor(minute / 60) % 24).padStart(2, "0")}:${String(Math.floor(minute % 60)).padStart(2, "0")}`;
+const share = (minute: number) => ((minute - START) / (END - START)) * 100;
 
 const rows: {id: string; title: string; end: "done" | "review" | "question"; blocks: Block[]}[] = [
 	{
@@ -90,173 +94,208 @@ const events: {minute: number; agent: Agent; text: string}[] = [
 const ends = {get done() { return t("Done"); }, get review() { return t("For review"); }, get question() { return t("Asks you"); }};
 const finish = (blocks: Block[]) => blocks[blocks.length - 1].to;
 
-/** Who works on an issue is the colour of the drop; a drop of the evaluator is white. */
-export const tones = {claude: "pink", codex: "lilac", antigravity: "blue"} as const;
-
-/** The night goes by in twelve seconds. */
-const STEP = 5;
-const TICK = 110;
+/** Minutes of the night in a second: it goes by in ten seconds. */
+const SPEED = 52;
+/** The first three issues are a chain: each one waits for the one before it. */
+const CHAIN = 3;
 
 export function NightShift() {
-	const root = useRef<HTMLDivElement>(null);
+	const root = useRef<HTMLElement>(null);
+	const board = useRef<HTMLDivElement>(null);
+	const canvas = useRef<HTMLCanvasElement>(null);
+	const scene = useRef<HTMLDivElement>(null);
+	const range = useRef<HTMLInputElement>(null);
+	const sky = useRef<ReturnType<typeof createSky>>(undefined);
+	const clockwork = useRef({ahead: 0, paint: 0});
 	const motion = useAtmosphereMotion();
 	const [now, setNow] = useState(END);
 	const [playing, setPlaying] = useState(false);
-	const touched = useRef(false);
+	const [held, setHeld] = useState(false);
 
-	// The night is whole in the HTML. Before the reader comes to it, it is set back to the evening and plays once.
-	useEffect(() => {
-		if (motion !== "run") return;
-		const observer = new IntersectionObserver(
-			([entry]) => {
-				if (touched.current) return;
-				if (entry.intersectionRatio >= 0.35) {
-					touched.current = true;
-					setNow(START);
-					setPlaying(true);
-				} else if (!entry.isIntersecting) setNow(START);
-			},
-			{threshold: [0, 0.35]}
-		);
-		observer.observe(root.current!);
-		return () => {
-			observer.disconnect();
-			if (!touched.current) setNow(END);
-		};
-	}, [motion]);
+	useEntrance(
+		board,
+		() => setNow(START),
+		() => {
+			setNow(START);
+			setPlaying(true);
+		}
+	);
 
-	const running = playing && motion === "run" && now < END;
-	useEffect(() => {
-		if (!running) return;
-		const timer = window.setInterval(() => {
-			if (!document.hidden) setNow(minute => Math.min(END, minute + STEP));
-		}, TICK);
-		return () => window.clearInterval(timer);
-	}, [running]);
-
-	const toggle = () => {
-		touched.current = true;
-		if (now >= END) setNow(START);
-		setPlaying(!running);
-	};
 	const over = now >= END;
-	const label = running ? t("Pause the night") : over ? t("Replay the night") : t("Play the night");
-	const Icon = running ? PauseIcon : over ? RotateCcwIcon : PlayIcon;
-	const log = events.filter(event => event.minute <= now).slice(-3);
+	const running = playing && motion === "run" && !over;
+	useEffect(() => {
+		const view = canvas.current!;
+		sky.current = createSky(view, scene.current!, [...root.current!.querySelectorAll("[data-calm], [data-title]")]);
+		const observer = new ResizeObserver(() => sky.current!(Number(range.current!.value), 0));
+		observer.observe(view);
+		return () => observer.disconnect();
+	}, []);
+	useEffect(() => sky.current!(now, 0), [now]);
+	useLoop(root, dt => {
+		const work = clockwork.current;
+		work.ahead += dt;
+		work.paint += dt;
+		if (running && work.ahead > 0.045) {
+			setNow(Math.min(END, now + work.ahead * SPEED));
+			work.ahead = 0;
+		} else if (!running) work.ahead = 0;
+		if (work.paint > 0.14) {
+			sky.current!(now, work.paint);
+			work.paint = 0;
+		}
+	});
+
+	const setTime = (minute: number) => {
+		setPlaying(false);
+		setNow(minute);
+	};
+	const drag = (event: PointerEvent<HTMLDivElement>) => {
+		const box = event.currentTarget.getBoundingClientRect();
+		setTime(Math.round(mix(START, END, clamp((event.clientX - box.left - 60) / (box.width - 120))) / 5) * 5);
+	};
+	const log = events.filter(event => event.minute <= now).slice(-4);
 	const count = (end: keyof typeof ends) => rows.filter(row => row.end === end && finish(row.blocks) <= now).length;
-	const working = rows.filter(row => row.blocks.some(b => b.kind !== "away" && b.from <= now && now < b.to)).length;
+	const working = rows.filter(row => row.blocks.some(block => block.kind !== "away" && block.from <= now && now < block.to)).length;
+	const kinds = {work: t("works on the issue"), check: t("evaluates the result"), away: t("waits for its limit")};
 
 	return (
-		<section {...atmosphereSkyProps("night", 0.08)} className={landing.section} id="night" aria-labelledby="night-title">
-			<div className={landing.head}>
-				<h2 className={landing.title} id="night-title">
-					{t("The night shift")}
-				</h2>
-				<p className={landing.lead}>
-					{t("Line up a chain of issues in the evening. Each one starts when the issue it waits for is done. In the morning you read the results and answer the questions.")}
-				</p>
+		<section ref={root} {...atmosphereInkSurfaceProps(`${landing.section} ${styles.night}`)} id="night" aria-labelledby="night-title">
+			<canvas ref={canvas} className={styles.sky} aria-hidden="true" />
+			<div data-calm="">
+				<Head
+					id="night-title"
+					title={t("The night shift")}
+					lead={t("Line up a chain of issues in the evening. Each one starts when the issue it waits for is done. In the morning you read the results and answer the questions.")}
+				/>
 			</div>
-			<div ref={root} {...atmosphereDropGroupProps(46)} className={styles.board}>
-				{rows.map(row => (
-					<div className={styles.row} key={row.id}>
-						<p>
+			<div className={styles.watch}>
+				<output>{clock(now)}</output>
+				<div>
+					<button
+						type="button"
+						{...atmosphereCastProps("ink", {radius: 12})}
+						disabled={motion !== "run"}
+						onClick={() => {
+							if (over) setNow(START);
+							setPlaying(!running);
+						}}
+					>
+						{running ? t("Pause the night") : over ? t("Replay the night") : t("Play the night")}
+					</button>
+					<dl className={styles.counts} data-calm="">
+						{[
+							[t("Working"), working],
+							[t("Done"), count("done")],
+							[t("For you"), count("review") + count("question")],
+						].map(([name, value]) => (
+							<div key={name}>
+								<dt>{name}</dt>
+								<dd>{value}</dd>
+							</div>
+						))}
+					</dl>
+				</div>
+			</div>
+			<div ref={board} className={styles.board}>
+				{rows.map((row, line) => (
+					<div className={styles.row} data-chain={line < CHAIN || undefined} key={row.id}>
+						<p data-calm="">
 							<span>{row.id}</span>
 							{row.title}
 						</p>
 						<div className={styles.track}>
-							{row.blocks.map(block => {
-								const place = {
-									left: share(block.from),
-									width: `calc(${((Math.min(now, block.to) - block.from) / (END - START)) * 100}% + 4px)`,
-								};
-								const title = `${names[block.agent]}, ${clock(block.from)}–${clock(block.to)}: ${
-									{work: t("works on the issue"), check: t("evaluates the result"), away: t("waits for its limit")}[block.kind]
-								}`;
+							{row.blocks.map((block, index) => {
+								const next = row.blocks[index + 1];
+								const on = now > block.from;
+								const place = {left: `${share(block.from)}%`, width: `${share(clamp(now, block.from, block.to)) - share(block.from)}%`};
+								const title = `${names[block.agent]}, ${clock(block.from)}–${clock(block.to)}: ${kinds[block.kind]}`;
 								return block.kind === "away" ? (
-									<i key={block.from} className={styles.away} hidden={now <= block.from} title={title} style={place} />
+									<i key={block.from} hidden={!on} title={title} style={place} />
 								) : (
 									<span
 										key={block.from}
-										{...atmosphereDropProps(block.kind === "work" ? tones[block.agent] : "sheet")}
+										{...atmosphereCastProps(on && (block.kind === "work" ? "foil" : "ink"), {group: line < CHAIN ? "chain" : row.id, radius: 12})}
 										className={styles.block}
-										hidden={now <= block.from}
+										data-reach={next ? (next.kind === "away" ? undefined : "next") : line < CHAIN - 1 ? "down" : undefined}
+										data-walk={(running && now < block.to) || undefined}
+										hidden={!on}
 										title={title}
 										style={place}
 									>
-										<AgentMark mark={block.agent} />
+										<Soul mark={block.agent} />
 									</span>
 								);
 							})}
-							<strong className={styles.end} hidden={finish(row.blocks) > now} style={{left: share(finish(row.blocks))}}>
+							<strong hidden={finish(row.blocks) > now} style={{left: `${share(finish(row.blocks))}%`}}>
 								{ends[row.end]}
 							</strong>
 						</div>
 					</div>
 				))}
 				<div className={styles.axis} aria-hidden="true">
-					{[23, 25, 27, 29, 31].map(hour => (
-						<span key={hour} style={{left: share(hour * 60)}}>
-							{clock(hour * 60)}
-						</span>
+					{[23, 26, 29, 32].map(hour => (
+						<span key={hour}>{clock(hour * 60)}</span>
 					))}
 				</div>
+				<ul className={styles.legend} data-calm="">
+					<li>
+						<i {...atmosphereCastProps("foil", {plain: true, radius: 8})} />
+						{t("Works on the issue")}
+					</li>
+					<li>
+						<i {...atmosphereCastProps("ink", {plain: true, radius: 8})} />
+						{t("Evaluates the result")}
+					</li>
+					<li>
+						<i className={styles.dots} />
+						{t("Waits for a subscription limit")}
+					</li>
+				</ul>
 			</div>
-			<div className={styles.controls}>
-				<span {...atmosphereDropGroupProps(26)}>
-					<button
-						type="button"
-						{...atmosphereDropProps("yellow")}
-						className={landing.round}
-						aria-label={label}
-						title={label}
-						onClick={toggle}
-						disabled={motion === "paused"}
-					>
-						<Icon size={18} aria-hidden="true" />
-					</button>
-				</span>
-				<output className={styles.clock}>{clock(now)}</output>
+			<AtmosphereWindow title={t("night log")} titleAside={clock(now)} {...atmosphereCastProps("paper", {radius: 8})} className={styles.logbook}>
+				<ol className={styles.log}>
+					{log.map((event, index) => (
+						<li key={event.minute}>
+							<time>{clock(event.minute)}</time>
+							<AgentMark mark={event.agent} />
+							<span>
+								<Typed text={event.text} play={running && index === log.length - 1} />
+							</span>
+						</li>
+					))}
+				</ol>
+			</AtmosphereWindow>
+			<div
+				ref={scene}
+				className={styles.scene}
+				data-held={held || undefined}
+				onPointerDown={event => {
+					if (!event.isPrimary || event.button !== 0) return;
+					event.currentTarget.setPointerCapture(event.pointerId);
+					setHeld(true);
+					drag(event);
+				}}
+				onPointerMove={event => held && drag(event)}
+				onLostPointerCapture={() => setHeld(false)}
+			>
+				<p>{t("Drag the moon.")}</p>
+				<div className={styles.gang} data-out={now >= END - 40 || undefined} aria-hidden="true">
+					{(["claude", "codex", "antigravity"] as const).map(mark => (
+						<Soul key={mark} mark={mark} size={48} />
+					))}
+				</div>
 				<input
+					ref={range}
 					type="range"
 					min={START}
 					max={END}
-					step={STEP}
+					step={5}
 					value={now}
 					aria-label={t("Time of the night")}
 					aria-valuetext={clock(now)}
-					onChange={event => {
-						touched.current = true;
-						setPlaying(false);
-						setNow(Number(event.target.value));
-					}}
+					onChange={event => setTime(Number(event.target.value))}
 				/>
-				<dl className={styles.counts}>
-					{[
-						[t("Working"), working],
-						[t("Done"), count("done")],
-						[t("For you"), count("review") + count("question")],
-					].map(([name, value]) => (
-						<div key={name}>
-							<dt>{name}</dt>
-							<dd>{value}</dd>
-						</div>
-					))}
-				</dl>
 			</div>
-			<ol className={styles.log}>
-				{log.map(event => (
-					<li key={event.minute}>
-						<time>{clock(event.minute)}</time>
-						<AgentMark mark={event.agent} />
-						<span>{event.text}</span>
-					</li>
-				))}
-			</ol>
-			<ul className={styles.legend}>
-				<li data-kind="work">{t("Works on the issue")}</li>
-				<li data-kind="check">{t("Evaluates the result")}</li>
-				<li data-kind="away">{t("Waits for a subscription limit")}</li>
-			</ul>
 		</section>
 	);
 }

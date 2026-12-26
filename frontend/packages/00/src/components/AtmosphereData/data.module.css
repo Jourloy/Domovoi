@@ -29,7 +29,7 @@
 	/* A light success green needs a dark check mark. */
 	[data-a00-theme="dark"] .status[data-tone="success"] .dot,
 	[data-a00-surface="ink"] .status[data-tone="success"] .dot {
-		color: var(--a00-ground, #1c1d1c);
+		color: var(--a00-ground, #000000);
 	}
 	.status[data-tone="danger"] .dot {
 		color: var(--a00-danger, #9a3547);

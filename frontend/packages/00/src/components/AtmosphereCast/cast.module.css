@@ -1,0 +1,190 @@
+@layer theme, base, components, utilities;
+/* How far a figure reaches out of its element: top right bottom left, in px. It must not leak into the figures inside. */
+@property --cast-reach {
+	syntax: "*";
+	inherits: false;
+}
+@layer components {
+	.cast {
+		position: relative;
+		isolation: isolate;
+		color: var(--a00-ink, #181918);
+		background: var(--a00-ground, #f7f4e9);
+	}
+	.layer {
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		overflow: clip;
+		pointer-events: none;
+	}
+	.layer canvas {
+		position: absolute;
+		left: 0;
+		image-rendering: pixelated;
+	}
+	/* An ink section lies under the canvas, so that its figures are painted over it. */
+	.cast [data-a00-surface="ink"]:not([data-slot="window"]) {
+		position: relative;
+		background: none;
+	}
+	.cast [data-a00-surface="ink"]:not([data-slot="window"])::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: -2;
+		background: var(--a00-ground, #000000);
+	}
+
+	/* The smoke of a glyph field lies under the figures: its panel must not become a layer above the canvas. */
+	.cast :has(> [data-slot="glyph-field"]) {
+		isolation: auto;
+	}
+	.cast [data-slot="glyph-field"],
+	.cast [data-slot="glyph-haze"] {
+		z-index: -2;
+	}
+
+	/* The colours of the place, which a figure inside another figure takes back. */
+	.cast,
+	.cast [data-a00-surface="ink"] {
+		--cast-ink: var(--a00-ink, #181918);
+		--cast-ground: var(--a00-ground, #f7f4e9);
+		--cast-surface: var(--a00-surface, #fafaf7);
+		--cast-soft: var(--a00-soft, #eaece6);
+		--cast-muted: var(--a00-muted, #696b66);
+		--cast-border: var(--a00-border, #d0d1cb);
+		--cast-control: var(--a00-control-border, #82857e);
+		--cast-accent: var(--a00-accent, #181918);
+		--cast-on-accent: var(--a00-on-accent, #fafaf7);
+	}
+	.cast [data-a00-cast] {
+		--a00-ink: var(--cast-ink);
+		--a00-ground: var(--cast-ground);
+		--a00-surface: var(--cast-surface);
+		--a00-soft: var(--cast-soft);
+		--a00-muted: var(--cast-muted);
+		--a00-border: var(--cast-border);
+		--a00-control-border: var(--cast-control);
+		--a00-accent: var(--cast-accent);
+		--a00-on-accent: var(--cast-on-accent);
+		--a00-primary-fill: var(--cast-accent);
+		--a00-pixel-line: var(--a00-ink);
+		color: var(--a00-ink);
+		border: 0;
+		transition: color 250ms;
+	}
+	/* Colour is light in both themes, so what stands on it is always dark. */
+	.cast [data-a00-cast="foil"]:not([data-a00-cast-share]),
+	.cast [data-a00-cast][data-a00-cast-now="foil"] {
+		--a00-ink: var(--a00-foil-ink, #000000);
+		--a00-ground: transparent;
+		--a00-surface: transparent;
+		--a00-soft: color-mix(in srgb, var(--a00-foil-ink, #000000) 10%, transparent);
+		--a00-muted: var(--a00-foil-muted, #3a3a38);
+		--a00-border: color-mix(in srgb, var(--a00-foil-ink, #000000) 25%, transparent);
+		--a00-control-border: var(--a00-foil-ink, #000000);
+		--a00-accent: var(--a00-foil-ink, #000000);
+		--a00-on-accent: var(--a00-night-ink, #f2f1ec);
+		--a00-primary-fill: var(--a00-foil-ink, #000000);
+		/* The colours a product gives its pixel icons are chosen for its ground, not for the foil. */
+		--a00-pixel-bright: var(--a00-ink);
+		--a00-pixel-muted: var(--a00-muted);
+	}
+	.cast [data-a00-cast="ink"]:not([data-a00-cast-now]),
+	.cast [data-a00-cast][data-a00-cast-now="ink"] {
+		--a00-ink: var(--cast-ground);
+		--a00-ground: var(--cast-ink);
+		--a00-surface: var(--cast-ink);
+		--a00-soft: var(--cast-ink);
+		--a00-muted: var(--cast-ground);
+		--a00-border: var(--cast-ground);
+		--a00-control-border: var(--cast-ground);
+		--a00-accent: var(--cast-ground);
+		--a00-on-accent: var(--cast-ink);
+		--a00-primary-fill: var(--cast-ground);
+		--a00-pixel-bright: var(--a00-ink);
+		--a00-pixel-muted: var(--a00-muted);
+	}
+
+	/* A window of the core keeps its striped bar; the outline and the shadow are the figure's. */
+	.cast [data-a00-cast][data-slot="window"] {
+		padding: 4px;
+	}
+	.cast [data-a00-cast="foil"][data-slot="window"]:not([data-a00-cast-share]) {
+		--lw-line: var(--a00-foil-ink, #000000);
+		--lw-bar: var(--a00-foil-ink, #000000);
+		--lw-on-bar: var(--a00-night-ink, #f2f1ec);
+	}
+
+	/* The painted surface replaces the plain one. The doubled attribute wins over the hover plate of a component. */
+	.cast[data-a00-live] [data-a00-cast][data-a00-cast] {
+		background: none;
+		box-shadow: none;
+	}
+	/* Without the engine a figure is a square surface of the core. */
+	.cast:not([data-a00-live]) [data-a00-cast] {
+		background: var(--a00-surface);
+		box-shadow:
+			inset 0 0 0 1px var(--cast-ink),
+			var(--a00-shadow-hard-sm, 2px 2px 0 #181918);
+	}
+	.cast:not([data-a00-live]) [data-a00-cast="ink"],
+	.cast:not([data-a00-live]) [data-a00-cast="hole"] {
+		background: var(--a00-ground);
+	}
+	.cast:not([data-a00-live]) [data-a00-cast="foil"]:not([data-a00-cast-share]),
+	.cast:not([data-a00-live]) [data-a00-cast][data-a00-cast-now="foil"] {
+		background: var(--a00-foil-yellow, #ffdf54);
+	}
+	.cast:not([data-a00-live]) [data-a00-cast-mode~="plain"] {
+		box-shadow: none;
+	}
+
+	/* The ring lies inside the figure, in the colour of its text: it is seen on every material and every ground. */
+	.cast [data-a00-cast]:focus-visible {
+		outline: 2px solid var(--a00-ink);
+		outline-offset: -8px;
+	}
+	.cast :is(a, button)[data-a00-cast] {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+		min-height: 52px;
+		padding: 0 24px;
+		font: 600 16px/1.2 var(--a00-font-ui, system-ui, sans-serif);
+		text-decoration: none;
+		cursor: pointer;
+	}
+	/* Pressed, it goes down to the place of its shadow. */
+	.cast :is(a, button)[data-a00-cast]:not([data-a00-cast-mode~="plain"], [data-a00-cast-group], :disabled):active {
+		transform: translate(4px, 4px);
+	}
+	.cast button[data-a00-cast]:disabled {
+		color: var(--a00-muted);
+		cursor: default;
+	}
+	.cast [data-a00-cast]:is([role^="menuitem"], [role="option"]) {
+		min-height: 48px;
+		padding: 10px 18px;
+	}
+	/* A table row: the bar of the selected one moves inside the figure. */
+	.cast tr[data-a00-cast][data-state="selected"] > :first-child::before {
+		inset-block: 12px;
+		inset-inline-start: 6px;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.cast [data-a00-cast] {
+			transition: none;
+		}
+	}
+	@media (forced-colors: active) {
+		.layer {
+			display: none;
+		}
+		.cast [data-a00-cast] {
+			border: 1px solid;
+		}
+	}
+}

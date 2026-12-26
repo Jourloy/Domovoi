@@ -1,0 +1,58 @@
+.soul {
+	display: block;
+	flex: none;
+	overflow: visible;
+}
+/* One of the two pupils moves at a time, so that the look crosses the face. */
+.eyes[data-look="right"] rect,
+.eyes:not([data-look="left"], [data-look="right"]) rect:first-child {
+	transform: translateX(1px);
+}
+.lid {
+	visibility: hidden;
+}
+.soul[data-blink] .lid {
+	visibility: visible;
+}
+.foot {
+	transform-box: view-box;
+}
+@media (prefers-reduced-motion: no-preference) {
+	[data-walk] .soul,
+	.soul[data-walk] {
+		animation: bob 0.32s steps(2) infinite;
+	}
+	[data-walk] .foot,
+	.soul[data-walk] .foot {
+		animation: step 0.32s steps(1) infinite;
+	}
+	[data-walk] .foot + .foot,
+	.soul[data-walk] .foot + .foot {
+		animation-delay: -0.16s;
+	}
+	:global([data-a00-motion="paused"]) .soul,
+	:global([data-a00-motion="paused"]) .foot {
+		animation-play-state: paused;
+	}
+}
+@keyframes step {
+	50% {
+		transform: translateY(-1px);
+	}
+}
+@keyframes bob {
+	50% {
+		transform: translateY(-4px);
+	}
+}
+.hidden {
+	position: absolute;
+	overflow: hidden;
+	width: 1px;
+	height: 1px;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+.rest {
+	opacity: 0;
+}

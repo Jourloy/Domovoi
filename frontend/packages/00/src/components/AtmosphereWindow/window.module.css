@@ -47,14 +47,21 @@
 		overflow: hidden;
 		overflow: clip;
 	}
-	/* A dark window, forced (tone="ink": it re-themes its own subtree, so --a00-ink is already the light ink here) or standing on an ink panel:
-	   the bar is the ground of the ink map and stays the darkest strip, the line is light, and the shadow is the bezel colour, which shows on a
-	   paper panel (the usual place of a forced one). */
+	/* A dark window, forced (tone="ink": it re-themes its own subtree, so --a00-ink is already the light ink here), on an ink panel or in the
+	   dark theme: the bar is the ground of the ink map, the line and the stripes are light. The shadow of a forced one is the bezel colour, which
+	   shows on a paper panel (its usual place); on black the shadow is the colour of the map. */
 	.root[data-tone="ink"],
-	[data-a00-surface="ink"] .root {
-		--lw-bar: var(--a00-ground, #1c1d1c);
+	[data-a00-surface="ink"] .root,
+	[data-a00-theme="dark"] .root {
+		--lw-bar: var(--a00-ground, #000000);
 		--lw-on-bar: var(--a00-ink, #f2f1ec);
-		--lw-drop: 4px 4px 0 var(--a00-frame-bezel, #0e0f0e);
+	}
+	.root[data-tone="ink"] {
+		--lw-drop: 4px 4px 0 var(--a00-frame-bezel, #151614);
+	}
+	[data-a00-surface="ink"] .root,
+	[data-a00-theme="dark"] .root {
+		--lw-drop: var(--a00-shadow-hard, 4px 4px 0 #7d739e);
 	}
 	.root[data-shadow="true"] {
 		box-shadow: var(--lw-drop);
@@ -162,12 +169,15 @@
 	   resizes the hard shadow sets that one beside --a00-shadow-hard and the phone follows; without it the shadow is the 3 px ink one. */
 	@media (max-width: 599px) {
 		.root {
-			--lw-drop: var(--a00-shadow-hard-narrow, 3px 3px 0 var(--a00-ink, #181918));
+			--lw-drop: var(--a00-shadow-hard-narrow, 3px 3px 0 var(--a00-shadow-color, #181918));
 			--lw-pad: 12px;
 		}
-		.root[data-tone="ink"],
-		[data-a00-surface="ink"] .root {
-			--lw-drop: var(--a00-shadow-hard-narrow, 3px 3px 0 var(--a00-frame-bezel, #0e0f0e));
+		.root[data-tone="ink"] {
+			--lw-drop: var(--a00-shadow-hard-narrow, 3px 3px 0 var(--a00-frame-bezel, #151614));
+		}
+		[data-a00-surface="ink"] .root,
+		[data-a00-theme="dark"] .root {
+			--lw-drop: var(--a00-shadow-hard-narrow, 3px 3px 0 var(--a00-shadow-color, #7d739e));
 		}
 	}
 	/* Forced colours drop the shadow and the stripes' tint; the line and the bar keep the system colours. */

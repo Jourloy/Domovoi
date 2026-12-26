@@ -1,20 +1,21 @@
 "use client";
 
-import {useEffect, useRef, useState, type CSSProperties} from "react";
-import {CheckIcon, CopyIcon, UserIcon} from "lucide-react";
-import {useAtmosphereMotion} from "@jourloy/00/components";
-import {atmosphereDropGroupProps, atmosphereDropProps, atmosphereSkyProps} from "@jourloy/00/components/AtmosphereMerge";
+import {useEffect, useLayoutEffect, useRef, useState, type CSSProperties} from "react";
+import {CheckIcon, CopyIcon} from "lucide-react";
+import {AtmosphereIcon, useAtmosphereMotion} from "@jourloy/00/components";
+import {atmosphereCastProps} from "@jourloy/00/components/AtmosphereCast";
 import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
 import {t} from "@/lib/language";
 import {releaseUrl, REPOSITORY, SERVER_GUIDE} from "@/lib/releases";
-import {AgentMark, type marks} from "./agent-mark";
+import {AgentMark} from "./agent-mark";
 import {GitHubMark} from "./icons";
-import {tones} from "./landing-night";
+import {hop, mix, useEntrance} from "./landing-motion";
+import {Soul, type Agent} from "./landing-soul";
+import {Head, Title} from "./landing-title";
+import {Typed} from "./landing-typed";
 import {ProgramIcon} from "./program-icon";
 import landing from "./landing.module.css";
 import styles from "./landing-sections.module.css";
-
-type Agent = keyof typeof marks;
 
 const agents: {mark: Agent; name: string}[] = [
 	{mark: "claude", get name() { return t("Claude"); }},
@@ -22,6 +23,43 @@ const agents: {mark: Agent; name: string}[] = [
 	{mark: "antigravity", name: "Antigravity"},
 ];
 const nameOf = (mark: Agent) => agents.find(agent => agent.mark === mark)!.name;
+
+/** A row of buttons, one of which is chosen. `tabs` stand on the panel they change and grow into it. */
+export function Choice({
+	label,
+	items,
+	value,
+	onChange,
+	tabs,
+	material = "ink",
+	marks,
+}: {
+	label: string;
+	items: readonly string[];
+	value: number;
+	onChange: (index: number) => void;
+	/** The group of the panel under the tabs. */
+	tabs?: string;
+	material?: "ink" | "foil";
+	marks?: readonly Agent[];
+}) {
+	return (
+		<div role="group" aria-label={label} className={landing.pick} data-tabs={tabs && ""}>
+			{items.map((name, index) => (
+				<button
+					key={name}
+					type="button"
+					{...atmosphereCastProps(index === value && material, {group: tabs, name: `choice ${label}`, radius: tabs ? 16 : 12})}
+					aria-pressed={index === value}
+					onClick={() => onChange(index)}
+				>
+					{marks ? <AgentMark mark={marks[index]} /> : null}
+					{name}
+				</button>
+			))}
+		</div>
+	);
+}
 
 /* ---------- The team ---------- */
 
@@ -46,85 +84,60 @@ const topics: {id: string; title: string; parts: {mark: Agent; role: string; tex
 	},
 ];
 
-/** Three roles do their parts, and the parts run together into one result. */
+/** Three roles do their parts one after another, and the parts run together into one result. */
 export function Team() {
 	const root = useRef<HTMLDivElement>(null);
 	const motion = useAtmosphereMotion();
 	const [selected, setSelected] = useState(0);
-	const [done, setDone] = useState(3);
-	const touched = useRef(false);
+	/** Whose turn it is to speak: a part, 3 for the result, 4 when everything is said. */
+	const [turn, setTurn] = useState(4);
+	const [round, setRound] = useState(0);
 	const topic = topics[selected];
-
-	// The team is whole in the HTML. Before the reader comes to it, it falls silent and then does the work once.
-	useEffect(() => {
-		if (motion !== "run") return;
-		const observer = new IntersectionObserver(
-			([entry]) => {
-				if (touched.current) return;
-				if (entry.intersectionRatio >= 0.35) {
-					touched.current = true;
-					setDone(0);
-				} else if (!entry.isIntersecting) setDone(-1);
-			},
-			{threshold: [0, 0.35]}
-		);
-		observer.observe(root.current!);
-		return () => {
-			observer.disconnect();
-			if (!touched.current) setDone(3);
-		};
-	}, [motion]);
-	useEffect(() => {
-		if (motion !== "run" || done < 0 || done >= 3) return;
-		const timer = window.setTimeout(() => setDone(done + 1), 1400);
-		return () => window.clearTimeout(timer);
-	}, [motion, done]);
-	const ready = motion === "run" ? done : 3;
+	useEntrance(root, () => setTurn(-1), () => setTurn(0), 0.2);
+	const start = (index: number) => {
+		setSelected(index);
+		setRound(round + 1);
+		setTurn(motion === "run" ? 0 : 4);
+	};
+	const next = () => window.setTimeout(() => setTurn(old => (old === turn ? old + 1 : old)), 420);
+	const ready = motion === "run" ? turn : 4;
+	const say = (index: number, text: string) =>
+		index <= ready ? <Typed key={`${round} ${selected}`} text={text} play={index === ready} onDone={next} /> : text;
 
 	return (
-		<section {...atmosphereSkyProps("deep", 0.5)} className={landing.section} id="team" aria-labelledby="team-title">
-			<div className={landing.head}>
-				<h2 className={landing.title} id="team-title">
-					{t("Give the work to a team")}
-				</h2>
-				<p className={landing.lead}>
-					{t("One agent leads: it writes issues up and gives them to roles. Add a developer, an artist, a checker or a role of your own, and each does its part.")}
-				</p>
-			</div>
-			<div {...atmosphereDropGroupProps(26)} role="group" aria-label={t("Choose an issue")} className={landing.pick}>
-				{topics.map((item, index) => (
-					<button
-						key={item.id}
-						type="button"
-						{...atmosphereDropProps()}
-						aria-pressed={index === selected}
-						onClick={() => {
-							touched.current = true;
-							setSelected(index);
-							setDone(0);
-						}}
-					>
-						{item.title}
-					</button>
-				))}
-			</div>
-			<div ref={root} {...atmosphereDropGroupProps(70)} className={styles.team} data-whole={ready >= 3}>
-				<ol>
+		<section className={landing.section} id="team" aria-labelledby="team-title">
+			<Head
+				id="team-title"
+				title={t("Give the work to a team")}
+				lead={t("One agent leads: it writes issues up and gives them to roles. Add a developer, an artist, a checker or a role of your own, and each does its part.")}
+			/>
+			<Choice label={t("Choose an issue")} items={topics.map(item => item.title)} value={selected} onChange={start} />
+			<div ref={root}>
+				<ol className={styles.team}>
 					{topic.parts.map((part, index) => (
-						<li key={index} {...atmosphereDropProps(tones[part.mark])} data-silent={index > ready || undefined}>
-							<AgentMark mark={part.mark} />
-							<strong>{part.role}</strong>
-							<p>{part.text}</p>
+						<li
+							key={index}
+							{...atmosphereCastProps(index <= ready && (ready >= 3 ? "foil" : "paper"), {group: ready >= 3 ? "team" : `part ${index}`, radius: 12, from: [0.5, 1]})}
+							data-silent={index > ready || undefined}
+						>
+							<Soul mark={part.mark} size={64} walk={index === ready} />
+							<h3>{part.role}</h3>
+							<p>{say(index, part.text)}</p>
 						</li>
 					))}
 				</ol>
-				<div {...atmosphereDropProps("yellow")} className={styles.verdict} data-silent={ready < 3 || undefined}>
-					<UserIcon aria-hidden="true" strokeWidth={1.25} />
+				<div {...atmosphereCastProps(ready >= 3 && "foil", {group: "team", radius: 16})} className={styles.result} data-silent={ready < 3 || undefined}>
+					<AtmosphereIcon name="profile" size={96} />
 					<div>
-						<strong>{t("You")}</strong>
-						<p>{t("The result comes to you. Accept it, or reply to send it back with remarks.")}</p>
+						<h3>{t("You")}</h3>
+						<p>{say(3, t("The result comes to you. Accept it, or reply to send it back with remarks."))}</p>
 					</div>
 				</div>
+			</div>
+			<div className={landing.acts}>
+				<button type="button" {...atmosphereCastProps("ink", {radius: 12})} onClick={() => start(selected)}>
+					{t("Show again")}
+				</button>
 			</div>
 		</section>
 	);
@@ -180,58 +193,114 @@ const kinds: {name: string; lead: string; steps: Step[]}[] = [
 	},
 ];
 
+const kindIcons = ["commands", "layers", "video-clip", "library"] as const;
+
+/** An agent walks the path of a kind of work and stops where the reader decides. */
 export function WorkKinds() {
+	const route = useRef<HTMLDivElement>(null);
+	const walker = useRef<HTMLDivElement>(null);
+	const motion = useAtmosphereMotion();
+	const [visible, setVisible] = useState(false);
 	const [selected, setSelected] = useState(0);
 	const [step, setStep] = useState(0);
+	const [arrived, setArrived] = useState(0);
 	const kind = kinds[selected];
+	const stop = kind.steps[step];
+	const last = step === kind.steps.length - 1;
+	const spot = selected * 10 + step;
+	const walks = motion === "run" && arrived !== spot;
+
+	useEffect(() => {
+		const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), {threshold: 0.4});
+		observer.observe(route.current!);
+		return () => observer.disconnect();
+	}, []);
+	useLayoutEffect(() => {
+		const place = () => {
+			const station = route.current!.querySelectorAll("button")[step];
+			const from = route.current!.getBoundingClientRect();
+			const box = station.getBoundingClientRect();
+			walker.current!.style.transform = `translate(${box.right - from.left - 84}px, ${box.top - from.top - 60}px)`;
+		};
+		place();
+		const observer = new ResizeObserver(place);
+		observer.observe(route.current!);
+		return () => observer.disconnect();
+	}, [selected, step]);
+	useEffect(() => {
+		const timer = window.setTimeout(() => setArrived(spot), 600);
+		return () => window.clearTimeout(timer);
+	}, [spot]);
+	useEffect(() => {
+		if (!visible || motion !== "run" || stop.who === "you" || last) return;
+		const timer = window.setTimeout(() => setStep(step + 1), 2600);
+		return () => window.clearTimeout(timer);
+	}, [visible, motion, stop, step, last]);
+
 	return (
-		<section {...atmosphereSkyProps("dawn", 0.1)} className={landing.section} id="work" aria-labelledby="work-title">
-			<div className={landing.head}>
-				<h2 className={landing.title} id="work-title">
-					{t("More than code")}
-				</h2>
-				<p className={landing.lead}>
-					{t("Every kind of work has its own path. Agents do the long stretches, and you decide at the stops.")}
-				</p>
-			</div>
-			<div {...atmosphereDropGroupProps(26)} role="group" aria-label={t("Kind of work")} className={landing.pick}>
-				{kinds.map((item, index) => (
+		<section className={landing.section} id="work" aria-labelledby="work-title">
+			<Head
+				id="work-title"
+				title={t("More than code")}
+				lead={t("Every kind of work has its own path. Agents do the long stretches, and you decide at the stops.")}
+			/>
+			<Choice
+				label={t("Kind of work")}
+				items={kinds.map(item => item.name)}
+				value={selected}
+				tabs="kinds"
+				material="foil"
+				onChange={index => {
+					setSelected(index);
+					setStep(0);
+				}}
+			/>
+			<div {...atmosphereCastProps("foil", {group: "kinds", radius: 16})} className={styles.panel}>
+				<div className={styles.kind}>
+					<AtmosphereIcon key={selected} name={kindIcons[selected]} size={96} />
+					<p className={landing.lead}>{kind.lead}</p>
+				</div>
+				<div ref={route} className={styles.route}>
+					<ol className={styles.path} key={selected}>
+						{kind.steps.map((item, index) => (
+							<li key={item.name}>
+								<button
+									type="button"
+									{...atmosphereCastProps(index > step ? "foil" : item.who === "you" ? "ink" : "hole", {
+										group: "path",
+										join: "straight",
+										plain: true,
+										radius: 12,
+										from: [0, 0.5],
+									})}
+									aria-pressed={index === step}
+									onClick={() => setStep(index)}
+								>
+									<small>{item.who === "you" ? t("You") : t("Agent")}</small>
+									<strong>{item.name}</strong>
+								</button>
+							</li>
+						))}
+					</ol>
+					<div ref={walker} className={styles.walker} data-walk={walks || undefined} aria-hidden="true">
+						<Soul mark={agents[(selected + step) % 3].mark} size={64} />
+					</div>
+				</div>
+				<div className={styles.turn}>
+					<p aria-live="polite">
+						<strong>{stop.name}.</strong> {stop.note}
+					</p>
 					<button
-						key={item.name}
+						key={spot}
 						type="button"
-						{...atmosphereDropProps()}
-						aria-pressed={index === selected}
-						onClick={() => {
-							setSelected(index);
-							setStep(0);
-						}}
+						{...atmosphereCastProps("ink", {radius: 12})}
+						data-calls={stop.who === "you" || undefined}
+						onClick={() => setStep(last ? 0 : step + 1)}
 					>
-						{item.name}
+						{last ? t("Start over") : stop.who === "you" ? t("{name} and go on", {name: stop.name}) : t("Next step")}
 					</button>
-				))}
+				</div>
 			</div>
-			<p className={landing.lead}>{kind.lead}</p>
-			<ol {...atmosphereDropGroupProps(40)} className={styles.path} key={kind.name}>
-				{kind.steps.map((item, index) => (
-					<li key={item.name} data-who={item.who}>
-						<button
-							type="button"
-							{...atmosphereDropProps(item.who === "you" ? "pink" : "sheet")}
-							aria-pressed={index === step}
-							onClick={() => setStep(index)}
-						>
-							<span>
-								{item.who === "you" ? <UserIcon size={14} aria-hidden="true" /> : <AgentMark mark={agents[(selected + index) % 3].mark} />}
-								{item.who === "you" ? t("You") : t("Agent")}
-							</span>
-							<strong>{item.name}</strong>
-						</button>
-					</li>
-				))}
-			</ol>
-			<p className={styles.note} aria-live="polite">
-				<strong>{kind.steps[step].name}.</strong> {kind.steps[step].note}
-			</p>
 		</section>
 	);
 }
@@ -255,57 +324,77 @@ const labels: {name: string; values: Record<(typeof metrics)[number]["key"], num
 	{get name() { return t("Features"); }, values: {score: [9.3, 8.5, 8.9, 8.1, 8.2], tokens: [880, 610, 790, 540, 560], time: [51, 36, 55, 33, 34]}},
 ];
 
-/** One measure at a time: the columns rise from one pool, and the best one is yellow. */
+/** A number that counts up or down to its new value. */
+function Count({value, digits, format}: {value: number; digits: number; format: (value: number) => string}) {
+	const motion = useAtmosphereMotion();
+	const [state, setState] = useState({from: value, to: value, shown: value});
+	if (state.to !== value) setState({from: state.shown, to: value, shown: state.shown});
+	const {from, to} = state;
+	useEffect(() => {
+		if (from === to) return;
+		let share = 0;
+		const timer = window.setInterval(() => {
+			share = motion === "run" ? Math.min(1, share + 0.06) : 1;
+			setState({from, to, shown: share < 1 ? Number(mix(from, to, share).toFixed(digits)) : to});
+			if (share === 1) window.clearInterval(timer);
+		}, 30);
+		return () => window.clearInterval(timer);
+	}, [from, to, digits, motion]);
+	return format(state.shown);
+}
+
+/** One measure at a time: the columns rise from one base, and the best one breaks away from it. */
 export function Compare() {
+	const root = useRef<HTMLUListElement>(null);
+	const motion = useAtmosphereMotion();
 	const [metric, setMetric] = useState(0);
 	const [label, setLabel] = useState(0);
+	const [flat, setFlat] = useState(false);
 	const {key, name, hint, max, format} = metrics[metric];
 	const values = labels[label].values[key];
-	const best = key === "score" ? Math.max(...values) : Math.min(...values);
+	const best = values.indexOf(key === "score" ? Math.max(...values) : Math.min(...values));
+	useEntrance(root, () => setFlat(true), () => setFlat(false), 0.35);
+	const low = flat && motion === "run";
+	useEffect(() => {
+		if (!low && motion === "run") hop(root.current!.children[best].querySelector("svg"));
+	}, [low, motion, best, metric, label]);
 	return (
-		<section {...atmosphereSkyProps("noon")} className={landing.section} id="compare" aria-labelledby="compare-title">
-			<div className={landing.head}>
-				<h2 className={landing.title} id="compare-title">
-					{t("Who earns the job?")}
-				</h2>
-				<p className={landing.lead}>
-					{t("Domovoi keeps the score, tokens and time of every run. Compare agents, models and reasoning levels on your own projects and labels.")}
-				</p>
-			</div>
+		<section className={landing.section} id="compare" aria-labelledby="compare-title">
+			<Head
+				id="compare-title"
+				title={t("Who earns the job?")}
+				lead={t("Domovoi keeps the score, tokens and time of every run. Compare agents, models and reasoning levels on your own projects and labels.")}
+			/>
 			<div className={styles.choices}>
-				<div {...atmosphereDropGroupProps(26)} role="group" aria-label={t("Measure")} className={landing.pick}>
-					{metrics.map((item, index) => (
-						<button key={item.key} type="button" {...atmosphereDropProps()} aria-pressed={index === metric} onClick={() => setMetric(index)}>
-							{item.name}
-						</button>
-					))}
-				</div>
-				<div {...atmosphereDropGroupProps(26)} role="group" aria-label={t("Label")} className={landing.pick}>
-					{labels.map((item, index) => (
-						<button key={item.name} type="button" {...atmosphereDropProps()} aria-pressed={index === label} onClick={() => setLabel(index)}>
-							{item.name}
-						</button>
-					))}
-				</div>
+				<Choice label={t("Measure")} items={metrics.map(item => item.name)} value={metric} onChange={setMetric} />
+				<Choice label={t("Label")} items={labels.map(item => item.name)} value={label} onChange={setLabel} />
 			</div>
-			<div {...atmosphereDropGroupProps(60)} className={styles.race}>
-				<span {...atmosphereDropProps()} className={styles.pool} aria-hidden="true" />
-				<ul aria-label={t("{name}, sample data", {name})}>
-					{contenders.map(({mark, effort}, index) => (
-						<li key={mark + effort}>
-							<div
-								{...atmosphereDropProps(values[index] === best ? "yellow" : tones[mark])}
-								style={{height: `${28 + (values[index] / max) * 72}%`}}
-							>
-								<AgentMark mark={mark} />
-								<strong>{format(values[index])}</strong>
-							</div>
+			<ul ref={root} className={styles.race} aria-label={t("{name}, sample data", {name})}>
+				{contenders.map(({mark, effort}, index) => {
+					const wins = index === best && !low;
+					return (
+						<li
+							key={mark + effort}
+							{...atmosphereCastProps(wins ? "ink" : "foil", {group: wins ? "best" : "race", radius: 12, from: wins ? [0.5, 0] : [0.5, 1]})}
+							style={{height: low ? "12%" : `${26 + (values[index] / max) * 74}%`}}
+						>
+							<Soul mark={mark} size={64} />
+							<strong>
+								<Count value={low ? 0 : values[index]} digits={key === "score" ? 1 : 0} format={format} />
+							</strong>
 							<span>
 								{nameOf(mark)} {effort}
 							</span>
 						</li>
-					))}
-				</ul>
+					);
+				})}
+			</ul>
+			<div {...atmosphereCastProps("foil", {group: "race", radius: 16})} className={styles.base} aria-hidden="true">
+				{contenders.map(({mark, effort}) => (
+					<span key={mark + effort}>
+						{nameOf(mark)} {effort}
+					</span>
+				))}
 			</div>
 			<p className={styles.note} aria-live="polite">
 				{t("{hint} Sample data.", {hint})}
@@ -323,13 +412,13 @@ const commands: Record<Agent, string> = {
 	get antigravity() { return `agy mcp add domovoi ${PORT}/antigravity`; },
 };
 
-function Command({text}: {text: string}) {
+function Command({text, play}: {text: string; play?: boolean}) {
 	const [copied, setCopied] = useState("");
 	return (
 		<>
 			<code>
 				<span aria-hidden="true">$ </span>
-				{text}
+				<Typed key={text} text={text} play={play} />
 			</code>
 			<button
 				type="button"
@@ -343,40 +432,53 @@ function Command({text}: {text: string}) {
 	);
 }
 
-export function Connect() {
-	const [selected, setSelected] = useState<Agent>("claude");
-	const command = commands[selected];
+/** An agent takes an issue in a terminal: the lines come one after another. */
+function Session({mark, play}: {mark: Agent; play: boolean}) {
+	const [line, setLine] = useState(play ? 0 : 3);
+	const lines = [t("Take DOM-12 from Domovoi"), t("Reading DOM-12 and its comments"), t("Moved DOM-12 to In Progress as {nameOf}", {nameOf: nameOf(mark)})];
 	return (
-		<section {...atmosphereSkyProps("dusk")} className={`${landing.section} ${landing.duo}`} id="mcp" aria-labelledby="mcp-title">
+		<div className={styles.session}>
+			{lines.map((text, index) => (
+				<p key={text} data-silent={index > line || undefined}>
+					{index ? <Soul mark={mark} size={24} /> : <span aria-hidden="true">&gt;</span>}
+					<span>{index <= line ? <Typed key="typed" text={text} play={play} onDone={() => window.setTimeout(() => setLine(index + 1), 350)} /> : text}</span>
+				</p>
+			))}
+		</div>
+	);
+}
+
+export function Connect() {
+	const root = useRef<HTMLDivElement>(null);
+	const motion = useAtmosphereMotion();
+	const [selected, setSelected] = useState(0);
+	const [round, setRound] = useState(0);
+	const {mark} = agents[selected];
+	useEntrance(root, () => {}, () => setRound(1), 0.5);
+	const play = round > 0 && motion === "run";
+	return (
+		<section className={`${landing.section} ${landing.duo}`} id="mcp" aria-labelledby="mcp-title">
 			<div>
-				<h2 className={landing.title} id="mcp-title">
-					{t("In your own terminal")}
-				</h2>
+				<Title id="mcp-title">{t("In your own terminal")}</Title>
 				<p className={landing.lead}>
 					{t("The desktop app runs an MCP server for the sessions you start yourself. Run one command, and they can take issues, comment and change statuses.")}
 				</p>
 			</div>
-			<div {...atmosphereDropGroupProps(34)}>
-				<div role="group" aria-label={t("Agent")} className={`${landing.pick} ${styles.tabs}`}>
-					{agents.map(({mark, name}) => (
-						<button key={mark} type="button" {...atmosphereDropProps()} aria-pressed={mark === selected} onClick={() => setSelected(mark)}>
-							<AgentMark mark={mark} /> {name}
-						</button>
-					))}
-				</div>
-				<div {...atmosphereDropProps("ink")} className={styles.terminal}>
-					<Command text={command} />
-					<div className={styles.session} key={selected}>
-						<p>
-							<span aria-hidden="true">&gt; </span>{t("Take DOM-12 from Domovoi")}
-						</p>
-						<p>
-							<AgentMark mark={selected} />{" "}{t("Reading DOM-12 and its comments")}
-						</p>
-						<p>
-							<AgentMark mark={selected} />{" "}{t("Moved DOM-12 to In Progress as {nameOf}", {nameOf: nameOf(selected)})}
-						</p>
-					</div>
+			<div ref={root}>
+				<Choice
+					label={t("Agent")}
+					items={agents.map(agent => agent.name)}
+					marks={agents.map(agent => agent.mark)}
+					value={selected}
+					tabs="terminal"
+					onChange={index => {
+						setSelected(index);
+						setRound(round + 1);
+					}}
+				/>
+				<div {...atmosphereCastProps("ink", {group: "terminal", radius: 8})} className={styles.terminal}>
+					<Command key={`command ${round}`} text={commands[mark]} play={play} />
+					<Session key={round} mark={mark} play={play} />
 				</div>
 			</div>
 		</section>
@@ -386,29 +488,28 @@ export function Connect() {
 /* ---------- A server of one's own ---------- */
 
 export function OwnServer() {
+	const root = useRef<HTMLDivElement>(null);
+	const [seen, setSeen] = useState(false);
+	useEntrance(root, () => {}, () => setSeen(true), 0.5);
 	return (
-		<section {...atmosphereSkyProps("mint")} className={`${landing.section} ${landing.duo}`} id="own-server" aria-labelledby="own-server-title">
+		<section className={`${landing.section} ${landing.duo} ${landing.flip}`} id="own-server" aria-labelledby="own-server-title">
 			<div>
-				<h2 className={landing.title} id="own-server-title">
-					{t("Or host it yourself")}
-				</h2>
+				<Title id="own-server-title">{t("Or host it yourself")}</Title>
 				<p className={landing.lead}>
 					{t("Domovoi is open source under the MIT License. Run the whole tracker on your own server for free, with no plans and no limits on issues. The database and the files stay with you.")}
 				</p>
-			</div>
-			<div {...atmosphereDropGroupProps(34)}>
-				<div {...atmosphereDropProps("ink")} className={styles.terminal}>
-					<Command text={`curl -fsSL ${releaseUrl(undefined)}/install.sh | bash`} />
-					<p>{t("You need an x86-64 Linux server with Docker and a domain.")}</p>
-				</div>
-				<div className={landing.pick}>
-					<a {...atmosphereDropProps("yellow")} href={SERVER_GUIDE} target="_blank" rel="noopener">
+				<div className={landing.acts}>
+					<a {...atmosphereCastProps("foil", {radius: 12})} href={SERVER_GUIDE} target="_blank" rel="noopener">
 						{t("Read the server guide")}
 					</a>
-					<a {...atmosphereDropProps()} href={REPOSITORY} target="_blank" rel="noopener">
-						<GitHubMark />{" "}{t("View on GitHub")}
+					<a {...atmosphereCastProps("paper", {radius: 12})} href={REPOSITORY} target="_blank" rel="noopener">
+						<GitHubMark /> {t("View on GitHub")}
 					</a>
 				</div>
+			</div>
+			<div ref={root} {...atmosphereCastProps("ink", {radius: 8})} className={styles.terminal}>
+				<Command key={String(seen)} text={`curl -fsSL ${releaseUrl(undefined)}/install.sh | bash`} play={seen} />
+				<p>{t("You need an x86-64 Linux server with Docker and a domain.")}</p>
 			</div>
 		</section>
 	);
@@ -468,7 +569,7 @@ export function HeavySlots() {
 				const left = moved.filter(entry => entry.done <= CELLS);
 				return {...old, finished: old.finished + moved.length - left.length, entries: seat(left, old.slots)};
 			});
-		}, 350);
+		}, 420);
 		return () => window.clearInterval(timer);
 	}, [visible, busy, motion]);
 
@@ -487,17 +588,15 @@ export function HeavySlots() {
 	const resize = (slots: number) => setLine(old => ({...old, slots, entries: seat(old.entries, slots)}));
 
 	return (
-		<section {...atmosphereSkyProps("day")} className={`${landing.section} ${landing.duo}`} id="slots" aria-labelledby="slots-title">
+		<section className={`${landing.section} ${landing.duo}`} id="slots" aria-labelledby="slots-title">
 			<div>
-				<h2 className={landing.title} id="slots-title">
-					{t("Easy on your computer")}
-				</h2>
+				<Title id="slots-title">{t("Easy on your computer")}</Title>
 				<p className={landing.lead}>
 					{t("Blender, game engines and builds take turns in heavy slots. Light issues don’t wait for them. Start a few programs and see who gets a slot.")}
 				</p>
-				<div {...atmosphereDropGroupProps(26)} role="group" aria-label={t("Start a program")} className={landing.pick}>
+				<div role="group" aria-label={t("Start a program")} className={landing.acts}>
 					{programs.map(program => (
-						<button key={program.name} type="button" {...atmosphereDropProps()} disabled={line.entries.length > 6} onClick={() => add(program)}>
+						<button key={program.name} type="button" {...atmosphereCastProps("ink", {radius: 12})} disabled={line.entries.length > 6} onClick={() => add(program)}>
 							+ {program.name}
 						</button>
 					))}
@@ -505,32 +604,29 @@ export function HeavySlots() {
 				<p>{t("The export needs every slot at once, so it waits until all of them are free.")}</p>
 			</div>
 			<div ref={root}>
-				<AtmosphereWindow title={t("heavy slots")} titleAside={status}>
-					<ol className={styles.slots} data-count={count} style={{"--count": count} as CSSProperties}>
+				<AtmosphereWindow title={t("heavy slots")} titleAside={status} {...atmosphereCastProps("paper", {radius: 8})}>
+					<ol className={styles.slots} data-count={count} data-all={all && ""} style={{"--count": count} as CSSProperties}>
 						{(all ? [all] : Array.from({length: count}, (_, place) => taken.find(entry => entry.place === place))).map((entry, place) => {
 							const minutes = entry ? Math.floor((entry.done / CELLS) * entry.limit) : 0;
 							return (
-								<li key={place} data-free={!entry || undefined} data-all={entry?.all}>
-									<ProgramIcon kind={entry?.icon ?? "free"} />
-									<div>
-										<span className={styles.number}>{entry?.all && count > 1 ? t("all slots") : t("slot {place}", {place: place + 1})}</span>
-										<strong>{entry?.name ?? t("Free")}</strong>
-										{entry ? (
-											<>
-												<p>
-													<code>{entry.issue}</code> {entry.title}
-												</p>
-												<p className={styles.who}>
-													<AgentMark mark={entry.mark} /> {nameOf(entry.mark)} · {minutes ? t("{minutes} of {limit} min", {minutes, limit: entry.limit}) : t("just started")}
-												</p>
-												<span className={styles.limit} aria-hidden="true">
-													{Array.from({length: CELLS}, (_, cell) => (
-														<i key={cell} data-on={cell < entry.done || undefined} />
-													))}
-												</span>
-											</>
-										) : null}
+								<li key={place} {...atmosphereCastProps(entry && "foil", {name: `job ${entry?.key}`, plain: true, radius: 12})} data-free={!entry || undefined}>
+									<span className={styles.number}>{entry?.all && count > 1 ? t("all slots") : t("slot {place}", {place: place + 1})}</span>
+									<div className={styles.tools}>
+										<ProgramIcon kind={entry?.icon ?? "free"} />
+										{entry ? <Soul mark={entry.mark} /> : null}
 									</div>
+									<strong>{entry?.name ?? t("Free")}</strong>
+									{entry ? (
+										<>
+											<p>
+												<code>{entry.issue}</code> {entry.title}
+											</p>
+											<p className={styles.who}>
+												{nameOf(entry.mark)} · {minutes ? t("{minutes} of {limit} min", {minutes, limit: entry.limit}) : t("just started")}
+											</p>
+											<span className={styles.limit} style={{"--done": `${(entry.done / CELLS) * 100}%`} as CSSProperties} aria-hidden="true" />
+										</>
+									) : null}
 								</li>
 							);
 						})}
@@ -539,21 +635,20 @@ export function HeavySlots() {
 						<span className={styles.number}>{waiting.length ? t("Waiting in line") : t("Nobody is waiting, {finished} finished", {finished: line.finished})}</span>
 						<ol>
 							{waiting.map(entry => (
-								<li key={entry.key}>
-									<code>{entry.issue}</code> {entry.name}
+								<li key={entry.key} {...atmosphereCastProps("foil", {name: `job ${entry.key}`, plain: true, radius: 12})}>
+									<AgentMark mark={entry.mark} /> {entry.name}
 									{entry.all && line.slots > 1 ? t(", needs all slots") : ""}
 								</li>
 							))}
 						</ol>
 					</div>
 				</AtmosphereWindow>
-				<div {...atmosphereDropGroupProps(26)} role="group" aria-label={t("Number of slots")} className={landing.pick}>
-					{[1, 2, 3].map(slots => (
-						<button key={slots} type="button" {...atmosphereDropProps()} aria-pressed={slots === line.slots} onClick={() => resize(slots)}>
-							{slots} {slots === 1 ? t("slot") : t("slots")}
-						</button>
-					))}
-				</div>
+				<Choice
+					label={t("Number of slots")}
+					items={[1, 2, 3].map(slots => `${slots} ${slots === 1 ? t("slot") : t("slots")}`)}
+					value={line.slots - 1}
+					onChange={index => resize(index + 1)}
+				/>
 			</div>
 		</section>
 	);

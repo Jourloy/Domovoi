@@ -1,6 +1,5 @@
-/* The last night of the page: the sky is the ground, the name of the product and the links lie on it. */
 .night {
-	--a00-border: color-mix(in srgb, var(--a00-night-ink) 26%, transparent);
+	padding-top: 96px;
 }
 .footer.footer {
 	--af-gutter: var(--gutter);
@@ -25,7 +24,7 @@
 .mark.mark {
 	padding: 0;
 	background: none;
-	color: #a6b3f8;
+	color: var(--a00-ink);
 }
 .extra.extra {
 	margin-top: 56px;
@@ -65,7 +64,7 @@
 .controls {
 	display: flex;
 	align-items: center;
-	gap: 6px;
+	gap: 14px;
 	margin-left: auto;
 }
 .controls > a {

@@ -12,7 +12,7 @@
 		min-height: 100dvh;
 		padding: var(--frame-gap);
 		color: var(--a00-ink, #181918);
-		background: var(--a00-frame-bezel, #0e0f0e);
+		background: var(--a00-frame-bezel, #151614);
 		font-family: var(
 			--a00-font,
 			var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
@@ -33,7 +33,7 @@
 	   inside :has(), which both CSS Modules compilers (webpack css-loader and Turbopack) accept as a pure selector. */
 	html:has(.root),
 	html:has(.root) body {
-		background: var(--a00-frame-bezel, #0e0f0e);
+		background: var(--a00-frame-bezel, #151614);
 	}
 	/* With a side column: one column below 960 px (the side panel is the first panel, one gap above the rest). */
 	.root[data-has-side] {

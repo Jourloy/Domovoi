@@ -42,7 +42,7 @@
 	.root[data-band="green"] {
 		background: var(--a00-band-green, #c9e8be);
 	}
-	/* The ink panel next to a light one needs no border: the ground itself (#1C1D1C against #F7F4E9) is the edge. The
+	/* The ink panel next to a light one needs no border: the ground itself (#000000 against #F7F4E9) is the edge. The
 	   declarations of the scope are in AtmosphereTheme (.inkScope). */
 
 	/* ---------- Motion (00.md 20.11) ---------- */
@@ -69,7 +69,7 @@
 				inset: 0;
 				z-index: 3;
 				pointer-events: none;
-				background: var(--a00-frame-bezel, #0e0f0e);
+				background: var(--a00-frame-bezel, #151614);
 				opacity: 0;
 				animation: stackDim linear both;
 				animation-timeline: --a00-stack;

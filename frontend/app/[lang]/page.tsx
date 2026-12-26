@@ -1,26 +1,20 @@
-import {Fragment} from "react";
 import type {Metadata} from "next";
-import {ArrowDownIcon, PlusIcon} from "lucide-react";
+import {AtmosphereCast, atmosphereCastProps} from "@jourloy/00/components/AtmosphereCast";
+import {AtmosphereGlyphField} from "@jourloy/00/components/AtmosphereGlyphField";
 import {AtmosphereIcon} from "@jourloy/00/components/AtmosphereIcon";
-import {AtmosphereMarquee} from "@jourloy/00/components/AtmosphereMarquee";
-import {
-	AtmosphereMerge,
-	atmosphereDropGroupProps,
-	atmosphereDropProps,
-	atmosphereSkyProps,
-} from "@jourloy/00/components/AtmosphereMerge";
-import {AgentMark} from "@/components/agent-mark";
 import {Download} from "@/components/download";
 import {GameScene} from "@/components/game-scene";
 import {GitHubMark, ProductMark} from "@/components/icons";
-import {ClosingSteps, Crossing, DesktopPreview, MotionToggle} from "@/components/landing-controls";
+import {Belts, Crossing, DesktopPreview, MotionToggle, Questions, SiteNav, Stairs, ThemeToggle, Trio} from "@/components/landing-controls";
 import {LandingFooter} from "@/components/landing-footer";
-import {LanguageMenu} from "@/components/language-menu";
 import {AssignStage} from "@/components/landing-hero";
+import {LandingLife} from "@/components/landing-life";
 import {NightShift} from "@/components/landing-night";
 import {Compare, Connect, HeavySlots, OwnServer, Team, WorkKinds} from "@/components/landing-sections";
+import {Head, Title} from "@/components/landing-title";
 import styles from "@/components/landing.module.css";
 import sections from "@/components/landing-sections.module.css";
+import {LanguageMenu} from "@/components/language-menu";
 import {Link} from "@/components/navigation";
 import {t} from "@/lib/language";
 import {speakOnServer} from "@/lib/language/current.server";
@@ -43,9 +37,6 @@ export async function generateMetadata({params}: Props): Promise<Metadata> {
 		},
 	};
 }
-
-const agents = ["claude", "codex", "antigravity"] as const;
-const palette = ["sheet", "pink", "green", "yellow", "lilac", "blue"] as const;
 
 const steps = [
 	{
@@ -119,6 +110,7 @@ const features = [
 
 const places = [
 	{
+		icon: "home",
 		get title() { return t("On your computer"); },
 		get facts() { return [
 			t("Project folders. Agents work in them directly, and Domovoi doesn’t upload them."),
@@ -127,6 +119,7 @@ const places = [
 		]; },
 	},
 	{
+		icon: "cloud",
 		get title() { return t("On the site"); },
 		get facts() { return [
 			t("Issues, comments and the files attached to them, open to members of the workspace."),
@@ -134,7 +127,7 @@ const places = [
 			t("The last log lines of a run in progress. Owners see them live, and the site doesn’t store them."),
 		]; },
 	},
-];
+] as const;
 
 const questions = [
 	{
@@ -183,176 +176,116 @@ export default async function LandingPage({params}: Props) {
 		...(release ? [{href: "/#download", label: t("Download")}] : []),
 		{href: "/#faq", label: "FAQ"},
 	];
+	const place = ({icon, title, facts}: (typeof places)[number]) => (
+		<article {...atmosphereCastProps("paper", {group: "places", radius: 16})}>
+			<AtmosphereIcon name={icon} size={48} />
+			<h3>{title}</h3>
+			<ul>
+				{facts.map(fact => (
+					<li key={fact}>{fact}</li>
+				))}
+			</ul>
+		</article>
+	);
 	return (
-		<AtmosphereMerge className={styles.landing} id="top">
-			<header {...atmosphereSkyProps("day")} className={styles.bar}>
+		<AtmosphereCast className={styles.landing} id="top">
+			<LandingLife />
+			<header className={styles.bar}>
 				<Link className={styles.brand} href="/#top">
 					<ProductMark />
 					Domovoi
 				</Link>
-				<nav aria-label={t("Page sections")}>
-					{links.map(({href, label}) => (
-						<Link href={href} key={href}>
-							{label}
-						</Link>
-					))}
-				</nav>
-				<div {...atmosphereDropGroupProps(26)} className={styles.barActions}>
-					<LanguageMenu {...atmosphereDropProps()} className={styles.round} />
+				<SiteNav links={links} />
+				<div className={styles.barActions}>
+					<LanguageMenu {...atmosphereCastProps("paper", {radius: 12})} className={styles.round} />
+					<ThemeToggle />
 					<MotionToggle />
-					<a {...atmosphereDropProps()} className={styles.github} href={REPOSITORY} target="_blank" rel="noopener">
-						<GitHubMark /> <span>GitHub</span>
+					<a {...atmosphereCastProps("paper", {radius: 12})} className={`${styles.round} ${styles.github}`} href={REPOSITORY} target="_blank" rel="noopener" aria-label="GitHub">
+						<GitHubMark />
 					</a>
-					<Link {...atmosphereDropProps("yellow")} href="/login">
+					<Link {...atmosphereCastProps("foil", {radius: 12})} href="/login">
 						{t("Sign in")}
 					</Link>
 				</div>
 			</header>
 			<main>
-				<section {...atmosphereSkyProps("day", 0.45)} className={styles.hero} id="demo" aria-labelledby="landing-title">
-					<h1 id="landing-title">{t("One backlog for people and agents")}</h1>
-					<div className={styles.intro}>
-						<p className={styles.lead}>
-							{t("Assign an issue to Claude Code, Codex or Antigravity. They work in your local project folder and reply in the same thread.")}
-						</p>
-						<Link href="/#workflow">
-							{t("How it works")}{" "}<ArrowDownIcon size={20} aria-hidden="true" />
-						</Link>
-					</div>
+				<section className={styles.hero} id="demo" aria-labelledby="landing-title">
+					<AtmosphereGlyphField placement="full" />
 					<AssignStage />
 				</section>
-				<div {...atmosphereDropGroupProps(34)}>
-					<AtmosphereMarquee className={sections.strip} aria-label={t("What agents do")} gap={4} fade={false}>
-						{abilities().map((ability, index) => (
-							<span key={ability} {...atmosphereDropProps(palette[index % palette.length], "rigid")}>
-								<AgentMark mark={agents[index % 3]} /> {ability}
-							</span>
-						))}
-					</AtmosphereMarquee>
-				</div>
-				<section {...atmosphereSkyProps("noon")} className={styles.section} id="workflow" aria-labelledby="workflow-title">
+				<Belts abilities={abilities()} />
+				<section className={styles.section} id="workflow" aria-labelledby="workflow-title">
 					<div className={styles.head}>
-						<h2 className={styles.title} id="workflow-title">
-							{t("From issue to review")}
-						</h2>
+						<Title id="workflow-title">{t("From issue to review")}</Title>
 						<GameScene />
 					</div>
-					<ClosingSteps>
-						{steps.map(({title, description}, index) => (
-							<li key={title} {...atmosphereDropProps((["sheet", "yellow", "green"] as const)[index])}>
-								<h3>
-									{index + 1}. {title}
-								</h3>
-								<p>{description}</p>
-							</li>
-						))}
-					</ClosingSteps>
+					<Stairs steps={steps.map(({title, description}) => ({title, description}))} />
 				</section>
-				<div {...atmosphereSkyProps("dusk")} className={styles.passage} />
 				<NightShift />
 				<Team />
-				<div {...atmosphereSkyProps("dawn", 0.9)} className={styles.passage} />
 				<WorkKinds />
 				<Compare />
-				<section {...atmosphereSkyProps("mint")} className={styles.section} id="desktop" aria-labelledby="desktop-title">
-					<div className={styles.head}>
-						<h2 className={styles.title} id="desktop-title">
-							{t("On your machine")}
-						</h2>
-						<p className={styles.lead}>
-							{t("Domovoi stays in your system tray. Set a daily run limit and choose how many issues agents can work on at once.")}
-						</p>
-					</div>
+				<section className={styles.section} id="desktop" aria-labelledby="desktop-title">
+					<Head
+						id="desktop-title"
+						title={t("On your machine")}
+						lead={t("Domovoi stays in your system tray. Set a daily run limit and choose how many issues agents can work on at once.")}
+					/>
 					<DesktopPreview />
 				</section>
 				<HeavySlots />
 				<Connect />
-				<section {...atmosphereSkyProps("ground")} className={styles.section} id="more" aria-labelledby="more-title">
-					<div className={styles.head}>
-						<h2 className={styles.title} id="more-title">
-							{t("Also in the house")}
-						</h2>
-						<p className={styles.lead}>{t("The small things that keep a backlog in order.")}</p>
-					</div>
-					<ul {...atmosphereDropGroupProps(56)} className={sections.cells}>
-						{features.map(({icon, title, text}, index) => (
-							<li
-								key={title}
-								{...atmosphereDropProps((["sheet", "pink", "sheet", "green", "yellow", "sheet", "lilac", "sheet"] as const)[index])}
-							>
-								<AtmosphereIcon name={icon} size={48} />
+				<section className={styles.section} id="more" aria-labelledby="more-title">
+					<Head id="more-title" title={t("Also in the house")} lead={t("The small things that keep a backlog in order.")} />
+					<ul className={sections.cells}>
+						{features.map(({icon, title, text}) => (
+							<li key={title} {...atmosphereCastProps("paper", {group: "cells", join: "straight", radius: 16, hover: "foil"})}>
+								<AtmosphereIcon name={icon} size={48} motion="hover" />
 								<h3>{title}</h3>
 								<p>{text}</p>
 							</li>
 						))}
 					</ul>
 				</section>
-				<section {...atmosphereSkyProps("mint")} className={styles.section} id="data" aria-labelledby="data-title">
-					<div className={styles.head}>
-						<h2 className={styles.title} id="data-title">
-							{t("What stays at home")}
-						</h2>
-						<p className={styles.lead}>
-							{t("Agents talk to Anthropic, OpenAI and Google under your own accounts. This is what Domovoi itself keeps, and where.")}
-						</p>
-					</div>
-					<div {...atmosphereDropGroupProps(90)} className={sections.places}>
-						{places.map(({title, facts}, index) => (
-							<Fragment key={title}>
-								{index ? <Crossing /> : null}
-								<article {...atmosphereDropProps(index ? "blue" : "sheet")}>
-									<h3>{title}</h3>
-									<ul>
-										{facts.map(fact => (
-											<li key={fact}>{fact}</li>
-										))}
-									</ul>
-								</article>
-							</Fragment>
-						))}
-					</div>
+				<section className={styles.section} id="data" aria-labelledby="data-title">
+					<Head
+						id="data-title"
+						title={t("What stays at home")}
+						lead={t("Agents talk to Anthropic, OpenAI and Google under your own accounts. This is what Domovoi itself keeps, and where.")}
+					/>
+					<Crossing>
+						{place(places[0])}
+						{place(places[1])}
+					</Crossing>
 				</section>
 				{release ? <Download release={release} /> : null}
 				<OwnServer />
-				<section {...atmosphereSkyProps("ground")} className={`${styles.section} ${styles.duo} ${sections.faq}`} id="faq" aria-labelledby="faq-title">
-					<h2 className={styles.title} id="faq-title">
-						{t("Questions")}
-					</h2>
-					<div {...atmosphereDropGroupProps(12)} className={sections.questions}>
-						{questions.map(({title, answer}, index) => (
-							<details key={title} {...atmosphereDropProps()} open={!index}>
-								<summary>
-									{title}
-									<PlusIcon size={20} aria-hidden="true" />
-								</summary>
-								<p>{answer}</p>
-							</details>
-						))}
+				<section className={`${styles.section} ${styles.duo} ${sections.faq}`} id="faq" aria-labelledby="faq-title">
+					<div>
+						<Title id="faq-title">{t("Questions")}</Title>
+						<AtmosphereIcon name="help" size={96} />
 					</div>
+					<Questions questions={questions.map(({title, answer}) => ({title, answer}))} />
 				</section>
-				<section {...atmosphereSkyProps("sunset", 0.4)} className={`${styles.section} ${sections.call}`} aria-labelledby="call-title">
-					<h2 className={styles.title} id="call-title">
-						{t("Let someone keep the house")}
-					</h2>
-					<div {...atmosphereDropGroupProps(80)} className={sections.together}>
-						{agents.map(mark => (
-							<span key={mark} {...atmosphereDropProps()} aria-hidden="true">
-								<AgentMark mark={mark} />
-							</span>
-						))}
-						<Link {...atmosphereDropProps("yellow")} href="/login">
+				<section className={`${styles.section} ${sections.call}`} aria-labelledby="call-title">
+					<AtmosphereGlyphField placement="full" />
+					<div data-a00-glyph-quiet="">
+						<Title id="call-title">{t("Let someone keep the house")}</Title>
+					</div>
+					<Trio names={[t("Claude"), "Codex", "Antigravity"]} />
+					<div {...atmosphereCastProps("foil", {radius: 16})} className={sections.slab}>
+						<Link {...atmosphereCastProps("ink", {radius: 12})} href="/login">
 							{t("Open the tracker")}
 						</Link>
 						{release ? (
-							<Link {...atmosphereDropProps()} href="/#download">
+							<Link {...atmosphereCastProps("hole", {plain: true, radius: 12})} href="/#download">
 								{t("Download the app")}
 							</Link>
 						) : null}
 					</div>
 				</section>
 			</main>
-			<div {...atmosphereSkyProps("dusk")} className={styles.passage} />
 			<LandingFooter release={release} />
-		</AtmosphereMerge>
+		</AtmosphereCast>
 	);
 }

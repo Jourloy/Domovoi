@@ -1,13 +1,14 @@
 import {ArrowUpIcon} from "lucide-react";
+import {atmosphereInkSurfaceProps} from "@jourloy/00/components";
 import {AtmosphereFooter} from "@jourloy/00/components/AtmosphereFooter";
-import {atmosphereDropGroupProps, atmosphereDropProps, atmosphereSkyProps} from "@jourloy/00/components/AtmosphereMerge";
+import {atmosphereCastProps} from "@jourloy/00/components/AtmosphereCast";
 import {Link} from "@/components/navigation";
 import {t} from "@/lib/language";
 import {REPOSITORY, type Release} from "@/lib/releases";
 import {PRODUCT_NAME} from "@/lib/format";
 import {AgentMark} from "./agent-mark";
 import {ProductMark} from "./icons";
-import {MotionToggle} from "./landing-controls";
+import {MotionToggle, ThemeToggle} from "./landing-controls";
 import {LanguageMenu} from "./language-menu";
 import {LandingWord} from "./landing-word";
 import styles from "./landing-footer.module.css";
@@ -19,7 +20,7 @@ const outside = (href: string, label: string) => ({href, label: `${label} ↗`, 
 
 export function LandingFooter({release}: {release: Release | null}) {
 	return (
-		<div {...atmosphereSkyProps("night", 0.03)} className={styles.night}>
+		<div {...atmosphereInkSurfaceProps(styles.night)}>
 			<LandingWord />
 			<AtmosphereFooter
 				className={styles.footer}
@@ -84,11 +85,12 @@ export function LandingFooter({release}: {release: Release | null}) {
 				]}
 				copyright={release ? `© ${new Date().getFullYear()} Jourloy · Domovoi ${release.version}` : `© ${new Date().getFullYear()} Jourloy`}
 				bottomContent={
-					<div {...atmosphereDropGroupProps(26)} className={styles.controls}>
+					<div className={styles.controls}>
 						<Link href="/#top">
 							{t("Back to top")}{" "}<ArrowUpIcon size={16} aria-hidden="true" />
 						</Link>
-						<LanguageMenu {...atmosphereDropProps()} className={landing.round} />
+						<LanguageMenu {...atmosphereCastProps("paper", {radius: 12})} className={landing.round} />
+						<ThemeToggle />
 						<MotionToggle />
 					</div>
 				}

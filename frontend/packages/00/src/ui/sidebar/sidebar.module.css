@@ -905,7 +905,7 @@
 		/* The name AtmosphereFrame gives the same number: pages built for the frame read it for their own seams. */
 		--frame-gap: var(--sb-seam);
 		min-height: var(--ui-sidebar-min-height, 100dvh);
-		background: var(--a00-frame-bezel, #0e0f0e);
+		background: var(--a00-frame-bezel, #151614);
 	}
 	@media (max-width: 959px) {
 		.wrapper.wrapper:has(> :is(.sidebar, .anchor)[data-variant="frame"]) {
@@ -922,7 +922,7 @@
 	   one (the demo of the sidebar on a page that already has a frame) belongs to that page. */
 	html:has(.wrapper:not(:where(.wrapper *)) > :is(.sidebar, .anchor)[data-variant="frame"]),
 	html:has(.wrapper:not(:where(.wrapper *)) > :is(.sidebar, .anchor)[data-variant="frame"]) body {
-		background: var(--a00-frame-bezel, #0e0f0e);
+		background: var(--a00-frame-bezel, #151614);
 	}
 	/* The panel: the plate with the lit top edge. The container is the room it stands in (the seam is its padding),
 	   and the bezel shows through it. */

@@ -6,7 +6,7 @@ import styles from "./agent-mark.module.css";
  * head, which is the body's colour for everyone but Antigravity.
  * The tray app draws the same grids: Domovoi/desktop/src/ui/marks.js.
  */
-const small = [
+export const small = [
 	"................",
 	"......2222......",
 	"....11222233....",

@@ -66,10 +66,11 @@
 		--a00-pressed: #d0d1cb;
 		--a00-tint-rgb: 48, 48, 48;
 		--a00-overlay: rgb(32 32 32 / 38%);
-		--a00-overlay-shadow: 4px 4px 0 var(--a00-ink);
-		--a00-shadow-hard: 4px 4px 0 var(--a00-ink);
-		--a00-shadow-hard-sm: 2px 2px 0 var(--a00-ink);
-		--a00-frame-bezel: #0e0f0e;
+		--a00-shadow-color: var(--a00-ink);
+		--a00-overlay-shadow: 4px 4px 0 var(--a00-shadow-color);
+		--a00-shadow-hard: 4px 4px 0 var(--a00-shadow-color);
+		--a00-shadow-hard-sm: 2px 2px 0 var(--a00-shadow-color);
+		--a00-frame-bezel: #151614;
 		--a00-band-pink: #f6c9e1;
 		--a00-band-green: #c9e8be;
 		--a00-band-muted: #4a4c48;
@@ -88,6 +89,14 @@
 		--a00-drop-blue: #a9ccff;
 		--a00-night-ink: #f2f1ec;
 		--a00-night-muted: #c0bfd8;
+		/* Cast (00.md 20.17): the field of colour and the text on it, the same in both themes */
+		--a00-foil-pink: #ffb3da;
+		--a00-foil-yellow: #ffdf54;
+		--a00-foil-green: #b8ef9a;
+		--a00-foil-blue: #a9ccff;
+		--a00-foil-lilac: #c9baff;
+		--a00-foil-ink: #000000;
+		--a00-foil-muted: #3a3a38;
 		--a00-holo-lilac: #d9c9f4;
 		--a00-holo-mint: #bfead9;
 		--a00-holo-blue: #c2dbf7;
@@ -165,13 +174,13 @@
 	[data-a00-theme="dark"] .root,
 	.root[data-a00-theme="dark"],
 	.inkScope {
-		--a00-ground: #1c1d1c;
-		--a00-sheet: #242524;
+		--a00-ground: #000000;
+		--a00-sheet: #000000;
 		--a00-sticker: #534428;
 		--a00-correction: #ff977e;
 		--a00-pencil: #c1b6ff;
-		--a00-surface: #242524;
-		--a00-soft: #2e2f2d;
+		--a00-surface: #000000;
+		--a00-soft: #1a1b19;
 		--a00-ink: #f2f1ec;
 		--a00-muted: #a3a49e;
 		--a00-border: #353635;
@@ -187,9 +196,9 @@
 		--a00-rose: var(--a00-soft);
 		--a00-marker: var(--a00-border);
 		--a00-pressed: var(--a00-border);
-		--a00-raised-fill: linear-gradient(145deg, #2b2c2b, #222322);
+		--a00-raised-fill: linear-gradient(145deg, #000000, #000000);
 		--a00-glass-fill: linear-gradient(155deg, rgb(255 255 255 / 8%), rgb(255 255 255 / 3%));
-		--a00-accent-fill: linear-gradient(145deg, #2d2e2c, #262726);
+		--a00-accent-fill: linear-gradient(145deg, #1a1b19, #1a1b19);
 		--a00-success: #7fc99b;
 		--a00-success-soft: #1f2e25;
 		--a00-warning: #e3bd6e;
@@ -200,10 +209,12 @@
 		--a00-info-soft: #1f2a35;
 		--a00-tint-rgb: 242, 241, 236;
 		--a00-overlay: rgb(0 0 0 / 60%);
-		--a00-overlay-shadow: 4px 4px 0 var(--a00-frame-bezel);
+		/* A black shadow is not seen on a black ground: here it is the dimmed lilac of the foil. */
+		--a00-shadow-color: #7d739e;
+		--a00-overlay-shadow: 4px 4px 0 var(--a00-shadow-color);
 		--a00-paper-edge: rgb(255 255 255 / 8%);
-		--a00-shadow-hard: 4px 4px 0 var(--a00-frame-bezel);
-		--a00-shadow-hard-sm: 2px 2px 0 var(--a00-frame-bezel);
+		--a00-shadow-hard: 4px 4px 0 var(--a00-shadow-color);
+		--a00-shadow-hard-sm: 2px 2px 0 var(--a00-shadow-color);
 		--a00-holo-lilac: #452d88;
 		--a00-holo-mint: #184a38;
 		--a00-holo-blue: #224068;

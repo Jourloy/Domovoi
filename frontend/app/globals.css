@@ -3,6 +3,9 @@ html {
 	background: var(--a00-ground, #f7f4e9);
 }
 html[data-a00-theme="dark"] {
+	--a00-ground: #000000;
+}
+html[data-domovoi-app][data-a00-theme="dark"] {
 	--a00-ground: #151622;
 }
 body {
@@ -41,7 +44,7 @@ svg {
 	--dom-description: #44424a;
 }
 
-/* Working surfaces and their portals. The public landing has its own colour bands. */
+/* Working surfaces and their portals. The public landing keeps the colours of 00. */
 [data-domovoi-app] .domovoi-theme {
 	--a00-surface: var(--a00-sheet);
 	--a00-soft: #eeeaf9;
@@ -61,6 +64,15 @@ svg {
 	--dom-tape: polygon(0 0, 100% 0, 98% 32%, 100% 65%, 98% 100%, 0 100%, 2% 60%);
 }
 [data-a00-theme="dark"] .domovoi-theme {
+	--a00-signature: #aebdff;
+	--a00-on-signature: var(--a00-ground);
+	--a00-signature-soft: #34375e;
+	--a00-pixel-bright: var(--a00-signature);
+	--a00-pixel-muted: #7488d6;
+	--dom-yellow: #ffdf54;
+	--dom-on-yellow: #181918;
+}
+[data-domovoi-app][data-a00-theme="dark"] .domovoi-theme {
 	--a00-ground: #151622;
 	--a00-sheet: #202231;
 	--a00-surface: var(--a00-sheet);
@@ -68,19 +80,14 @@ svg {
 	--a00-muted: #b7b8cd;
 	--a00-border: #484b62;
 	--a00-control-border: #9093ae;
-	--a00-signature: #aebdff;
-	--a00-on-signature: var(--a00-ground);
 	--a00-signature-soft: #34375e;
-	--a00-pixel-bright: var(--a00-signature);
-	--a00-pixel-muted: #7488d6;
 	--a00-frame-bezel: #080916;
+	--a00-shadow-color: var(--a00-frame-bezel);
 	--ui-sidebar-surface: #203f78;
 	--ui-sidebar-raised: #305597;
 	--ui-sidebar-muted: #dae6ff;
 	--ui-sidebar-border: #779bde;
 	--dom-sheet-shadow: 3px 3px 0 var(--a00-frame-bezel);
-	--dom-yellow: #ffdf54;
-	--dom-on-yellow: #181918;
 	--dom-description: #d0d1de;
 }
 [data-domovoi-app] :is([data-slot="button"], [data-slot="dialog-trigger"], [data-slot="dropdown-menu-trigger"]) {
