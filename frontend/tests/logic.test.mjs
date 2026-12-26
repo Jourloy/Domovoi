@@ -8,7 +8,7 @@ import {billingPeriods, largerPlans, planPrice} from "../lib/billing.ts";
 import {channelGrids, channelHref, channelNames, channelText, linkChannels} from "../lib/channels.ts";
 import {preview, resultOf, stateNames} from "../lib/conversations.ts";
 import {fileMarkdown, insertBlocks, namesFile, withIds, withoutFile} from "../lib/files.ts";
-import {ISSUE_KEY_PATTERN, SLUG_PATTERN, count, fileSize, formatDay, issueKeyFrom, listOrder, mergeStatuses, slugify, startedStep, statusesFor} from "../lib/format.ts";
+import {ISSUE_KEY_PATTERN, SLUG_PATTERN, count, fileSize, formatDay, issueKeyFrom, listOrder, mergeStatuses, slugify, startedStep, startsBlock, statusesFor} from "../lib/format.ts";
 import {labelGrids, labelIcons} from "../lib/labels.ts";
 import {mentionAt, remarkMentions} from "../lib/mentions.ts";
 import {clothes, doubled, face, hairstyles, headOf, lookOf, shoulders, skins} from "../lib/portraits.ts";
@@ -636,6 +636,9 @@ test("the status of an agent is shown only where the agent takes issues", () => 
 	assert.deepEqual(ids({agentIds: []}), ["todo"]);
 	assert.deepEqual(ids(null), ["todo"], "an issue without a project");
 	assert.deepEqual(ids({agentIds: []}, "claude"), ["todo", "claude"], "the one it is in stays");
+	const lines = list => list.filter(startsBlock).map(status => status.id);
+	assert.deepEqual(lines([...statuses, {id: "done"}]), ["claude", "done"], "a line above the agents and one below");
+	assert.deepEqual(lines(statuses.slice(1)), [], "no line at the edge of the menu");
 });
 
 test("statuses of the same name are one group, and the list starts with done", () => {

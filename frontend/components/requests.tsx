@@ -5,10 +5,9 @@ import {main} from "@/components/cast/figures";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {api, errorText, type Comment, type RoleRequest} from "@/lib/api";
-import {startedStep} from "@/lib/format";
 import {t} from "@/lib/language";
 import {announceIssuesChanged} from "./create-issue";
-import {StatusIcon, WaitingIcon} from "./icons";
+import {StatusMark, WaitingIcon} from "./icons";
 import {useWorkspace} from "./workspace";
 import styles from "./issue.module.css";
 
@@ -61,7 +60,7 @@ export function Requests({requests}: {requests: RoleRequest[]}) {
 					request.state === "granted"
 						? request.issues.map(issue => (
 								<li key={issue.id}>
-									<StatusIcon type={issue.status.type} name={issue.status.name} step={startedStep(issue.status, ws.statuses)} />
+									<StatusMark status={issue.status} statuses={ws.statuses} />
 									<span className={styles.identifier}>{issue.identifier}</span>
 									<Link href={`/w/${ws.slug}/issue/${issue.identifier}`}>{issue.title}</Link>
 									<Badge variant="outline">{request.role.name}</Badge>

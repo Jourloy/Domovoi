@@ -21,6 +21,11 @@
 	vector-effect: non-scaling-stroke;
 }
 
+.faint {
+	display: block;
+	flex: none;
+}
+
 .status_backlog,
 .status_canceled {
 	color: var(--a00-muted);

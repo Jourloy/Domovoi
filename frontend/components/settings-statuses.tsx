@@ -8,13 +8,13 @@ import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {api, errorText, type Label, type PathStep, type Status, type StatusType} from "@/lib/api";
-import {startedStep, statusTypeNames, statusTypeOrder} from "@/lib/format";
+import {statusTypeNames, statusTypeOrder} from "@/lib/format";
 import {defaultLook} from "@/lib/labels";
 import {t} from "@/lib/language";
 import {useAutomation} from "./automation";
 import {Confirm} from "./confirm";
 import {failed} from "./feedback";
-import {StatusIcon} from "./icons";
+import {StatusMark} from "./icons";
 import {LabelLookPicker} from "./label";
 import {NameEditor} from "./name-editor";
 import {Panel} from "./settings-panel";
@@ -170,7 +170,7 @@ export function StatusesSettings() {
 				{ws.statuses.map((status, index) => (
 					<li key={status.id} className={styles.rowItem}>
 						<span className={styles.rowMain}>
-							<StatusIcon type={status.type} step={startedStep(status, ws.statuses)} />
+							<StatusMark status={status} statuses={ws.statuses} />
 							<span className={own.rowText}>
 								{status.agentId ? (
 									<span>{status.name}</span>

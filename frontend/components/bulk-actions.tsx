@@ -1,7 +1,7 @@
 "use client";
 
 import {CircleDashedIcon, FolderIcon, SignalIcon, TagIcon, TagsIcon, UserIcon} from "lucide-react";
-import type {ReactNode} from "react";
+import {Fragment, type ReactNode} from "react";
 import {
 	DropdownMenuItem,
 	DropdownMenuSeparator,
@@ -10,10 +10,10 @@ import {
 	DropdownMenuSubTrigger,
 } from "@/components/cast/dropdown-menu";
 import type {Issue} from "@/lib/api";
-import {priorityNames, priorityOrder, startedStep, statusesFor} from "@/lib/format";
+import {priorityNames, priorityOrder, startsBlock, statusesFor} from "@/lib/format";
 import type {BulkChange} from "@/lib/issues";
 import {t} from "@/lib/language";
-import {PriorityIcon, StatusIcon, UserAvatar} from "./icons";
+import {PriorityIcon, StatusMark, UserAvatar} from "./icons";
 import {LabelMark} from "./label";
 import {useWorkspace} from "./workspace";
 
@@ -60,16 +60,19 @@ export function BulkMenuItems({
 			<Sub label={statusId ? t("Move all to status") : t("Status")} glyph={<CircleDashedIcon {...icon} />}>
 				{ws.statuses
 					.filter(status => status.id !== statusId && issues.every(issue => statusesFor([status], projectOf(issue)).length))
-					.map(status =>
-						item(
-							status.id,
-							{statusId: status.id},
-							<>
-								<StatusIcon type={status.type} name={status.name} step={startedStep(status, ws.statuses)} />
-								{status.name}
-							</>
-						)
-					)}
+					.map((status, index, shown) => (
+						<Fragment key={status.id}>
+							{startsBlock(status, index, shown) ? <DropdownMenuSeparator /> : null}
+							{item(
+								status.id,
+								{statusId: status.id},
+								<>
+									<StatusMark status={status} statuses={ws.statuses} />
+									{status.name}
+								</>
+							)}
+						</Fragment>
+					))}
 			</Sub>
 			<Sub label={t("Priority")} glyph={<SignalIcon {...icon} />}>
 				{priorityOrder.map(priority =>

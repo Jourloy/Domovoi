@@ -36,6 +36,10 @@ export function mergeStatuses(statuses: Status[]): Status[] {
 export const statusesFor = (statuses: Status[], project: Pick<Project, "agentIds"> | null | undefined, current?: string): Status[] =>
 	statuses.filter(status => !status.agentId || status.id === current || project?.agentIds?.includes(status.agentId));
 
+/** In a menu the statuses of agents stand apart from the others: whether a line goes before this one. */
+export const startsBlock = (status: Status, index: number, statuses: Status[]): boolean =>
+	index > 0 && Boolean(status.agentId) !== Boolean(statuses[index - 1].agentId);
+
 /** The place of a status among the "started" ones of the workspace; nothing for the other types. */
 export type StartedStep = {index: number; count: number};
 export function startedStep(status: Status, statuses: Status[] = []): StartedStep | undefined {

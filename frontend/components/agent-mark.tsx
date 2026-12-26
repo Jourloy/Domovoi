@@ -111,6 +111,13 @@ export function Cells({rows, colors, x = 0, y = 0}: {rows: string[]; colors: Rec
 	);
 }
 
+/** The still ghost with a see-through body and solid eyes: the status of the agent, not the agent itself. */
+export function FaintMark({mark}: {mark: Mark}) {
+	const {k, ...body} = marks[mark];
+	const colors = {k, ...Object.fromEntries(Object.entries(body).map(([cell, color]) => [cell, `${color}73`]))};
+	return <Cells rows={small} colors={colors} />;
+}
+
 /** 16 is the ghost alone and still; 32 is its portrait, which blinks and hops twice when it appears. */
 export function AgentMark({mark, size = 16}: {mark: Mark; size?: 16 | 32}) {
 	if (size === 16) {

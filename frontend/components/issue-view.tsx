@@ -27,7 +27,7 @@ import {
 	type Priority,
 } from "@/lib/api";
 import {givable, teamOf} from "@/lib/roles";
-import {ago, formatDateTime, formatDay, priorityNames, startedStep, statusesFor} from "@/lib/format";
+import {ago, formatDateTime, formatDay, priorityNames, statusesFor} from "@/lib/format";
 import {issueKind, issueNames, issuePage, openBlockers, readReport, reportNames} from "@/lib/issues";
 import {rich, t} from "@/lib/language";
 import {modelStageNames} from "@/lib/models";
@@ -38,7 +38,7 @@ import {BlockersPicker} from "./blockers-picker";
 import {CommentSurface} from "./comment-surface";
 import {Confirm} from "./confirm";
 import {announceIssuesChanged, useCreateIssue, useIssuesChanged} from "./create-issue";
-import {StatusIcon, UserAvatar, WaitingIcon} from "./icons";
+import {StatusMark, UserAvatar, WaitingIcon} from "./icons";
 import {DraftFiles, useDraftFiles} from "./draft-files";
 import {ReportCards} from "./evaluation-report";
 import {ArchiveNotice} from "./archive";
@@ -438,11 +438,7 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 						<ul className={styles.children}>
 							{own.map(child => (
 								<li key={child.id}>
-									<StatusIcon
-										type={child.status.type}
-										name={child.status.name}
-										step={startedStep(child.status, ws.statuses)}
-									/>
+									<StatusMark status={child.status} statuses={ws.statuses} />
 									<span className={styles.identifier}>{child.identifier}</span>
 									<Link href={`/w/${ws.slug}/issue/${child.identifier}`}>{child.title}</Link>
 								</li>

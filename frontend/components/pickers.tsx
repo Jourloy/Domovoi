@@ -1,7 +1,7 @@
 "use client";
 
 import {CalendarIcon, FolderIcon, RepeatIcon, TagIcon} from "lucide-react";
-import {useId, useState, type ReactNode} from "react";
+import {Fragment, useId, useState, type ReactNode} from "react";
 import {Button} from "@/components/cast/button";
 import {Calendar} from "@jourloy/00/ui/calendar";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
@@ -17,11 +17,11 @@ import {
 import {Input} from "@jourloy/00/ui/input";
 import {Popover, PopoverContent, PopoverTrigger} from "@jourloy/00/ui/popover";
 import type {Label, Member, Priority, Project, Status, User} from "@/lib/api";
-import {formatDay, priorityNames, priorityOrder, startedStep} from "@/lib/format";
+import {formatDay, priorityNames, priorityOrder, startsBlock} from "@/lib/format";
 import {locale, t} from "@/lib/language";
 import type {RepeatUnit} from "@/lib/recurrences";
 import {LabelMark, ProjectMark} from "./label";
-import {PriorityIcon, StatusIcon, UserAvatar} from "./icons";
+import {PriorityIcon, StatusMark, UserAvatar} from "./icons";
 import styles from "./pickers.module.css";
 
 const NONE = "__none__";
@@ -55,11 +55,14 @@ export function StatusOptions({statuses, value, onChange}: {statuses: Status[]; 
 				if (next && next.id !== value.id) onChange(next);
 			}}
 		>
-			{statuses.map(status => (
-				<DropdownMenuRadioItem closeOnClick key={status.id} value={status.id}>
-					<StatusIcon type={status.type} name={status.name} step={startedStep(status, statuses)} />
-					{status.name}
-				</DropdownMenuRadioItem>
+			{statuses.map((status, index) => (
+				<Fragment key={status.id}>
+					{startsBlock(status, index, statuses) ? <DropdownMenuSeparator /> : null}
+					<DropdownMenuRadioItem closeOnClick value={status.id}>
+						<StatusMark status={status} statuses={statuses} />
+						{status.name}
+					</DropdownMenuRadioItem>
+				</Fragment>
 			))}
 		</DropdownMenuRadioGroup>
 	);
@@ -79,7 +82,7 @@ export function StatusPicker({
 	return (
 		<DropdownMenu>
 			<Trigger label={t("Status: {name}", {name: value.name})} layout={layout}>
-				<StatusIcon type={value.type} name={value.name} step={startedStep(value, statuses)} />
+				<StatusMark status={value} statuses={statuses} />
 				<span className={layout === "icon" ? styles.srOnly : styles.text}>{value.name}</span>
 			</Trigger>
 			<DropdownMenuContent>

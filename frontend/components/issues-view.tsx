@@ -43,7 +43,7 @@ import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {api, errorText, type BatchFailure, type Issue, type IssueFilter, type IssueKind, type IssuePatch, type Status, type StatusType} from "@/lib/api";
-import {ago, count, formatDay, listOrder, mergeStatuses, priorityNames, priorityOrder, sameStatus, startedStep, statusesFor, today, type StartedStep} from "@/lib/format";
+import {ago, count, formatDay, listOrder, mergeStatuses, priorityNames, priorityOrder, sameStatus, statusesFor, today} from "@/lib/format";
 import {bulkPatches, issueGroups, issueKind, issueNames, issuePage, openBlockers, scoreSummary, scoreTone, type BulkChange} from "@/lib/issues";
 import {t} from "@/lib/language";
 import {modelStageNames} from "@/lib/models";
@@ -52,7 +52,7 @@ import {Attachments} from "./attachments";
 import {BulkMenuItems} from "./bulk-actions";
 import {Confirm} from "./confirm";
 import {announceIssuesChanged, deleteIssues, useCreateIssue, useIssuesChanged, type IssueDraftDefaults} from "./create-issue";
-import {PriorityIcon, StatusIcon, UserAvatar, WaitingIcon} from "./icons";
+import {PriorityIcon, StatusMark, UserAvatar, WaitingIcon} from "./icons";
 import {GoalSteps, IssueMark, LightMark} from "./issue-kind";
 import {SkillIcon} from "./skill-icon";
 import {IssueMenu} from "./issue-menu";
@@ -62,7 +62,7 @@ import {useWorkspace} from "./workspace";
 import styles from "./issues.module.css";
 
 /** Issues of a status, `status` only with `everyStatus`; questions and open goals get their own groups. */
-type Group = {key: string; name: string; type?: StatusType; step?: StartedStep; status?: Status; issues: Issue[]};
+type Group = {key: string; name: string; type?: StatusType; mark?: Status; status?: Status; issues: Issue[]};
 type Filters = {kind: IssueKind[]; assignee: string[]; priority: number[]; label: string[]; project: string[]};
 const noFilters: Filters = {kind: [], assignee: [], priority: [], label: [], project: []};
 const DRAG_TYPE = "application/x-domovoi-issue";
@@ -185,7 +185,7 @@ export function IssuesView({
 				key: status.id,
 				name: status.name,
 				type: status.type,
-				step: startedStep(status, ws.statuses),
+				mark: status,
 				status: everyStatus ? status : undefined,
 				issues: list.filter(issue => sameStatus(issue.status, status)),
 			})),
@@ -474,7 +474,7 @@ export function IssuesView({
 												) : (
 													<ChevronRightIcon aria-hidden="true" size={16} strokeWidth={1.5} />
 												)}
-												{type ? <StatusIcon type={type} name={group.name} step={group.step} /> : group.key === "goals" ? <IssueMark kind="goal" /> : group.key === "unseen" ? <EyeOffIcon aria-hidden="true" size={16} strokeWidth={1.5} /> : <WaitingIcon />}
+												{group.mark ? <StatusMark status={group.mark} statuses={ws.statuses} /> : group.key === "goals" ? <IssueMark kind="goal" /> : group.key === "unseen" ? <EyeOffIcon aria-hidden="true" size={16} strokeWidth={1.5} /> : <WaitingIcon />}
 												<span id={headingId} className={styles.groupName}>
 													{group.name}
 												</span>
