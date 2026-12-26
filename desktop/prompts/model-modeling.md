@@ -29,6 +29,10 @@ Go from the large to the small and look at a render after every step: first the 
 
 Then do the same close up, for every detail the card and `details.png` name: render it at the same angle and size as the reference and put the two side by side. This is where a model usually falls short of its references, so do not stop at the first version that has the detail at all.
 
+The pictures decide the look and the words decide the sizes. Where they do not agree, take the size from the words and keep every form, plate, edge and joint of the picture at that size; a different size is no reason for a simpler part.
+
+The limit of triangles is there to be used. If your model comes out at a small part of it and looks plainer than the sheet, the difference is detail you have not built: go back and build it.
+
 ### Form or texture
 
 A cube, a sphere or a cylinder is a beginning, never a finished detail. Before you add anything, decide what it is in the reference:
@@ -52,6 +56,16 @@ Use only what you have made yourself or what the project already has. Take no mo
 ## Animate
 
 Make every animation of the card as an action of its own with that name, at 24 or 30 frames per second unless the project says otherwise. What loops has to end exactly as it starts. Look at frames from the whole length of each: nothing may pass through anything else, slide on the ground or jump.
+
+## Look at it as a stranger
+
+Nobody may look at the model after you before it is in the project, so this check is yours. When you think it is ready, do not show it yet:
+
+1. Make `compare.jpg` and `compare-details.jpg` as described below and open them. Lay the outline of each of your orthographic renders over the same view of the sheet, both at the same height, and look where they part.
+2. Write down for yourself, view by view and detail by detail, what differs: a rounded form that became a box, a part that hangs in the air instead of joining its neighbour, a gap where the sheet has something in it, a plain face where the sheet has plates, seams and steps, a thing that is missing, a colour or wear that is weaker.
+3. Correct all of it in the geometry and the textures, the largest first, and render again.
+
+Do this at least twice, and go on until a round finds nothing that somebody would see with the two pictures side by side. If the model still looks like a blockout of the sheet, it is not ready, however many steps you have done. What you could correct is never listed as a difference in the text; only what the project's code, the skeleton or the words of the task do not allow is.
 
 ## Show
 
