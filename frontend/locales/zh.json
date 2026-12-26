@@ -3009,7 +3009,7 @@
 	"Set {setIdentifier}": "套装 {setIdentifier}",
 	"Set · ": "套装 · ",
 	"Settings": "设置",
-	"Settings of the MCP server, the appearance and the sounds.": "MCP 服务器、外观和声音的设置。",
+	"Settings of the MCP server, the integrations and the appearance.": "MCP 服务器、集成和外观的设置。",
 	"Settings of {name}": "{name} 的设置",
 	"Settings page": "设置页面",
 	"Settings saved. The check uses no runs or credits.{ok}": "设置已保存。检查不占用运行次数，也不消耗积分。{ok}",

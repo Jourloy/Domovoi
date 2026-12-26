@@ -3009,7 +3009,7 @@
 	"Set {setIdentifier}": "Ensemble {setIdentifier}",
 	"Set · ": "Ensemble · ",
 	"Settings": "Paramètres",
-	"Settings of the MCP server, the appearance and the sounds.": "Les réglages du serveur MCP, de l’apparence et des sons.",
+	"Settings of the MCP server, the integrations and the appearance.": "Les réglages du serveur MCP, des intégrations et de l’apparence.",
 	"Settings of {name}": "Réglages de {name}",
 	"Settings page": "Page de réglages",
 	"Settings saved. The check uses no runs or credits.{ok}": "Paramètres enregistrés. La vérification ne consomme ni exécutions ni crédits.{ok}",

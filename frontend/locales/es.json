@@ -3009,7 +3009,7 @@
 	"Set {setIdentifier}": "Set {setIdentifier}",
 	"Set · ": "Set · ",
 	"Settings": "Ajustes",
-	"Settings of the MCP server, the appearance and the sounds.": "Ajustes del servidor MCP, la apariencia y los sonidos.",
+	"Settings of the MCP server, the integrations and the appearance.": "Ajustes del servidor MCP, las integraciones y la apariencia.",
 	"Settings of {name}": "Ajustes de {name}",
 	"Settings page": "Página de ajustes",
 	"Settings saved. The check uses no runs or credits.{ok}": "Ajustes guardados. La comprobación no consume ejecuciones ni créditos.{ok}",

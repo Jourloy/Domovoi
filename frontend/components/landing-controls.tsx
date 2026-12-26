@@ -240,7 +240,7 @@ const screens = [
 	{
 		get name() { return t("Settings"); },
 		file: "settings",
-		get alt() { return t("Settings of the MCP server, the appearance and the sounds."); },
+		get alt() { return t("Settings of the MCP server, the integrations and the appearance."); },
 		get detail() { return t("Switch the MCP server, choose a theme and decide when Domovoi makes a sound."); },
 	},
 ] as const;

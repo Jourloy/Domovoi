@@ -3009,7 +3009,7 @@
 	"Set {setIdentifier}": "Набор {setIdentifier}",
 	"Set · ": "Набор · ",
 	"Settings": "Настройки",
-	"Settings of the MCP server, the appearance and the sounds.": "Настройки MCP-сервера, оформления и звуков.",
+	"Settings of the MCP server, the integrations and the appearance.": "Настройки MCP-сервера, интеграций и оформления.",
 	"Settings of {name}": "Настройки: {name}",
 	"Settings page": "Раздел настроек",
 	"Settings saved. The check uses no runs or credits.{ok}": "Настройки сохранены. Проверка не тратит запуски и кредиты.{ok}",
