@@ -118,6 +118,9 @@ The owner's rules for agents ("Rules for agents" in `docs/api.md`) are put toget
 the app passes on the ready text (`withRules` in `desktop/src/runner.js`). Never write them into the files of a project. The standard
 text is `backend/src/rules.md`: general habits of work go there, what an agent needs to use Domovoi goes to `desktop/prompts/`.
 
+The app is drawn in the "Cast" edition of 00, without React: `desktop/src/ui/cast.js` and `cast.css` are a port of `AtmosphereCast` from the
+design system. Change it there first, then the port; the app's own layout is in `style.css`.
+
 The marks of agents are pixel grids in `desktop/src/ui/marks.js`; the same grids are on the site in
 `frontend/components/agent-mark.tsx`. Change them together.
 

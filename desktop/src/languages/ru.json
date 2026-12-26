@@ -363,7 +363,6 @@
   "waits for a heavy slot": "ждёт тяжёлый слот",
   "waits for {computer}": "ждёт {computer}",
   "work": "работа",
-  "working now": "сейчас в работе",
   "working on {issues}": "работает над {issues}",
   "{agent} is back at {time}": "{agent} вернётся в {time}",
   "{agent} tries again at {time}": "{agent} попробует снова в {time}",

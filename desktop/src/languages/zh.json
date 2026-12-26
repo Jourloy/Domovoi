@@ -363,7 +363,6 @@
   "waits for a heavy slot": "等待高负载槽位",
   "waits for {computer}": "等待 {computer}",
   "work": "工作",
-  "working now": "正在工作",
   "working on {issues}": "正在处理 {issues}",
   "{agent} is back at {time}": "{agent} 将于 {time} 恢复",
   "{agent} tries again at {time}": "{agent} 将于 {time} 重试",

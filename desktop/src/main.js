@@ -84,7 +84,7 @@ function showWindow() {
       minHeight: 600,
       title: 'Domovoi',
       icon: asset('build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
-      backgroundColor: nativeTheme.shouldUseDarkColors ? '#080916' : '#0e0f0e',
+      backgroundColor: nativeTheme.shouldUseDarkColors ? '#000000' : '#f7f4e9',
       autoHideMenuBar: true,
       show: false,
       webPreferences: { preload: path.join(__dirname, 'preload.js') },

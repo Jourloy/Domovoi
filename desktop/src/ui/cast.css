@@ -1,0 +1,39 @@
+/* The cast of 00 (design-system/docs/design/00.md §20.17): colours of the figures that cast.js paints, and their look without
+   WebGL. A port of frontend/packages/00/src/components/AtmosphereCast/cast.module.css: change it there first.
+   A figure is an element with data-a00-cast="paper | foil | ink | hole"; how it is laid out is in style.css. */
+
+/* How far a figure reaches out of its element: top right bottom left, in px. It must not leak into the figures inside. */
+@property --cast-reach{syntax:"*";inherits:false}
+.cast{position:relative;isolation:isolate;color:var(--a00-ink);background:var(--a00-ground);
+  /* the colours of the place, which a figure inside another figure takes back */
+  --cast-ink:var(--a00-ink);--cast-ground:var(--a00-ground);--cast-surface:var(--a00-surface);--cast-soft:var(--a00-soft);--cast-muted:var(--a00-muted);
+  --cast-border:var(--a00-border);--cast-control:var(--a00-control-border);--cast-accent:var(--a00-accent);--cast-on-accent:var(--a00-on-accent)}
+.cast-layer{position:absolute;inset:0;z-index:-1;overflow:clip;pointer-events:none}
+.cast-layer canvas{position:absolute;left:0;image-rendering:pixelated}
+
+.cast [data-a00-cast]{
+  --a00-ink:var(--cast-ink);--a00-ground:var(--cast-ground);--a00-surface:var(--cast-surface);--a00-soft:var(--cast-soft);--a00-muted:var(--cast-muted);
+  --a00-border:var(--cast-border);--a00-control-border:var(--cast-control);--a00-accent:var(--cast-accent);--a00-on-accent:var(--cast-on-accent);
+  color:var(--a00-ink);border:0;transition:color 250ms}
+/* Colour is light in both themes, so what stands on it is always dark. */
+.cast [data-a00-cast=foil]{
+  --a00-ink:var(--a00-foil-ink);--a00-ground:transparent;--a00-surface:transparent;--a00-soft:color-mix(in srgb,var(--a00-foil-ink) 14%,transparent);--a00-muted:var(--a00-foil-muted);
+  --a00-border:color-mix(in srgb,var(--a00-foil-ink) 25%,transparent);--a00-control-border:var(--a00-foil-ink);--a00-accent:var(--a00-foil-ink);--a00-on-accent:var(--a00-night-ink)}
+.cast [data-a00-cast=ink]{
+  --a00-ink:var(--cast-ground);--a00-ground:var(--cast-ink);--a00-surface:var(--cast-ink);--a00-soft:var(--cast-ink);--a00-muted:var(--cast-ground);
+  --a00-border:var(--cast-ground);--a00-control-border:var(--cast-ground);--a00-accent:var(--cast-ground);--a00-on-accent:var(--cast-ink)}
+
+/* The painted surface replaces the plain one. */
+.cast[data-a00-live] [data-a00-cast][data-a00-cast]{background:none;box-shadow:none}
+/* Without the engine a figure is a square surface of the core. */
+.cast:not([data-a00-live]) [data-a00-cast]{background:var(--a00-surface);box-shadow:inset 0 0 0 1px var(--cast-ink),var(--a00-shadow-hard-sm)}
+.cast:not([data-a00-live]) [data-a00-cast=foil]{background:var(--a00-foil-yellow)}
+.cast:not([data-a00-live]) [data-a00-cast-mode~=plain]{box-shadow:none}
+
+/* The ring lies inside the figure, in the colour of its text: it is seen on every material and every ground. */
+.cast [data-a00-cast]:focus-visible{outline:2px solid var(--a00-ink);outline-offset:-8px}
+/* Pressed, it goes down to the place of its shadow. */
+.cast button[data-a00-cast]:not(:disabled):active{transform:translate(4px,4px)}
+.cast button[data-a00-cast]:disabled{color:var(--a00-muted);opacity:1}
+.cast button[data-a00-cast=ink]:disabled{color:color-mix(in srgb,var(--cast-ground) 50%,var(--cast-ink))}
+@media(forced-colors:active){.cast-layer{display:none}.cast [data-a00-cast]{border:1px solid}}

@@ -363,7 +363,6 @@
   "waits for a heavy slot": "attend un slot lourd",
   "waits for {computer}": "attend {computer}",
   "work": "travail",
-  "working now": "au travail",
   "working on {issues}": "travaille sur {issues}",
   "{agent} is back at {time}": "{agent}, retour : {time}",
   "{agent} tries again at {time}": "{agent}, nouvel essai : {time}",

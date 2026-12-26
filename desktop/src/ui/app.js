@@ -5,6 +5,8 @@ const api = window.domovoi;
 speak(window.language.code, window.language.texts);
 document.documentElement.lang = window.language.code;
 document.querySelectorAll('[data-t]').forEach((el) => (el.innerHTML = t(el.innerHTML)));
+// The tags inside a text belong to its key, so the slab in a heading becomes a figure of the cast only now.
+document.querySelectorAll('h1 span').forEach((el) => Object.assign(el.dataset, { a00Cast: 'foil', a00CastRadius: '12' }));
 for (const name of ['aria-label', 'placeholder']) document.querySelectorAll(`[${name}]`).forEach((el) => el.setAttribute(name, t(el.getAttribute(name))));
 
 const KIND = { check: t('load check'), work: t('work'), groom: t('grooming'), comment: t('comment'), council: t('council'), summary: t('council summary'), video: t('video'), model: t('3D model'), build: t('project'), evaluation: t('evaluation'), analysis: t('analysis'), measure: t('measurement') };
@@ -18,6 +20,28 @@ const minutes = (ms) => (ms < 60000 ? t('{number} s', { number: Math.max(1, Math
 const when = (ts) => new Date(ts).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const soon = (ts) => (new Date(ts).toDateString() === new Date().toDateString() ? new Date(ts).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : when(ts));
 const agentName = (id) => snap?.agents[id]?.name ?? id;
+// The attributes of a figure of the cast (cast.js). By its name it stays itself when its element is drawn anew.
+const cast = (material, options = {}) => [`data-a00-cast="${material}"`, ...Object.entries(options).map(([key, value]) => `data-a00-cast-${key}="${esc(value)}"`)].join(' ');
+const button = (name, material = 'paper') => cast(material, { radius: 8, name });
+
+// One figure of colour that glides between elements: the open section, the row under the pointer. Without an element it goes away.
+function glide(el, name, options = { radius: 8, mode: 'plain' }) {
+  document.querySelectorAll(`[data-a00-cast-name="${name}"]`).forEach((old) => {
+    if (old !== el) for (const key of ['', '-name', ...Object.keys(options).map((o) => `-${o}`)]) old.removeAttribute(`data-a00-cast${key}`);
+  });
+  if (!el || el.dataset.a00CastName === name) return;
+  for (const [key, value] of Object.entries({ '': 'foil', '-name': name, ...Object.fromEntries(Object.entries(options).map(([o, v]) => [`-${o}`, v])) })) el.setAttribute(`data-a00-cast${key}`, value);
+}
+
+// The row of a list under the pointer, otherwise the one with the focus.
+function glideRows(list, rows, name) {
+  const focused = () => (list.contains(document.activeElement) ? document.activeElement.closest(rows) : null);
+  list.addEventListener('mouseover', (e) => glide(e.target.closest(rows) ?? focused(), name));
+  list.addEventListener('mouseleave', () => glide(focused(), name));
+  list.addEventListener('focusin', (e) => glide(e.target.closest(rows), name));
+  list.addEventListener('focusout', () => setTimeout(() => !list.matches(':hover') && glide(focused(), name)));
+}
+
 const agentLabel = (id, size) => agentMark(id, size) + esc(agentName(id));
 
 function notice(text, error = false) {
@@ -33,6 +57,7 @@ function route() {
   document.querySelectorAll('.page').forEach((p) => (p.hidden = p.id !== id));
   window.scrollTo(0, 0); // the hash also names the section, so the browser would scroll to it
   document.querySelectorAll('.sidebar nav a').forEach((a) => (a.getAttribute('href') === `#${id}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  glide($('.sidebar nav a[aria-current]'), 'section', { radius: 12 });
   if (id === 'projects' || id === 'agents' || id === 'settings') renderForms();
   if (id === 'settings' && !snap.mock) localAgents();
 }
@@ -118,6 +143,7 @@ function renderStatus() {
   $('#dev-card').hidden = $('#setup-mock').hidden = !snap.dev;
   $('#mock-switch').checked = $('#setup-mock-switch').checked = snap.mock;
   $('#pause').textContent = s.pausedHere ? t('Resume') : t('Pause');
+  $('#pause').dataset.a00Cast = s.pausedHere ? 'foil' : 'paper';
   $('#setup-banner').hidden = !lack;
   $('#setup-missing').textContent = lack?.text ?? '';
   $('#open-setup').textContent = lack?.site ? t('Settings on the site ↗') : t('Set up');
@@ -143,29 +169,35 @@ function renderRunning() {
   for (const id of openLogs) if (!list.some((j) => j.id === id)) openLogs.delete(id);
   $('#running').innerHTML = list.length
     ? list
-        .map(
-          (j) => `<section class="live${openLogs.has(j.id) ? ' open' : ''}${j.heavy === 'waits' ? ' waiting' : ''}" data-issue="${esc(j.id)}" aria-label="${esc(j.id)}">
-          <div class="live-head"><span class="signal-dot" aria-hidden="true"></span><code>${esc(j.id)}</code><span class="title">${esc(j.title)}</span></div>
-          <div class="live-meta">${agentLabel(j.agent)} · ${esc(KIND[j.kind] ?? j.kind)}${j.light && j.kind !== 'check' ? ` · ${t('light')}` : ''}${j.heavy === 'waits' ? ` · ${t('waits for a heavy slot')}` : ''}</div>
-          <div class="live-actions"><button class="text-button" data-log aria-expanded="${openLogs.has(j.id)}">${openLogs.has(j.id) ? t('Hide log') : t('Show log')}</button><button class="text-button" data-url="${esc(j.url)}">Domovoi ↗</button>${j.wrapUp && !j.stopped ? `<button class="button secondary small" data-wrap-up="${esc(j.id)}"${j.wrapUp === 'asked' ? ' disabled' : ''}>${j.wrapUp === 'asked' ? t('Wrapping up') : t('Wrap up')}</button>` : ''}<button class="button secondary small" data-stop="${esc(j.id)}">${t('Stop')}</button></div>
-          <pre${openLogs.has(j.id) ? '' : ' hidden'}>${esc(j.lines.join('\n'))}</pre></section>`,
-        )
+        .map((j) => {
+          const open = openLogs.has(j.id);
+          const waits = j.heavy === 'waits';
+          // An agent at work holds its issue: they are cast together.
+          const figure = (part, options) => cast(waits ? 'paper' : 'foil', { name: `${part} ${j.id}`, group: waits ? `${part} ${j.id}` : `run ${j.id}`, mode: 'sticky', ...options });
+          return `<section class="run${open ? ' open' : ''}${waits ? ' waiting' : ''}" data-issue="${esc(j.id)}" aria-label="${esc(j.id)}">
+          <span class="worker" ${figure('worker', { radius: 36 })}>${agentMark(j.agent)}</span>
+          <div class="window" ${figure('window', { radius: 8 })}>
+            <div class="window-bar"><span class="window-title">${esc(j.id)}</span><span class="window-aside">${esc(agentName(j.agent))} · ${esc(KIND[j.kind] ?? j.kind)}${j.light && j.kind !== 'check' ? ` · ${t('light')}` : ''}</span></div>
+            <p class="live-title">${esc(j.title)}</p>${waits ? `<div class="live-meta">${t('waits for a heavy slot')}</div>` : ''}
+            <div class="live-actions"><button class="text-button" data-log aria-expanded="${open}">${open ? t('Hide log') : t('Show log')}</button><button class="text-button" data-url="${esc(j.url)}">Domovoi ↗</button><span class="live-stop">${j.wrapUp && !j.stopped ? `<button class="button secondary small" ${button(`wrap-up ${j.id}`)} data-wrap-up="${esc(j.id)}"${j.wrapUp === 'asked' ? ' disabled' : ''}>${j.wrapUp === 'asked' ? t('Wrapping up') : t('Wrap up')}</button>` : ''}<button class="button secondary small" ${button(`stop ${j.id}`)} data-stop="${esc(j.id)}">${t('Stop')}</button></span></div>
+            <pre${open ? '' : ' hidden'}>${esc(j.lines.join('\n'))}</pre></div></section>`;
+        })
         .join('')
-    : empty(t('Nobody is working right now'), t('An agent takes an issue as soon as one waits for it on the site.'));
-  document.querySelectorAll('.live pre').forEach((p) => (p.scrollTop = p.scrollHeight));
+    : `<div class="empty-state" ${cast('paper', { radius: 12, name: 'nobody' })}><h3>${t('Nobody is working right now')}</h3><p>${t('An agent takes an issue as soon as one waits for it on the site.')}</p></div>`;
+  document.querySelectorAll('.run pre').forEach((p) => (p.scrollTop = p.scrollHeight));
 }
 
 // What a person may try here, and what is still on its way from another computer.
 function renderBuilds() {
   const { builds, coming } = snap.runner.parcels;
   $('#builds-window').hidden = !builds.length && !coming.length;
-  const card = (b, meta, actions) => `<section class="live" aria-label="${esc(b.project)}, ${esc(b.name)}">
-          <div class="live-head"><span class="title">${esc(b.project)} · ${esc(b.name)}</span><code>${esc(b.issues.join(', '))}</code></div>
-          <div class="live-meta wraps">${esc(meta)}</div><div class="live-actions">${actions}</div></section>`;
+  const card = (b, meta, actions) => `<section class="build" aria-label="${esc(b.project)}, ${esc(b.name)}">
+          <p class="live-title">${esc(b.project)} · ${esc(b.name)} <code>${esc(b.issues.join(', '))}</code></p>
+          <div class="live-meta">${esc(meta)}</div><div class="live-actions">${actions}</div></section>`;
   const way = (b) => t(b.note) || (b.placing ? t('Unpacking') : b.received ? t('{received} of {size} from {computer}', { received: gb(b.received), size: gb(b.size), computer: b.from }) : b.online ? t('Waiting for {computer}', { computer: b.from }) : t('{computer} is offline: the build comes when it is back', { computer: b.from }));
   $('#builds').innerHTML =
     coming.map((b) => card(b, way(b), '')).join('') +
-    builds.map((b) => card(b, `${b.commit.slice(0, 7)} · ${soon(b.at)}`, `<button class="button primary small" data-open-build="${esc(b.id)}">${t('Open')}</button><button class="text-button" data-show-build="${esc(b.id)}">${t('Show folder')}</button>`)).join('');
+    builds.map((b) => card(b, `${b.commit.slice(0, 7)} · ${soon(b.at)}`, `<button class="button primary small" ${button(`open ${b.id}`, 'ink')} data-open-build="${esc(b.id)}">${t('Open')}</button><button class="text-button" data-show-build="${esc(b.id)}">${t('Show folder')}</button>`)).join('');
 }
 
 function toggleLog(card) {
@@ -198,7 +230,7 @@ function slotCell(places, entry, count) {
   const job = snap.runner.running.find((j) => j.id === entry.run);
   const passed = Math.floor((Date.now() - entry.started) / 60000);
   const time = passed < 1 ? t('just started') : entry.limit ? t('{passed} of {limit} min', { passed, limit: entry.limit }) : t('{number} min', { number: passed });
-  return `<div class="slot${entry.exclusive ? ' all' : ''}">${programIcon(programKind(entry.program))}<div class="slot-text"><span class="slot-number">${number}</span><strong>${esc(programName(entry.program))}</strong>
+  return `<div class="slot" ${cast('foil', { radius: 12, mode: 'plain', name: `slot ${places[0]}` })}>${programIcon(programKind(entry.program))}<div class="slot-text"><span class="slot-number">${number}</span><strong>${esc(programName(entry.program))}</strong>
     <span class="slot-issue" title="${esc(job?.title ?? entry.folder)}"><code>${esc(entry.run)}</code> ${esc(job?.title ?? entry.folder)}</span>
     <span class="slot-who">${job ? `${agentLabel(job.agent)} · ` : ''}${time}</span>${entry.limit ? cells(24, Math.ceil((passed / entry.limit) * 24)) : ''}</div></div>`;
 }
@@ -275,8 +307,8 @@ function renderQueue() {
     const [label, tone] = QUEUE_STATE[j.state];
     const text = j.state === 'blocked' ? t('after {issues}', { issues: esc(j.blockedBy.join(', ')) }) : j.state === 'home' ? t('waits for {computer}', { computer: esc(j.home) }) : j.state === 'unfit' ? t('needs {what}', { what: esc(j.lacks) }) : label;
     return `<div class="queue-row" draggable="true" tabindex="0" data-id="${esc(j.id)}" aria-label="${i + 1}. ${esc(j.id)} ${esc(j.title)}">
-      <svg class="grip" width="10" height="16" viewBox="0 0 5 8" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h1v1H0zM3 0h1v1H3zM0 3h1v1H0zM3 3h1v1H3zM0 6h1v1H0zM3 6h1v1H3z"/></svg><span class="num" aria-hidden="true">${i + 1}</span><strong>${esc(j.id)}</strong><span class="title">${esc(j.title)}</span>
-      <span class="title hide-narrow">${esc(j.project)}</span><span class="title">${agentLabel(j.agent)}<span class="hide-narrow"> · ${esc(KIND[j.kind] ?? j.kind)}${j.light && j.kind !== 'check' ? ` · ${t('light')}` : ''}</span></span>
+      <svg class="grip" width="10" height="16" viewBox="0 0 5 8" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h1v1H0zM3 0h1v1H3zM0 3h1v1H0zM3 3h1v1H3zM0 6h1v1H0zM3 6h1v1H3z"/></svg><span class="num" aria-hidden="true">${i + 1}</span><strong>${esc(j.id)}</strong><span class="queue-text"><span class="title">${esc(j.title)}</span>
+      <span class="queue-about">${esc(j.project)} · ${agentLabel(j.agent)} · ${esc(KIND[j.kind] ?? j.kind)}${j.light && j.kind !== 'check' ? ` · ${t('light')}` : ''}</span></span>
       <span class="badge" data-tone="${tone}">${text}</span>${j.noFolder ? `<button class="text-button" data-folder="${esc(s.projects[j.project]?.id ?? '')}">${t('Set folder')}</button>` : j.lacks ? '' : `<button class="text-button" data-start="${esc(j.id)}">${t('Start now')}</button>`}</div>`;
   });
   const html = rows.length ? rows.join('') : empty(t('The queue is empty'), t('Issues waiting for an agent show up here, in the order they will be taken.'));
@@ -313,6 +345,8 @@ $('#queue').addEventListener('keydown', (e) => {
   row.focus();
   saveQueueOrder();
 });
+glideRows($('#queue'), '.queue-row', 'queued');
+glideRows($('#all-runs'), '.run-row', 'past');
 $('#queue').addEventListener('focusin', queueHint);
 $('#queue').addEventListener('focusout', () => setTimeout(queueHint)); // the focus is on its way to the next element
 $('#queue').addEventListener('dragstart', (e) => {
@@ -352,7 +386,7 @@ function renderForms() {
   $('#project-list').innerHTML = projects.length
     ? projects
         .map(([name, p]) => `<div class="project-row" data-project="${esc(p.id)}"><span class="badge" data-tone="${!p.enabled ? '' : p.folder ? 'success' : 'warning'}" title="${esc(state(p))}">${esc(state(p))}</span>
-          <strong>${esc(name)}</strong><input value="${esc(p.folder)}" placeholder="${needsFolder(p) ? t('Agents wait for a folder') : t('Home folder')}" aria-label="${t('Folder of {project}', { project: esc(name) })}"><button class="button secondary small" data-pick>${t('Choose…')}</button>${p.elsewhere && p.folder ? copyForm(name, p) : ''}</div>`)
+          <strong>${esc(name)}</strong><input value="${esc(p.folder)}" placeholder="${needsFolder(p) ? t('Agents wait for a folder') : t('Home folder')}" aria-label="${t('Folder of {project}', { project: esc(name) })}"><button class="button secondary small" ${button(`pick ${p.id}`)} data-pick>${t('Choose…')}</button>${p.elsewhere && p.folder ? copyForm(name, p) : ''}</div>`)
         .join('')
     : `<p>${s.account ? t('No projects: create one on the site.') : t('Sign in to Domovoi in <a href="#settings">Settings</a> to see its projects.')}</p>`;
   renderCopies();
@@ -372,7 +406,7 @@ function copyForm(name, p) {
   return `<div class="copy" data-copy="${esc(p.id)}">
     <div class="setting-row"><div><label for="copy-${esc(p.id)}">${t('Keep this copy up to date')}</label><p>${t('When agents on {computer} push their work, it comes to this folder too. Your own changes are never overwritten.', { computer: esc(p.elsewhere) })}</p></div><input type="checkbox" id="copy-${esc(p.id)}" class="switch"${copy?.on ? ' checked' : ''}></div>
     ${copy?.on ? `<label for="build-${esc(p.id)}">${t('Build command')}</label><input id="build-${esc(p.id)}" data-build value="${esc(copy.build)}" placeholder="${t('Nothing is built')}" spellcheck="false">
-    <div class="copy-foot"><p class="copy-status" role="status"></p><div class="actions"><button type="button" class="text-button" data-copy-log aria-label="${t('Build log of {project}', { project: esc(name) })}">${t('Build log')}</button><button type="button" class="button secondary small" data-copy-now aria-label="${t('Update {project} now', { project: esc(name) })}">${t('Update now')}</button></div></div>` : ''}</div>`;
+    <div class="copy-foot"><p class="copy-status" role="status"></p><div class="actions"><button type="button" class="text-button" data-copy-log aria-label="${t('Build log of {project}', { project: esc(name) })}">${t('Build log')}</button><button type="button" class="button secondary small" ${button(`copy ${p.id}`)} data-copy-now aria-label="${t('Update {project} now', { project: esc(name) })}">${t('Update now')}</button></div></div>` : ''}</div>`;
 }
 
 const COPY_STATE = { checking: t('Checking'), current: t('Up to date'), updating: t('Updating'), building: t('Building'), waiting: t('Waiting'), stopped: t('The build was stopped'), broken: t('Not built'), failed: t('Not updated'), offline: t('Could not ask the server') };
@@ -388,9 +422,7 @@ function renderCopies() {
   });
 }
 
-// Enabled, yet not signed in or missing its CLI: it takes no issues.
 const EFFORT = { low: t('low reasoning'), medium: t('medium reasoning'), high: t('high reasoning'), xhigh: t('very high reasoning'), max: t('maximum reasoning') };
-const agentProblem = (id) => snap.settings.agents[id].enabled && !snap.agents[id].ready;
 
 function agentCard(id) {
   const meta = snap.agents[id];
@@ -405,11 +437,13 @@ function agentCard(id) {
   const own = !a.hasKey || snap.mock
     ? ''
     : `<p class="agent-mcp">${!snap.settings.mcp.on ? t('Your own {agent} sessions cannot reach Domovoi: the MCP server is off in <a href="#settings">Settings</a>.', { agent: esc(meta.name) }) : snap.mcpError ? t('Your own {agent} sessions cannot reach Domovoi: {error}.', { agent: esc(meta.name), error: esc(snap.mcpError) }) : `${t('To give your own {agent} sessions the same tools and name, run this once:', { agent: esc(meta.name) })} <code>${esc(meta.connect)}</code> <button type="button" class="text-button" data-copy="${esc(meta.connect)}">${t('Copy')}</button>`}</p>`;
-  return `<article class="card agent-card ${agentProblem(id) ? 'problem' : ''}" data-agent="${id}"><div class="card-title"><h2>${agentLabel(id, 32)}</h2><span class="badge" data-tone="${meta.ready ? 'success' : a.enabled ? 'warning' : ''}">${meta.ready ? t('ready') : a.enabled ? t('not set up') : t('off')}</span></div>
+  // An agent that can work here is cast together with its card.
+  const worker = cast(meta.ready ? 'foil' : 'paper', { radius: 48, name: `worker ${id}`, group: meta.ready ? `agent ${id}` : `worker ${id}`, mode: 'sticky' });
+  return `<article class="agent-card" data-agent="${id}"><span class="worker" ${worker}>${agentMark(id)}</span><div class="card" ${cast('paper', { radius: 16, name: `card ${id}`, group: `agent ${id}`, mode: 'sticky' })}><div class="card-title"><h2>${esc(meta.name)}</h2><span class="badge" data-tone="${meta.ready ? 'success' : a.enabled ? 'warning' : ''}">${meta.ready ? t('ready') : a.enabled ? t('not set up') : t('off')}</span></div>
       <p>${text}${meta.installed ? '' : ` ${t('Its CLI was not found at {path}.', { path: esc(a.bin || meta.defaultBin) })}`}</p>
       <label for="${id}-bin">${t('CLI path')}</label><input id="${id}-bin" value="${esc(a.bin)}" placeholder="${esc(meta.defaultBin)}">
       ${own}
-      <div class="check-row"><span class="agent-saved" role="status"></span><button type="button" class="button primary small" data-save="${id}" disabled>${t('Save')}</button></div></article>`;
+      <div class="check-row"><span class="agent-saved" role="status"></span><button type="button" class="button primary small" ${button(`save ${id}`, 'ink')} data-save="${id}" disabled>${t('Save')}</button></div></div></article>`;
 }
 
 // ---------- account ----------
@@ -561,7 +595,7 @@ async function localAgents(agent, enabled) {
       const hint = id === 'codex' ? t('Review the hook in Codex Settings → Hooks.') : t('Open a new session to load the hook.');
       const text = state.error || (state.installed ? `${t('Hook installed.')} ${hint}` : state.file);
       return `<div class="setting-row"><div><b>${agentLabel(id)}${id === 'claude' ? ' Code' : ''}</b><p title="${esc(state.file)}">${esc(text)}</p></div>
-        <button type="button" class="button secondary small" data-local="${id}" data-install="${!state.installed}" ${state.error || (error && !state.installed) ? 'disabled' : ''}>${state.installed ? t('Disconnect') : t('Connect')}</button></div>`;
+        <button type="button" class="button secondary small" ${button(`local ${id}`)} data-local="${id}" data-install="${!state.installed}" ${state.error || (error && !state.installed) ? 'disabled' : ''}>${state.installed ? t('Disconnect') : t('Connect')}</button></div>`;
     }).join('');
     const launcher = bin.endsWith('.cmd') ? `& '${bin.replaceAll("'", "''")}'` : `'${bin.replaceAll("'", "'\\''")}'`;
     const command = `<code>${esc(launcher)} heavy --build -- PROGRAM ARGS</code>`;
@@ -607,7 +641,7 @@ function renderMcp() {
   $('#mcp-badge').textContent = state[0];
   $('#mcp-badge').dataset.tone = state[1];
   $('#mcp-status').textContent = !on ? t('Off: your own sessions cannot reach Domovoi.') : snap.mcpError ? `${snap.mcpError}. ${t('Choose another port.')}` : t('Listens at {address}.', { address: `http://127.0.0.1:${port}/<agent>` });
-  $('#mcp-prompts').innerHTML = Object.keys(snap.agents).map((id) => `<button type="button" class="button secondary small" data-mcp-prompt="${id}" ${on ? '' : 'disabled'}>${esc(snap.agents[id].name)}</button>`).join('');
+  $('#mcp-prompts').innerHTML = Object.keys(snap.agents).map((id) => `<button type="button" class="button secondary small" ${button(`prompt ${id}`)} data-mcp-prompt="${id}" ${on ? '' : 'disabled'}>${esc(snap.agents[id].name)}</button>`).join('');
 }
 
 $('#open-integrations').addEventListener('click', () => api.openIntegrations());
@@ -644,7 +678,7 @@ $('#running').addEventListener('click', (e) => {
   if (e.target.dataset.wrapUp) api.wrapUpJob(e.target.dataset.wrapUp);
   if (e.target.dataset.stop) api.stopJob(e.target.dataset.stop);
   if (e.target.dataset.url) api.openExternal(e.target.dataset.url);
-  if (e.target.matches('[data-log]')) toggleLog(e.target.closest('.live'));
+  if (e.target.matches('[data-log]')) toggleLog(e.target.closest('.run'));
 });
 
 document.addEventListener('click', async (e) => {
@@ -675,6 +709,7 @@ listbox.setAttribute('role', 'listbox');
 listbox.popover = 'manual';
 document.body.append(listbox);
 let openSelect = null;
+let stopListCast;
 
 function openList(select) {
   openSelect = select;
@@ -683,7 +718,7 @@ function openList(select) {
   select.setAttribute('aria-controls', 'listbox');
   listbox.setAttribute('aria-label', select.labels?.[0]?.textContent || select.getAttribute('aria-label') || '');
   let group = null; // an <optgroup> becomes a labelled group of the list
-  listbox.innerHTML =
+  listbox.innerHTML = `<div class="cast">${
     [...select.options]
       .map((o, i) => {
         const g = o.parentElement.tagName === 'OPTGROUP' ? o.parentElement : null;
@@ -694,10 +729,12 @@ function openList(select) {
         }
         return `${head}<div role="option" tabindex="-1" data-i="${i}" aria-selected="${o.selected}">${esc(o.text)}</div>`;
       })
-      .join('') + (group ? '</div>' : '');
+      .join('') + (group ? '</div>' : '')
+  }</div>`;
   const r = select.getBoundingClientRect();
   listbox.style.width = `${Math.max(144, r.width)}px`;
   listbox.showPopover();
+  stopListCast = startCast(listbox.firstElementChild);
   const h = listbox.offsetHeight;
   const top = r.bottom + 4 + h <= innerHeight - 8 ? r.bottom + 4 : r.top - 4 - h >= 8 ? r.top - 4 - h : Math.max(8, innerHeight - 8 - h);
   listbox.style.top = `${top}px`;
@@ -708,6 +745,7 @@ function openList(select) {
 function closeList(refocus = true) {
   const select = openSelect;
   openSelect = null;
+  stopListCast?.();
   listbox.hidePopover();
   select.setAttribute('aria-expanded', 'false');
   if (refocus) select.focus();
@@ -748,6 +786,7 @@ listbox.addEventListener('keydown', (e) => {
   else return;
   e.preventDefault();
 });
+listbox.addEventListener('focusin', (e) => glide(e.target, 'option'));
 listbox.addEventListener('mouseover', (e) => e.target.closest('[role=option]')?.focus());
 listbox.addEventListener('click', (e) => {
   const option = e.target.closest('[role=option]');
@@ -775,7 +814,7 @@ function renderSetupAgent() {
   const meta = snap.agents[setupAgent];
   const a = snap.settings.agents[setupAgent];
   $('#setup-agents').innerHTML = Object.entries(snap.agents)
-    .map(([id, m]) => `<label><input type="radio" name="setup-agent" value="${id}" ${id === setupAgent ? 'checked' : ''}>${agentLabel(id)}<span class="badge" data-tone="${m.installed ? 'success' : 'warning'}">${m.installed ? t('found') : t('not found')}</span></label>`)
+    .map(([id, m]) => `<label ${cast(id === setupAgent ? 'foil' : 'paper', { radius: 12, name: `agent ${id}` })}><input type="radio" name="setup-agent" value="${id}" ${id === setupAgent ? 'checked' : ''}>${agentLabel(id)}<span class="badge" data-tone="${m.installed ? 'success' : 'warning'}">${m.installed ? t('found') : t('not found')}</span></label>`)
     .join('');
   $('#setup-bin').value = a.bin;
   $('#setup-bin').placeholder = meta.defaultBin;
@@ -793,7 +832,7 @@ const SETUP_ENTER = {
     $('#setup-projects').innerHTML = projects.length
       ? projects
           .map(([name, p]) => `<div class="setup-project" data-project="${esc(p.id)}"><strong>${esc(name)}</strong>
-            <input value="${esc(p.folder)}" placeholder="${t('Project folder')}" aria-label="${t('Folder of {project}', { project: esc(name) })}"><button type="button" class="button secondary small" data-pick>${t('Choose…')}</button></div>`)
+            <input value="${esc(p.folder)}" placeholder="${t('Project folder')}" aria-label="${t('Folder of {project}', { project: esc(name) })}"><button type="button" class="button secondary small" ${button(`pick ${p.id}`)} data-pick>${t('Choose…')}</button></div>`)
           .join('')
       : `<p>${t('This computer has no projects yet. Create one on the site or give it one there, then choose its folder on the Projects page.')}</p>`;
   },
@@ -832,7 +871,8 @@ function showSetup(i) {
     li.classList.toggle('done', step === 'done' || k < n);
     k === n ? li.setAttribute('aria-current', 'step') : li.removeAttribute('aria-current');
   });
-  $('.setup-main').scrollTop = 0;
+  glide($('#setup-steps [aria-current]'), 'step', { radius: 16, group: 'setup' });
+  $('#setup').scrollTop = 0;
   $('#setup-back').hidden = i === 0 || step === 'done';
   setupNextLabel();
   $('#setup-later').hidden = step === 'done'; // a finished setup always goes on to the tour
@@ -851,6 +891,8 @@ function openSetup() {
   setupAgent = ids.find((id) => snap.settings.agents[id].enabled) ?? ids.find((id) => snap.agents[id].installed) ?? ids[0];
   showSetup(0);
   $('#setup').showModal();
+  const stop = startCast($('#setup-cast'));
+  $('#setup').addEventListener('close', () => stop?.(), { once: true });
 }
 
 $('#setup-next').addEventListener('click', async () => {
@@ -895,16 +937,19 @@ const TOUR = [
 ];
 let tourSteps = [];
 let tourAt = 0;
+let stopTourCast;
 
 function startTour() {
   history.replaceState(null, '', '#overview'); // no hashchange: route() would scroll back to the top
   route();
   tourSteps = TOUR.filter(([sel]) => $(sel)?.getClientRects().length);
   $('#tour').hidden = false;
+  stopTourCast = startCast($('#tour-card'));
   showTour(0);
 }
 
 function endTour() {
+  stopTourCast?.();
   $('#tour').hidden = true;
 }
 
@@ -1082,7 +1127,7 @@ api.onSnapshot((s) => {
   if (now !== drawnSettings && !document.activeElement.matches('input') && !$('#agent-cards [data-save]:not([disabled])')) renderForms();
 });
 api.onLine(({ issue, line }) => {
-  const pre = document.querySelector(`.live[data-issue="${CSS.escape(issue)}"] pre`);
+  const pre = document.querySelector(`.run[data-issue="${CSS.escape(issue)}"] pre`);
   if (!pre) return;
   const atBottom = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 8;
   pre.textContent += `\n${line}`;
@@ -1120,6 +1165,8 @@ api.onRun((r) => {
   renderBuilds();
   renderRuns();
   route();
+  startCast($('.sidebar'));
+  startCast($('.page-panel'));
   await readMachine();
   ready();
 })();
