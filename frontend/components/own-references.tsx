@@ -138,7 +138,7 @@ export function NoArtistDialog({
 				</div>
 			) : (
 				<p className={app.muted}>
-					{rich("Only Codex and Antigravity can draw. Turn on one of them in the <a>agent settings</a> to have it draw the references.", {a: text => <Link href={`/w/${ws.slug}/settings?tab=agents`} target="_blank">{text}</Link>})}
+					{rich("Only Codex and Antigravity can draw. Turn on one of them in the <a>agent settings</a> to have it draw the references.", {a: text => <Link href={`/w/${ws.slug}/settings?tab=team`} target="_blank">{text}</Link>})}
 				</p>
 			)}
 		</ReferencesDialog>

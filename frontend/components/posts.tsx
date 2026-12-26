@@ -66,7 +66,7 @@ export function PostsPage() {
 				description={t("Agents write Telegram posts in issues, you review and accept them. A post goes out right away or at the scheduled time.")}
 				actions={
 					<>
-						<Button variant="outline" nativeButton={false} render={<Link href={`/w/${ws.slug}/settings?tab=telegram`} />}>
+						<Button variant="outline" nativeButton={false} render={<Link href={`/w/${ws.slug}/settings?tab=channels`} />}>
 							{t("Telegram channels")}
 						</Button>
 						<Button onClick={newPost}>
@@ -89,7 +89,7 @@ export function PostsPage() {
 				</div>
 				{setup && !setup.channels.length ? (
 					<p className={app.muted}>
-						{rich("No channels yet: you can write a post, but there is nowhere to publish it. Connect a bot and channels in the <a>Telegram settings</a>.", {a: text => <Link href={`/w/${ws.slug}/settings?tab=telegram`}>{text}</Link>})}
+						{rich("No channels yet: you can write a post, but there is nowhere to publish it. Connect a bot and channels in the <a>Telegram settings</a>.", {a: text => <Link href={`/w/${ws.slug}/settings?tab=channels`}>{text}</Link>})}
 					</p>
 				) : null}
 				{posts === null ? (

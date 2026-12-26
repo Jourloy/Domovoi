@@ -96,7 +96,7 @@ export function StageNotes({
 					{ws.isOwner ? (
 						<>
 							{" "}
-							<Link href={`/w/${ws.slug}/settings?tab=agents`}>{t("Agent settings")}</Link>
+							<Link href={`/w/${ws.slug}/settings?tab=team`}>{t("Agent settings")}</Link>
 						</>
 					) : null}
 				</p>

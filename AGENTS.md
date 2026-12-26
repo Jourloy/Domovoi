@@ -101,10 +101,10 @@ listens, only while there is something to get, and both check each other's certi
 and the commands never go through the API. The approval of commands and the folder `<repository>-release` are shared with releases, so
 a release and a test build do not run at once on a computer.
 
-Where an issue goes from status to status is set by the path (`workflow_steps`, "How agents work" in `docs/api.md`): one for the
-workspace or a project's own. It is read by the API (evaluation, the issue for evaluating a project) and `desktop/src/runner.js`. For
-an agent switched on for the first time without a step of work, the API adds a status with its name and a step from it.
-Agents may not create other statuses.
+Where an issue goes from status to status is the path (`workflow_steps`, "How agents work" in `docs/api.md`): one for the workspace,
+laid by the API itself (`usual` in `backend/src/automation.rs`). It is not a setting: who does what is decided by the team alone, do
+not bring back steps for a named agent or paths of projects. It is read by the API (evaluation, the issue for evaluating a project)
+and `desktop/src/runner.js`, which still knows councils and named agents for older servers. Agents may not create statuses.
 
 Who does the work is the team ("Team" in `docs/api.md`): the lead and the roles, `backend/src/roles.rs`, set in "Settings →
 Team" (`frontend/components/team.tsx`, templates in `frontend/lib/roles.ts`). Whose an issue or a step is, only the database
@@ -229,6 +229,11 @@ discussion group where the bot is an admin; bots have no views. Subscribers' com
 Game statistics are collected by `backend/src/stats.rs`: addresses of the stores are in `Hosts`, a test puts its own server there.
 Keys of the stores are needed in the clear, so they are encrypted in the database (`backend/src/secrets.rs`, `SECRETS_KEY`): do not write
 them to the log or give them out in answers ("Game statistics" in `docs/api.md`).
+
+The settings of the site (`frontend/components/settings.tsx`) are pages in groups: You, Workspace, Agents, Connections. A page has
+one subject and a sentence about it; a new setting goes to the page of its subject, what is changed rarely into a dialog. They are
+drawn in the "Merge" edition of 00: a subject is a drop (`Panel`, `Shelf` in `settings-panel.tsx`), a card or a frame inside a drop is not
+needed. An address that was once given out (`?tab=agents`) stays in `moved`: the app and old messages lead there.
 
 Checks: `cargo fmt`, `cargo clippy --all-targets`, `cargo test` in `backend/` and `telegram/`, `npm test` in `desktop/`,
 `npm run lint`, `npm run check-types`, `npm test` and `npm run build` in `frontend/`. The end-to-end test `tests/journey.rs` runs only

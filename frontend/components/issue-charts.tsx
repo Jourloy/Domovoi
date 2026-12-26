@@ -50,7 +50,7 @@ export function IssueCharts({period}: {period: Period}) {
 
 	return (
 		<>
-			<AtmosphereWindow title={t("Issue path")} bodyClassName={runs.body}>
+			<AtmosphereWindow title={t("How issues went")} bodyClassName={runs.body}>
 				{state ??
 					(issues.length ? (
 						<Path issues={issues} />
@@ -64,7 +64,7 @@ export function IssueCharts({period}: {period: Period}) {
 						<Price issues={scored(issues)} hidden={issues.length - scored(issues).length} />
 					) : (
 						<p className={app.muted}>
-							{t("No issues with a score in this period. A score appears when the issue path has an evaluation step.")}
+							{t("No issues with a score in this period. A score appears when the team has a checker.")}
 						</p>
 					))}
 			</AtmosphereWindow>

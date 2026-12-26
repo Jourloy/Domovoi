@@ -3,8 +3,6 @@
 	margin: 0;
 	padding: 0;
 	list-style: none;
-	border: 1px solid var(--a00-border);
-	background: var(--a00-surface);
 }
 .ladder {
 	margin: 0;
@@ -17,8 +15,7 @@
 	align-items: center;
 	gap: 16px;
 	margin: 0;
-	padding: 8px 16px;
-	background: var(--a00-soft);
+	padding: 8px 0;
 	font-size: 14px;
 	font-weight: 500;
 	line-height: 1.5;
@@ -35,7 +32,7 @@
 	grid-template-columns: 32px minmax(0, 1fr) minmax(0, 200px) 144px;
 	align-items: start;
 	gap: 8px 16px;
-	padding: 16px;
+	padding: 16px 0;
 }
 .rung + .rung {
 	border-top: 1px solid var(--a00-border);
@@ -44,7 +41,7 @@
 	position: absolute;
 	top: 48px;
 	bottom: -17px;
-	left: 31px;
+	left: 15px;
 	width: 2px;
 	background: var(--a00-ink);
 	content: "";

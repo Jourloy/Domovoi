@@ -2,6 +2,7 @@
 
 import {useCallback, useEffect, useId, useRef, useState, type FormEvent} from "react";
 import {CheckIcon} from "lucide-react";
+import {atmosphereDropProps} from "@jourloy/00/components";
 import {Button} from "@jourloy/00/ui/button";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/ui/dialog";
@@ -21,9 +22,11 @@ import {count} from "@/lib/format";
 import {locale, rich, t} from "@/lib/language";
 import {available, limitProblem, modelShortfall, setupStep} from "@/lib/service-setup";
 import {Confirm} from "./confirm";
+import {Panel} from "./settings-panel";
 import {useWorkspace} from "./workspace";
 import app from "./app.module.css";
 import styles from "./automation.module.css";
+import own from "./settings.module.css";
 import setup from "./agent-services.module.css";
 
 const services = [
@@ -292,22 +295,20 @@ export function AgentServices() {
 	};
 
 	return (
-		<section className={setup.services} aria-labelledby="services-title">
-			<div className={app.inline}>
-				<h2 id="services-title" className={app.h2}>{t("Agent services")}</h2>
-				<Button variant="outline" disabled={busy} onClick={() => void load(invite?.service)}>
-					{t("Refresh")}
-				</Button>
-			</div>
-			<p className={app.lead}>
-				{t("Connect a service, set limits, and choose agents. Domovoi checks access without generating anything, spending credits, or using up runs.")}
-			</p>
-			{error ? <p role="alert">{error}</p> : null}
-			{data && !data.configured ? (
-				<p className={app.muted}>{t("Key encryption is not set up on the server.")}</p>
-			) : null}
+		<>
+			<Panel note={t("Connect a service, set limits, and choose agents. Domovoi checks access without generating anything, spending credits, or using up runs.")}>
+				{error ? <p role="alert">{error}</p> : null}
+				{data && !data.configured ? (
+					<p className={app.muted}>{t("Key encryption is not set up on the server.")}</p>
+				) : null}
+				<div>
+					<Button variant="outline" disabled={busy} onClick={() => void load(invite?.service)}>
+						{t("Refresh")}
+					</Button>
+				</div>
+			</Panel>
 			{data ? (
-				<ul className={setup.list}>
+				<ul className={own.cards}>
 					{services.map(({service, name, about}) => {
 						const saved = data.services.find(item => item.service === service);
 						const login = isLogin(service) && !saved ? service : null;
@@ -320,7 +321,7 @@ export function AgentServices() {
 						const blocked = !data.configured || !signIn;
 						const complete = next.step === 4 && !!result?.ok;
 						return (
-							<li key={service} className={setup.service}>
+							<li key={service} {...atmosphereDropProps(complete ? "green" : undefined)} className={own.card}>
 								<div className={setup.head}>
 									<h3 className={app.h3}>{name}</h3>
 									<span data-complete={complete}>
@@ -365,7 +366,7 @@ export function AgentServices() {
 								) : !blocked && saved && !testing ? (
 									<p className={setup.hint}>{next.message}</p>
 								) : null}
-								<div className={setup.actions}>
+								<div className={own.cardActions}>
 									<Button
 										size="sm"
 										variant={saved && !result?.ok ? "default" : "outline"}
@@ -435,16 +436,16 @@ export function AgentServices() {
 					})}
 				</ul>
 			) : null}
-			<p className={app.muted}>
-				{t("Domovoi keeps a 20% margin of the budget and reserves the amount before a run, even if the request fails. Spending outside Domovoi is not in the log. Set limits with the provider too. The local MCP is open to programs on the computer with Domovoi.")}
-			</p>
+			<Panel
+				title={t("Limits")}
+				note={t("Domovoi keeps a 20% margin of the budget and reserves the amount before a run, even if the request fails. Spending outside Domovoi is not in the log. Set limits with the provider too. The local MCP is open to programs on the computer with Domovoi.")}
+			/>
 			{history.length ? (
-				<>
-					<h3 className={app.h3}>{t("Recent requests")}</h3>
+				<Panel title={t("Recent requests")}>
 					<History runs={history} />
-				</>
+				</Panel>
 			) : null}
-		</section>
+		</>
 	);
 }
 
@@ -645,7 +646,7 @@ function ServiceDialog({
 							<div role="group" aria-labelledby={id + "-agents"}>
 								<h3 id={id + "-agents"} className={app.h3}>{t("Who has access")}</h3>
 								{!agents.length ? (
-									<p className={app.muted}>{t("Save the settings and add an agent on the “Agents” tab.")}</p>
+									<p className={app.muted}>{t("Save the settings and add an agent in “API and MCP”.")}</p>
 								) : null}
 								<div className={styles.checks}>
 									{agents.map(agent => (

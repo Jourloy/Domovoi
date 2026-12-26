@@ -2580,15 +2580,31 @@ async fn settings_of_agents_live_on_the_site() {
     assert_eq!(saved["heavyAuto"], false);
     assert_eq!(saved["projects"], json!([project]));
     assert_eq!(saved["agents"][1]["enabled"], false, "never set up");
-    // It has got a status of its own.
-    let statuses = api.ok(M::GET, &ws, &owner, None).await["statuses"].clone();
-    let list = statuses.as_array().unwrap();
-    let own = list.iter().find(|s| s["name"] == "Claude").unwrap()["id"].clone();
-    assert_eq!(saved["agents"][0]["statusId"], own);
+    // Issues go the usual way, the lead is the one who wrote issues up in the app, and no status has the name of an agent.
+    assert_eq!(saved["usualPath"], true);
+    let path = saved["path"].as_array().unwrap();
+    assert_eq!(names(&saved["path"], "kind"), ["groom", "work", "review"]);
+    assert_eq!(
+        names(&saved["path"], "who"),
+        ["lead", "performer", "checker"]
+    );
+    assert_eq!(path[0]["agentId"], claude);
+    assert_eq!(path[1]["statusId"], status("Todo"));
+    assert_eq!(path[1]["progressId"], status("In Progress"));
+    assert_eq!(path[1]["toId"], status("In Review"));
+    assert_eq!(path[2]["agentId"], Value::Null, "nobody checks yet");
+    assert_eq!(path[2]["returnId"], status("Todo"));
+    assert_eq!(
+        saved["groom"]["agentId"], claude,
+        "apps before the path read the first steps"
+    );
+    assert_eq!(saved["afterTestingId"], status("In Review"));
+    let now = api.ok(M::GET, &ws, &owner, None).await["statuses"].clone();
+    assert_eq!(now, statuses);
     let issues = format!("{ws}/issues");
     let task = json!({"title":"Assess site","evaluateProject":true,"projectId":project,"assigneeId":claude});
     let issue = api.ok(M::POST, &issues, &owner, Some(task)).await["issue"].clone();
-    assert_eq!(issue["status"]["id"], own);
+    assert_eq!(issue["status"]["id"], status("Todo"));
     assert_eq!(issue["evaluateProject"], true);
     assert_eq!(issue["kind"], "evaluation");
     let path = format!("{issues}/DOM-1");
@@ -2684,14 +2700,8 @@ async fn settings_of_agents_live_on_the_site() {
         StatusCode::NO_CONTENT
     );
     input.as_object_mut().unwrap().remove("paused");
-    input["council"] = json!({"statusId": status("Testing"), "summarizerId": codex, "toId": status("Todo"), "memberIds": [claude]});
     let saved = api.ok(M::PUT, &settings, &owner, Some(input.clone())).await["automation"].clone();
     assert_eq!(saved["paused"], false);
-    assert_eq!(saved["council"]["memberIds"], json!([claude]));
-    assert_eq!(
-        saved["agents"][0]["statusId"], own,
-        "found, not added again"
-    );
     input["maxHeavy"] = json!(2);
     input["heavyMinutes"] = json!(90);
     input["heavyAuto"] = json!(true);
@@ -2833,9 +2843,6 @@ async fn settings_of_agents_live_on_the_site() {
         ("/agents/0/id", json!(Uuid::new_v4())),
         ("/agents/0/fallbackId", claude.clone()),
         ("/agents/0/fallbackId", json!(Uuid::new_v4())),
-        ("/afterTestingId", json!(Uuid::new_v4())),
-        ("/groom/toId", json!(null)),
-        ("/council/memberIds", json!([])),
     ] {
         let mut wrong = input.clone();
         wrong["agents"][0]["fallbackId"] = json!(null);
@@ -2851,11 +2858,6 @@ async fn settings_of_agents_live_on_the_site() {
     input["agents"][0]["fallbackId"] = codex.clone();
     let chosen = api.ok(M::PUT, &settings, &owner, Some(input.clone())).await["automation"].clone();
     assert_eq!(chosen["agents"][0]["fallbackId"], codex);
-    let own_path = format!("{ws}/statuses/{}", own.as_str().unwrap());
-    assert_eq!(
-        api.status(M::DELETE, &own_path, &owner, None).await,
-        StatusCode::CONFLICT
-    );
 
     // The app's report. The same one again is no news for open pages.
     let computer = format!("{ws}/computer");
@@ -3080,11 +3082,10 @@ async fn settings_of_agents_live_on_the_site() {
     let left = api.ok(M::GET, &settings, &owner, None).await["automation"].clone();
     assert_eq!(left["agents"].as_array().unwrap().len(), 1);
     assert_eq!(left["agents"][0]["fallbackId"], json!(null));
-    assert_eq!(left["council"]["statusId"], json!(null));
 }
 
 #[tokio::test]
-async fn the_evaluator_sends_work_below_the_step_bar_back() {
+async fn the_checker_sends_work_below_its_bar_back() {
     use Method as M;
     let Some(api) = start(None).await else {
         return;
@@ -3145,81 +3146,40 @@ async fn the_evaluator_sends_work_below_the_step_bar_back() {
         list.iter().find(|s| s["name"] == name).unwrap()["id"].clone()
     };
     let settings = format!("{ws}/automation");
-    let review = json!({"agentId": codex, "statusId": status("In Review"), "toId": status("Done"), "returnId": status("Todo")});
     let input = json!({
-        "maxParallel": 2, "maxPerProject": null, "maxRunsPerDay": null,
-        "afterTestingId": status("In Review"),
-        "agents": [{"id": claude, "enabled": true, "statusId": null},
-                   {"id": codex, "enabled": true, "statusId": null}],
-        "projects": [project],
-        "groom": {}, "council": {"memberIds": []},
-        "review": review,
+        "maxParallel": 2, "maxPerProject": null, "maxRunsPerDay": null, "leadId": claude,
+        "agents": [{"id": claude, "enabled": true}, {"id": codex, "enabled": true}], "projects": [project],
     });
-    for (path, value) in [
-        ("/review/toId", status("In Review")),
-        ("/review/returnId", json!(null)),
-        ("/agents/0/statusId", status("In Review")),
-    ] {
-        let mut wrong = input.clone();
-        *wrong.pointer_mut(path).unwrap() = value;
-        assert_eq!(
-            api.status(M::PUT, &settings, &owner, Some(wrong)).await,
-            StatusCode::BAD_REQUEST,
-            "{path}"
-        );
-    }
-    let saved = api.ok(M::PUT, &settings, &owner, Some(input)).await["automation"].clone();
-    assert_eq!(saved["review"], review);
-    let own = saved["agents"][0]["statusId"].clone();
+    api.ok(M::PUT, &settings, &owner, Some(input)).await;
 
-    // The bar lives in the review step; an older app's form leaves it empty.
-    let step = review_of(&saved);
-    assert_eq!(step["reviewThreshold"], Value::Null);
-    assert_eq!(step["reviewReturns"], 3);
-    assert_eq!(step["reviewRule"], "average");
-    let at = saved["path"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .position(|s| s["kind"] == "review")
-        .unwrap();
-    let mut input = json!({
-        "maxParallel": 2, "maxPerProject": null, "maxRunsPerDay": null,
-        "agents": [{"id": claude, "enabled": true}, {"id": codex, "enabled": true}],
-        "projects": [project],
-        "path": saved["path"],
-    });
-    for (field, value) in [
-        ("reviewThreshold", json!(0)),
-        ("reviewThreshold", json!(10.5)),
-        ("reviewReturns", json!(101)),
-        ("reviewReturns", json!(-1)),
-        ("reviewRule", json!("median")),
+    // The bar is the checker's, and no role but the ones whose work is scored has one.
+    let roles = format!("{ws}/roles");
+    let checker = |bar: Value| json!({"skill": "checker", "name": "Checker", "hands": [{"agentId": codex, "model": ""}], "autoAccept": bar});
+    for wrong in [
+        json!({"rule": "average", "threshold": 0}),
+        json!({"rule": "average", "threshold": 10.5}),
+        json!({"rule": "median", "threshold": 8}),
+        json!({"rule": "always", "threshold": null}),
     ] {
-        let mut wrong = input.clone();
-        wrong["path"][at][field] = value.clone();
         assert_eq!(
-            api.status(M::PUT, &settings, &owner, Some(wrong)).await,
+            api.status(M::POST, &roles, &owner, Some(checker(wrong.clone())))
+                .await,
             StatusCode::BAD_REQUEST,
-            "{field}: {value}"
+            "{wrong}"
         );
     }
-    input["path"][at]["reviewThreshold"] = json!(8.04);
-    input["path"][at]["reviewReturns"] = json!(1);
-    input["path"][at]["reviewRule"] = json!("minimum");
-    let saved = api.ok(M::PUT, &settings, &owner, Some(input.clone())).await["automation"].clone();
-    let step = review_of(&saved);
-    assert_eq!(step["reviewThreshold"], json!(8.0));
-    assert_eq!(step["reviewReturns"], 1);
-    assert_eq!(step["reviewRule"], "minimum");
-    input["path"][at]["reviewRule"] = json!("average");
-    api.ok(M::PUT, &settings, &owner, Some(input.clone())).await;
-    // The status is taken while it is set there.
-    let in_review = format!("{ws}/statuses/{}", status("In Review").as_str().unwrap());
+    let bar = json!({"rule": "minimum", "threshold": 8});
+    let role = api.ok(M::POST, &roles, &owner, Some(checker(bar))).await["role"].clone();
     assert_eq!(
-        api.status(M::DELETE, &in_review, &owner, None).await,
-        StatusCode::CONFLICT
+        role["autoAccept"],
+        json!({"rule": "minimum", "threshold": 8.0})
     );
+    let role = format!("{roles}/{}", role["id"].as_str().unwrap());
+    let bar = json!({"rule": "average", "threshold": 8});
+    api.ok(M::PUT, &role, &owner, Some(checker(bar))).await;
+    let saved = api.ok(M::GET, &settings, &owner, None).await["automation"].clone();
+    assert_eq!(saved["path"][2]["agentId"], codex);
+    assert_eq!(saved["review"]["agentId"], codex);
 
     let issues = format!("{ws}/issues");
     let issue = |path: String| {
@@ -3233,9 +3193,8 @@ async fn the_evaluator_sends_work_below_the_step_bar_back() {
         scores
     };
 
-    // An agent's work below the bar goes back to the agent, once; then a person decides.
-    let task =
-        json!({"title": "Landing", "projectId": project, "statusId": own, "assigneeId": claude});
+    // Work below the bar goes back three times; then a person decides.
+    let task = json!({"title": "Landing", "projectId": project, "statusId": status("Todo"), "assigneeId": claude});
     api.ok(M::POST, &issues, &owner, Some(task)).await;
     let path = format!("{issues}/DOM-1");
     let submit = format!("{path}/evaluation");
@@ -3246,23 +3205,25 @@ async fn the_evaluator_sends_work_below_the_step_bar_back() {
         api.status(M::POST, &submit, worker, Some(scores(&now, 0)))
             .await,
         StatusCode::CONFLICT,
-        "only the evaluator of the workspace"
+        "only the checker"
     );
     let result = api
         .ok(M::POST, &submit, evaluator, Some(scores(&now, 0)))
         .await;
     assert_eq!(result["passed"], false);
     let back = issue(path.clone()).await;
-    assert_eq!(back["status"]["id"], own);
+    assert_eq!(back["status"]["id"], status("Todo"));
     let comments = format!("{path}/comments");
     let report = api.ok(M::GET, &comments, &owner, None).await["comments"][0].clone();
     assert_eq!(report["report"]["kind"], "review");
     assert_eq!(report["report"]["threshold"], json!(8.0));
     assert!(report["body"].as_str().unwrap().contains("Needs work"));
-    api.ok(M::PATCH, &path, worker, to_review.clone()).await;
-    let again = issue(path.clone()).await;
-    api.ok(M::POST, &submit, evaluator, Some(scores(&again, 0)))
-        .await;
+    for _ in 0..3 {
+        api.ok(M::PATCH, &path, worker, to_review.clone()).await;
+        let again = issue(path.clone()).await;
+        api.ok(M::POST, &submit, evaluator, Some(scores(&again, 0)))
+            .await;
+    }
     let asks = issue(path.clone()).await;
     assert_eq!(
         asks["status"]["id"],
@@ -3291,9 +3252,9 @@ async fn the_evaluator_sends_work_below_the_step_bar_back() {
     assert_eq!(done["status"]["id"], status("Done"));
     assert!(done["completedAt"].is_string());
 
-    // Without a bar the evaluator only reports.
-    input["path"][at]["reviewThreshold"] = Value::Null;
-    api.ok(M::PUT, &settings, &owner, Some(input)).await;
+    // Without a bar the checker only reports.
+    api.ok(M::PUT, &role, &owner, Some(checker(Value::Null)))
+        .await;
     let task = json!({"title": "Footer", "projectId": project, "statusId": status("In Review")});
     api.ok(M::POST, &issues, &owner, Some(task)).await;
     let path = format!("{issues}/DOM-3");
@@ -3309,7 +3270,7 @@ async fn the_evaluator_sends_work_below_the_step_bar_back() {
     assert_eq!(result["passed"], true);
     assert_eq!(issue(path.clone()).await["status"]["id"], status("Done"));
 
-    // A disabled evaluator leaves the settings.
+    // A disabled checker leaves the settings.
     let codex_path = format!("{ws}/agents/{}", codex.as_str().unwrap());
     api.status(M::DELETE, &codex_path, &owner, None).await;
     let left = api.ok(M::GET, &settings, &owner, None).await["automation"].clone();
@@ -3317,13 +3278,13 @@ async fn the_evaluator_sends_work_below_the_step_bar_back() {
 }
 
 #[tokio::test]
-async fn a_project_follows_its_own_path() {
+async fn issues_go_on_when_a_status_of_their_way_is_gone() {
     use Method as M;
     let Some(api) = start(None).await else {
         return;
     };
     let run = Uuid::new_v4().simple().to_string();
-    let owner = format!("human-o{run}");
+    let (owner, member) = (format!("human-o{run}"), format!("human-m{run}"));
     let slug = format!("p{}", &run[..12]);
     api.ok(
         M::POST,
@@ -3333,209 +3294,73 @@ async fn a_project_follows_its_own_path() {
     )
     .await;
     let ws = format!("/api/v1/workspaces/{slug}");
-    let mut agents = Vec::new();
-    for name in ["Claude", "Codex"] {
-        let made = api
-            .ok(
-                M::POST,
-                &format!("{ws}/agents"),
-                &owner,
-                Some(json!({ "name": name })),
-            )
-            .await;
-        agents.push((
-            made["agent"]["id"].clone(),
-            made["key"].as_str().unwrap().to_owned(),
-        ));
-    }
-    let (claude, codex) = (agents[0].0.clone(), agents[1].0.clone());
-    let (worker, evaluator) = (agents[0].1.as_str(), agents[1].1.as_str());
-    let mut projects = Vec::new();
-    for name in ["Site", "Game"] {
-        let made = api
-            .ok(
-                M::POST,
-                &format!("{ws}/projects"),
-                &owner,
-                Some(json!({ "name": name })),
-            )
-            .await;
-        projects.push(made["project"]["id"].clone());
-    }
-    let (site, game) = (projects[0].clone(), projects[1].clone());
-    let statuses = api.ok(M::GET, &ws, &owner, None).await["statuses"].clone();
-    let status = |name: &str| {
-        let list = statuses.as_array().unwrap();
-        list.iter().find(|s| s["name"] == name).unwrap()["id"].clone()
-    };
-    let settings = format!("{ws}/automation");
-    let step = |kind: &str, from: &str, agent: &Value, to: &str| json!({"kind": kind, "statusId": status(from), "agentId": agent, "toId": status(to)});
-
-    // Enabled for the first time without work: the agent gets its own status and a step from it to the review.
-    let review = json!({"kind": "review", "statusId": status("In Review"), "agentId": codex,
-                        "toId": status("Done"), "returnId": status("Todo")});
-    let input = json!({
-        "maxParallel": 1, "maxPerProject": null, "maxRunsPerDay": null,
-        "agents": [{"id": claude, "enabled": true}, {"id": codex, "enabled": true}],
-        "projects": [site, game],
-        "path": [step("groom", "Backlog", &claude, "Todo"), review],
-    });
-    let saved = api.ok(M::PUT, &settings, &owner, Some(input.clone())).await["automation"].clone();
-    let statuses = api.ok(M::GET, &ws, &owner, None).await["statuses"].clone();
-    let own = |name: &str| {
-        let list = statuses.as_array().unwrap();
-        list.iter().find(|s| s["name"] == name).unwrap()["id"].clone()
-    };
-    let work = |agent: &Value| {
-        saved["path"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|s| s["kind"] == "work" && s["agentId"] == *agent)
-            .cloned()
-    };
-    for (agent, name) in [(&claude, "Claude"), (&codex, "Codex")] {
-        let step = work(agent).unwrap();
-        assert_eq!(step["statusId"], own(name));
-        assert_eq!(step["toId"], status("In Review"));
-    }
-    assert_eq!(saved["projectPaths"], json!({}));
-    assert_eq!(
-        saved["groom"]["agentId"], claude,
-        "apps before the path read the first steps"
-    );
-    assert_eq!(saved["afterTestingId"], status("In Review"));
-
-    // Once there, a step taken away stays away.
-    let mut input = input.clone();
-    input["path"] = json!([saved["path"][0], review_of(&saved), work(&claude).unwrap()]);
-    let saved = api.ok(M::PUT, &settings, &owner, Some(input.clone())).await["automation"].clone();
-    let steps = saved["path"].as_array().unwrap();
-    assert!(
-        steps
-            .iter()
-            .all(|s| s["kind"] != "work" || s["agentId"] != codex),
-        "not added again"
-    );
-
-    // The game has a path of its own: Claude works from Todo through In Progress, the evaluator sends work back to Todo.
-    let mut game_work = step("work", "Todo", &claude, "In Review");
-    game_work["progressId"] = status("In Progress");
-    let game_review = json!({"kind": "review", "statusId": status("In Review"), "agentId": codex,
-                             "toId": status("Done"), "returnId": status("Todo"), "agentBack": false,
-                             "reviewThreshold": 8});
-    input["projectPaths"] = json!({ game.as_str().unwrap(): [game_work.clone(), game_review] });
-    for (path, value) in [
-        ("/0/progressId", status("Todo")),
-        ("/0/progressId", status("In Review")),
-        ("/0/statusId", status("Done")),
-        ("/1/returnId", Value::Null),
-        ("/1/statusId", status("Todo")),
-        ("/0/agentId", json!(Uuid::new_v4())),
-    ] {
-        let mut wrong = input.clone();
-        *wrong["projectPaths"][game.as_str().unwrap()]
-            .pointer_mut(path)
-            .unwrap() = value;
-        assert_eq!(
-            api.status(M::PUT, &settings, &owner, Some(wrong)).await,
-            StatusCode::BAD_REQUEST,
-            "{path}"
-        );
-    }
-    let mut wrong = input.clone();
-    wrong["projectPaths"] = json!({ Uuid::new_v4().to_string(): [] });
-    assert_eq!(
-        api.status(M::PUT, &settings, &owner, Some(wrong)).await,
-        StatusCode::BAD_REQUEST
-    );
-    let saved = api.ok(M::PUT, &settings, &owner, Some(input.clone())).await["automation"].clone();
-    let own_path = &saved["projectPaths"][game.as_str().unwrap()];
-    assert_eq!(own_path[0]["progressId"], status("In Progress"));
-    assert_eq!(own_path[1]["agentBack"], false);
-    let in_progress = format!("{ws}/statuses/{}", status("In Progress").as_str().unwrap());
-    assert_eq!(
-        api.status(M::DELETE, &in_progress, &owner, None).await,
-        StatusCode::CONFLICT,
-        "a status of a project's path is taken too"
-    );
-
-    // An assessment takes the agent's status of the project's path.
-    let issues = format!("{ws}/issues");
-    for (project, from) in [(&site, own("Claude")), (&game, status("Todo"))] {
-        let task = json!({"title":"Assess","evaluateProject":true,"projectId":project,"assigneeId":claude});
-        let issue = api.ok(M::POST, &issues, &owner, Some(task)).await["issue"].clone();
-        assert_eq!(issue["status"]["id"], from);
-    }
-
-    // Below the bar the game's evaluator sends even an agent's work to the return status of its step.
-    let task = json!({"title":"Level","projectId":game,"statusId":status("In Review"),"assigneeId":claude});
-    let made = api.ok(M::POST, &issues, &owner, Some(task)).await["issue"].clone();
-    let path = format!("{issues}/{}", made["identifier"].as_str().unwrap());
-    let mut scores = assessment("project", &made, 0);
-    scores["kind"] = json!("review");
-    assert_eq!(
-        api.status(
-            M::POST,
-            &format!("{path}/evaluation"),
-            worker,
-            Some(scores.clone())
-        )
-        .await,
-        StatusCode::CONFLICT,
-        "only the evaluator of the path"
-    );
-    let result = api
+    let made = api
         .ok(
             M::POST,
-            &format!("{path}/evaluation"),
-            evaluator,
-            Some(scores),
+            &format!("{ws}/agents"),
+            &owner,
+            Some(json!({"name": "Claude"})),
         )
         .await;
-    assert_eq!(result["passed"], false);
-    let back = api.ok(M::GET, &path, &owner, None).await["issue"].clone();
-    assert_eq!(back["status"]["id"], status("Todo"));
+    let settings = format!("{ws}/automation");
+    let input = json!({"maxParallel": 1, "maxPerProject": null, "maxRunsPerDay": null, "projects": [],
+        "leadId": made["agent"]["id"], "agents": [{"id": made["agent"]["id"], "enabled": true}]});
+    api.ok(M::PUT, &settings, &owner, Some(input.clone())).await;
+    let list = api.ok(M::GET, &ws, &owner, None).await["statuses"].clone();
+    let status = |name: &str| {
+        let list = list.as_array().unwrap();
+        list.iter().find(|s| s["name"] == name).unwrap()["id"].clone()
+    };
+    let one = |name: &str| format!("{ws}/statuses/{}", status(name).as_str().unwrap());
+    let way = async || {
+        let saved = api.ok(M::GET, &settings, &owner, None).await["automation"].clone();
+        (saved["path"].clone(), saved["usualPath"] == true)
+    };
 
-    // An older app's form keeps the paths of projects; back on the common path a project loses its own.
-    let older = json!({
-        "maxParallel": 1, "afterTestingId": status("In Review"),
-        "agents": [{"id": claude, "enabled": true, "statusId": own("Claude")}],
-        "projects": [site, game], "groom": {}, "council": {"memberIds": []},
-    });
-    let saved = api.ok(M::PUT, &settings, &owner, Some(older)).await["automation"].clone();
+    // Without a status in the middle issues go past it, and nothing holds it.
+    for name in ["In Progress", "Testing", "In Review"] {
+        assert_eq!(
+            api.status(M::DELETE, &one(name), &owner, None).await,
+            StatusCode::NO_CONTENT
+        );
+        assert!(way().await.1, "without {name}");
+    }
+    let (path, _) = way().await;
+    assert_eq!(names(&path, "kind"), ["groom", "work"]);
+    assert_eq!(path[1]["progressId"], Value::Null);
+    assert_eq!(path[1]["toId"], status("Done"));
+
+    // A new status changes nothing by itself. The owner sends issues the usual way through it, a member may not.
+    let new = json!({"name": "In Progress", "type": "started", "color": "#f2c94c"});
+    api.ok(M::POST, &format!("{ws}/statuses"), &owner, Some(new))
+        .await;
+    assert!(!way().await.1);
+    let reset = format!("{settings}/path");
+    let invite = api
+        .ok(M::POST, &format!("{ws}/invites"), &owner, None)
+        .await;
+    let token = invite["invite"]["token"].as_str().unwrap();
+    api.ok(
+        M::POST,
+        &format!("/api/v1/invites/{token}/accept"),
+        &member,
+        None,
+    )
+    .await;
     assert_eq!(
-        saved["projectPaths"][game.as_str().unwrap()]
-            .as_array()
-            .unwrap()
-            .len(),
-        2
+        api.status(M::PUT, &reset, &member, None).await,
+        StatusCode::FORBIDDEN
     );
-    input.as_object_mut().unwrap().remove("projectPaths");
-    let saved = api.ok(M::PUT, &settings, &owner, Some(input)).await["automation"].clone();
-    assert_eq!(saved["projectPaths"], json!({}));
-
-    // A disabled agent leaves every path.
-    let codex_path = format!("{ws}/agents/{}", codex.as_str().unwrap());
-    api.status(M::DELETE, &codex_path, &owner, None).await;
-    let left = api.ok(M::GET, &settings, &owner, None).await["automation"].clone();
-    assert!(
-        left["path"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|s| s["agentId"] != codex)
+    // Neither does saving the settings.
+    api.ok(M::PUT, &settings, &owner, Some(input)).await;
+    assert!(!way().await.1);
+    assert_eq!(
+        api.status(M::PUT, &reset, &owner, None).await,
+        StatusCode::NO_CONTENT
     );
-}
-
-fn review_of(automation: &Value) -> Value {
-    automation["path"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|s| s["kind"] == "review")
-        .unwrap()
-        .clone()
+    let (path, usual) = way().await;
+    assert!(usual);
+    assert!(path[1]["progressId"].is_string());
 }
 
 #[tokio::test]
@@ -3704,9 +3529,12 @@ async fn evaluations_compare_agents_and_models() {
     api.ok(M::PUT, &format!("{ws}/automation"), &owner, Some(json!({
         "maxParallel": 1, "maxPerProject": null, "maxRunsPerDay": null, "projects": [project],
         "agents": [{"id": claude["agent"]["id"], "enabled": true}, {"id": codex["agent"]["id"], "enabled": true}],
-        "path": [{"kind": "review", "statusId": status("In Review"), "agentId": codex["agent"]["id"],
-                  "toId": status("Done"), "returnId": status("Todo")}],
     }))).await;
+    make(
+        "roles",
+        json!({"skill": "checker", "name": "Checker", "hands": [{"agentId": codex["agent"]["id"], "model": ""}]}),
+    )
+    .await;
 
     // Scored twice, 8 and 10 on average, after one run and then another on a different model.
     let made = make(
@@ -9668,7 +9496,7 @@ async fn one_computer_at_a_time_works_on_an_issue() {
             .iter()
             .find(|c| c["name"] == computer);
         let input = json!({
-            "maxParallel": 1, "maxPerProject": null, "maxRunsPerDay": null, "agents": [], "path": [],
+            "maxParallel": 1, "maxPerProject": null, "maxRunsPerDay": null, "agents": [],
             "projects": [game], "projectComputers": { game.as_str().unwrap(): found.unwrap()["id"] },
         });
         api.ok(M::PUT, &settings, &owner, Some(input)).await;
@@ -9784,7 +9612,7 @@ async fn one_computer_at_a_time_works_on_an_issue() {
     let game = game.as_str().unwrap();
     let share = |push_main: Value| {
         json!({
-            "maxParallel": 1, "maxPerProject": null, "maxRunsPerDay": null, "agents": [], "path": [], "projects": [game],
+            "maxParallel": 1, "maxPerProject": null, "maxRunsPerDay": null, "agents": [], "projects": [game],
             "pushMain": push_main, "projectComputers": { game: id("PC") }, "projectHelpers": { game: [id("Mac"), id("PC")] },
         })
     };
@@ -10117,7 +9945,7 @@ async fn each_computer_takes_the_projects_given_to_it() {
     let old = sign_in(None).await;
     let state = api.ok(M::GET, &ws, &owner, None).await;
     let input = json!({
-        "maxParallel": 1, "maxPerProject": null, "maxRunsPerDay": null, "agents": [], "path": [],
+        "maxParallel": 1, "maxPerProject": null, "maxRunsPerDay": null, "agents": [],
         "projects": [game, site],
     });
     assert!(state["projects"].is_array());
@@ -10651,7 +10479,7 @@ async fn a_status_builds_the_project_and_the_result_finds_its_computers() {
     assert_eq!(set(&pc, rule.clone()).await.0, StatusCode::FORBIDDEN);
     assert_eq!(set(&owner, rule.clone()).await.0, StatusCode::BAD_REQUEST);
     let settings = json!({"paused": false, "maxParallel": 1, "maxPerProject": null, "maxRunsPerDay": null, "agents": [],
-                          "projects": [game], "pushMain": [game], "path": [], "projectPaths": {}});
+                          "projects": [game], "pushMain": [game]});
     api.ok(
         M::PUT,
         &format!("{ws}/automation"),
@@ -11176,8 +11004,8 @@ async fn telegram_tells_people_what_waits_for_them() {
     assert_eq!(bin(), [(11, brief)]);
 
     // A project the agents have finished: only to its author, with a link to the result.
-    let agents = json!({"maxParallel": 1, "agents": [{"id": codex_id, "enabled": true}], "projects": [],
-        "path": []});
+    let agents =
+        json!({"maxParallel": 1, "agents": [{"id": codex_id, "enabled": true}], "projects": []});
     api.ok(M::PUT, &format!("{ws}/automation"), &owner, Some(agents))
         .await;
     let input = json!({"name": "Shop", "type": "site", "description": "Sells rugs.", "build": {"builderId": codex_id}});
@@ -11618,10 +11446,8 @@ async fn a_finished_issue_is_marked_until_each_person_opens_it() {
         status("In Review"),
         status("Done"),
     );
-    let path = json!([{"kind": "work", "statusId": todo, "agentId": agent["agent"]["id"],
-        "progressId": progress, "toId": review, "memberIds": []}]);
     let settings = json!({"maxParallel": 1, "agents": [{"id": agent["agent"]["id"], "enabled": true}],
-        "projects": [project], "path": path});
+        "projects": [project]});
     api.ok(M::PUT, &format!("{ws}/automation"), &owner, Some(settings))
         .await;
 
@@ -11775,15 +11601,15 @@ async fn the_archive_keeps_finished_issues_and_projects_until_their_term() {
         .as_str()
         .unwrap()
         .to_owned();
-    let own = json!([{"kind": "work", "statusId": status("unstarted"), "agentId": agent["agent"]["id"],
-        "toId": status("completed"), "memberIds": []}]);
-    let settings = |projects: Value, paths: Value| {
-        json!({"maxParallel": 1, "agents": [{"id": agent["agent"]["id"], "enabled": true}],
-            "projects": projects, "path": [], "projectPaths": paths})
-    };
+    let settings = |projects: Value| json!({"maxParallel": 1, "agents": [{"id": agent["agent"]["id"], "enabled": true}], "projects": projects});
     let automation = format!("{ws}/automation");
-    let on = settings(json!([project]), json!({project.clone(): own}));
-    api.ok(M::PUT, &automation, &owner, Some(on)).await;
+    api.ok(
+        M::PUT,
+        &automation,
+        &owner,
+        Some(settings(json!([project]))),
+    )
+    .await;
 
     // The terms: a week and a month until the owner sets others.
     let terms = async |who: &str, after: i32, delete: i32| {
@@ -11978,9 +11804,8 @@ async fn the_archive_keeps_finished_issues_and_projects_until_their_term() {
     // Settings saved meanwhile leave the project's own work as it was.
     let saved = api.ok(M::GET, &automation, &owner, None).await["automation"].clone();
     assert_eq!(saved["projects"], json!([]));
-    assert_eq!(saved["projectPaths"], json!({}));
-    let off = settings(json!([]), json!({}));
-    api.ok(M::PUT, &automation, &owner, Some(off)).await;
+    api.ok(M::PUT, &automation, &owner, Some(settings(json!([]))))
+        .await;
 
     // An issue archived before the project does not run out while the project rests.
     aged("issues", shipped, 11).await;
@@ -11990,7 +11815,6 @@ async fn the_archive_keeps_finished_issues_and_projects_until_their_term() {
     assert_eq!(archive("issues", "title").await, ["Canceled", "Shipped"]);
     let saved = api.ok(M::GET, &automation, &owner, None).await["automation"].clone();
     assert_eq!(saved["projects"], json!([project]));
-    assert_eq!(saved["projectPaths"][&project].as_array().unwrap().len(), 1);
 
     // The term of the project is over.
     assert_eq!(api.status(M::PUT, &send, &owner, None).await, S::NO_CONTENT);
@@ -12260,7 +12084,7 @@ async fn measurements_show_what_changed_and_which_commit_did_it() {
     let order = async || {
         let issue = api.ok(M::POST, &issues, &owner, Some(ask.clone())).await["issue"].clone();
         assert_eq!(issue["kind"], "measurement");
-        assert_eq!(issue["status"]["name"], "Claude");
+        assert_eq!(issue["status"]["name"], "Todo");
         format!("{issues}/{}", issue["identifier"].as_str().unwrap())
     };
     let first = order().await;
@@ -12581,7 +12405,7 @@ async fn an_integration_gives_private_orders_to_the_agent_of_the_project() {
         &owner,
         Some(
             json!({"maxParallel":1,"maxPerProject":null,"maxRunsPerDay":null,
-        "projects":[],"agents":[{"id":agent["agent"]["id"],"enabled":true}],"path":[]}),
+        "projects":[],"agents":[{"id":agent["agent"]["id"],"enabled":true}]}),
         ),
     )
     .await;
@@ -12718,7 +12542,7 @@ async fn an_integration_gives_private_orders_to_the_agent_of_the_project() {
         M::PUT,
         &format!("{ws}/automation"),
         &owner,
-        Some(json!({"maxParallel":1,"maxPerProject":null,"maxRunsPerDay":null,"projects":[project],"agents":agents,"path":[]})),
+        Some(json!({"maxParallel":1,"maxPerProject":null,"maxRunsPerDay":null,"projects":[project],"agents":agents})),
     )
     .await;
     let input =
@@ -13817,7 +13641,7 @@ async fn an_issue_goes_to_a_computer_that_has_what_it_requires() {
     // Both computers work on the project.
     let id = async |name: &str| computer(name).await["id"].clone();
     let share = json!({
-        "maxParallel": 1, "maxPerProject": null, "maxRunsPerDay": null, "agents": [], "path": [], "projects": [game],
+        "maxParallel": 1, "maxPerProject": null, "maxRunsPerDay": null, "agents": [], "projects": [game],
         "pushMain": [game], "projectComputers": { game.as_str(): id("Mac").await },
         "projectHelpers": { game.as_str(): [id("PC").await] },
     });
@@ -13970,20 +13794,11 @@ async fn the_team_decides_who_takes_an_issue() {
     };
 
     // The app sets the workspace up: the lead writes issues up, and whoever an issue is for does it.
-    let path = json!([
-        {"kind": "groom", "statusId": status("Backlog"), "agentId": claude, "who": "lead", "toId": status("Todo")},
-        {"kind": "work", "statusId": status("Todo"), "agentId": claude, "who": "performer", "toId": status("In Review")},
-        {"kind": "review", "statusId": status("In Review"), "agentId": claude, "who": "checker",
-         "toId": status("Done"), "returnId": status("Todo"), "reviewThreshold": 7},
-    ]);
     let settings = json!({"maxParallel": 2, "maxPerProject": null, "maxRunsPerDay": 20, "projects": [farm, site],
-        "leadId": claude, "path": path,
+        "leadId": claude,
         "agents": [{"id": claude, "enabled": true}, {"id": codex, "enabled": true}]});
     let automation = format!("{ws}/automation");
-    let set = api
-        .ok(M::PUT, &automation, key, Some(settings.clone()))
-        .await["automation"]
-        .clone();
+    let set = api.ok(M::PUT, &automation, key, Some(settings)).await["automation"].clone();
     assert_eq!(
         set["path"].as_array().unwrap().len(),
         3,
@@ -13991,12 +13806,6 @@ async fn the_team_decides_who_takes_an_issue() {
     );
     assert_eq!(set["path"][0]["agentId"], *claude);
     assert_eq!(set["path"][2]["agentId"], Value::Null, "nobody checks yet");
-    let mut wrong = settings.clone();
-    wrong["path"][0]["who"] = json!("performer");
-    assert_eq!(
-        api.status(M::PUT, &automation, &owner, Some(wrong)).await,
-        StatusCode::BAD_REQUEST
-    );
 
     let roles = format!("{ws}/roles");
     let listed = api.ok(M::GET, &roles, key, None).await;
@@ -14205,7 +14014,8 @@ async fn the_team_decides_who_takes_an_issue() {
     );
 
     // A checker of the project takes the reviews there.
-    made(&roles, json!({"projectId": farm, "skill": "checker", "name": "Checker", "hands": hands(&[(codex, "")])})).await;
+    made(&roles, json!({"projectId": farm, "skill": "checker", "name": "Checker", "hands": hands(&[(codex, "")]),
+        "autoAccept": {"rule": "average", "threshold": 7}})).await;
     let paths = api.ok(M::GET, &automation, key, None).await["automation"]["projectPaths"].clone();
     assert_eq!(paths[farm.as_str().unwrap()][2]["agentId"], *codex);
     assert_eq!(
@@ -14495,13 +14305,8 @@ async fn a_role_asks_another_for_a_part_of_the_work() {
         let list = home["statuses"].as_array().unwrap();
         list.iter().find(|s| s["name"] == name).unwrap()["id"].clone()
     };
-    let path = json!([
-        {"kind": "groom", "statusId": status("Backlog"), "agentId": claude, "who": "lead", "toId": status("Todo")},
-        {"kind": "work", "statusId": status("Todo"), "agentId": claude, "who": "performer",
-         "progressId": status("In Progress"), "toId": status("In Review")},
-    ]);
     let settings = json!({"maxParallel": 2, "maxPerProject": null, "maxRunsPerDay": 20, "projects": [project],
-        "leadId": claude, "path": path,
+        "leadId": claude,
         "agents": [{"id": claude, "enabled": true}, {"id": codex, "enabled": true}, {"id": gemini, "enabled": true}]});
     api.ok(M::PUT, &format!("{ws}/automation"), coder, Some(settings))
         .await;

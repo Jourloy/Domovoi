@@ -8,7 +8,6 @@ import {askOf, givable, inputOfRole, roleKey, roleName} from "@/lib/roles";
 import {UserAvatar} from "./icons";
 import {useWorkspace} from "./workspace";
 import app from "./app.module.css";
-import team from "./team.module.css";
 import styles from "./asks.module.css";
 
 /** The same limit is in the API. */
@@ -82,8 +81,7 @@ export function Asks({
 	};
 
 	return (
-		<section className={team.sheet} aria-labelledby="asks-title">
-			<h3 id="asks-title" className={app.h3}>{t("Who may ask whom")}</h3>
+		<>
 			<p className={app.muted}>
 				{t("An agent at work can ask another role for a part of it, such as references. It ends its run, waits for the result and goes on in the same conversation.")}
 			</p>
@@ -151,6 +149,6 @@ export function Asks({
 			) : (
 				<p className={app.muted}>{t("There is nobody to ask yet: add a role.")}</p>
 			)}
-		</section>
+		</>
 	);
 }

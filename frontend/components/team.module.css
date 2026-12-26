@@ -1,94 +1,72 @@
-/* The team: cards of roles, the editor of one and the scheme of the way work takes. */
-.scope {
-	max-width: 420px;
-}
+/* The team: cards of roles, the editor of one and the scheme of the way work takes. Drops of "Слияние", see settings.module.css. */
 .team {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(184px, 1fr));
-	gap: 20px 16px;
+	grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+	gap: 14px;
 	margin: 0;
-	padding: 8px 0 0;
+	padding: 0;
 	list-style: none;
 }
 .team > li {
 	display: grid;
 	min-width: 0;
 }
-.card {
+/* Doubled to come over the look of a drop that is a button. */
+.card.card {
 	position: relative;
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
+	justify-content: flex-start;
 	gap: 6px;
 	min-width: 0;
-	min-height: 152px;
-	padding: 18px 14px 14px;
-	border: 1px solid var(--a00-ink);
-	background: var(--a00-surface);
-	color: inherit;
+	min-height: 148px;
+	padding: 24px;
+	border-radius: 40px;
 	font: inherit;
 	text-align: start;
-	cursor: pointer;
-}
-.card:hover:not(:disabled) {
-	translate: -1px -1px;
-	box-shadow: var(--dom-sheet-shadow);
-}
-.card:disabled {
-	cursor: default;
-}
-.card[aria-expanded="true"] {
-	box-shadow: 4px 4px 0 var(--a00-signature);
 }
 .card b {
-	font-size: 16px;
+	font-size: 17px;
 	line-height: 1.25;
 	overflow-wrap: anywhere;
 }
 .card small {
 	color: var(--a00-muted);
-	font-size: 13px;
+	font-size: 14px;
 	line-height: 1.4;
 }
-.card[data-off] {
-	border-style: dashed;
-	background: none;
-}
-.card[data-off] .faces {
-	filter: grayscale(1);
-	opacity: 0.5;
+.card[data-off] > :not([data-slot="badge"]) {
+	opacity: 0.6;
 }
 .badge {
 	position: absolute;
-	top: 12px;
-	right: 12px;
+	top: 24px;
+	right: 24px;
 	color: var(--a00-muted);
 }
-.lead {
-	background: var(--dom-yellow);
-	color: var(--dom-on-yellow);
+.fold {
+	justify-content: space-between;
+	width: 100%;
+	min-height: 0;
+	padding: 0;
+	color: inherit;
+	text-align: start;
+	text-decoration: none;
 }
-.lead small,
-.lead .badge {
-	color: #4b4420;
+.fold svg {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	transition: rotate var(--a00-duration-ui) var(--a00-ease);
 }
-.lead::before {
-	content: "";
-	position: absolute;
-	top: -9px;
-	left: calc(50% - 34px);
-	width: 68px;
-	height: 17px;
-	background: var(--a00-band-lilac);
-	clip-path: var(--dom-tape);
-	rotate: -4deg;
+.fold[data-panel-open] svg {
+	rotate: 180deg;
 }
-.add {
-	align-items: center;
-	justify-content: center;
-	border-style: dashed;
-	background: none;
-	text-align: center;
+.folded {
+	display: grid;
+	gap: 16px;
+	padding-top: 16px;
 }
 .faces {
 	display: flex;
@@ -100,15 +78,6 @@
 }
 .faces > * + * {
 	margin-inline-start: -10px;
-}
-.panel {
-	display: grid;
-	gap: 20px;
-	min-width: 0;
-	padding: 20px;
-	border: 1px solid var(--a00-ink);
-	border-top-width: 6px;
-	background: var(--a00-surface);
 }
 .panelTitle {
 	display: flex;
@@ -201,157 +170,63 @@
 	line-height: 1.4;
 }
 
-/* The scheme */
-.sheet {
-	display: grid;
-	gap: 20px;
-	min-width: 0;
-	margin-top: 24px;
-	padding: 20px;
-	border: 1px solid var(--a00-ink);
-	background: var(--a00-surface);
-	box-shadow: var(--dom-sheet-shadow);
-}
+/* The scheme: steps that hand work to each other run together, and a missing one breaks the chain. */
 .ways {
-	min-width: 0;
-	overflow-x: auto;
-}
-.chosen {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	font-size: 14px;
-}
-.verdict {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: center;
-	gap: 10px 16px;
-	padding: 12px 14px;
-	background: var(--a00-soft);
-}
-.verdict p {
-	flex: 1 1 280px;
-	margin: 0;
-	font-size: 14px;
-	line-height: 1.5;
-}
-.verdict:not([data-level="3"]) {
-	background: var(--dom-yellow);
-	color: var(--dom-on-yellow);
-}
-.meter {
-	display: flex;
-	gap: 3px;
-}
-.meter i {
-	width: 12px;
-	height: 20px;
-	border: 1px solid currentColor;
-}
-.meter i[data-on] {
-	background: currentColor;
+	gap: 8px;
 }
 .flow {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 22px 0;
-	margin: 0 -20px;
-	padding: 20px;
+	/* A second row is a line of its own. */
+	gap: 38px 6px;
+	margin: 0;
+	padding: 0;
 	list-style: none;
-	background-image: radial-gradient(var(--a00-border) 1px, transparent 1px);
-	background-size: 16px 16px;
 }
 .stop {
 	display: flex;
-	align-items: stretch;
-	isolation: isolate;
+	flex: 1 1 116px;
+	min-width: 0;
+	max-width: 230px;
 }
-.node {
-	position: relative;
+.stop[data-who="slot"] {
+	margin-inline: 30px;
+}
+.node.node {
 	display: flex;
+	flex: 1;
 	flex-direction: column;
 	align-items: flex-start;
+	justify-content: flex-start;
 	gap: 4px;
-	width: 148px;
-	padding: 12px 11px;
-	border: 1px solid var(--a00-ink);
-	background: var(--a00-surface);
-	color: inherit;
+	min-width: 0;
+	min-height: 0;
+	margin: 0;
+	padding: 18px 13px;
+	border-radius: 32px;
+	hyphens: auto;
 	font: inherit;
 	text-align: start;
-	cursor: pointer;
-	transition:
-		translate var(--a00-duration-ui) var(--a00-ease),
-		box-shadow var(--a00-duration-ui) var(--a00-ease);
 }
-.node:hover {
-	background: var(--a00-soft);
+.node.node[aria-pressed="true"] {
+	margin: -5px -2px;
+	padding: 23px 18px;
 }
 .node b {
-	font-size: 14px;
+	font-size: 15px;
 	line-height: 1.25;
 	overflow-wrap: anywhere;
 }
 .node > span:last-child {
 	color: var(--a00-muted);
-	font-size: 13px;
+	font-size: 14px;
 	line-height: 1.35;
-}
-.node[aria-pressed="true"] {
-	box-shadow: 3px 3px 0 var(--a00-signature);
-}
-.node[data-lit] {
-	translate: 0 -6px;
-	box-shadow: 0 6px 0 var(--a00-signature);
-}
-.node[data-who="you"] {
-	background: var(--dom-yellow);
-	color: var(--dom-on-yellow);
-}
-.node[data-who="you"] > span:last-child {
-	color: #4b4420;
-}
-.node[data-who="slot"] {
-	width: 128px;
-	border: 1px dashed var(--a00-danger);
-	background: none;
-	color: var(--a00-danger);
-}
-.node[data-who="slot"] > span:last-child {
-	color: var(--a00-danger);
-}
-/* A pile of sheets: more than one agent at it. */
-.node[data-many] {
-	margin: 0 8px 8px 0;
-}
-.node[data-many]::before,
-.node[data-many]::after {
-	content: "";
-	position: absolute;
-	inset: 0;
-	z-index: -1;
-	border: 1px solid var(--a00-ink);
-	background: var(--a00-surface);
-	translate: 4px 4px;
-}
-.node[data-many]::after {
-	z-index: -2;
-	translate: 8px 8px;
-}
-.node[data-many][aria-pressed="true"] {
-	box-shadow: none;
-	outline: 2px solid var(--a00-signature);
-}
-.arrow {
-	flex: none;
-	align-self: center;
 }
 .inspector {
 	display: grid;
 	gap: 12px;
-	padding: 16px;
-	border: 1px solid var(--a00-border);
 	font-size: 14px;
 	line-height: 1.5;
 }
@@ -368,7 +243,7 @@
 }
 .inspectorHead h4 {
 	margin: 0;
-	font-size: 16px;
+	font-size: 17px;
 	line-height: 1.3;
 }
 .passes {
@@ -393,7 +268,6 @@
 .told > span {
 	padding: 2px 8px;
 	border: 1px solid var(--a00-border);
-	background: var(--a00-signature-soft);
 	font-size: 13px;
 }
 .told > span[data-own] {
@@ -403,6 +277,30 @@
 }
 .toRole {
 	justify-self: start;
+}
+.verdict {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 16px;
+}
+.verdict p {
+	flex: 1 1 280px;
+	margin: 0;
+	font-size: 14px;
+	line-height: 1.5;
+}
+.meter {
+	display: flex;
+	gap: 3px;
+}
+.meter i {
+	width: 12px;
+	height: 20px;
+	border: 1px solid currentColor;
+}
+.meter i[data-on] {
+	background: currentColor;
 }
 /* The same way in one row: under the form of a new model. */
 .preview {
@@ -444,36 +342,34 @@
 	background: var(--dom-yellow);
 	color: var(--dom-on-yellow);
 }
-@media (max-width: 760px) {
-	.stop,
+@container (max-width: 620px) {
 	.flow {
 		flex-direction: column;
 		flex-wrap: nowrap;
+		gap: 6px;
 	}
-	.flow {
-		gap: 0;
+	.stop {
+		max-width: none;
+		flex: none;
 	}
-	.node,
-	.node[data-who="slot"] {
+	.stop[data-who="slot"] {
+		margin: 30px 0;
+	}
+	.node.node {
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr);
-		column-gap: 12px;
-		width: 100%;
+		column-gap: 14px;
 	}
 	.node > :first-child {
 		grid-row: span 2;
 		align-self: center;
 	}
-	.node[data-many] {
-		width: calc(100% - 8px);
-	}
-	.arrow {
-		margin: 7px 0;
-		rotate: 90deg;
+	.card.card {
+		min-height: 0;
 	}
 }
 @media (prefers-reduced-motion: reduce) {
-	.node {
+	.fold svg {
 		transition: none;
 	}
 }

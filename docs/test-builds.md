@@ -11,7 +11,7 @@ be any.
    workspace. On the one that builds, choose the project folder: a copy of the repository with an `origin` remote.
 2. Put `.domovoi/build.json` in the project folder and push it to the main branch.
 3. On the site, open "Test builds" of the project, press "Set up" and choose the status and the computers. To build by
-   status, the work on the project must end in the main branch on the server: "Settings", "Agents". Without that you can
+   status, the work on the project must end in the main branch on the server: "Settings", "Projects". Without that you can
    still press "Build now".
 4. Allow the commands in the app when it asks for the first time.
 5. Let Domovoi through the firewall on the computer that gets the result. macOS and Windows ask when the first one comes.

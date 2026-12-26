@@ -8,7 +8,6 @@ import type {
 	ComputerOs,
 	ComputerSpecs,
 	EvaluationCriteria,
-	PathStep,
 } from "./api";
 import {count} from "./format";
 import {perLanguage, t} from "./language";
@@ -195,26 +194,11 @@ function troubleOn(
 	return null;
 }
 
-/** The path the project follows: its own one, or the common one of the workspace. */
-export function pathOf(
-	automation: Pick<Automation, "path" | "projectPaths">,
-	projectId: string | null
-): PathStep[] {
-	return (projectId && automation.projectPaths?.[projectId]) || automation.path || [];
-}
+/** Where agents take issues from, the first such status when there are more. */
+export const workStatusOf = (automation: Pick<Automation, "path">): string | null =>
+	automation.path.find(step => step.kind === "work")?.statusId ?? null;
 
-/** Where the agent takes its work from in the project's path, the first such status when there are more: its own step, or the one of whoever an issue is for. */
-export function workStatusOf(
-	automation: Pick<Automation, "path" | "projectPaths">,
-	projectId: string | null,
-	agentId: string
-): string | null {
-	const work = pathOf(automation, projectId).filter(step => step.kind === "work");
-	const step = work.find(item => !item.who && item.agentId === agentId) ?? work.find(item => item.who === "performer");
-	return step?.statusId ?? null;
-}
-
-/** The pause is not part of the form: it has its own button here and in the app. Fields of older APIs stay out too. */
+/** What is sent to save the settings. The pause has its own button here and in the app, and the path is laid by the API. */
 export function inputOf(automation: Automation): AutomationInput {
 	const {
 		maxParallel,
@@ -227,8 +211,6 @@ export function inputOf(automation: Automation): AutomationInput {
 		agents,
 		projects,
 		pushMain,
-		path,
-		projectPaths,
 		computerId,
 		projectComputers,
 		projectHelpers,
@@ -251,35 +233,8 @@ export function inputOf(automation: Automation): AutomationInput {
 		})),
 		projects,
 		pushMain: pushMain ?? [],
-		path: path ?? [],
-		projectPaths: projectPaths ?? {},
 		computerId: computerId ?? null,
 		projectComputers: projectComputers ?? {},
 		projectHelpers: projectHelpers ?? {},
 	};
-}
-
-/** Whether two forms would save the same: the order of projects, members, steps and paths means nothing. */
-export function sameInput(a: AutomationInput, b: AutomationInput): boolean {
-	const steps = (path: PathStep[]) =>
-		[...path]
-			.sort((x, y) => x.statusId.localeCompare(y.statusId))
-			// Whom a step for the team falls to now is not a setting.
-			.map(step => ({...step, agentId: step.who ? null : step.agentId, memberIds: [...step.memberIds].sort()}));
-	const text = (input: AutomationInput) =>
-		JSON.stringify({
-			...input,
-			projects: [...input.projects].sort(),
-			pushMain: [...input.pushMain].sort(),
-			projectComputers: Object.entries(input.projectComputers).sort(([x], [y]) => x.localeCompare(y)),
-			projectHelpers: Object.entries(input.projectHelpers)
-				.filter(([, list]) => list.length)
-				.sort(([x], [y]) => x.localeCompare(y))
-				.map(([id, list]) => [id, [...list].sort()]),
-			path: steps(input.path),
-			projectPaths: Object.keys(input.projectPaths)
-				.sort()
-				.map(id => [id, steps(input.projectPaths[id])]),
-		});
-	return text(a) === text(b);
 }

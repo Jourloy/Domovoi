@@ -380,7 +380,7 @@ function RuleDialog({
 						</NativeSelect>
 						{automation && !pushed ? (
 							<FieldDescription>
-								{rich("Builds take the main branch on the server. To build by status, turn on finishing work there for this project in <a>the agent settings</a>.", {a: text => <Link href={`/w/${ws.slug}/settings?tab=agents`}>{text}</Link>})}
+								{rich("Builds take the main branch on the server. To build by status, turn on finishing work there for this project in <a>the agent settings</a>.", {a: text => <Link href={`/w/${ws.slug}/settings?tab=projects`}>{text}</Link>})}
 							</FieldDescription>
 						) : null}
 					</Field>

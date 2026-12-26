@@ -823,6 +823,10 @@ pub fn build_router(app: App) -> Router {
             get(automation::get).put(automation::put),
         )
         .route(&format!("{ws}/automation/paused"), put(automation::pause))
+        .route(
+            &format!("{ws}/automation/path"),
+            put(automation::reset_path),
+        )
         .route(&format!("{ws}/automation/pauses"), post(pauses::create))
         .route(
             &format!("{ws}/automation/pauses/{{id}}"),

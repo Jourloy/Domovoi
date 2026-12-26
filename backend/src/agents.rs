@@ -215,20 +215,15 @@ pub async fn remove(
         .bind(id)
         .execute(&mut *tx)
         .await?;
-    // Its steps leave the paths, and so does a council left without members. Nobody's issues go to it any more.
-    for query in [
+    // Nobody's issues go to it any more.
+    sqlx::query(
         "UPDATE agent_settings SET fallback_id = NULL
          WHERE fallback_id = $2 AND agent_id IN (SELECT id FROM users WHERE workspace_id = $1)",
-        "DELETE FROM workflow_steps WHERE workspace_id = $1 AND (agent_id = $2 OR member_ids = ARRAY[$2]::uuid[])",
-        "UPDATE workflow_steps SET member_ids = array_remove(member_ids, $2)
-         WHERE workspace_id = $1 AND $2 = ANY(member_ids)",
-    ] {
-        sqlx::query(query)
-            .bind(ws.id)
-            .bind(id)
-            .execute(&mut *tx)
-            .await?;
-    }
+    )
+    .bind(ws.id)
+    .bind(id)
+    .execute(&mut *tx)
+    .await?;
     issues::unassign(&mut tx, ws.id, id, viewer.id).await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)

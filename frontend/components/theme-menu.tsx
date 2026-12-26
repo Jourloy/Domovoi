@@ -12,7 +12,7 @@ import {
 } from "@jourloy/00/ui/dropdown-menu";
 import {t} from "@/lib/language";
 
-const modes = [
+export const modes = [
 	{value: "system", get label() { return t("System"); }, Icon: MonitorIcon},
 	{value: "light", get label() { return t("Light##theme"); }, Icon: SunIcon},
 	{value: "dark", get label() { return t("Dark"); }, Icon: MoonIcon},

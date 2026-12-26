@@ -66,7 +66,7 @@ The check exits with status 1 when the copy differs. Review and commit the updat
 
 All variables are read when the server starts; nothing is set at build time. Installing on your own server is described
 in `selfhost/README.md`, and the image of the site is the same. The sign-in form is `components/password-sign-in.tsx`;
-changing the password and the statistics for Domovoi are on the "Profile" and "Server" tabs of the settings. The hosted
+changing the password and the statistics for Domovoi are on the "Profile" and "Server" pages of the settings. The hosted
 site sums up the servers of other people on the "Self-hosted servers" tab of `/admin`.
 
 ## Analysis of markets, ideas and decisions
@@ -123,7 +123,7 @@ option to see the details. The "For AI" tab shows the whole report with its sour
 both tabs saves the full report and the original request to a `.md` file. Attachments are downloaded separately.
 
 A decision review needs an API with the migration `0049_decision_analyses.sql` and a Domovoi app that supports this
-mode. Turn on at least one installed agent in "Settings → Agents". In all three modes the project folder may stay unset.
+mode. Turn on at least one installed agent in "Settings → Team". In all three modes the project folder may stay unset.
 If the app is off or work is paused, the request waits in the queue. You can close the tab.
 
 A report takes three runs, counted in the overall limits. If a stage fails, the app repeats it once. In an idea analysis
@@ -169,7 +169,7 @@ away, and the day each of them will be deleted for good together with its files.
   stop working on it. The project's name stays taken.
 - Everything in the archive is deleted after 30 days. Domovoi does not touch the project folder on the computer.
 
-An owner changes the terms in "Settings → Workspace → Archive": from 1 to 30 days before the archive, from 1 to 180 in
+An owner changes the terms in "Settings → General → Archive": from 1 to 30 days before the archive, from 1 to 180 in
 it. The API checks them once an hour. This needs an API with the migration `0073_archive.sql`; update it before the
 site.
 
@@ -384,19 +384,19 @@ The formats of the report and of the API responses are described in "YouTube cha
   over a day" (`components/pulse.tsx`) shows the processor, the graphics card and memory, and below them when agents ran
   heavy programs. A gap means the app was not running. Programs opened by a person are not on the chart. This needs an
   API with the migration `0074_charts.sql` and an app that records the load once a minute.
-- "Rules for agents" in "Settings → Agents" (`components/agent-rules.tsx`) shows what agents follow from the strongest to the
+- "Settings → Rules" (`components/agent-rules.tsx`) shows what agents follow from the strongest to the
   weakest and who changes it; the order repeats the one in `backend/src/rules.rs`, change them together. The common rules,
   those of a project (also in the menu of its page) and notes on a computer (in its card) are edited in dialogs opened by
   buttons. "Show what an agent gets" shows the text the API puts together. This
   needs an API with the migration `0106_agent_rules.sql` and an app that passes the rules on. The rules are in "Rules for
   agents" in `docs/api.md`.
-- In "Settings → Agents → Run limits" the number of slots for heavy programs is set by hand, or "Adjust the slots to the computer load" is turned on: then the app counts it on each computer (`heavyAuto`, the rules are in
+- In "Settings → Computers → Run limits" the number of slots for heavy programs is set by hand, or "Adjust the slots to the computer load" is turned on: then the app counts it on each computer (`heavyAuto`, the rules are in
   `docs/heavy-queue.md`). If other programs leave fewer slots, "Now" shows the reason. This needs an API with the
   migration `0079_heavy_auto.sql` and an app with this setting; with an earlier one the number set by hand applies.
 - "Keep some memory free" next to it (`memoryGuard`) has the app start nothing new while the computer is short of memory;
   "Now" marks what waits for it. This needs an API with the migration `0097_memory_guard.sql` and an app with this setting.
-- When an agent has used up its subscription limit, "Settings → Agents" shows when it will be back, for example "Claude
-  will be back at 18:40". Its issues wait until then. In the agent's card you can choose who takes them while the limit
+- When an agent has used up its subscription limit, "Settings → Computers" shows when it will be back, for example "Claude
+  will be back at 18:40". Its issues wait until then. In the agent's card in "Settings → Team" you can choose who takes them while the limit
   is used up. This needs an API with the migration `0066_agent_fallback.sql` and an app that reports the limits.
 - In the header of "Settings" an owner of the workspace can open "Agent statistics" (`/w/<slug>/stats`). "Activity"
   shows runs or tokens over half a year by day in the browser's time zone. Press a day to see it in the "Run timeline". With
@@ -404,14 +404,14 @@ The formats of the report and of the API responses are described in "YouTube cha
   are one mark with a number: point at it or press it to see the list. This needs an API with
   `GET /workspaces/{slug}/runs` and `/runs/days`. "Token map" (`components/token-map.tsx`) divides the tokens of a
   period between projects and the kinds of work in them. The darker a rectangle, the more expensive one run is on
-  average. This needs an API that returns `map` in `/runs/stats`. "Issue path" shows how many issues of each agent were
+  average. This needs an API that returns `map` in `/runs/stats`. "How issues went" shows how many issues of each agent were
   accepted at once or after being sent back, and how many wait for an answer, are still open or canceled. "Cost of
   quality" compares the score of an issue's last evaluation with the tokens for all the work on it. Both charts count
   ordinary issues over the chosen period. This needs an API with `GET /workspaces/{slug}/runs/issues`. "Model
   comparison" shows, for each kind of work, the evaluator's average score, tokens and time per issue for each agent, its
   model and reasoning level. Runs can be filtered by project and by a label the issue has now. This needs an API with
   the migration `0068_run_efforts.sql` and an app that passes the model and the level. Runs of earlier versions say
-  "Model not recorded". On the "Profile" tab all members can change the theme, pause the interface animation, upload a
+  "Model not recorded". On the page "Language and look" all members can change the language, the theme, pause the interface animation, upload a
   photo, choose one of eight portraits or bring back the original one. The original portrait depends on the user's id,
   the ready-made ones on the keys in `lib/appearance.ts`. All of them are drawn by `components/person-mark.tsx`.
   Changing the order of variants in `lib/portraits.ts` changes portraits people already know. The site sends only a
@@ -420,7 +420,7 @@ The formats of the report and of the API responses are described in "YouTube cha
 - The background and the animation apply to all comments and replies of the author in all their workspaces, old ones
   included. The preview and the discussions use one component, `components/comment-surface.tsx`. The system's reduced
   motion setting and the global pause of 00 keep the picture still.
-- Labels: each has a color from the palette and a pixel icon, chosen in the settings on the "Labels" tab. The list of
+- Labels: each has a color from the palette and a pixel icon, chosen in "Settings → Statuses and labels". The list of
   colors, icons and grids is `lib/labels.ts`, the colors themselves are in `components/label.module.css`, display and
   choice are in `components/label.tsx`. Meanings from the shared catalog are drawn by `AtmosphereIcon`, the rest are
   drawn here. The palette belongs only to labels and projects: statuses take the colors of 00. The API checks the same
@@ -481,8 +481,8 @@ The formats of the report and of the API responses are described in "YouTube cha
   of the system one. The options for statuses, priorities, assignees and projects are shared with
   `components/pickers.tsx`, and the question before deletion is shared with the issue page.
 - Dependencies: in the "Waits for" property (`components/blockers-picker.tsx`) you choose the issues that must be closed
-  before agents take this one. This way you can line up a chain for the night, if the issue path ends in a completed
-  status without a person, for example with an evaluation step. This needs an API with the migration
+  before agents take this one. This way you can line up a chain for the night, if the team has a checker that completes
+  them without a person. This needs an API with the migration
   `0060_issue_blockers.sql` and an app that supports dependencies: earlier versions take such issues at once. The rules
   are in "Dependencies" in `docs/api.md`.
 - Agents' questions: an issue with a `questionId` is in the first group of the list, "Waiting for your answer", and not
@@ -577,12 +577,16 @@ The formats of the report and of the API responses are described in "YouTube cha
 - Marks of contact channels: the 16 × 16 grids and the links are in `lib/channels.ts`, the display in
   `components/channel.tsx`. The letter is drawn by `AtmosphereIcon`, the website is the globe from `lib/labels.ts`, the
   rest are drawn here. The API checks the same list of names (`backend/src/contacts.rs`); add a new name in both places.
-- How agents work: `components/automation.tsx` is the section in the settings (`/w/<slug>/settings?tab=agents`),
+- Settings (`components/settings.tsx`): pages in four groups, with a menu on the left and a list on a phone; the address keeps the
+  page (`?tab=`), and older ones lead to where their settings are now. They are drawn in the "Merge" edition of 00 like the
+  landing page: a subject is a drop (`components/settings-panel.tsx`), and a drop flows to the chosen line of the menu.
+- How agents work: the pages "Team" (`components/team.tsx`, `agent-cards.tsx`), "Computers" (`agent-computers.tsx`), "Projects"
+  (`agent-projects.tsx`) and "Rules" (`agent-rules.tsx`) save through `components/automation.tsx`,
   `lib/automation.ts` has the names of the modes and the reasons why an agent will not start (the video page shows them
   too). The tray app carries out the settings, and it also reports whether the computer is online, which agents are
   ready and what they are busy with: "How agents work" in `docs/api.md`. There is no event for a computer that went
   offline, so the section reads the data again every 30 seconds. Agents take a project without a path in the app to work
-  from the user's home folder. "Settings → Agents → Projects" marks such a project with the hint "no path set, add it
+  from the user's home folder. "Settings → Projects" marks such a project with the hint "no path set, add it
   in the app". Several devices can be connected to a workspace, for example a MacBook and a Windows PC: install the app
   on each and sign in to the same workspace. `components/devices.tsx` shows their system and connection, and there an
   owner changes the name or disconnects a device. In "Projects" they choose which device takes a project; the main one

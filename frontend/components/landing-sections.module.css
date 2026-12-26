@@ -32,37 +32,37 @@
 	margin: 10px 0 0;
 }
 
-/* The council: the gaps close when everyone has spoken */
-.council,
-.council ol {
+/* The team: the gaps close when every part is done */
+.team,
+.team ol {
 	display: grid;
 	gap: 50px;
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
-.council {
+.team {
 	margin-top: 44px;
 }
-.council ol {
+.team ol {
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	align-items: start;
 }
-.council[data-agreed="true"],
-.council[data-agreed="true"] ol {
+.team[data-whole="true"],
+.team[data-whole="true"] ol {
 	gap: 3px;
 }
-.council li {
+.team li {
 	min-height: 230px;
 	padding: 26px 32px 32px;
 }
-.council svg {
+.team svg {
 	display: block;
 	width: 48px;
 	height: 48px;
 	margin-bottom: 12px;
 }
-.council p {
+.team p {
 	margin: 4px 0 0;
 }
 .verdict.verdict {
@@ -76,11 +76,11 @@
 .verdict p {
 	font: 500 clamp(18px, 1.6vw, 24px)/1.4 var(--a00-font-display);
 }
-.council [data-silent] {
+.team [data-silent] {
 	visibility: hidden;
 }
 /* The words wait for their drop to grow. */
-.council [data-silent] > * {
+.team [data-silent] > * {
 	opacity: 0;
 }
 
@@ -554,7 +554,7 @@ html:not([data-a00-theme="dark"]) .screen [data-preview="dark"] {
 	:global([data-a00-motion="paused"]) .slots [data-tick] {
 		animation: none;
 	}
-	.council [data-a00-drop]:not([data-silent]) > * {
+	.team [data-a00-drop]:not([data-silent]) > * {
 		transition: opacity 0.25s 0.2s;
 	}
 	/* A drop appears and disappears deeper in a card than the liquid reaches (90 px), so the loop has no seam. */
@@ -612,14 +612,14 @@ html:not([data-a00-theme="dark"]) .screen [data-preview="dark"] {
 }
 @media (max-width: 860px) {
 	.steps,
-	.council ol {
+	.team ol {
 		grid-template-columns: minmax(0, 1fr);
 	}
 	.steps {
 		gap: calc(var(--apart, 0) * 58px + 2px);
 	}
 	.steps li,
-	.council li {
+	.team li {
 		min-height: 0;
 		padding: 24px 28px 28px;
 	}

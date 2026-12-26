@@ -2,6 +2,7 @@
 
 import {useSearchParams} from "next/navigation";
 import {useCallback, useEffect, useId, useState, type FormEvent} from "react";
+import {atmosphereDropProps} from "@jourloy/00/components";
 import {Button} from "@jourloy/00/ui/button";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/ui/dialog";
@@ -20,6 +21,8 @@ import {SERVER_GUIDE} from "@/lib/releases";
 import styles from "./app.module.css";
 import own from "./plan-settings.module.css";
 import {Confirm} from "./confirm";
+import {Panel, Shelf} from "./settings-panel";
+import cards from "./settings.module.css";
 import {useWorkspace} from "./workspace";
 
 const CHECK_MS = 3000;
@@ -149,18 +152,19 @@ export function PlanSettings() {
 
 	if (!billing) {
 		return failed ? (
-			<div className={styles.stack}>
-				<p className={styles.muted}>{t("Could not load the plan.")}</p>
+			<Panel note={t("Could not load the plan.")}>
 				<div>
 					<Button variant="outline" onClick={() => void load()}>
 						{t("Try again")}
 					</Button>
 				</div>
-			</div>
+			</Panel>
 		) : (
-			<p className={styles.muted} role="status">
-				<Spinner aria-hidden="true" />{" "}{t("Loading the plan")}
-			</p>
+			<Panel>
+				<p className={styles.muted} role="status">
+					<Spinner aria-hidden="true" />{" "}{t("Loading the plan")}
+				</p>
+			</Panel>
 		);
 	}
 
@@ -171,114 +175,119 @@ export function PlanSettings() {
 	const plan = plans.find(({id}) => id === billing.plan)!;
 	const larger = largerPlans(billing);
 	return (
-		<section className={`${styles.stack} ${own.section}`} aria-labelledby="plan-title">
-			<h2 id="plan-title" className={styles.h2}>
-				{t("{name} plan", {name: plan.name})}
-			</h2>
-			{waiting ? (
-				<p className={styles.muted} role="status">
-					{late ? (
-						t("The payment is not confirmed yet. If you were charged, the plan will turn on by itself when the payment is confirmed.")
-					) : (
-						<>
-							<Spinner aria-hidden="true" />{" "}{t("Waiting for the payment to be confirmed")}
-						</>
-					)}
-				</p>
-			) : null}
-			{payment === "failed" ? <p className={styles.muted}>{t("The payment failed, and your plan has not changed.")}</p> : null}
-			{subscription ? (
-				<p className={styles.muted}>
-					{subscription.renews
-						? t("On {date} you will be charged {planPrice} for the next {days} days. Receipts go to {email}.", {date: formatDate(subscription.paidUntil), planPrice: planPrice(subscription.price, subscription.currency), days: billingPeriods[activeMonths].days, email: subscription.email})
-						: t("Active until {date}, with no further charges. After that the free plan starts: your issues and files will stay, but you will not be able to add new ones over its limits.", {date: formatDate(subscription.paidUntil)})}
-				</p>
-			) : null}
-			<div className={own.usage}>
-				<Progress locale={locale()} value={Math.min(100, (usage.storage / plan.storage) * 100)}>
-					<ProgressLabel>{t("Files")}</ProgressLabel>
-					<ProgressValue>{() => t("{gigabytes} of {gigabytes2}", {gigabytes: gigabytes(usage.storage), gigabytes2: gigabytes(plan.storage)})}</ProgressValue>
-				</Progress>
-				{plan.issues === null ? null : (
-					<Progress locale={locale()} value={Math.min(100, (usage.issues / plan.issues) * 100)}>
-						<ProgressLabel>{t("Issues")}</ProgressLabel>
-						<ProgressValue>{() => t("{issues} of {issues2}", {issues: usage.issues, issues2: plan.issues})}</ProgressValue>
+		<>
+			<Panel title={t("{name} plan", {name: plan.name})}>
+				{waiting ? (
+					<p className={styles.muted} role="status">
+						{late ? (
+							t("The payment is not confirmed yet. If you were charged, the plan will turn on by itself when the payment is confirmed.")
+						) : (
+							<>
+								<Spinner aria-hidden="true" />{" "}{t("Waiting for the payment to be confirmed")}
+							</>
+						)}
+					</p>
+				) : null}
+				{payment === "failed" ? <p className={styles.muted}>{t("The payment failed, and your plan has not changed.")}</p> : null}
+				{subscription ? (
+					<p className={styles.muted}>
+						{subscription.renews
+							? t("On {date} you will be charged {planPrice} for the next {days} days. Receipts go to {email}.", {date: formatDate(subscription.paidUntil), planPrice: planPrice(subscription.price, subscription.currency), days: billingPeriods[activeMonths].days, email: subscription.email})
+							: t("Active until {date}, with no further charges. After that the free plan starts: your issues and files will stay, but you will not be able to add new ones over its limits.", {date: formatDate(subscription.paidUntil)})}
+					</p>
+				) : null}
+				<div className={own.usage}>
+					<Progress locale={locale()} value={Math.min(100, (usage.storage / plan.storage) * 100)}>
+						<ProgressLabel>{t("Files")}</ProgressLabel>
+						<ProgressValue>{() => t("{gigabytes} of {gigabytes2}", {gigabytes: gigabytes(usage.storage), gigabytes2: gigabytes(plan.storage)})}</ProgressValue>
 					</Progress>
-				)}
-				<p className={styles.muted}>
-					{ws.isOwner ? t("One plan covers all workspaces you created. Archived files take up space, archived issues do not count.") : t("One plan covers all workspaces you created. Archived files take up space, archived issues do not count. The workspace open now is paid for by its owner.")}
-				</p>
-			</div>
-			{plans.some(item => item.yearPrice) ? (
-				<ToggleGroup
-					aria-label={t("Billing period")}
-					variant="outline"
-					value={[String(intervalMonths)]}
-					onValueChange={([value]) => value && setSelected(Number(value) as BillingInterval)}
-				>
-					{Object.entries(billingPeriods).map(([months, item]) => (
-						<ToggleGroupItem key={months} value={months}>
-							{item.label}
-						</ToggleGroupItem>
+					{plan.issues === null ? null : (
+						<Progress locale={locale()} value={Math.min(100, (usage.issues / plan.issues) * 100)}>
+							<ProgressLabel>{t("Issues")}</ProgressLabel>
+							<ProgressValue>{() => t("{issues} of {issues2}", {issues: usage.issues, issues2: plan.issues})}</ProgressValue>
+						</Progress>
+					)}
+					<p className={styles.muted}>
+						{ws.isOwner ? t("One plan covers all workspaces you created. Archived files take up space, archived issues do not count.") : t("One plan covers all workspaces you created. Archived files take up space, archived issues do not count. The workspace open now is paid for by its owner.")}
+					</p>
+				</div>
+				{subscription?.renews ? (
+					<div>
+						<Confirm
+							trigger={
+								<Button variant="outline" disabled={busy} aria-busy={busy || undefined}>
+									{t("Turn off renewal")}
+								</Button>
+							}
+							title={t("Turn off renewal?")}
+							description={t("The {name} plan stays until {date}, then the free one starts. You can choose this plan again after that date.", {name: plan.name, date: formatDate(subscription.paidUntil)})}
+							action={t("Turn off")}
+							onConfirm={() => void stop()}
+						/>
+					</div>
+				) : null}
+			</Panel>
+			<Shelf
+				title={t("Plans")}
+				action={
+					plans.some(item => item.yearPrice) ? (
+						<ToggleGroup
+							aria-label={t("Billing period")}
+							variant="outline"
+							value={[String(intervalMonths)]}
+							onValueChange={([value]) => value && setSelected(Number(value) as BillingInterval)}
+						>
+							{Object.entries(billingPeriods).map(([months, item]) => (
+								<ToggleGroupItem key={months} value={months}>
+									{item.label}
+								</ToggleGroupItem>
+							))}
+						</ToggleGroup>
+					) : null
+				}
+			>
+				<ul className={cards.cards}>
+					{plans.map(item => (
+						<li key={item.id} {...atmosphereDropProps(item.id === plan.id ? "yellow" : undefined)} className={`${cards.card} ${own.plan}`}>
+							<h3 className={styles.h3}>{item.name}</h3>
+							<p className={own.price}>
+								{item.price ? (
+									<>
+										{planPrice(item[period.price])} <span>{t("for {label}", {label: period.label})}</span>
+									</>
+								) : (
+									planPrice(0)
+								)}
+							</p>
+							<ul>
+								<li>{t("{gigabytes} for files", {gigabytes: gigabytes(item.storage)})}</li>
+								<li>{item.issues === null ? t("Unlimited issues") : t("Up to {issues} issues", {issues: item.issues})}</li>
+							</ul>
+							<div className={own.action}>
+								{item.id === plan.id ? (
+									<span className={styles.muted}>{t("Your plan")}</span>
+								) : billing.available && larger.includes(item) ? (
+									<Button onClick={() => setBuying({plan: item, intervalMonths})}>{t("Upgrade")}</Button>
+								) : null}
+							</div>
+						</li>
 					))}
-				</ToggleGroup>
-			) : null}
-			<ul className={own.plans}>
-				{plans.map(item => (
-					<li key={item.id} className={own.plan}>
-						<h3 className={styles.h3}>{item.name}</h3>
-						<p className={own.price}>
-							{item.price ? (
-								<>
-									{planPrice(item[period.price])} <span>{t("for {label}", {label: period.label})}</span>
-								</>
-							) : (
-								planPrice(0)
-							)}
-						</p>
+					<li {...atmosphereDropProps()} className={`${cards.card} ${own.plan}`}>
+						<h3 className={styles.h3}>{t("Your own server")}</h3>
+						<p className={own.price}>{planPrice(0)}</p>
 						<ul>
-							<li>{t("{gigabytes} for files", {gigabytes: gigabytes(item.storage)})}</li>
-							<li>{item.issues === null ? t("Unlimited issues") : t("Up to {issues} issues", {issues: item.issues})}</li>
+							<li>{t("As much space for files as your disk has")}</li>
+							<li>{t("Unlimited issues")}</li>
 						</ul>
 						<div className={own.action}>
-							{item.id === plan.id ? (
-								<span className={styles.muted}>{t("Your plan")}</span>
-							) : billing.available && larger.includes(item) ? (
-								<Button onClick={() => setBuying({plan: item, intervalMonths})}>{t("Upgrade")}</Button>
-							) : null}
+							<Button variant="outline" nativeButton={false} render={<a href={SERVER_GUIDE} target="_blank" rel="noopener" />}>
+								{t("How to install")}
+							</Button>
 						</div>
 					</li>
-				))}
-				<li className={own.plan}>
-					<h3 className={styles.h3}>{t("Your own server")}</h3>
-					<p className={own.price}>{planPrice(0)}</p>
-					<ul>
-						<li>{t("As much space for files as your disk has")}</li>
-						<li>{t("Unlimited issues")}</li>
-					</ul>
-					<div className={own.action}>
-						<Button variant="outline" nativeButton={false} render={<a href={SERVER_GUIDE} target="_blank" rel="noopener" />}>
-							{t("How to install")}
-						</Button>
-					</div>
-				</li>
-			</ul>
-			{billing.available || !larger.length ? null : <p className={styles.muted}>{t("Payment is not available yet.")}</p>}
-			{subscription?.renews ? (
-				<div>
-					<Confirm
-						trigger={
-							<Button variant="outline" disabled={busy} aria-busy={busy || undefined}>
-								{t("Turn off renewal")}
-							</Button>
-						}
-						title={t("Turn off renewal?")}
-						description={t("The {name} plan stays until {date}, then the free one starts. You can choose this plan again after that date.", {name: plan.name, date: formatDate(subscription.paidUntil)})}
-						action={t("Turn off")}
-						onConfirm={() => void stop()}
-					/>
-				</div>
-			) : null}
+				</ul>
+				{billing.available || !larger.length ? null : <p className={styles.muted}>{t("Payment is not available yet.")}</p>}
+			</Shelf>
 			{buying ? (
 				<Checkout
 					{...buying}
@@ -289,6 +298,6 @@ export function PlanSettings() {
 					}}
 				/>
 			) : null}
-		</section>
+		</>
 	);
 }

@@ -46,7 +46,7 @@ pub async fn check(
     }
     if !agents_ready {
         return Err(E::Conflict(
-            "Choose active agents. Each of them needs a key on the Agents tab.",
+            "Choose active agents. Each of them needs a key in “API and MCP”.",
         ));
     }
     let key = secrets(&app)?

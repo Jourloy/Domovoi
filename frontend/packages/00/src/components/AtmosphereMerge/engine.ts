@@ -236,7 +236,7 @@ export function startMerge(root: HTMLElement): (() => void) | undefined {
 		if (still && key === painted) return;
 		painted = key;
 
-		// The mouse is a drop too: it sticks to whatever it touches.
+		// The mouse is a drop too: it sticks to whatever it touches and lies alone everywhere else.
 		if (finger.goal && !still) {
 			const goal: Four = [finger.goal[0], finger.goal[1], 0, 0];
 			finger.spring ??= {at: [...goal], v: [0, 0, 0, 0]};
@@ -244,9 +244,12 @@ export function startMerge(root: HTMLElement): (() => void) | undefined {
 			const x = finger.spring.at[0] - x0;
 			const y = finger.spring.at[1] - y0;
 			const color = readColor(getComputedStyle(root), "--a00-sticker");
-			for (const {shapes} of pools)
-				if (shapes.some(({box: [l, t, w, h]}) => x > l - 70 && x < l + w + 70 && y > t - 70 && y < t + h + 70))
-					shapes.push({box: [x - 13, y - 13, 26, 26], color, radius: 13});
+			const mouse: Shape = {box: [x - 13, y - 13, 26, 26], color, radius: 13};
+			const close = pools.filter(({shapes}) =>
+				shapes.some(({box: [l, t, w, h]}) => x > l - 70 && x < l + w + 70 && y > t - 70 && y < t + h + 70)
+			);
+			for (const {shapes} of close) shapes.push(mouse);
+			if (!close.length) pools.push({shapes: [mouse], reach: 40, dark: false});
 		}
 
 		const width = Math.round(area.width * dpr);

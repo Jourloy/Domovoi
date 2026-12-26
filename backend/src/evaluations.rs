@@ -143,7 +143,7 @@ impl Evaluation {
                 "The threshold is an average of at least {}.",
                 score_text(f64::from(score))
             ),
-            None if review => "The evaluation step has no threshold, so the work moves on.".into(),
+            None if review => "The checker has no threshold, so the work moves on.".into(),
             None => "For a good result every score must be above 8.".into(),
         };
         let mut body = format!(
@@ -221,35 +221,28 @@ impl Report {
     }
 }
 
-/// The project's path: its own one, or the common one of the workspace. `$1` is the project.
-pub(crate) const PATH_OF: &str = "w.workspace_id = (SELECT workspace_id FROM projects WHERE id = $1)
-    AND w.project_id IS NOT DISTINCT FROM (SELECT CASE WHEN own_path THEN id END FROM projects WHERE id = $1)";
-
-/// The status the enabled agent takes its work from in the project's path, the first one when there are more: of its own
-/// step, or of the one that is for whoever does the issue.
+/// The status the enabled agent takes its work from, the first one when there are more.
 pub(crate) async fn agent_status(
     conn: &mut PgConnection,
     workspace: Uuid,
     project: Option<Uuid>,
     agent: Option<Uuid>,
 ) -> R<Uuid> {
-    let project = project.ok_or(E::Bad("Choose a project to evaluate."))?;
-    sqlx::query_scalar(&format!(
+    if project.is_none() {
+        return Err(E::Bad("Choose a project to evaluate."));
+    }
+    sqlx::query_scalar(
         "SELECT w.status_id FROM workflow_steps w
          JOIN agent_settings s ON s.agent_id = $2 AND s.enabled
-         JOIN users u ON u.id = $2 AND u.disabled_at IS NULL AND u.workspace_id = $3
+         JOIN users u ON u.id = $2 AND u.disabled_at IS NULL AND u.workspace_id = $1
          JOIN statuses st ON st.id = w.status_id
-         WHERE {PATH_OF} AND w.kind = 'work' AND (w.who = 'performer' OR step_agent(w.who, w.agent_id, $3, $1) = $2)
-         ORDER BY w.who IS NOT DISTINCT FROM 'performer', st.position LIMIT 1"
-    ))
-    .bind(project)
-    .bind(agent)
+         WHERE w.workspace_id = $1 AND w.kind = 'work' ORDER BY st.position LIMIT 1",
+    )
     .bind(workspace)
+    .bind(agent)
     .fetch_optional(conn)
     .await?
-    .ok_or(E::Bad(
-        "Choose an enabled agent that has a work step in the project's issue path.",
-    ))
+    .ok_or(E::Bad("Choose an agent that takes issues."))
 }
 
 async fn project(
@@ -302,26 +295,28 @@ const REVIEWED: &str = "NOT i.is_goal AND NOT i.evaluate_project AND NOT i.measu
     AND NOT EXISTS (SELECT 1 FROM models m WHERE m.issue_id = i.id)
     AND NOT EXISTS (SELECT 1 FROM project_builds b WHERE b.issue_id = i.id)";
 
-/// The review step of the issue's status in the path of its project, taken by `$2`.
+/// How many times one issue may go back before a person decides.
+const RETURNS: i32 = 3;
+
+/// The review step of the issue's status, taken by `$2`: the checker of its project.
 const STEP: &str = "JOIN projects p ON p.id = i.project_id AND p.agents
     JOIN workflow_steps w ON w.kind = 'review' AND w.status_id = i.status_id AND w.workspace_id = i.workspace_id
-         AND step_agent(w.who, w.agent_id, i.workspace_id, i.project_id) = $2
-         AND w.project_id IS NOT DISTINCT FROM (CASE WHEN p.own_path THEN p.id END)";
+         AND step_agent(w.kind, i.workspace_id, i.project_id) = $2";
 
-/// The step's bar, read before the report is made: the report says what it was measured against.
+/// The checker's bar, read before the report is made: the report says what it was measured against.
 async fn threshold(conn: &mut PgConnection, id: Uuid, actor: Uuid) -> R<Option<Bar>> {
-    let row: Option<(Option<f32>, String)> = sqlx::query_as(&format!(
-        "SELECT w.review_threshold, w.review_rule FROM issues i {STEP} WHERE i.id = $1"
+    let row: Option<(f32, String)> = sqlx::query_as(&format!(
+        "SELECT r.auto_threshold, r.auto_accept FROM issues i {STEP}
+         JOIN skilled_role(i.workspace_id, i.project_id, 'checker') r ON r.auto_threshold IS NOT NULL
+         WHERE i.id = $1"
     ))
     .bind(id)
     .bind(actor)
     .fetch_optional(conn)
     .await?;
-    Ok(row.and_then(|(score, rule)| {
-        score.map(|score| Bar {
-            score,
-            minimum: rule == "minimum",
-        })
+    Ok(row.map(|(score, rule)| Bar {
+        score,
+        minimum: rule == "minimum",
     }))
 }
 
@@ -336,9 +331,8 @@ async fn model_bar(conn: &mut PgConnection, id: Uuid) -> R<Option<Bar>> {
     }))
 }
 
-/// The review step of the project's path has scored a task. Work up to the step's bar goes on. Work below it goes
-/// back: an agent's to the agent's work step when the step says so, any other to the return status. Once the step's
-/// returns are spent, the evaluator asks a person instead and the task stays where it is.
+/// The checker has scored a task. Work up to its bar goes on, work below it goes back. Once the returns are spent, the
+/// checker asks a person instead and the task stays where it is.
 async fn review(
     conn: &mut PgConnection,
     workspace: Uuid,
@@ -346,41 +340,27 @@ async fn review(
     actor: Uuid,
     report: &Report,
 ) -> R<()> {
-    type Found = (String, Option<Uuid>, i32, i32, Uuid, Uuid, bool, Uuid);
-    let (from, assignee, returns, limit, to, back, agent_back, project): Found =
-        sqlx::query_as(&format!(
-            "SELECT s.name, i.assignee_id, i.review_returns, w.review_returns, w.to_id, w.return_id, w.agent_back, p.id
+    let (from, returns, to, back): (String, i32, Uuid, Uuid) = sqlx::query_as(&format!(
+        "SELECT s.name, i.review_returns, w.to_id, w.return_id
              FROM issues i JOIN statuses s ON s.id = i.status_id {STEP}
              WHERE i.id = $1 AND i.workspace_id = $3 AND {REVIEWED} FOR UPDATE OF i"
-        ))
-        .bind(id)
-        .bind(actor)
-        .bind(workspace)
-        .fetch_optional(&mut *conn)
-        .await?
-        .ok_or(E::Conflict("The issue is no longer waiting for an evaluation."))?;
-    if !report.passed && returns >= limit {
-        let note = match returns {
-            0 => "The evaluation step does not send work back. Move the issue on or send it back yourself.".into(),
-            n => format!(
-                "The issue has already been sent back {n} {}, and the evaluation step allows no more. Move it on or send it back yourself.",
-                if n == 1 { "time" } else { "times" }
-            ),
-        };
+    ))
+    .bind(id)
+    .bind(actor)
+    .bind(workspace)
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or(E::Conflict(
+        "The issue is no longer waiting for an evaluation.",
+    ))?;
+    if !report.passed && returns >= RETURNS {
+        let note = format!(
+            "The issue has already been sent back {returns} times. Move it on or send it back yourself."
+        );
         return report.post(conn, id, actor, Some(&note)).await;
     }
     report.post(conn, id, actor, None).await?;
-    let target = if report.passed {
-        to
-    } else {
-        // An agent with a step to take work from gets it back there; anyone else's work goes to the return status.
-        match agent_back {
-            true => agent_status(conn, workspace, Some(project), assignee)
-                .await
-                .unwrap_or(back),
-            false => back,
-        }
-    };
+    let target = if report.passed { to } else { back };
     let target = crate::requests::settled(conn, id, target).await?;
     let (name, kind): (String, String) =
         sqlx::query_as("SELECT name, type FROM statuses WHERE id = $1")
@@ -567,7 +547,7 @@ mod tests {
         assert!(!evaluation.report(average(7.4)).unwrap().passed);
         let report = evaluation.report(None).unwrap();
         assert!(report.passed, "without a bar the evaluator only reports");
-        assert!(report.body.contains("The evaluation step has no threshold"));
+        assert!(report.body.contains("The checker has no threshold"));
         assert_eq!(report.data["threshold"], Value::Null);
         assert_eq!(
             evaluation.report(average(8.0)).unwrap().data["threshold"],

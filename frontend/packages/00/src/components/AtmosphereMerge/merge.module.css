@@ -75,7 +75,7 @@
 		box-shadow: var(--a00-shadow-hard, 4px 4px 0 #181918);
 	}
 	.merge [data-a00-drop="yellow"],
-	.merge [data-a00-drop]:is([aria-pressed="true"], [aria-selected="true"]) {
+	.merge [data-a00-drop]:is([aria-pressed="true"], [aria-selected="true"], [data-state="selected"], [data-highlighted]) {
 		--merge-drop: var(--a00-sticker, #ffdf54);
 	}
 	.merge [data-a00-drop="pink"] {
@@ -96,8 +96,9 @@
 		--a00-muted: var(--a00-night-muted, #c0bfd8);
 		--a00-accent: var(--a00-night-ink, #f2f1ec);
 	}
-	/* The engine marks the drops it paints; every other one keeps the plain surface above. */
-	.merge [data-a00-drop][data-a00-liquid] {
+	/* The engine marks the drops it paints; every other one keeps the plain surface above. The doubled attribute lifts the
+	   rule above the hover plate of a table row whatever the bundle order. */
+	.merge [data-a00-drop][data-a00-liquid][data-a00-liquid] {
 		background: none;
 		box-shadow: none;
 		will-change: translate;
@@ -118,6 +119,20 @@
 		min-height: 64px;
 		margin-block: -6px;
 		padding-inline: 30px;
+	}
+	/* Rows of a menu and of a list. */
+	.merge [data-a00-drop]:is([role^="menuitem"], [role="option"]) {
+		min-height: 52px;
+		padding: 10px 24px;
+		border-radius: var(--a00-radius-drop, 28px);
+	}
+	/* A table row: the bar of the selected one moves inside the drop. */
+	.merge tr[data-a00-drop] {
+		border-radius: var(--a00-radius-drop, 28px);
+	}
+	.merge tr[data-a00-drop][data-state="selected"] > :first-child::before {
+		inset-block: 14px;
+		inset-inline-start: 6px;
 	}
 	.merge button[data-a00-drop]:disabled {
 		color: var(--a00-muted);

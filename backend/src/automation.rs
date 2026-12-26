@@ -1,5 +1,5 @@
-//! How agents work in a workspace: which of them take issues, the path an issue takes from status to status, how and how
-//! many at once. Owners set it on the site, the tray app follows it and reports what its computer has got. Folders and
+//! How agents work in a workspace: which of them take issues, how and how many at once, and the path an issue takes from
+//! status to status, which follows from the statuses and the team. Owners set it on the site, the tray app follows it and reports what its computer has got. Folders and
 //! paths stay in the app.
 
 use crate::{
@@ -20,113 +20,129 @@ use uuid::Uuid;
 /// The app reports at least once a minute: a computer silent for longer than this is away.
 pub const AWAY: &str = "150 seconds";
 
-const KINDS: [&str; 4] = ["groom", "work", "council", "review"];
-/// How review scores meet the bar: their average, or each score on its own.
-const REVIEW_RULES: [&str; 2] = ["average", "minimum"];
-
-/// Whom of the team (`roles.rs`) a step may be for, by its kind. `performer`: whoever the issue is for.
-const WHO: [(&str, &[&str]); 4] = [
-    ("groom", &["lead"]),
-    ("work", &["performer", "lead"]),
-    ("council", &["lead"]),
-    ("review", &["checker", "lead"]),
-];
-
-/// One step of a path: in `status_id` the agent grooms, works, sums a council up or reviews, then moves the issue on.
-#[derive(Clone, Deserialize, Serialize, FromRow)]
-#[serde(rename_all = "camelCase")]
-pub struct Step {
+/// One step of the way of an issue through the statuses: in `status_id` the lead grooms it (`groom`), whoever it is for
+/// works on it (`work`) or the checker scores it (`review`), then it moves on.
+#[derive(Clone, PartialEq, FromRow)]
+struct Step {
     kind: String,
     status_id: Uuid,
-    /// The agent of the step. Where the step is for somebody of the team, the answer has whoever that is now.
-    #[serde(default)]
-    agent_id: Option<Uuid>,
-    #[serde(default)]
-    who: Option<String>,
-    /// A council's members.
-    #[serde(default)]
-    member_ids: Vec<Uuid>,
     /// Work: where the app moves the issue as the agent starts; `None` — it stays.
-    #[serde(default)]
     progress_id: Option<Uuid>,
     to_id: Uuid,
-    /// Review: where work below the bar goes.
-    #[serde(default)]
+    /// Review: where work below the checker's bar goes.
     return_id: Option<Uuid>,
-    /// Review: an agent's work goes back to that agent's work step instead.
-    #[serde(default = "yes")]
-    agent_back: bool,
-    /// Review: the score below which work goes back; `None` — the evaluator only reports.
-    #[serde(default)]
-    review_threshold: Option<f32>,
-    /// Review: whether the average of the scores or each of them is held to the threshold.
-    #[serde(default = "average")]
-    review_rule: String,
-    /// Review: how many times one issue may go back before a person decides.
-    #[serde(default = "three")]
-    review_returns: i32,
-}
-
-fn yes() -> bool {
-    true
-}
-
-fn average() -> String {
-    "average".into()
-}
-
-fn three() -> i32 {
-    3
 }
 
 impl Step {
-    fn new(kind: &str, status_id: Uuid, agent_id: Uuid, to_id: Uuid) -> Self {
-        Step {
-            kind: kind.into(),
-            status_id,
-            agent_id: Some(agent_id),
-            who: None,
-            member_ids: vec![],
-            progress_id: None,
-            to_id,
-            return_id: None,
-            agent_back: true,
-            review_threshold: None,
-            review_rule: average(),
-            review_returns: three(),
+    /// Whom of the team (`roles.rs`) the step is for.
+    fn who(&self) -> &'static str {
+        match self.kind.as_str() {
+            "groom" => "lead",
+            "work" => "performer",
+            _ => "checker",
         }
-    }
-
-    /// Only what the kind of step uses is kept.
-    fn clean(mut self) -> Self {
-        if self.who.is_some() {
-            self.agent_id = None;
-        }
-        if self.kind != "council" {
-            self.member_ids.clear();
-        }
-        if self.kind != "work" {
-            self.progress_id = None;
-        }
-        if self.kind == "review" {
-            // Scores are whole numbers, so an average is worth a tenth at most.
-            self.review_threshold = self.review_threshold.map(|t| (t * 10.0).round() / 10.0);
-        } else {
-            self.return_id = None;
-            self.agent_back = true;
-            self.review_threshold = None;
-            self.review_rule = average();
-            self.review_returns = three();
-        }
-        self
     }
 }
 
-#[derive(FromRow)]
-struct Row {
-    project_id: Option<Uuid>,
-    #[sqlx(flatten)]
-    step: Step,
+/// The way issues go in a workspace nobody has changed anything in: by the statuses it came with, and where one of them is
+/// gone, by the first or the last one of its type.
+fn usual(statuses: &[Status]) -> Vec<Step> {
+    let of = |kind: &'static str| statuses.iter().filter(move |s| s.kind == kind);
+    let named = |name: &str, kind| {
+        of(kind)
+            .find(|s| s.name.eq_ignore_ascii_case(name))
+            .or_else(|| of(kind).next())
+            .map(|s| s.id)
+    };
+    let (Some(todo), Some(done)) = (named("Todo", "unstarted"), named("Done", "completed")) else {
+        return vec![];
+    };
+    let progress = named("In Progress", "started");
+    let check = {
+        let rest = || of("started").filter(|s| Some(s.id) != progress);
+        rest()
+            .find(|s| s.name.eq_ignore_ascii_case("In Review"))
+            .or_else(|| rest().next_back())
+            .map(|s| s.id)
+    };
+    let step = |kind: &str, status_id, to_id| Step {
+        kind: kind.into(),
+        status_id,
+        progress_id: None,
+        to_id,
+        return_id: None,
+    };
+    let groom = named("Backlog", "backlog").map(|from| step("groom", from, todo));
+    let work = Step {
+        progress_id: progress,
+        ..step("work", todo, check.unwrap_or(done))
+    };
+    let review = check.map(|from| Step {
+        return_id: Some(todo),
+        ..step("review", from, done)
+    });
+    groom.into_iter().chain([work]).chain(review).collect()
+}
+
+async fn path(conn: &mut PgConnection, workspace: Uuid) -> sqlx::Result<Vec<Step>> {
+    sqlx::query_as(
+        "SELECT w.kind, w.status_id, w.progress_id, w.to_id, w.return_id
+         FROM workflow_steps w JOIN statuses s ON s.id = w.status_id
+         WHERE w.workspace_id = $1 ORDER BY s.position, s.name",
+    )
+    .bind(workspace)
+    .fetch_all(conn)
+    .await
+}
+
+/// Sends issues the usual way through the statuses.
+async fn lay(conn: &mut PgConnection, workspace: Uuid, statuses: &[Status]) -> R<()> {
+    sqlx::query("DELETE FROM workflow_steps WHERE workspace_id = $1")
+        .bind(workspace)
+        .execute(&mut *conn)
+        .await?;
+    for step in usual(statuses) {
+        sqlx::query(
+            "INSERT INTO workflow_steps (workspace_id, kind, status_id, progress_id, to_id, return_id)
+             VALUES ($1, $2, $3, $4, $5, $6)",
+        )
+        .bind(workspace)
+        .bind(&step.kind)
+        .bind(step.status_id)
+        .bind(step.progress_id)
+        .bind(step.to_id)
+        .bind(step.return_id)
+        .execute(&mut *conn)
+        .await?;
+    }
+    Ok(())
+}
+
+/// A status goes away or stops being one agents work in; `rest` are the others. A step that starts there goes with it.
+/// When other steps lead there, or no work is left to take, issues go the usual way through the rest.
+pub(crate) async fn without(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+    gone: Uuid,
+    rest: &[Status],
+) -> R<()> {
+    let steps = path(conn, workspace).await?;
+    let (from, left): (Vec<_>, Vec<_>) = steps.into_iter().partition(|s| s.status_id == gone);
+    let led = left
+        .iter()
+        .any(|s| [Some(s.to_id), s.progress_id, s.return_id].contains(&Some(gone)));
+    if from.is_empty() && !led {
+        return Ok(());
+    }
+    if led || left.iter().all(|s| s.kind != "work") {
+        return lay(conn, workspace, rest).await;
+    }
+    sqlx::query("DELETE FROM workflow_steps WHERE workspace_id = $1 AND status_id = $2")
+        .bind(workspace)
+        .bind(gone)
+        .execute(conn)
+        .await?;
+    Ok(())
 }
 
 /// `null` until somebody sets it up. Every enabled agent of the workspace is there, also one nobody has set up.
@@ -166,47 +182,28 @@ async fn load(conn: &mut PgConnection, workspace: Uuid) -> sqlx::Result<Option<V
     let Some(mut automation) = automation else {
         return Ok(None);
     };
-    let rows: Vec<Row> = sqlx::query_as(
-        "SELECT w.project_id, w.kind, w.status_id, w.who,
-                step_agent(w.who, w.agent_id, w.workspace_id, w.project_id) AS agent_id, w.member_ids, w.progress_id, w.to_id, w.return_id,
-                w.agent_back, w.review_threshold, w.review_rule, w.review_returns
-         FROM workflow_steps w JOIN statuses s ON s.id = w.status_id
-         WHERE w.workspace_id = $1 ORDER BY s.position, s.name",
-    )
-    .bind(workspace)
-    .fetch_all(&mut *conn)
-    .await?;
-    let own: Vec<Uuid> = sqlx::query_scalar(
-        "SELECT id FROM projects WHERE workspace_id = $1 AND own_path AND archived_at IS NULL ORDER BY lower(name)",
-    )
-    .bind(workspace)
-    .fetch_all(&mut *conn)
-    .await?;
-    let of = |project: Option<Uuid>| -> Vec<&Step> {
-        rows.iter()
-            .filter(|r| r.project_id == project)
-            .map(|r| &r.step)
-            .collect()
-    };
-    let path = of(None);
-    let paths: serde_json::Map<String, Value> = own
+    let steps = path(conn, workspace).await?;
+    let usual = steps == usual(&statuses::load(&mut *conn, workspace).await?);
+    let (lead, checker): (Option<Uuid>, Option<Uuid>) =
+        sqlx::query_as("SELECT step_agent('work', $1, NULL), step_agent('review', $1, NULL)")
+            .bind(workspace)
+            .fetch_one(&mut *conn)
+            .await?;
+    let path: Vec<Value> = steps
         .iter()
-        .map(|id| (id.to_string(), json!(of(Some(*id)))))
+        .map(|s| {
+            json!({"kind": s.kind, "statusId": s.status_id, "who": s.who(),
+                   "agentId": if s.kind == "review" { checker } else { lead }, "memberIds": [],
+                   "progressId": s.progress_id, "toId": s.to_id, "returnId": s.return_id})
+        })
         .collect();
-    // What apps before the path read: the first step of each kind in the common path.
-    let first = |kind: &str| path.iter().find(|s| s.kind == kind).copied();
-    for agent in automation["agents"].as_array_mut().unwrap() {
-        let id = agent["id"].clone();
-        let status = path
-            .iter()
-            .find(|s| s.kind == "work" && s.who.is_none() && json!(s.agent_id) == id)
-            .map(|s| s.status_id);
-        agent["statusId"] = json!(status);
-    }
-    let (groom, council, review) = (first("groom"), first("council"), first("review"));
+    // What apps before the path read: the first step of each kind. They know nothing of the team.
+    let first = |kind: &str| steps.iter().find(|s| s.kind == kind);
+    let (groom, review) = (first("groom"), first("review"));
     let fields = automation.as_object_mut().unwrap();
     fields.insert("path".into(), json!(path));
-    fields.insert("projectPaths".into(), Value::Object(paths));
+    fields.insert("usualPath".into(), json!(usual));
+    fields.insert("projectPaths".into(), json!({}));
     fields.insert("pauses".into(), pauses::list(conn, workspace).await?);
     fields.insert(
         "afterTestingId".into(),
@@ -214,18 +211,15 @@ async fn load(conn: &mut PgConnection, workspace: Uuid) -> sqlx::Result<Option<V
     );
     fields.insert(
         "groom".into(),
-        json!({"agentId": groom.map(|s| s.agent_id), "fromId": groom.map(|s| s.status_id),
-               "toId": groom.map(|s| s.to_id)}),
+        json!({"agentId": groom.and(lead), "fromId": groom.map(|s| s.status_id), "toId": groom.map(|s| s.to_id)}),
     );
     fields.insert(
         "council".into(),
-        json!({"statusId": council.map(|s| s.status_id), "summarizerId": council.map(|s| s.agent_id),
-               "toId": council.map(|s| s.to_id),
-               "memberIds": council.map(|s| s.member_ids.clone()).unwrap_or_default()}),
+        json!({"statusId": null, "summarizerId": null, "toId": null, "memberIds": []}),
     );
     fields.insert(
         "review".into(),
-        json!({"agentId": review.map(|s| s.agent_id), "statusId": review.map(|s| s.status_id),
+        json!({"agentId": review.and(checker), "statusId": review.map(|s| s.status_id),
                "toId": review.map(|s| s.to_id), "returnId": review.and_then(|s| s.return_id)}),
     );
     Ok(Some(automation))
@@ -258,10 +252,10 @@ pub async fn get(viewer: Viewer, State(app): State<App>, P(slug): P<String>) -> 
                 .fetch_all(&mut *conn)
                 .await?
             );
-            // The common path as each project goes by it: its team may be another one.
+            // The path as each project goes by it: its team may be another one.
             let resolved: Vec<(Uuid, Option<Uuid>, Option<Uuid>)> = sqlx::query_as(
                 "SELECT id, skilled(workspace_id, id, 'lead'), skilled(workspace_id, id, 'checker') FROM projects
-                 WHERE id = ANY($1) AND NOT own_path",
+                 WHERE id = ANY($1)",
             )
             .bind(&projects)
             .fetch_all(&mut *conn)
@@ -269,11 +263,11 @@ pub async fn get(viewer: Viewer, State(app): State<App>, P(slug): P<String>) -> 
             for (id, lead, checker) in resolved {
                 let mut path = automation["path"].clone();
                 for step in path.as_array_mut().unwrap() {
-                    match step["who"].as_str() {
-                        None => {}
-                        Some("checker") => step["agentId"] = json!(checker),
-                        Some(_) => step["agentId"] = json!(lead),
-                    }
+                    step["agentId"] = json!(if step["who"] == "checker" {
+                        checker
+                    } else {
+                        lead
+                    });
                 }
                 if path != automation["path"] {
                     automation["projectPaths"][id.to_string()] = path;
@@ -302,9 +296,6 @@ pub async fn get(viewer: Viewer, State(app): State<App>, P(slug): P<String>) -> 
 pub struct AgentInput {
     id: Uuid,
     enabled: bool,
-    /// Apps before the path: where the agent takes its issues from.
-    #[serde(default)]
-    status_id: Option<Uuid>,
     #[serde(default)]
     model: String,
     #[serde(default)]
@@ -316,31 +307,11 @@ pub struct AgentInput {
     fallback_id: Option<Uuid>,
 }
 
+/// Who writes issues up in an app that knows nothing of the lead.
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Groom {
     agent_id: Option<Uuid>,
-    from_id: Option<Uuid>,
-    to_id: Option<Uuid>,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct Review {
-    agent_id: Option<Uuid>,
-    status_id: Option<Uuid>,
-    to_id: Option<Uuid>,
-    return_id: Option<Uuid>,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct Council {
-    status_id: Option<Uuid>,
-    summarizer_id: Option<Uuid>,
-    to_id: Option<Uuid>,
-    #[serde(default)]
-    member_ids: Vec<Uuid>,
 }
 
 #[derive(Deserialize)]
@@ -369,20 +340,10 @@ pub struct Input {
     project_computers: Option<HashMap<Uuid, Uuid>>,
     /// The computers that help the one a project is given to; kept the same way when absent.
     project_helpers: Option<HashMap<Uuid, Vec<Uuid>>>,
-    /// The common path. Apps before it send the settings below instead, and project paths stay as they are.
-    path: Option<Vec<Step>>,
-    /// The projects that follow a path of their own, and those paths.
-    #[serde(default)]
-    project_paths: HashMap<Uuid, Vec<Step>>,
     /// Who leads a workspace the app sets up; one that has a lead keeps it.
     lead_id: Option<Uuid>,
-    after_testing_id: Option<Uuid>,
     #[serde(default)]
     groom: Groom,
-    #[serde(default)]
-    council: Council,
-    #[serde(default)]
-    review: Review,
 }
 
 /// The app puts these on an agent's command line, so they are names and never options.
@@ -419,69 +380,6 @@ impl Input {
         }
         Ok(())
     }
-
-    /// The settings of apps before the path, as the common path. An enabled agent without a status gets its own.
-    async fn older_path(
-        &self,
-        conn: &mut PgConnection,
-        workspace: Uuid,
-        names: &[(Uuid, String)],
-    ) -> R<Vec<Step>> {
-        let to = self
-            .after_testing_id
-            .ok_or(E::Bad("Choose where agents move reviewed work."))?;
-        let mut path = Vec::new();
-        let groom = &self.groom;
-        if let Some(agent) = groom.agent_id {
-            let (Some(from), Some(next)) = (groom.from_id, groom.to_id) else {
-                return Err(E::Bad(
-                    "To groom the backlog, choose where to take issues from and where to move them.",
-                ));
-            };
-            path.push(Step::new("groom", from, agent, next));
-        }
-        let council = &self.council;
-        if let Some(status) = council.status_id {
-            let (Some(agent), Some(next), false) = (
-                council.summarizer_id,
-                council.to_id,
-                council.member_ids.is_empty(),
-            ) else {
-                return Err(E::Bad(
-                    "For the council, choose the members, who sums up and the status after it.",
-                ));
-            };
-            path.push(Step {
-                member_ids: council.member_ids.clone(),
-                ..Step::new("council", status, agent, next)
-            });
-        }
-        let review = &self.review;
-        if let Some(agent) = review.agent_id {
-            let (Some(status), Some(next), Some(back)) =
-                (review.status_id, review.to_id, review.return_id)
-            else {
-                return Err(E::Bad(
-                    "For the evaluation, choose where to take issues from, where to move them after it and where to send back a person's work.",
-                ));
-            };
-            path.push(Step {
-                return_id: Some(back),
-                ..Step::new("review", status, agent, next)
-            });
-        }
-        for agent in &self.agents {
-            let status = match agent.status_id {
-                Some(status) => status,
-                None if agent.enabled => {
-                    statuses::own_status(conn, workspace, name(names, agent.id)?).await?
-                }
-                None => continue,
-            };
-            path.push(Step::new("work", status, agent.id, to));
-        }
-        Ok(path)
-    }
 }
 
 fn name(names: &[(Uuid, String)], agent: Uuid) -> R<&str> {
@@ -490,98 +388,6 @@ fn name(names: &[(Uuid, String)], agent: Uuid) -> R<&str> {
         .find(|(id, _)| *id == agent)
         .map(|(_, name)| name.as_str())
         .ok_or(E::Bad("Agent not found. It may have been disconnected."))
-}
-
-/// Where a new agent's work goes: where the others' goes, to the review, or to the last started status.
-fn next_after_work(path: &[Step], statuses: &[Status]) -> Option<Uuid> {
-    path.iter()
-        .find(|s| s.kind == "work")
-        .map(|s| s.to_id)
-        .or_else(|| {
-            path.iter()
-                .find(|s| s.kind == "review")
-                .map(|s| s.status_id)
-        })
-        .or_else(|| statuses.iter().rfind(|s| s.kind == "started").map(|s| s.id))
-}
-
-/// A path the app can follow: each status starts one step, and each step moves the issue on.
-fn check_path(path: &[Step], statuses: &[Status], names: &[(Uuid, String)]) -> R<()> {
-    let status = |id: Uuid| {
-        statuses
-            .iter()
-            .find(|s| s.id == id)
-            .ok_or(E::Bad("Choose statuses of this workspace."))
-    };
-    for (index, step) in path.iter().enumerate() {
-        if !KINDS.contains(&step.kind.as_str()) {
-            return Err(E::Bad("Unknown step of the issue path."));
-        }
-        if ["completed", "canceled"].contains(&status(step.status_id)?.kind.as_str()) {
-            return Err(E::Bad(
-                "Agents do not take issues from completed and canceled statuses.",
-            ));
-        }
-        for id in [Some(step.to_id), step.progress_id, step.return_id]
-            .into_iter()
-            .flatten()
-        {
-            status(id)?;
-        }
-        if path[..index].iter().any(|s| s.status_id == step.status_id) {
-            return Err(E::Bad(
-                "Only one step of the path can take issues from a status.",
-            ));
-        }
-        if step.to_id == step.status_id || step.return_id == Some(step.status_id) {
-            return Err(E::Bad("A step must move the issue to another status."));
-        }
-        // An issue in progress would be taken again, by this step or another one.
-        if let Some(progress) = step.progress_id
-            && (progress == step.to_id || path.iter().any(|s| s.status_id == progress))
-        {
-            return Err(E::Bad(
-                "The “in progress” status must differ from the status after the work and from the statuses issues are taken from.",
-            ));
-        }
-        if step.kind == "review" && step.return_id.is_none() {
-            return Err(E::Bad(
-                "For the evaluation, choose where to send back work below the threshold.",
-            ));
-        }
-        if step
-            .review_threshold
-            .is_some_and(|t| !(t > 0.0 && t <= 10.0))
-        {
-            return Err(E::Bad(
-                "The evaluation threshold must be between 0.1 and 10.",
-            ));
-        }
-        if !REVIEW_RULES.contains(&step.review_rule.as_str()) {
-            return Err(E::Bad("Unknown evaluation rule."));
-        }
-        if !(0..=100).contains(&step.review_returns) {
-            return Err(E::Bad("Work can be sent back 0 to 100 times."));
-        }
-        if step.kind == "council" && step.member_ids.is_empty() {
-            return Err(E::Bad("Choose the members of the council."));
-        }
-        let whom = WHO.iter().find(|(kind, _)| *kind == step.kind);
-        if step
-            .who
-            .as_deref()
-            .is_some_and(|who| !whom.unwrap().1.contains(&who))
-        {
-            return Err(E::Bad("Unknown step of the issue path."));
-        }
-        if step.who.is_none() && step.agent_id.is_none() {
-            return Err(E::Bad("Choose an agent for each step."));
-        }
-        for agent in step.agent_id.iter().chain(&step.member_ids) {
-            name(names, *agent)?;
-        }
-    }
-    Ok(())
 }
 
 /// Sets everything at once. Agents that are not given keep their settings. An agent key can only do it first: the app
@@ -602,7 +408,12 @@ pub async fn put(
         .bind(ws.id)
         .execute(&mut *tx)
         .await?;
-    if ws.role == Role::App && load(&mut tx, ws.id).await?.is_some() {
+    let first: bool =
+        sqlx::query_scalar("SELECT NOT EXISTS (SELECT 1 FROM automation WHERE workspace_id = $1)")
+            .bind(ws.id)
+            .fetch_one(&mut *tx)
+            .await?;
+    if ws.role == Role::App && !first {
         return Err(E::Forbidden);
     }
     let names: Vec<(Uuid, String)> = sqlx::query_as(
@@ -620,18 +431,7 @@ pub async fn put(
             }
         }
     }
-    let older = input.path.is_none();
-    let mut path = match &input.path {
-        Some(path) => path.iter().cloned().map(Step::clean).collect(),
-        None => input.older_path(&mut tx, ws.id, &names).await?,
-    };
-    let projects: Vec<(Uuid, Vec<Step>)> = input
-        .project_paths
-        .iter()
-        .map(|(id, steps)| (*id, steps.iter().cloned().map(Step::clean).collect()))
-        .collect();
     let mut selected = input.projects.clone();
-    selected.extend(input.project_paths.keys());
     selected.extend(input.push_main.iter().flatten());
     selected.sort_unstable();
     selected.dedup();
@@ -643,44 +443,6 @@ pub async fn put(
             .await?;
     if known as usize != selected.len() {
         return Err(E::Bad("Project not found. It may have been deleted."));
-    }
-    // A newly enabled agent that has no work in any path takes issues from the status under its own name. Where issues go
-    // by the team it gets its work from there.
-    let by_team = path
-        .iter()
-        .chain(projects.iter().flat_map(|(_, steps)| steps))
-        .any(|s| s.who.as_deref() == Some("performer"));
-    if !older && !by_team {
-        let enabled: Vec<Uuid> = sqlx::query_scalar(
-            "SELECT s.agent_id FROM agent_settings s JOIN users u ON u.id = s.agent_id
-             WHERE u.workspace_id = $1 AND s.enabled",
-        )
-        .bind(ws.id)
-        .fetch_all(&mut *tx)
-        .await?;
-        for agent in input
-            .agents
-            .iter()
-            .filter(|a| a.enabled && !enabled.contains(&a.id))
-        {
-            let works = path
-                .iter()
-                .chain(projects.iter().flat_map(|(_, steps)| steps))
-                .any(|s| s.kind == "work" && s.agent_id == Some(agent.id));
-            if works {
-                continue;
-            }
-            let own = statuses::own_status(&mut tx, ws.id, name(&names, agent.id)?).await?;
-            let next = next_after_work(&path, &statuses::locked(&mut tx, ws.id).await?);
-            if let Some(next) = next.filter(|_| path.iter().all(|s| s.status_id != own)) {
-                path.push(Step::new("work", own, agent.id, next));
-            }
-        }
-    }
-    let statuses = statuses::locked(&mut tx, ws.id).await?;
-    check_path(&path, &statuses, &names)?;
-    for (_, steps) in &projects {
-        check_path(steps, &statuses, &names)?;
     }
     sqlx::query(
         "INSERT INTO automation (workspace_id, max_parallel, max_per_project, max_runs_per_day, max_heavy,
@@ -728,52 +490,20 @@ pub async fn put(
         .execute(&mut *tx)
         .await?;
     }
-    // An older app knows only the common path: the paths of projects stay. Archived projects keep theirs for their return.
-    sqlx::query(
-        "DELETE FROM workflow_steps WHERE workspace_id = $1 AND (project_id IS NULL OR NOT $2
-             AND project_id IN (SELECT id FROM projects WHERE workspace_id = $1 AND archived_at IS NULL))",
-    )
-    .bind(ws.id)
-    .bind(older)
-    .execute(&mut *tx)
-    .await?;
-    let mut steps: Vec<(Option<Uuid>, &Step)> = path.iter().map(|s| (None, s)).collect();
-    if !older {
-        steps.extend(
-            projects
-                .iter()
-                .flat_map(|(id, list)| list.iter().map(move |s| (Some(*id), s))),
-        );
-        sqlx::query("UPDATE projects SET own_path = id = ANY($2) WHERE workspace_id = $1 AND archived_at IS NULL")
-            .bind(ws.id)
-            .bind(projects.iter().map(|(id, _)| *id).collect::<Vec<_>>())
-            .execute(&mut *tx)
-            .await?;
+    if first {
+        let statuses = statuses::locked(&mut tx, ws.id).await?;
+        lay(&mut tx, ws.id, &statuses).await?;
     }
-    for (project, step) in steps {
-        sqlx::query(
-            "INSERT INTO workflow_steps (workspace_id, project_id, kind, status_id, agent_id, member_ids,
-                 progress_id, to_id, return_id, agent_back, review_threshold, review_rule, review_returns, who)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
-        )
-        .bind(ws.id)
-        .bind(project)
-        .bind(&step.kind)
-        .bind(step.status_id)
-        .bind(step.agent_id)
-        .bind(&step.member_ids)
-        .bind(step.progress_id)
-        .bind(step.to_id)
-        .bind(step.return_id)
-        .bind(step.agent_back)
-        .bind(step.review_threshold)
-        .bind(&step.review_rule)
-        .bind(step.review_returns)
-        .bind(&step.who)
-        .execute(&mut *tx)
-        .await?;
-    }
-    if let Some(lead) = input.lead_id {
+    // Without a lead nobody takes what is not given to an agent by name, so the app always brings one.
+    let lead = input.lead_id.or_else(|| {
+        let any = input.agents.iter().find(|a| a.enabled).map(|a| a.id);
+        input
+            .groom
+            .agent_id
+            .or(any)
+            .filter(|_| first && ws.role == Role::App)
+    });
+    if let Some(lead) = lead {
         name(&names, lead)?;
         roles::first_lead(&mut tx, ws.id, lead).await?;
     }
@@ -805,6 +535,22 @@ pub async fn put(
     let saved = load(&mut tx, ws.id).await?;
     tx.commit().await?;
     Ok(Json(json!({"automation": saved})))
+}
+
+/// The owner sends issues the usual way through the statuses again.
+pub async fn reset_path(
+    viewer: Viewer,
+    State(app): State<App>,
+    P(slug): P<String>,
+) -> R<StatusCode> {
+    let ws = access(&app, &viewer, &slug).await?;
+    ws.owner()?;
+    let mut tx = app.pool.begin().await?;
+    let statuses = statuses::locked(&mut tx, ws.id).await?;
+    lay(&mut tx, ws.id, &statuses).await?;
+    announce(&mut tx, ws.id).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Deserialize)]
@@ -1004,6 +750,59 @@ pub async fn report(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn issues_go_by_the_statuses_there_are() {
+        let board = |list: &[(&str, &str)]| -> Vec<Status> {
+            list.iter()
+                .map(|(name, kind)| Status {
+                    id: Uuid::new_v4(),
+                    name: (*name).into(),
+                    kind: (*kind).into(),
+                    position: 0,
+                })
+                .collect()
+        };
+        // Each step as "kind: from (progress) > to < return".
+        let way = |statuses: &[Status]| -> Vec<String> {
+            let name = |id: Uuid| {
+                let found = statuses.iter().find(|s| s.id == id);
+                found.unwrap().name.clone()
+            };
+            let some = |id: Option<Uuid>| id.map_or("-".into(), name);
+            usual(statuses)
+                .iter()
+                .map(|s| {
+                    let (from, to) = (name(s.status_id), name(s.to_id));
+                    let (progress, back) = (some(s.progress_id), some(s.return_id));
+                    format!("{}: {from} ({progress}) > {to} < {back}", s.kind)
+                })
+                .collect()
+        };
+        let full = board(&[
+            ("Backlog", "backlog"),
+            ("Claude", "unstarted"),
+            ("Todo", "unstarted"),
+            ("In Progress", "started"),
+            ("In Review", "started"),
+            ("Blocked", "started"),
+            ("Done", "completed"),
+        ]);
+        assert_eq!(
+            way(&full),
+            [
+                "groom: Backlog (-) > Todo < -",
+                "work: Todo (In Progress) > In Review < -",
+                "review: In Review (-) > Done < Todo"
+            ]
+        );
+        let own = board(&[
+            ("Next", "unstarted"),
+            ("Doing", "started"),
+            ("Shipped", "completed"),
+        ]);
+        assert_eq!(way(&own), ["work: Next (Doing) > Shipped < -"]);
+    }
 
     #[test]
     fn only_plain_names_reach_the_command_line() {

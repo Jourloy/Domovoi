@@ -13,7 +13,7 @@ import {language, t} from "@/lib/language";
 import {languageCodes, languages, withLanguage, withoutLanguage, type Language} from "@/lib/language/list";
 
 /** Opens the same page in another language. The page loads anew: its language does not change while it is open. */
-const read = (chosen: Language) => {
+export const read = (chosen: Language) => {
 	const {pathname, search, hash} = window.location;
 	window.location.assign(withLanguage(withoutLanguage(pathname), chosen) + search + hash);
 };

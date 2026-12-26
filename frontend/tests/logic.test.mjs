@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test, {mock} from "node:test";
 import {issueQuery} from "../lib/api.ts";
 import {buildActivity, buildAgents, buildDefaults, buildRoles, buildScopes, buildSteps, plannedStages, scopeText} from "../lib/builds.ts";
-import {ableComputers, agentTrouble, backText, commonReport, computerOf, inputOf, limitOf, pathOf, requirementsOf, sameInput, specsText, workStatusOf} from "../lib/automation.ts";
+import {ableComputers, agentTrouble, backText, commonReport, computerOf, inputOf, limitOf, requirementsOf, specsText, workStatusOf} from "../lib/automation.ts";
 import {readyAgents} from "../lib/analyses.ts";
 import {billingPeriods, largerPlans, planPrice} from "../lib/billing.ts";
 import {channelGrids, channelHref, channelNames, channelText, linkChannels} from "../lib/channels.ts";
@@ -550,11 +550,10 @@ const automation = {
 	projects: ["site"],
 	pushMain: [],
 	path: [
-		{kind: "groom", statusId: "a-backlog", agentId: "claude", memberIds: [], progressId: null, toId: "a-todo", returnId: null, agentBack: true},
-		{kind: "council", statusId: "a-council", agentId: "claude", memberIds: ["claude", "codex"], progressId: null, toId: "a-todo", returnId: null, agentBack: true},
-		{kind: "work", statusId: "a-claude", agentId: "claude", memberIds: [], progressId: null, toId: "a-review", returnId: null, agentBack: true},
+		{kind: "groom", statusId: "a-backlog", who: "lead", agentId: "claude", progressId: null, toId: "a-todo", returnId: null},
+		{kind: "work", statusId: "a-todo", who: "performer", agentId: "claude", progressId: null, toId: "a-review", returnId: null},
 	],
-	projectPaths: {},
+	usualPath: true,
 	computerId: null,
 	projectComputers: {},
 	projectHelpers: {},
@@ -625,31 +624,14 @@ test("with several computers a project is judged by the one it is given to", () 
 	assert.equal(commonReport([mac], "codex"), undefined);
 });
 
-test("the order of chosen projects, steps and members is no change of the settings", () => {
-	const of = projects => ({...automation, projects});
-	assert.ok(sameInput(of(["a", "b"]), of(["b", "a"])));
-	assert.ok(!sameInput(of(["a", "b"]), of(["a"])));
-	const helped = projectHelpers => ({...automation, projectHelpers});
-	assert.ok(sameInput(helped({a: ["x", "y"], b: []}), helped({a: ["y", "x"]})));
-	assert.ok(!sameInput(helped({a: ["x"]}), helped({})));
-	const [groom, council, work] = automation.path;
-	const turned = {...council, memberIds: ["codex", "claude"]};
-	assert.ok(sameInput(automation, {...automation, path: [work, turned, groom]}));
-	assert.ok(!sameInput(automation, {...automation, path: [groom, work]}));
-	assert.ok(sameInput({...automation, projectPaths: {a: [groom], b: []}}, {...automation, projectPaths: {b: [], a: [groom]}}));
-	assert.ok(!sameInput(automation, {...automation, projectPaths: {a: automation.path}}), "a path of its own, even a copy");
-	// Fields of an older API are not sent back.
+test("what the API sets itself is not sent back with the settings", () => {
 	assert.deepEqual(Object.keys(inputOf({...automation, afterTestingId: "a-review", groom: {}})).sort(),
-		["agents", "computerId", "heavyAuto", "heavyMinutes", "maxHeavy", "maxParallel", "maxPerProject", "maxRunsPerDay", "memoryGuard", "path", "projectComputers", "projectHelpers", "projectPaths", "projects", "pushMain"]);
+		["agents", "computerId", "heavyAuto", "heavyMinutes", "maxHeavy", "maxParallel", "maxPerProject", "maxRunsPerDay", "memoryGuard", "projectComputers", "projectHelpers", "projects", "pushMain"]);
 });
 
-test("a project follows its own path or the common one", () => {
-	const own = {...automation, projectPaths: {game: [{...automation.path[2], statusId: "a-todo"}]}};
-	assert.equal(pathOf(own, "site"), own.path);
-	assert.equal(pathOf(own, null), own.path);
-	assert.equal(workStatusOf(own, "site", "claude"), "a-claude");
-	assert.equal(workStatusOf(own, "game", "claude"), "a-todo");
-	assert.equal(workStatusOf(own, "game", "codex"), null);
+test("agents take issues from the first work step", () => {
+	assert.equal(workStatusOf(automation), "a-todo");
+	assert.equal(workStatusOf({path: []}), null);
 });
 
 test("statuses of the same name are one group, and the list starts with done", () => {

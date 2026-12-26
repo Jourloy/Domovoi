@@ -1,0 +1,357 @@
+/* The settings are liquid ("Слияние" of 00): a yellow drop flows to the chosen line of the menu, and what belongs together on the
+   page runs together. */
+.root {
+	container-type: inline-size;
+	margin: -20px -20px 0;
+	padding: 20px 20px 48px;
+	background: none;
+}
+/* The liquid is painted with the ground of its own: its edge melts into the grain of the page. */
+.root > canvas {
+	mask:
+		linear-gradient(to right, transparent, #000 16px calc(100% - 16px), transparent) intersect,
+		linear-gradient(transparent, #000 16px calc(100% - 40px), transparent);
+}
+.layout {
+	display: grid;
+	gap: 20px;
+	min-width: 0;
+}
+.phoneMenu {
+	display: grid;
+	gap: 6px;
+}
+.menu {
+	display: none;
+}
+.page,
+.body {
+	display: grid;
+	align-content: start;
+	gap: 14px;
+	min-width: 0;
+}
+.head,
+.panel {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	align-content: start;
+	gap: 16px;
+	min-width: 0;
+}
+.page {
+	scroll-margin-top: 20px;
+}
+/* A part that has nothing to say. */
+.panel:empty {
+	display: none;
+}
+/* The list is the drop itself, without a frame inside it. Doubled to come over the list of the rest of the site. */
+.panel.panel > ul {
+	border: 0;
+	background: none;
+	box-shadow: none;
+}
+.panel.panel > ul > li {
+	padding-inline: 0;
+}
+.head {
+	gap: 6px;
+}
+.panelHead {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 16px;
+}
+/* Kept apart from what is above: drops of another subject do not run together with it. */
+.shelf {
+	display: grid;
+	gap: 14px;
+	min-width: 0;
+	padding-top: 26px;
+}
+.shelfHead {
+	display: grid;
+	gap: 4px;
+	padding-inline: 32px;
+}
+.cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+	gap: 14px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.card {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	min-width: 0;
+	font-size: 14px;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+.card p {
+	margin: 0;
+}
+.cardHead {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+}
+.cardHead h4 {
+	margin: 0;
+	font-size: 17px;
+	font-weight: 600;
+	line-height: 1.3;
+}
+.cardHead > [data-slot="badge"]:last-child {
+	margin-inline-start: auto;
+}
+/* Buttons of a row of cards stand on one line. */
+.cardActions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-top: auto;
+	padding-top: 4px;
+}
+.switch {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	font-weight: 500;
+	cursor: pointer;
+}
+.tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+/* Choices on the page itself: the chosen one is yellow and larger. */
+.choices {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+/* The lines of a list inside a drop. */
+.list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto auto;
+	align-items: center;
+	gap: 4px 16px;
+	min-height: 60px;
+	padding-block: 8px;
+	font-size: 14px;
+}
+.row + .row {
+	border-top: 1px solid var(--a00-border);
+}
+/* On one line in every row, with a button before it or without. */
+.row > [role="switch"] {
+	grid-column: -2;
+}
+.rowText {
+	display: grid;
+	gap: 2px;
+	min-width: 0;
+}
+.rowTitle {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	font-size: 16px;
+	font-weight: 500;
+	overflow-wrap: anywhere;
+}
+/* One of many, opened when it is needed. */
+.fold + .fold {
+	border-top: 1px solid var(--a00-border);
+	padding-top: 14px;
+}
+.fold > summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 10px;
+	min-height: 44px;
+	font-size: 14px;
+	list-style: none;
+	cursor: pointer;
+}
+.fold > summary::-webkit-details-marker {
+	display: none;
+}
+.fold > summary::after {
+	content: "+";
+	width: 20px;
+	margin-inline-start: auto;
+	font-size: 22px;
+	line-height: 1;
+	text-align: center;
+	transition: rotate var(--a00-duration-ui) var(--a00-ease);
+}
+.fold[open] > summary::after {
+	rotate: 45deg;
+}
+.fold h4 {
+	margin: 0;
+	font-size: 16px;
+}
+.fold > :not(summary) {
+	margin-top: 14px;
+}
+.dialogForm {
+	display: grid;
+	gap: 20px;
+}
+.checks {
+	display: grid;
+	gap: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.checks legend {
+	padding: 0 0 4px;
+	font-size: 14px;
+	font-weight: 500;
+}
+.check {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 40px;
+	font-size: 14px;
+	cursor: pointer;
+}
+.quiet {
+	color: var(--a00-muted);
+}
+
+/* What is new on the page rises into its drop while the drop grows. */
+@keyframes rise {
+	from {
+		opacity: 0;
+		transform: translateY(10px);
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	:is(.panel, .card, .shelfHead) > *:not([data-a00-motion="paused"] *) {
+		animation: rise 360ms var(--a00-ease) 90ms backwards;
+	}
+	.head > *:not([data-a00-motion="paused"] *) {
+		animation: rise 260ms var(--a00-ease) backwards;
+	}
+	/* A card under the mouse swells, and its neighbours pull at it. */
+	@media (hover: hover) and (pointer: fine) {
+		.swell:hover:not([data-a00-motion="paused"] *) {
+			margin: -4px;
+		}
+	}
+}
+
+@container (min-width: 860px) {
+	.layout {
+		grid-template-columns: 216px minmax(0, 1fr);
+		align-items: start;
+		gap: 14px;
+	}
+	.phoneMenu {
+		display: none;
+	}
+	.menu {
+		position: sticky;
+		top: 20px;
+		display: grid;
+		gap: 16px;
+	}
+	/* The gap is for the shadow of the drop. */
+	.menu ul {
+		display: grid;
+		gap: 5px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.menu h3 {
+		margin: 0;
+		padding: 0 18px 4px;
+		color: var(--a00-muted);
+		font: 500 13px/1.5 var(--a00-font-ui);
+	}
+	.menu a {
+		position: relative;
+		z-index: 1;
+		display: flex;
+		align-items: center;
+		min-height: 38px;
+		box-sizing: border-box;
+		padding: 6px 18px;
+		border-radius: 20px;
+		color: inherit;
+		font-size: 15px;
+		font-weight: 500;
+		line-height: 1.25;
+		text-decoration: none;
+		transition: padding var(--a00-duration-ui) var(--a00-ease);
+	}
+	.menu a:hover {
+		padding-inline-start: 24px;
+	}
+	.menu a[aria-current] {
+		padding-inline-start: 22px;
+		font-weight: 600;
+	}
+	.menu a:focus-visible {
+		outline: 2px solid var(--a00-accent);
+		outline-offset: 1px;
+	}
+	/* Doubled to come over the padding of a drop. */
+	.here.here {
+		position: absolute;
+		inset-inline: 0;
+		padding: 0;
+		border-radius: 22px;
+	}
+}
+@container (max-width: 560px) {
+	.panel.panel,
+	.head.head,
+	.card.card {
+		padding: 22px 20px;
+		border-radius: 32px;
+	}
+	.shelfHead {
+		padding-inline: 20px;
+	}
+	.row {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+	.row > .rowText {
+		grid-column: 1;
+	}
+	.row > :nth-child(2):not([role="switch"]) {
+		grid-row: 2;
+		justify-self: start;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.menu a,
+	.fold > summary::after {
+		transition: none;
+	}
+}

@@ -3,12 +3,12 @@
 use crate::{
     App, E, J, P, R,
     auth::{Viewer, access},
-    issues, text, unique,
+    automation, issues, text, unique,
 };
 use axum::{Json, body::Bytes, extract::State, http::StatusCode};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use sqlx::{FromRow, PgConnection, PgPool};
+use sqlx::{FromRow, PgConnection, PgExecutor, PgPool};
 use uuid::Uuid;
 
 /// Names are English, as in Linear: agents' prompts rely on them.
@@ -74,7 +74,7 @@ pub fn insert_position(statuses: &[Status], kind: &str) -> i32 {
 }
 
 /// By position.
-pub async fn load(pool: &PgPool, workspace: Uuid) -> sqlx::Result<Vec<Status>> {
+pub async fn load(pool: impl PgExecutor<'_>, workspace: Uuid) -> sqlx::Result<Vec<Status>> {
     sqlx::query_as(
         "SELECT id, name, type, position FROM statuses WHERE workspace_id = $1 ORDER BY position, name",
     )
@@ -169,25 +169,6 @@ async fn add_status(
     Ok(id)
 }
 
-/// The status under an agent's name, added if there is none.
-pub(crate) async fn own_status(conn: &mut PgConnection, workspace: Uuid, agent: &str) -> R<Uuid> {
-    let statuses = locked(conn, workspace).await?;
-    let same = |s: &&Status| s.name.to_lowercase() == agent.to_lowercase();
-    match statuses.iter().find(same) {
-        Some(status) => Ok(status.id),
-        None => {
-            add_status(
-                conn,
-                workspace,
-                &statuses,
-                &clean_status_name(agent)?,
-                "unstarted",
-            )
-            .await
-        }
-    }
-}
-
 pub async fn status_create(
     viewer: Viewer,
     State(app): State<App>,
@@ -255,6 +236,11 @@ pub async fn status_patch(
                 .execute(&mut *tx)
                 .await?;
             issues::stamp_status(&mut tx, id, &kind).await?;
+            // Agents take nothing from a finished status.
+            if ["completed", "canceled"].contains(&kind.as_str()) {
+                let rest: Vec<Status> = statuses.iter().filter(|s| s.id != id).cloned().collect();
+                automation::without(&mut tx, ws.id, id, &rest).await?;
+            }
         }
     }
     if let Some(position) = input.position {
@@ -296,17 +282,7 @@ pub async fn status_delete(
             "The last status of this type cannot be deleted.",
         ));
     }
-    let (agents,): (bool,) = sqlx::query_as(
-        "SELECT EXISTS (SELECT 1 FROM workflow_steps WHERE $1 IN (status_id, to_id, progress_id, return_id))",
-    )
-    .bind(id)
-    .fetch_one(&mut *tx)
-    .await?;
-    if agents {
-        return Err(E::Conflict(
-            "The status is part of an issue path. Replace it in the agent settings first.",
-        ));
-    }
+    let rest: Vec<Status> = statuses.iter().filter(|s| s.id != id).cloned().collect();
     let (intake,): (bool,) =
         sqlx::query_as("SELECT EXISTS (SELECT 1 FROM bug_intakes WHERE status_id = $1)")
             .bind(id)
@@ -348,6 +324,7 @@ pub async fn status_delete(
             })?;
         issues::move_status(&mut tx, current, target, viewer.id).await?;
     }
+    automation::without(&mut tx, ws.id, id, &rest).await?;
     sqlx::query("DELETE FROM statuses WHERE id = $1")
         .bind(id)
         .execute(&mut *tx)

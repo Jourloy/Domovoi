@@ -55,9 +55,9 @@ export function ServerSettings() {
 
 	return (
 		<section className={styles.stack} aria-labelledby={`${id}-title`}>
-			<h2 id={`${id}-title`} className={styles.h2}>
+			<h3 id={`${id}-title`} className={styles.h3}>
 				{t("Statistics for Domovoi")}
-			</h2>
+			</h3>
 			<label className={own.row}>
 				<Switch checked={data.enabled} disabled={busy} onCheckedChange={value => void change(value)} />
 				{t("Send anonymous statistics")}

@@ -485,7 +485,7 @@ function PassOn({issue, from, onPass}: {issue: Issue; from: string; onPass: (sta
 	const {automation} = state ?? {};
 	if (!automation) return null;
 	const others = automation.agents.flatMap(({id, enabled}) => {
-		const statusId = id !== from && enabled ? workStatusOf(automation, issue.project?.id ?? null, id) : null;
+		const statusId = id !== from && enabled ? workStatusOf(automation) : null;
 		const agent = ws.member(id);
 		return agent && statusId && statusId !== issue.status.id ? [{agent, statusId}] : [];
 	});

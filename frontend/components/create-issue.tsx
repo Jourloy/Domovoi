@@ -226,11 +226,8 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 	/** A post goes only to the channels of its project. */
 	const channels = project ? projectChannels(telegram, project.id) : [];
 	const automation = settings?.automation;
-	const agents = automation?.agents.filter(agent => {
-		const from = project ? workStatusOf(automation, project.id, agent.id) : null;
-		const status = from ? ws.status(from) : null;
-		return agent.enabled && ws.member(agent.id) && status && status.type !== "completed" && status.type !== "canceled";
-	}) ?? [];
+	const takes = project && automation && workStatusOf(automation);
+	const agents = (takes && automation?.agents.filter(agent => agent.enabled && ws.member(agent.id))) || [];
 	const selected = agents.find(agent => agent.id === chosenAgent) ?? agents[0];
 	const untyped = measure && project && !isMeasured(project.type);
 	const agentReady =
@@ -440,7 +437,7 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 						t("Loading Telegram channels…")
 					) : (
 						<>
-							{rich("Choose a project with a Telegram channel. Channels are linked to projects in the <a>Telegram settings</a>.", {a: text => <Link href={`/w/${ws.slug}/settings?tab=telegram`} onClick={onDone}>{text}</Link>})}
+							{rich("Choose a project with a Telegram channel. Channels are linked to projects in the <a>Telegram settings</a>.", {a: text => <Link href={`/w/${ws.slug}/settings?tab=channels`} onClick={onDone}>{text}</Link>})}
 						</>
 					)}
 				</p>
@@ -464,7 +461,7 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 					) : evaluate && !settings.criteria ? <FieldError>{t("Update the Domovoi server to evaluate projects.")}</FieldError> : !selected || trouble ? (
 						<p className={styles.muted}>
 							{trouble ?? t("Turn on at least one agent.")}{" "}
-							<Link href={`/w/${ws.slug}/settings?tab=agents`} onClick={onDone}>{t("Agent settings")}</Link>
+							<Link href={`/w/${ws.slug}/settings?tab=${project && automation && !automation.projects.includes(project.id) ? "projects" : "team"}`} onClick={onDone}>{t("Agent settings")}</Link>
 						</p>
 					) : null}
 				</Field>

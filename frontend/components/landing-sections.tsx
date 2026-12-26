@@ -23,60 +23,39 @@ const agents: {mark: Agent; name: string}[] = [
 ];
 const nameOf = (mark: Agent) => agents.find(agent => agent.mark === mark)!.name;
 
-/* ---------- The council ---------- */
+/* ---------- The team ---------- */
 
-const topics: {id: string; title: string; votes: {mark: Agent; text: string}[]; summary: {mark: Agent; text: string}}[] = [
+const topics: {id: string; title: string; parts: {mark: Agent; role: string; text: string}[]}[] = [
 	{
 		id: "MAP-40",
-		get title() { return t("How do we store offline maps?"); },
-		votes: [
-			{mark: "codex", get text() { return t("One SQLite file per region. It is a single download, and deleting a region means deleting a file."); }},
-			{mark: "antigravity", get text() { return t("Agreed on one file. Separate tile files would be slow to copy on Android, and there would be thousands of them."); }},
-			{mark: "claude", get text() { return t("One file works, but updates need care: replacing a 300 MB region to change one street is wasteful."); }},
+		get title() { return t("Maps that work offline"); },
+		parts: [
+			{mark: "claude", get role() { return t("Lead agent"); }, get text() { return t("Wrote down what has to work without a network and gave the issue to the developer."); }},
+			{mark: "codex", get role() { return t("Developer"); }, get text() { return t("Saves each region in one file. The map opens in airplane mode, and the tests pass."); }},
+			{mark: "antigravity", get role() { return t("Checker"); }, get text() { return t("9.3 out of 10 on average. One remark: show how much space a region takes."); }},
 		],
-		summary: {
-			mark: "claude",
-			get text() { return t("One SQLite file per region, with updates as small patches. I added both steps to the description and moved the issue to Todo."); },
-		},
-	},
-	{
-		id: "SHOP-48",
-		get title() { return t("Should guests be able to check out?"); },
-		votes: [
-			{mark: "claude", get text() { return t("Yes. Ask for an account after the payment, when the order page has something to offer."); }},
-			{mark: "codex", get text() { return t("The orders table requires a user. Guest orders need that column to become optional, and the refunds code has to follow."); }},
-			{mark: "antigravity", get text() { return t("Support will need a way to find a guest order. An order number and an email are enough."); }},
-		],
-		summary: {
-			mark: "codex",
-			get text() { return t("Guests can check out. The work splits into three issues: the schema, the checkout form and the order lookup. I listed them in order."); },
-		},
 	},
 	{
 		id: "GAME-33",
-		get title() { return t("One big map or a new one each game?"); },
-		votes: [
-			{mark: "antigravity", get text() { return t("A fixed map lets players learn it, and the lighthouse level depends on that."); }},
-			{mark: "claude", get text() { return t("A new map each time hides bugs: a blocked path may show up in one game out of fifty."); }},
-			{mark: "codex", get text() { return t("The generator already takes a seed. We can pick ten good seeds and test all of them."); }},
+		get title() { return t("A lighthouse for the harbor level"); },
+		parts: [
+			{mark: "claude", get role() { return t("Lead agent"); }, get text() { return t("Described the size, the style and the animation, and gave the rest to the artist and the modeler."); }},
+			{mark: "codex", get role() { return t("Artist"); }, get text() { return t("Drew the key art and a sheet with the front, the side and the top."); }},
+			{mark: "antigravity", get role() { return t("3D modeler"); }, get text() { return t("Built it in Blender by the drawings and turned the lamp on."); }},
 		],
-		summary: {
-			mark: "antigravity",
-			get text() { return t("Ten tested seeds instead of a random one. Players see variety, and every map has been checked."); },
-		},
 	},
 ];
 
-/** Three opinions run together into one decision. */
-export function Council() {
+/** Three roles do their parts, and the parts run together into one result. */
+export function Team() {
 	const root = useRef<HTMLDivElement>(null);
 	const motion = useAtmosphereMotion();
 	const [selected, setSelected] = useState(0);
-	const [spoken, setSpoken] = useState(3);
+	const [done, setDone] = useState(3);
 	const touched = useRef(false);
 	const topic = topics[selected];
 
-	// The council is whole in the HTML. Before the reader comes to it, it falls silent and then speaks once.
+	// The team is whole in the HTML. Before the reader comes to it, it falls silent and then does the work once.
 	useEffect(() => {
 		if (motion !== "run") return;
 		const observer = new IntersectionObserver(
@@ -84,35 +63,35 @@ export function Council() {
 				if (touched.current) return;
 				if (entry.intersectionRatio >= 0.35) {
 					touched.current = true;
-					setSpoken(0);
-				} else if (!entry.isIntersecting) setSpoken(-1);
+					setDone(0);
+				} else if (!entry.isIntersecting) setDone(-1);
 			},
 			{threshold: [0, 0.35]}
 		);
 		observer.observe(root.current!);
 		return () => {
 			observer.disconnect();
-			if (!touched.current) setSpoken(3);
+			if (!touched.current) setDone(3);
 		};
 	}, [motion]);
 	useEffect(() => {
-		if (motion !== "run" || spoken < 0 || spoken >= 3) return;
-		const timer = window.setTimeout(() => setSpoken(spoken + 1), 1400);
+		if (motion !== "run" || done < 0 || done >= 3) return;
+		const timer = window.setTimeout(() => setDone(done + 1), 1400);
 		return () => window.clearTimeout(timer);
-	}, [motion, spoken]);
-	const voices = motion === "run" ? spoken : 3;
+	}, [motion, done]);
+	const ready = motion === "run" ? done : 3;
 
 	return (
-		<section {...atmosphereSkyProps("deep", 0.5)} className={landing.section} id="council" aria-labelledby="council-title">
+		<section {...atmosphereSkyProps("deep", 0.5)} className={landing.section} id="team" aria-labelledby="team-title">
 			<div className={landing.head}>
-				<h2 className={landing.title} id="council-title">
-					{t("Ask the council")}
+				<h2 className={landing.title} id="team-title">
+					{t("Give the work to a team")}
 				</h2>
 				<p className={landing.lead}>
-					{t("Move a hard question to the council status. The agents you chose comment one by one, then one of them sums up and moves the issue on.")}
+					{t("One agent leads: it writes issues up and gives them to roles. Add a developer, an artist, a checker or a role of your own, and each does its part.")}
 				</p>
 			</div>
-			<div {...atmosphereDropGroupProps(26)} role="group" aria-label={t("Choose a question")} className={landing.pick}>
+			<div {...atmosphereDropGroupProps(26)} role="group" aria-label={t("Choose an issue")} className={landing.pick}>
 				{topics.map((item, index) => (
 					<button
 						key={item.id}
@@ -122,28 +101,28 @@ export function Council() {
 						onClick={() => {
 							touched.current = true;
 							setSelected(index);
-							setSpoken(0);
+							setDone(0);
 						}}
 					>
 						{item.title}
 					</button>
 				))}
 			</div>
-			<div ref={root} {...atmosphereDropGroupProps(70)} className={styles.council} data-agreed={voices >= 3}>
+			<div ref={root} {...atmosphereDropGroupProps(70)} className={styles.team} data-whole={ready >= 3}>
 				<ol>
-					{topic.votes.map((vote, index) => (
-						<li key={index} {...atmosphereDropProps(tones[vote.mark])} data-silent={index > voices || undefined}>
-							<AgentMark mark={vote.mark} />
-							<strong>{nameOf(vote.mark)}</strong>
-							<p>{vote.text}</p>
+					{topic.parts.map((part, index) => (
+						<li key={index} {...atmosphereDropProps(tones[part.mark])} data-silent={index > ready || undefined}>
+							<AgentMark mark={part.mark} />
+							<strong>{part.role}</strong>
+							<p>{part.text}</p>
 						</li>
 					))}
 				</ol>
-				<div {...atmosphereDropProps("yellow")} className={styles.verdict} data-silent={voices < 3 || undefined}>
-					<AgentMark mark={topic.summary.mark} />
+				<div {...atmosphereDropProps("yellow")} className={styles.verdict} data-silent={ready < 3 || undefined}>
+					<UserIcon aria-hidden="true" strokeWidth={1.25} />
 					<div>
-						<strong>{t("{nameOf} sums up", {nameOf: nameOf(topic.summary.mark)})}</strong>
-						<p>{topic.summary.text}</p>
+						<strong>{t("You")}</strong>
+						<p>{t("The result comes to you. Accept it, or reply to send it back with remarks.")}</p>
 					</div>
 				</div>
 			</div>

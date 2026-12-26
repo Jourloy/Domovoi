@@ -1,106 +1,137 @@
 "use client";
 
 import {useSearchParams} from "next/navigation";
-import {ArrowDownIcon, ArrowUpIcon, ChartColumnIcon, CopyIcon, PauseIcon, PlayIcon, PlusIcon, Trash2Icon} from "lucide-react";
-import {useCallback, useEffect, useId, useState, type FormEvent} from "react";
-import {setAtmosphereMotionPaused, useAtmosphereMotion} from "@jourloy/00/components";
+import {ChartColumnIcon, CopyIcon, PauseIcon, PlayIcon, PlusIcon} from "lucide-react";
+import {useTheme} from "next-themes";
+import {useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode} from "react";
+import {
+	AtmosphereMerge,
+	atmosphereDropGroupProps,
+	atmosphereDropProps,
+	setAtmosphereMotionPaused,
+	useAtmosphereMotion,
+} from "@jourloy/00/components";
 import {Button, buttonVariants} from "@jourloy/00/ui/button";
-import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/ui/collapsible";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/ui/dialog";
-import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
+import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {NativeSelect, NativeSelectOptGroup, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@jourloy/00/ui/select";
 import {Spinner} from "@jourloy/00/ui/spinner";
-import {Tabs, TabsContent, TabsList, TabsTrigger} from "@jourloy/00/ui/tabs";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link, useRouter} from "@/components/navigation";
-import {api, errorText, type Agent, type Invite, type Label, type Status, type StatusType} from "@/lib/api";
-import {computersOf} from "@/lib/automation";
+import {api, type Invite} from "@/lib/api";
 import {archiveLimits, type ArchiveTerms} from "@/lib/archive";
-import {ago, formatDateTime, startedStep, statusTypeNames, statusTypeOrder} from "@/lib/format";
-import {defaultLook} from "@/lib/labels";
-import {rich, t} from "@/lib/language";
-import {YoutubeChannels} from "./youtube-channels";
-import {AutomationSettings, useAutomation} from "./automation";
+import {ago, formatDateTime} from "@/lib/format";
+import {language, rich, t} from "@/lib/language";
+import {languageCodes, languages} from "@/lib/language/list";
+import {ComputersSettings} from "./agent-computers";
+import {ProjectsSettings} from "./agent-projects";
+import {RulesSettings} from "./agent-rules";
 import {AgentServices} from "./agent-services";
 import {AppearanceSettings} from "./appearance-settings";
 import {Confirm} from "./confirm";
-import {StatusIcon, UserAvatar} from "./icons";
-import {LanguageMenu} from "./language-menu";
-import {LabelLookPicker} from "./label";
+import {copy, failed} from "./feedback";
+import {UserAvatar} from "./icons";
+import {read} from "./language-menu";
 import {NameEditor} from "./name-editor";
 import {PageHeader} from "./page-header";
 import {PasswordSettings} from "./password-settings";
 import {PlanSettings} from "./plan-settings";
-import {useSession} from "./session";
-import {TeamSettings} from "./team";
-import {TelegramChannels} from "./telegram-channels";
+import {ProgramsSettings} from "./settings-programs";
+import {Panel} from "./settings-panel";
 import {ServerSettings} from "./server-settings";
 import {ServerUpdateSettings} from "./server-update";
+import {useSession} from "./session";
+import {LabelsSettings, StatusesSettings} from "./settings-statuses";
+import {TeamSettings} from "./team";
+import {TelegramChannels} from "./telegram-channels";
 import {TelegramSettings} from "./telegram-settings";
-import {ThemeMenu} from "./theme-menu";
+import {modes} from "./theme-menu";
 import {useWorkspace} from "./workspace";
+import {YoutubeChannels} from "./youtube-channels";
 import styles from "./app.module.css";
+import own from "./settings.module.css";
 
-function failed(cause: unknown, fallback: string) {
-	toast.add({title: errorText(cause, fallback), type: "error"});
-}
-
-async function copy(text: string, what: string) {
-	try {
-		await navigator.clipboard.writeText(text);
-		toast.add({title: t("{what} copied", {what})});
-	} catch {
-		toast.add({title: t("Could not copy. Select the text and copy it manually."), type: "error"});
-	}
-}
-
-function ProfileTab() {
+function ProfilePage() {
 	const {me, reloadMe} = useSession();
 	const ws = useWorkspace();
+	return (
+		<>
+			<Panel>
+				<div className={styles.form}>
+					<NameEditor
+						label={t("Name")}
+						value={me.user.name}
+						onSave={async name => {
+							try {
+								await api.rename(name);
+								await Promise.all([reloadMe(), ws.reload()]);
+								toast.add({title: t("Name saved")});
+							} catch (cause) {
+								failed(cause, t("Could not save the name."));
+							}
+						}}
+					/>
+					<p className={styles.muted}>{t("Members of all your workspaces see this name.")}</p>
+				</div>
+			</Panel>
+			<Panel>
+				<TelegramSettings />
+			</Panel>
+			{me.selfHosted ? (
+				<Panel>
+					<PasswordSettings />
+				</Panel>
+			) : null}
+		</>
+	);
+}
+
+/** Everything is in sight: a language nobody around can read is not to be looked for in a menu. */
+function LookPage() {
 	const motion = useAtmosphereMotion();
 	const MotionIcon = motion === "paused" ? PlayIcon : PauseIcon;
+	const {theme, setTheme} = useTheme();
 	return (
-		<section className={styles.stack} aria-labelledby="profile-title">
-			<h2 id="profile-title" className={styles.h2}>
-				{t("Profile")}
-			</h2>
-			<div className={styles.form}>
-				<NameEditor
-					label={t("Name")}
-					value={me.user.name}
-					onSave={async name => {
-						try {
-							await api.rename(name);
-							await Promise.all([reloadMe(), ws.reload()]);
-							toast.add({title: t("Name saved")});
-						} catch (cause) {
-							failed(cause, t("Could not save the name."));
-						}
-					}}
-				/>
-				<p className={styles.muted}>{t("Members of all your workspaces see this name.")}</p>
-			</div>
-			<section className={styles.stack} aria-labelledby="interface-title">
-				<h3 id="interface-title" className={styles.h3}>
-					{t("Interface")}
-				</h3>
+		<>
+			<Panel title={t("Language")}>
 				<div className={styles.chips}>
-					<LanguageMenu render={<Button variant="outline" />}>{t("Language")}</LanguageMenu>
-					<ThemeMenu render={<Button variant="outline" />}>{t("Theme")}</ThemeMenu>
-					{motion !== "off" ? (
+					{languageCodes.map(code => (
+						<Button
+							key={code}
+							type="button"
+							lang={code}
+							variant={code === language() ? "default" : "outline"}
+							aria-pressed={code === language()}
+							onClick={() => (code === language() ? undefined : read(code))}
+						>
+							{languages[code].name}
+						</Button>
+					))}
+				</div>
+			</Panel>
+			<Panel title={t("Theme")}>
+				<div className={styles.chips}>
+					{modes.map(({value, label, Icon}) => (
+						<Button key={value} type="button" variant={value === theme ? "default" : "outline"} aria-pressed={value === theme} onClick={() => setTheme(value)}>
+							<Icon aria-hidden="true" strokeWidth={1.5} data-icon="inline-start" />
+							{label}
+						</Button>
+					))}
+				</div>
+				{motion !== "off" ? (
+					<div>
 						<Button variant="outline" onClick={() => setAtmosphereMotionPaused(motion !== "paused")}>
 							<MotionIcon aria-hidden="true" strokeWidth={1.5} data-icon="inline-start" />
 							{motion === "paused" ? t("Turn on animation") : t("Stop animation")}
 						</Button>
-					) : null}
-				</div>
-			</section>
-			{me.selfHosted ? <PasswordSettings /> : null}
-			<TelegramSettings />
-			<AppearanceSettings />
-		</section>
+					</div>
+				) : null}
+			</Panel>
+			<Panel>
+				<AppearanceSettings />
+			</Panel>
+		</>
 	);
 }
 
@@ -136,19 +167,16 @@ function InvitesSection() {
 	};
 
 	return (
-		<section className={styles.stack} aria-labelledby="invites-title">
-			<h3 id="invites-title" className={styles.h3}>
-				{t("Invites")}
-			</h3>
-			<p className={styles.muted}>
-				{t("A link works for 7 days, and several people can join with it. Revoke the link once everyone has joined.")}
-			</p>
-			<div>
+		<Panel
+			title={t("Invites")}
+			note={t("A link works for 7 days, and several people can join with it. Revoke the link once everyone has joined.")}
+			action={
 				<Button variant="outline" disabled={busy} aria-busy={busy || undefined} onClick={() => void create()}>
 					<PlusIcon aria-hidden="true" strokeWidth={1.5} />
 					{t("Create link")}
 				</Button>
-			</div>
+			}
+		>
 			{link ? (
 				<div className={styles.stack}>
 					<p className={styles.muted}>{t("The link is shown only once. Copy it and send it to the people you invite.")}</p>
@@ -193,7 +221,7 @@ function InvitesSection() {
 			) : (
 				<p className={styles.muted}>{t("No active links.")}</p>
 			)}
-		</section>
+		</Panel>
 	);
 }
 
@@ -241,10 +269,7 @@ function ArchiveSection() {
 	);
 
 	return (
-		<section className={styles.form} aria-labelledby="archive-title">
-			<h3 id="archive-title" className={styles.h3}>
-				{t("Archive")}
-			</h3>
+		<Panel title={t("Archive")}>
 			<form className={styles.form} onSubmit={submit}>
 				{field("archiveAfter", t("Archive after, days (1 to 30)"))}
 				{field("deleteAfter", t("Delete from the archive after, days (1 to 180)"))}
@@ -267,7 +292,7 @@ function ArchiveSection() {
 				action={t("Shorten")}
 				onConfirm={() => void save()}
 			/>
-		</section>
+		</Panel>
 	);
 }
 
@@ -276,7 +301,39 @@ const roles = [
 	{value: "member", get label() { return t("Member"); }},
 ];
 
-function WorkspaceTab() {
+function GeneralPage() {
+	const ws = useWorkspace();
+	const {reloadMe} = useSession();
+	return (
+		<>
+			<Panel>
+				<div className={styles.form}>
+					{ws.isOwner ? (
+						<NameEditor
+							label={t("Name##of a thing")}
+							value={ws.workspace.name}
+							onSave={async name => {
+								try {
+									await api.renameWorkspace(ws.slug, name);
+									await Promise.all([ws.reload(), reloadMe()]);
+									toast.add({title: t("Name saved")});
+								} catch (cause) {
+									failed(cause, t("Could not save the name."));
+								}
+							}}
+						/>
+					) : (
+						<p className={styles.muted}>{t("Only a workspace owner can change the name and members.")}</p>
+					)}
+					<p className={styles.muted}>{t("Issue numbers start with {key}. The key is set when the workspace is created and cannot be changed.", {key: ws.workspace.key})}</p>
+				</div>
+			</Panel>
+			{ws.isOwner ? <ArchiveSection /> : null}
+		</>
+	);
+}
+
+function MembersPage() {
 	const ws = useWorkspace();
 	const router = useRouter();
 	const {reloadMe} = useSession();
@@ -294,573 +351,173 @@ function WorkspaceTab() {
 	};
 
 	return (
-		<div className={styles.stack}>
-			<section className={styles.form} aria-labelledby="workspace-title">
-				<h2 id="workspace-title" className={styles.h2}>
-					{t("Workspace")}
-				</h2>
-				{ws.isOwner ? (
-					<NameEditor
-						label={t("Name##of a thing")}
-						value={ws.workspace.name}
-						onSave={async name => {
-							try {
-								await api.renameWorkspace(ws.slug, name);
-								await Promise.all([ws.reload(), reloadMe()]);
-								toast.add({title: t("Name saved")});
-							} catch (cause) {
-								failed(cause, t("Could not save the name."));
-							}
-						}}
-					/>
-				) : (
-					<p className={styles.muted}>{t("Only a workspace owner can change the name and members.")}</p>
-				)}
-				<p className={styles.muted}>{t("Issue numbers start with {key}. The key is set when the workspace is created and cannot be changed.", {key: ws.workspace.key})}</p>
-			</section>
-			<section className={styles.stack} aria-labelledby="members-title">
-				<h3 id="members-title" className={styles.h3}>
-					{t("Members")}
-				</h3>
-				<ul className={styles.rows}>
-					{people.map(member => {
-						const self = member.id === ws.viewer.id;
-						const lastOwner = member.role === "owner" && owners === 1;
-						return (
-							<li key={member.id} className={styles.rowItem}>
-								<span className={styles.rowMain}>
-									<UserAvatar user={member} size="lg" />
-									<span className={styles.rowName}>
-										{member.name || t("No name")}
-										{self ? t(" (you)") : ""}
-									</span>
-								</span>
-								<span className={styles.rowActions}>
-									{ws.isOwner && !lastOwner ? (
-										<Select
-											items={roles}
-											value={member.role}
-											onValueChange={role =>
-												role &&
-												void api
-													.setRole(ws.slug, member.id, role as "owner" | "member")
-													.then(ws.reload)
-													.catch(cause => failed(cause, t("Could not change the role.")))
-											}
-										>
-											<SelectTrigger size="sm" className={styles.role} aria-label={t("Role: {name}", {name: member.name})}>
-												<SelectValue />
-											</SelectTrigger>
-											<SelectContent alignItemWithTrigger={false}>
-												{roles.map(role => (
-													<SelectItem key={role.value} value={role.value}>
-														{role.label}
-													</SelectItem>
-												))}
-											</SelectContent>
-										</Select>
-									) : (
-										<span className={styles.muted}>{member.role === "owner" ? t("Owner") : t("Member")}</span>
-									)}
-									{ws.isOwner && !self ? (
-										<Confirm
-											trigger={<Button variant="ghost" size="sm">{t("Remove")}</Button>}
-											title={member.name ? t("Remove {name} from the workspace?", {name: member.name}) : t("Remove the member from the workspace?")}
-											description={t("Their issues and comments will stay, and issues assigned to them will have no assignee.")}
-											action={t("Remove")}
-											onConfirm={() =>
-												void api
-													.removeMember(ws.slug, member.id)
-													.then(ws.reload)
-													.catch(cause => failed(cause, t("Could not remove the member.")))
-											}
-										/>
-									) : null}
-								</span>
-							</li>
-						);
-					})}
-				</ul>
-				{owners === 1 && ws.isOwner ? (
-					<p className={styles.muted}>{t("You are the only owner. To leave, make someone else an owner first.")}</p>
-				) : (
-					<div>
-						<Confirm
-							trigger={<Button variant="outline">{t("Leave workspace")}</Button>}
-							title={t("Leave “{name}”?", {name: ws.workspace.name})}
-							description={t("You will need a new invite to come back. Your issues and comments will stay.")}
-							action={t("Leave")}
-							onConfirm={() => void leave()}
-						/>
-					</div>
-				)}
-			</section>
-			{ws.isOwner ? <InvitesSection /> : null}
-			{ws.isOwner ? <ArchiveSection /> : null}
-		</div>
-	);
-}
-
-function DeleteStatus({status}: {status: Status}) {
-	const ws = useWorkspace();
-	const others = ws.statuses.filter(item => item.id !== status.id);
-	const [open, setOpen] = useState(false);
-	const [moveTo, setMoveTo] = useState(others[0]?.id ?? "");
-	const [error, setError] = useState<string | null>(null);
-	const [busy, setBusy] = useState(false);
-	const id = useId();
-
-	const remove = async () => {
-		setBusy(true);
-		setError(null);
-		try {
-			await api.deleteStatus(ws.slug, status.id, moveTo || undefined);
-			await ws.reload();
-			setOpen(false);
-		} catch (cause) {
-			setError(errorText(cause, t("Could not delete the status.")));
-		} finally {
-			setBusy(false);
-		}
-	};
-
-	return (
 		<>
-			<Button variant="ghost" size="icon" aria-label={t("Delete status {name}", {name: status.name})} onClick={() => setOpen(true)}>
-				<Trash2Icon aria-hidden="true" strokeWidth={1.5} />
-			</Button>
-			<Dialog open={open} onOpenChange={setOpen}>
-				<DialogContent closeLabel={t("Close")}>
-					<DialogHeader>
-						<DialogTitle>{t("Delete status “{name}”?", {name: status.name})}</DialogTitle>
-						<DialogDescription>{t("Issues with this status will move to the one you choose.")}</DialogDescription>
-					</DialogHeader>
-					<Field>
-						<FieldLabel htmlFor={id}>{t("Move issues to")}</FieldLabel>
-						<NativeSelect id={id} value={moveTo} onChange={event => setMoveTo(event.target.value)}>
-							{others.map(item => (
-								<NativeSelectOption key={item.id} value={item.id}>
-									{item.name}
-								</NativeSelectOption>
-							))}
-						</NativeSelect>
-					</Field>
-					{error ? <FieldError>{error}</FieldError> : null}
-					<DialogFooter>
-						<Button variant="outline" onClick={() => setOpen(false)}>
-							{t("Cancel")}
-						</Button>
-						<Button variant="destructive" disabled={busy} aria-busy={busy || undefined} onClick={() => void remove()}>
-							{t("Delete status")}
-						</Button>
-					</DialogFooter>
-				</DialogContent>
-			</Dialog>
+			<Panel>
+			<ul className={styles.rows}>
+				{people.map(member => {
+					const self = member.id === ws.viewer.id;
+					const lastOwner = member.role === "owner" && owners === 1;
+					return (
+						<li key={member.id} className={styles.rowItem}>
+							<span className={styles.rowMain}>
+								<UserAvatar user={member} size="lg" />
+								<span className={styles.rowName}>
+									{member.name || t("No name")}
+									{self ? t(" (you)") : ""}
+								</span>
+							</span>
+							<span className={styles.rowActions}>
+								{ws.isOwner && !lastOwner ? (
+									<Select
+										items={roles}
+										value={member.role}
+										onValueChange={role =>
+											role &&
+											void api
+												.setRole(ws.slug, member.id, role as "owner" | "member")
+												.then(ws.reload)
+												.catch(cause => failed(cause, t("Could not change the role.")))
+										}
+									>
+										<SelectTrigger size="sm" className={styles.role} aria-label={t("Role: {name}", {name: member.name})}>
+											<SelectValue />
+										</SelectTrigger>
+										<SelectContent alignItemWithTrigger={false}>
+											{roles.map(role => (
+												<SelectItem key={role.value} value={role.value}>
+													{role.label}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+								) : (
+									<span className={styles.muted}>{member.role === "owner" ? t("Owner") : t("Member")}</span>
+								)}
+								{ws.isOwner && !self ? (
+									<Confirm
+										trigger={<Button variant="ghost" size="sm">{t("Remove")}</Button>}
+										title={member.name ? t("Remove {name} from the workspace?", {name: member.name}) : t("Remove the member from the workspace?")}
+										description={t("Their issues and comments will stay, and issues assigned to them will have no assignee.")}
+										action={t("Remove")}
+										onConfirm={() =>
+											void api
+												.removeMember(ws.slug, member.id)
+												.then(ws.reload)
+												.catch(cause => failed(cause, t("Could not remove the member.")))
+										}
+									/>
+								) : null}
+							</span>
+						</li>
+					);
+				})}
+			</ul>
+			{owners === 1 && ws.isOwner ? (
+				<p className={styles.muted}>{t("You are the only owner. To leave, make someone else an owner first.")}</p>
+			) : (
+				<div>
+					<Confirm
+						trigger={<Button variant="outline">{t("Leave workspace")}</Button>}
+						title={t("Leave “{name}”?", {name: ws.workspace.name})}
+						description={t("You will need a new invite to come back. Your issues and comments will stay.")}
+						action={t("Leave")}
+						onConfirm={() => void leave()}
+					/>
+				</div>
+			)}
+			</Panel>
+			{ws.isOwner ? <InvitesSection /> : null}
 		</>
 	);
 }
 
-function NewStatus() {
-	const ws = useWorkspace();
-	const id = useId();
-	const typeId = useId();
-	const [name, setName] = useState("");
-	const [type, setType] = useState<StatusType>("started");
-	const [busy, setBusy] = useState(false);
+type Item = {id: string; name: string; about: string; page: () => ReactNode};
+type Section = {title: string; items: Item[]};
 
-	const submit = async (event: FormEvent) => {
-		event.preventDefault();
-		if (!name.trim()) return;
-		setBusy(true);
-		try {
-			await api.createStatus(ws.slug, {name: name.trim(), type});
-			await ws.reload();
-			setName("");
-		} catch (cause) {
-			failed(cause, t("Could not add the status."));
-		} finally {
-			setBusy(false);
-		}
-	};
-
-	return (
-		<form className={styles.inline} onSubmit={submit}>
-			<Field>
-				<FieldLabel htmlFor={id}>{t("New status")}</FieldLabel>
-				<Input id={id} value={name} maxLength={40} placeholder={t("For example, In Review")} onChange={event => setName(event.target.value)} />
-			</Field>
-			<Field>
-				<FieldLabel htmlFor={typeId}>{t("Group")}</FieldLabel>
-				<NativeSelect id={typeId} value={type} onChange={event => setType(event.target.value as StatusType)}>
-					{statusTypeOrder.map(item => (
-						<NativeSelectOption key={item} value={item}>
-							{statusTypeNames[item]}
-						</NativeSelectOption>
-					))}
-				</NativeSelect>
-			</Field>
-			<Button type="submit" variant="outline" disabled={busy || !name.trim()} aria-busy={busy || undefined}>
-				{t("Add")}
-			</Button>
-		</form>
-	);
+/** The menu: whose settings they are first, then one subject a page. What a person may not change is not in it. */
+function sectionsFor({owner, selfHosted, admin}: {owner: boolean; selfHosted: boolean; admin: boolean}): Section[] {
+	const item = (id: string, name: string, about: string, page: () => ReactNode, shown = true): Item[] => (shown ? [{id, name, about, page}] : []);
+	return [
+		{
+			title: t("You"),
+			items: [
+				...item("profile", t("Profile"), t("Your name and how Domovoi reaches you."), () => <ProfilePage />),
+				...item("look", t("Language and look"), t("How Domovoi looks to you, and how others see you."), () => <LookPage />),
+				...item("plan", t("Plan"), t("What your plan covers and how much of it is used."), () => <PlanSettings />, !selfHosted),
+			],
+		},
+		{
+			title: t("Workspace"),
+			items: [
+				...item("workspace", t("General"), t("The name of the workspace and how long its archive is kept."), () => <GeneralPage />),
+				...item("members", t("Members"), t("Who works here and how to invite others."), () => <MembersPage />),
+				...item("statuses", t("Statuses and labels"), t("The stages issues go through and what marks them."), () => (
+					<>
+						<StatusesSettings />
+						<LabelsSettings />
+					</>
+				)),
+				...item("server", t("Server"), t("The version of this server and what it reports."), () => (
+					<>
+						<Panel>
+							<ServerUpdateSettings />
+						</Panel>
+						<Panel>
+							<ServerSettings />
+						</Panel>
+					</>
+				), selfHosted && admin),
+			],
+		},
+		{
+			title: t("Agents"),
+			items: owner
+				? [
+						...item("team", t("Team"), t("Which agents pick up issues, and who does what."), () => <TeamSettings />),
+						...item("computers", t("Computers"), t("Where agents run and how much they do at once."), () => <ComputersSettings />),
+						...item("projects", t("Projects"), t("Where agents may work, and on which computer."), () => <ProjectsSettings />),
+						...item("rules", t("Rules"), t("What agents follow in every run."), () => <RulesSettings />),
+					]
+				: [],
+		},
+		{
+			title: t("Connections"),
+			items: [
+				...item("channels", t("Channels"), owner ? t("Where videos come from and where posts go.") : t("Where posts go."), () => (
+					<>
+						{owner ? <YoutubeChannels /> : null}
+						<TelegramChannels />
+					</>
+				)),
+				...item("services", t("Services"), t("What agents make voices, pictures and 3D models with."), () => <AgentServices />, owner),
+				...item("programs", t("API and MCP"), t("Other programs that work with issues, and the keys of agents."), () => <ProgramsSettings />, owner),
+			],
+		},
+	].filter(section => section.items.length);
 }
 
-function StatusesTab() {
-	const ws = useWorkspace();
-	const update = (status: Status, input: {name?: string; type?: StatusType; position?: number}) =>
-		api
-			.updateStatus(ws.slug, status.id, input)
-			.then(ws.reload)
-			.catch(cause => failed(cause, t("Could not change the status.")));
-
-	return (
-		<div className={styles.stack}>
-			<h2 className={styles.h2}>{t("Statuses")}</h2>
-			<p className={styles.muted}>
-				{t("Statuses go on the board from left to right in this order. A workspace always keeps at least one status in each of the groups “{unstarted}”, “{completed}” and “{canceled}”.", {unstarted: statusTypeNames.unstarted, completed: statusTypeNames.completed, canceled: statusTypeNames.canceled})}
-			</p>
-			<ul className={styles.rows} aria-label={t("Statuses")}>
-				{ws.statuses.map((status, index) => (
-					<li key={status.id} className={styles.rowItem}>
-						<span className={styles.rowMain}>
-							<StatusIcon type={status.type} step={startedStep(status, ws.statuses)} />
-							<NameEditor label={t("Name of status {name}", {name: status.name})} value={status.name} maxLength={40} onSave={name => update(status, {name})} />
-						</span>
-						<span className={styles.rowActions}>
-							<NativeSelect
-								aria-label={t("Group of status {name}", {name: status.name})}
-								value={status.type}
-								onChange={event => void update(status, {type: event.target.value as StatusType})}
-							>
-								{statusTypeOrder.map(item => (
-									<NativeSelectOption key={item} value={item}>
-										{statusTypeNames[item]}
-									</NativeSelectOption>
-								))}
-							</NativeSelect>
-							<Button
-								variant="ghost"
-								size="icon"
-								aria-label={t("Move status {name} up", {name: status.name})}
-								disabled={index === 0}
-								onClick={() => void update(status, {position: index - 1})}
-							>
-								<ArrowUpIcon aria-hidden="true" strokeWidth={1.5} />
-							</Button>
-							<Button
-								variant="ghost"
-								size="icon"
-								aria-label={t("Move status {name} down", {name: status.name})}
-								disabled={index === ws.statuses.length - 1}
-								onClick={() => void update(status, {position: index + 1})}
-							>
-								<ArrowDownIcon aria-hidden="true" strokeWidth={1.5} />
-							</Button>
-							<DeleteStatus status={status} />
-						</span>
-					</li>
-				))}
-			</ul>
-			<NewStatus />
-		</div>
-	);
-}
-
-function LabelsTab() {
-	const ws = useWorkspace();
-	const id = useId();
-	const [name, setName] = useState("");
-	const [look, setLook] = useState(defaultLook);
-
-	const update = (label: Label, change: Partial<Label>, fallback: string) =>
-		api
-			.updateLabel(ws.slug, label.id, change)
-			.then(ws.reload)
-			.catch(cause => failed(cause, fallback));
-	const create = async (event: FormEvent) => {
-		event.preventDefault();
-		if (!name.trim()) return;
-		try {
-			await api.createLabel(ws.slug, {name: name.trim(), ...look});
-			await ws.reload();
-			setName("");
-			setLook(defaultLook);
-		} catch (cause) {
-			failed(cause, t("Could not create the label."));
-		}
-	};
-
-	return (
-		<section className={styles.stack} aria-labelledby="labels-title">
-			<h2 id="labels-title" className={styles.h2}>
-				{t("Labels")}
-			</h2>
-			<p className={styles.muted}>{t("Labels are shared by all projects of the workspace.")}</p>
-			{ws.labels.length ? (
-				<ul className={styles.rows}>
-					{ws.labels.map(label => (
-						<li key={label.id} className={styles.rowItem}>
-							<span className={styles.rowMain}>
-								<LabelLookPicker
-									label={t("Color and icon of label {name}", {name: label.name})}
-									value={label}
-									onChange={change => void update(label, change, t("Could not change the label."))}
-								/>
-								<NameEditor
-									label={t("Name of label {name}", {name: label.name})}
-									value={label.name}
-									maxLength={40}
-									onSave={next => update(label, {name: next}, t("Could not rename the label."))}
-								/>
-							</span>
-							<span className={styles.rowActions}>
-								<Confirm
-									trigger={
-										<Button variant="ghost" size="icon" aria-label={t("Delete label {name}", {name: label.name})}>
-											<Trash2Icon aria-hidden="true" strokeWidth={1.5} />
-										</Button>
-									}
-									title={t("Delete label “{name}”?", {name: label.name})}
-									description={t("The label will be removed from all issues. This cannot be undone.")}
-									action={t("Delete label")}
-									onConfirm={() =>
-										void api
-											.deleteLabel(ws.slug, label.id)
-											.then(ws.reload)
-											.catch(cause => failed(cause, t("Could not delete the label.")))
-									}
-								/>
-							</span>
-						</li>
-					))}
-				</ul>
-			) : (
-				<p className={styles.muted}>{t("No labels yet.")}</p>
-			)}
-			<form className={styles.newLabel} onSubmit={create}>
-				<LabelLookPicker label={t("Color and icon of the new label")} value={look} onChange={change => setLook({...look, ...change})} />
-				<Field>
-					<FieldLabel htmlFor={id}>{t("New label")}</FieldLabel>
-					<Input id={id} value={name} maxLength={40} placeholder={t("For example, Bug")} onChange={event => setName(event.target.value)} />
-				</Field>
-				<Button type="submit" variant="outline" disabled={!name.trim()}>
-					{t("Add")}
-				</Button>
-			</form>
-		</section>
-	);
-}
-
-function SecretKey({value, onClose}: {value: string | null; onClose: () => void}) {
-	return (
-		<Dialog open={value !== null} onOpenChange={next => (next ? null : onClose())}>
-			<DialogContent closeLabel={t("Close")}>
-				<DialogHeader>
-					<DialogTitle>{t("Agent key")}</DialogTitle>
-					<DialogDescription>
-						{t("The key is shown only once. Save it in the agent's settings: nobody can see it after you close this window.")}
-					</DialogDescription>
-				</DialogHeader>
-				<code className={styles.secret}>{value}</code>
-				<DialogFooter>
-					<Button variant="outline" onClick={() => value && void copy(value, t("Key"))}>
-						<CopyIcon aria-hidden="true" strokeWidth={1.5} />
-						{t("Copy")}
-					</Button>
-					<Button onClick={onClose}>{t("Done")}</Button>
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
-	);
-}
-
-/** Agents for other programs, through the API or MCP, and the names and keys of all of them. Rarely needed: folded away. */
-function AgentsTab() {
-	const ws = useWorkspace();
-	const id = useId();
-	const [automation] = useAutomation();
-	/** The tray app gets the keys of its agents itself, through the browser. */
-	const inApp = (agent: Agent) => computersOf(automation).some(computer => computer.agents.some(item => item.id === agent.id));
-	const [agents, setAgents] = useState<Agent[] | null>(null);
-	const [name, setName] = useState("");
-	const [secret, setSecret] = useState<string | null>(null);
-	const [origin, setOrigin] = useState("");
-
-	const load = useCallback(async () => {
-		try {
-			setAgents((await api.agents(ws.slug)).agents);
-		} catch (cause) {
-			failed(cause, t("Could not load the agents."));
-			setAgents([]);
-		}
-	}, [ws.slug]);
-	useEffect(() => {
-		setOrigin(window.location.origin);
-		void load();
-	}, [load]);
-
-	const create = async (event: FormEvent) => {
-		event.preventDefault();
-		if (!name.trim()) return;
-		try {
-			const result = await api.createAgent(ws.slug, name.trim());
-			setSecret(result.key);
-			setName("");
-			await Promise.all([load(), ws.reload()]);
-		} catch (cause) {
-			failed(cause, t("Could not add the agent."));
-		}
-	};
-	const newKey = (agent: Agent) =>
-		api
-			.createKey(ws.slug, agent.id)
-			.then(result => {
-				setSecret(result.key);
-				return load();
-			})
-			.catch(cause => failed(cause, t("Could not issue a key.")));
-
-	return (
-		<Collapsible className={styles.stack}>
-			<div className={styles.stack}>
-				<CollapsibleTrigger className={styles.foldTitle}>{t("Other programs, names and keys")}</CollapsibleTrigger>
-				<p className={styles.muted}>
-					{t("The Domovoi app adds agents and gets their keys on its own. Here you connect another program through the API or MCP, and rename or disconnect agents.")}
-				</p>
-			</div>
-			<CollapsibleContent className={styles.stack}>
-			<p className={styles.muted}>
-				{t("An agent is a workspace member with its own name and key. Issues are assigned to it, and it writes comments and changes statuses. You need the key and address below only to connect another program through the API or MCP.")}
-			</p>
-			<p className={styles.muted}>
-				{t("Claude Code, Codex and Antigravity on a computer with the Domovoi app connect to MCP without a key. The command for each agent is in the app, on the Agents page.")}
-			</p>
-			<p className={styles.muted}>
-				{t("A key gives access only to this workspace. To cut off the app on a lost computer, disconnect it above, in the list of computers.")}
-			</p>
-			<dl className={styles.stack}>
-				<div>
-					<dt className={styles.rowName}>{t("MCP address")}</dt>
-					<dd className={styles.inline}>
-						<code className={styles.secret}>{origin}/api/v1/mcp</code>
-						<Button variant="outline" onClick={() => void copy(`${origin}/api/v1/mcp`, t("Address"))}>
-							<CopyIcon aria-hidden="true" strokeWidth={1.5} />
-							{t("Copy")}
-						</Button>
-					</dd>
-				</div>
-				<div>
-					<dt className={styles.rowName}>{t("Request header")}</dt>
-					<dd className={styles.muted}>{t("Authorization: Bearer and the agent key")}</dd>
-				</div>
-			</dl>
-			<form className={`${styles.inline} ${styles.form}`} onSubmit={create}>
-				<Field>
-					<FieldLabel htmlFor={id}>{t("Agent name")}</FieldLabel>
-					<Input id={id} value={name} maxLength={80} placeholder={t("For example, codex")} onChange={event => setName(event.target.value)} />
-				</Field>
-				<Button type="submit" disabled={!name.trim()}>
-					<PlusIcon aria-hidden="true" strokeWidth={1.5} />
-					{t("Add agent")}
-				</Button>
-			</form>
-			{agents === null ? (
-				<p className={styles.muted} role="status">
-					<Spinner aria-hidden="true" />{" "}{t("Loading agents")}
-				</p>
-			) : agents.length === 0 ? (
-				<p className={styles.muted}>{t("No agents yet.")}</p>
-			) : (
-				agents.map(agent => (
-					<article key={agent.id} className={styles.stack} aria-labelledby={`agent-${agent.id}`}>
-						<div className={styles.rowItem}>
-							<span className={styles.rowMain}>
-								<UserAvatar user={agent} size="lg" />
-								<h3 id={`agent-${agent.id}`} className={styles.h3}>
-									{agent.name}
-								</h3>
-							</span>
-							<span className={styles.rowActions}>
-								{inApp(agent) ? (
-									<span className={styles.muted}>{t("The app issues the key")}</span>
-								) : (
-									<Button variant="outline" size="sm" onClick={() => void newKey(agent)}>
-										{t("New key")}
-									</Button>
-								)}
-								<Confirm
-									trigger={<Button variant="ghost" size="sm">{t("Disconnect")}</Button>}
-									title={t("Disconnect agent {name}?", {name: agent.name})}
-									description={t("All its keys will stop working, and its issues will have no assignee. Comments and authorship will stay.")}
-									action={t("Disconnect")}
-									onConfirm={() =>
-										void api
-											.disableAgent(ws.slug, agent.id)
-											.then(() => Promise.all([load(), ws.reload()]))
-											.catch(cause => failed(cause, t("Could not disconnect the agent.")))
-									}
-								/>
-							</span>
-						</div>
-						<NameEditor
-							label={t("Agent name")}
-							value={agent.name}
-							onSave={next =>
-								api
-									.renameAgent(ws.slug, agent.id, next)
-									.then(() => Promise.all([load(), ws.reload()]))
-									.then(() => undefined)
-									.catch(cause => failed(cause, t("Could not rename the agent.")))
-							}
-						/>
-						{agent.keys.length ? (
-							<ul className={styles.rows} aria-label={t("Keys of agent {name}", {name: agent.name})}>
-								{agent.keys.map(key => (
-									<li key={key.id} className={styles.rowItem}>
-										<span className={styles.rowMain}>
-											<code>{key.prefix}…</code>
-										</span>
-										<span className={styles.muted}>
-											{key.lastUsedAt ? t("issued {ago}, used {ago2}", {ago: ago(key.createdAt), ago2: ago(key.lastUsedAt)}) : t("issued {ago}, never used", {ago: ago(key.createdAt)})}
-										</span>
-										<span className={styles.rowActions}>
-											<Confirm
-												trigger={<Button variant="ghost" size="sm">{t("Revoke")}</Button>}
-												title={t("Revoke the key?")}
-												description={t("Agent {name} will not be able to use this key. Its other keys will keep working.", {name: agent.name})}
-												action={t("Revoke")}
-												onConfirm={() =>
-													void api
-														.revokeKey(ws.slug, agent.id, key.id)
-														.then(load)
-														.catch(cause => failed(cause, t("Could not revoke the key.")))
-												}
-											/>
-										</span>
-									</li>
-								))}
-							</ul>
-						) : (
-							<p className={styles.muted}>
-								{inApp(agent)
-									? t("No active keys. Sign in to the Domovoi app again so that it gets a new one.")
-									: t("No active keys. Issue a new one so that the agent can work again.")}
-							</p>
-						)}
-					</article>
-				))
-			)}
-			<SecretKey value={secret} onClose={() => setSecret(null)} />
-			</CollapsibleContent>
-		</Collapsible>
-	);
-}
+/** Addresses from before: the tray app and old messages lead there. */
+const moved: Record<string, string> = {agents: "team", telegram: "channels", labels: "statuses"};
 
 export function SettingsPage() {
 	const {me} = useSession();
 	const ws = useWorkspace();
-	const tab = useSearchParams().get("tab");
+	const router = useRouter();
+	const id = useId();
+	const asked = useSearchParams().get("tab") ?? "";
+	const sections = sectionsFor({owner: ws.isOwner, selfHosted: Boolean(me.selfHosted), admin: Boolean(me.admin)});
+	const items = sections.flatMap(section => section.items);
+	const current = items.find(item => item.id === (moved[asked] ?? asked)) ?? items[0];
+	const address = (tab: string) => `/w/${ws.slug}/settings?tab=${tab}`;
+	const page = useRef<HTMLDivElement>(null);
+	const shown = useRef(current.id);
+	// Another page is read from its title, however far the one before was scrolled.
+	useEffect(() => {
+		if (shown.current === current.id) return;
+		shown.current = current.id;
+		if (page.current && page.current.getBoundingClientRect().top < 0) page.current.scrollIntoView();
+	}, [current.id]);
+
 	return (
 		<>
 			<PageHeader
@@ -872,68 +529,65 @@ export function SettingsPage() {
 					</Link>
 				) : null}
 			/>
-			<Tabs defaultValue={tab === "workspace" || tab === "telegram" || (tab === "plan" && !me.selfHosted) || (tab === "server" && me.selfHosted && me.admin) || (ws.isOwner && (tab === "team" || tab === "agents" || tab === "channels" || tab === "services")) ? tab : "profile"} className={styles.tabs}>
-				<TabsList variant="line">
-					<TabsTrigger value="profile">{t("Profile")}</TabsTrigger>
-					{me.selfHosted ? null : <TabsTrigger value="plan">{t("Plan")}</TabsTrigger>}
-					<TabsTrigger value="workspace">{t("Workspace")}</TabsTrigger>
-					<TabsTrigger value="statuses">{t("Statuses")}</TabsTrigger>
-					<TabsTrigger value="labels">{t("Labels")}</TabsTrigger>
-					{ws.isOwner ? <TabsTrigger value="channels">{t("Channels")}</TabsTrigger> : null}
-					<TabsTrigger value="telegram">Telegram</TabsTrigger>
-					{ws.isOwner ? <TabsTrigger value="team">{t("Team")}</TabsTrigger> : null}
-					{ws.isOwner ? <TabsTrigger value="agents">{t("Agents")}</TabsTrigger> : null}
-					{ws.isOwner ? <TabsTrigger value="services">{t("Services")}</TabsTrigger> : null}
-					{me.selfHosted && me.admin ? <TabsTrigger value="server">{t("Server")}</TabsTrigger> : null}
-				</TabsList>
-				{ws.isOwner ? (
-					<TabsContent value="services">
-						<AgentServices />
-					</TabsContent>
-				) : null}
-				{ws.isOwner ? (
-					<TabsContent value="channels">
-						<YoutubeChannels />
-					</TabsContent>
-				) : null}
-				{me.selfHosted && me.admin ? (
-					<TabsContent value="server" className={styles.agentsTab}>
-						<ServerUpdateSettings />
-						<ServerSettings />
-					</TabsContent>
-				) : null}
-				<TabsContent value="telegram">
-					<TelegramChannels />
-				</TabsContent>
-				<TabsContent value="profile">
-					<ProfileTab />
-				</TabsContent>
-				{me.selfHosted ? null : (
-					<TabsContent value="plan">
-						<PlanSettings />
-					</TabsContent>
-				)}
-				<TabsContent value="workspace">
-					<WorkspaceTab />
-				</TabsContent>
-				<TabsContent value="statuses">
-					<StatusesTab />
-				</TabsContent>
-				<TabsContent value="labels">
-					<LabelsTab />
-				</TabsContent>
-				{ws.isOwner ? (
-					<TabsContent value="team" className={styles.agentsTab}>
-						<TeamSettings />
-					</TabsContent>
-				) : null}
-				{ws.isOwner ? (
-					<TabsContent value="agents" className={styles.agentsTab}>
-						<AutomationSettings />
-						<AgentsTab />
-					</TabsContent>
-				) : null}
-			</Tabs>
+			<AtmosphereMerge className={own.root}>
+				<div className={own.layout}>
+					<div className={own.phoneMenu}>
+						<label className={styles.srOnly} htmlFor={`${id}-page`}>{t("Settings page")}</label>
+						<NativeSelect id={`${id}-page`} value={current.id} onChange={event => router.push(address(event.target.value))}>
+							{sections.map(section => (
+								<NativeSelectOptGroup key={section.title} label={section.title}>
+									{section.items.map(item => (
+										<NativeSelectOption key={item.id} value={item.id}>{item.name}</NativeSelectOption>
+									))}
+								</NativeSelectOptGroup>
+							))}
+						</NativeSelect>
+					</div>
+					<Menu sections={sections} current={current.id} address={address} />
+					<div {...atmosphereDropGroupProps(36)} ref={page} className={own.page}>
+						<header {...atmosphereDropProps()} className={own.head}>
+							<h2 key={current.id} className={styles.h2}>{current.name}</h2>
+							<p key={`${current.id} about`} className={styles.muted}>{current.about}</p>
+						</header>
+						<div key={current.id} className={own.body}>{current.page()}</div>
+					</div>
+				</div>
+			</AtmosphereMerge>
 		</>
+	);
+}
+
+/** Plain lines and one drop: it flows to the line that has been chosen. A group of its own, so that scrolling does not shake it. */
+function Menu({sections, current, address}: {sections: Section[]; current: string; address: (tab: string) => string}) {
+	const nav = useRef<HTMLElement>(null);
+	const [place, setPlace] = useState<{top: number; height: number} | null>(null);
+	useLayoutEffect(() => {
+		const root = nav.current;
+		if (!root) return;
+		// Also when a line wraps in a narrower menu, and when the menu comes instead of the list for a phone.
+		const observer = new ResizeObserver(() => {
+			const line = root.querySelector<HTMLElement>("[aria-current]");
+			if (!line?.offsetHeight) return setPlace(null);
+			setPlace({top: line.getBoundingClientRect().top - root.getBoundingClientRect().top, height: line.offsetHeight});
+		});
+		observer.observe(root);
+		return () => observer.disconnect();
+	}, [current]);
+	return (
+		<nav {...atmosphereDropGroupProps(26)} ref={nav} className={own.menu} aria-label={t("Settings")}>
+			{place ? <span {...atmosphereDropProps("yellow")} className={own.here} style={place} aria-hidden="true" /> : null}
+			{sections.map(section => (
+				<div key={section.title}>
+					<h3>{section.title}</h3>
+					<ul>
+						{section.items.map(item => (
+							<li key={item.id}>
+								<Link href={address(item.id)} aria-current={item.id === current ? "page" : undefined}>{item.name}</Link>
+							</li>
+						))}
+					</ul>
+				</div>
+			))}
+		</nav>
 	);
 }

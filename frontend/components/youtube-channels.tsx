@@ -15,6 +15,7 @@ import {formatDateTime} from "@/lib/format";
 import {rich, t} from "@/lib/language";
 import {Confirm} from "./confirm";
 import {announceIssuesChanged, useIssuesChanged} from "./create-issue";
+import {Panel} from "./settings-panel";
 import {useWorkspace} from "./workspace";
 import app from "./app.module.css";
 import styles from "./videos.module.css";
@@ -85,34 +86,35 @@ export function YoutubeChannels() {
 		}
 	};
 	return (
-		<section className={app.form}>
-			<h2 className={app.h2}>{t("YouTube channels")}</h2>
-			<p className={app.muted}>
-				{t("Connect a whole channel to one project, or choose videos for each project by hand. Published videos go to analytics, scheduled ones to the calendar. Members see titles, links and release dates. Only you see YouTube statistics. Domovoi has read-only access.")}
-			</p>
-			{failed ? (
-				<Button variant="outline" onClick={() => void reload()}>
-					{t("Load the channels again")}
-				</Button>
-			) : null}
-			{state?.configured ? (
-				ws.projects.length ? (
-					<div className={app.inline}>
-						<ChannelProject mode value={projectId} onChange={setProjectId} />
-						<Button disabled={busy} onClick={() => void start()}>
-							{t("Connect channel")}
-						</Button>
-					</div>
-				) : (
-					<p className={app.muted}>{rich("First, <a>create a project</a>.", {a: text => <Link href={`/w/${ws.slug}/projects`}>{text}</Link>})}</p>
-				)
-			) : state ? (
-				<p className={app.muted}>{t("The YouTube connection is not set up on this server yet.")}</p>
-			) : null}
+		<>
+			<Panel
+				title={t("YouTube channels")}
+				note={t("Connect a whole channel to one project, or choose videos for each project by hand. Published videos go to analytics, scheduled ones to the calendar. Members see titles, links and release dates. Only you see YouTube statistics. Domovoi has read-only access.")}
+			>
+				{failed ? (
+					<Button variant="outline" onClick={() => void reload()}>
+						{t("Load the channels again")}
+					</Button>
+				) : null}
+				{state?.configured ? (
+					ws.projects.length ? (
+						<div className={app.inline}>
+							<ChannelProject mode value={projectId} onChange={setProjectId} />
+							<Button disabled={busy} onClick={() => void start()}>
+								{t("Connect channel")}
+							</Button>
+						</div>
+					) : (
+						<p className={app.muted}>{rich("First, <a>create a project</a>.", {a: text => <Link href={`/w/${ws.slug}/projects`}>{text}</Link>})}</p>
+					)
+				) : state ? (
+					<p className={app.muted}>{t("The YouTube connection is not set up on this server yet.")}</p>
+				) : null}
+			</Panel>
 			{state?.channels.map(channel => (
 				<Channel key={channel.id} channel={channel} reload={reload} />
 			))}
-		</section>
+		</>
 	);
 }
 
@@ -137,15 +139,13 @@ function Channel({channel, reload}: {channel: YoutubeChannel; reload: () => Prom
 		}
 	};
 	return (
-		<div className={app.form}>
-			<a
-				className={app.rowName}
-				href={"https://www.youtube.com/channel/" + encodeURIComponent(channel.externalId)}
-				target="_blank"
-				rel="noopener noreferrer"
-			>
-				{channel.name}
-			</a>
+		<Panel
+			title={
+				<a href={"https://www.youtube.com/channel/" + encodeURIComponent(channel.externalId)} target="_blank" rel="noopener noreferrer">
+					{channel.name}
+				</a>
+			}
+		>
 			<p className={app.muted}>
 				{channel.error || (channel.collectedAt ? t("Updated {dateTime}", {dateTime: formatDateTime(channel.collectedAt)}) : t("Loading videos…"))}
 			</p>
@@ -213,7 +213,7 @@ function Channel({channel, reload}: {channel: YoutubeChannel; reload: () => Prom
 					</div>
 				</>
 			) : null}
-		</div>
+		</Panel>
 	);
 }
 

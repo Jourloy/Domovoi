@@ -26,6 +26,7 @@ import {rich, t} from "@/lib/language";
 import {REPOSITORY} from "@/lib/releases";
 import {useAutomation} from "./automation";
 import {useIssuesChanged} from "./create-issue";
+import {Panel} from "./settings-panel";
 import {useWorkspace} from "./workspace";
 import app from "./app.module.css";
 import rungs from "./agent-rules.module.css";
@@ -45,9 +46,9 @@ function useRules(): [AgentRules | null, () => Promise<void>] {
 }
 
 /** What agents follow, from what always wins to what gives way, and what an agent is told in the end. */
-export function RulesSettings({computers}: {computers: Computer[]}) {
+export function RulesSettings() {
 	const ws = useWorkspace();
-	const id = useId();
+	const [automation] = useAutomation();
 	const [rules, load] = useRules();
 	const [editing, setEditing] = useState<Project | "common" | null>(null);
 	if (!rules) return null;
@@ -60,15 +61,8 @@ export function RulesSettings({computers}: {computers: Computer[]}) {
 	};
 
 	return (
-		<section className={styles.group} aria-labelledby={`${id}-title`}>
-			<div className={styles.groupHead}>
-				<h3 id={`${id}-title`} className={styles.groupTitle}>
-					{t("Rules for agents")}
-				</h3>
-				<p className={app.muted}>
-					{t("They are the same on every computer. Where two of them disagree, the agent follows the higher one.")}
-				</p>
-			</div>
+		<>
+			<Panel note={t("They are the same on every computer. Where two of them disagree, the agent follows the higher one.")}>
 			<div className={rungs.order}>
 				<p className={rungs.end}>
 					<ArrowUpIcon aria-hidden="true" />
@@ -178,10 +172,13 @@ export function RulesSettings({computers}: {computers: Computer[]}) {
 			<p className={app.muted}>
 				{t("Every run starts with the latest text. Analyses, evaluations and orders of outside services work without your rules.")}
 			</p>
-			<RulesPreview computers={computers} saved={rules} />
+			</Panel>
+			<Panel>
+				<RulesPreview computers={computersOf(automation)} saved={rules} />
+			</Panel>
 			{editing === "common" ? <CommonRulesDialog rules={rules} onClose={close} /> : null}
 			{editing && editing !== "common" ? <ProjectRulesDialog project={editing} onClose={close} /> : null}
-		</section>
+		</>
 	);
 }
 

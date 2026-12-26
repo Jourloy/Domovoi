@@ -18,7 +18,7 @@ import {LandingFooter} from "@/components/landing-footer";
 import {LanguageMenu} from "@/components/language-menu";
 import {AssignStage} from "@/components/landing-hero";
 import {NightShift} from "@/components/landing-night";
-import {Compare, Connect, Council, HeavySlots, OwnServer, WorkKinds} from "@/components/landing-sections";
+import {Compare, Connect, HeavySlots, OwnServer, Team, WorkKinds} from "@/components/landing-sections";
 import styles from "@/components/landing.module.css";
 import sections from "@/components/landing-sections.module.css";
 import {Link} from "@/components/navigation";
@@ -54,7 +54,7 @@ const steps = [
 	},
 	{
 		get title() { return t("Move an issue to an agent"); },
-		get description() { return t("Enable an agent and it gets its own status. Move an issue to Codex, for example, and Codex picks it up on the next check."); },
+		get description() { return t("Move an issue to Todo, and an agent of your team picks it up on the next check. Assign it to Codex, for example, to have Codex do it."); },
 	},
 	{
 		get title() { return t("Review the changes"); },
@@ -68,7 +68,7 @@ const abilities = () => [
 	t("Runs tests"),
 	t("Builds 3D models"),
 	t("Makes videos"),
-	t("Holds councils"),
+	t("Works as a team"),
 	t("Scores results"),
 	t("Checks ideas"),
 	t("Answers comments"),
@@ -147,11 +147,11 @@ const questions = [
 	},
 	{
 		get title() { return t("Can an agent help plan the backlog?"); },
-		get answer() { return t("Choose an agent for backlog grooming. It adds missing details to issues and moves them to Todo. If it needs more information, it asks in a comment."); },
+		get answer() { return t("Yes. The lead of your team adds missing details to the issues of the backlog and moves them to Todo. If it needs more information, it asks in a comment."); },
 	},
 	{
-		get title() { return t("Can several agents discuss one issue?"); },
-		get answer() { return t("Yes. Set up a council in the desktop app and move an issue to its status. Each agent comments in turn, then one summarizes the discussion. To ask just one agent, mention it in a comment, for example @codex."); },
+		get title() { return t("Can several agents work on one issue?"); },
+		get answer() { return t("Yes. The lead writes it up, a role does it, and the checker scores the result. A role can also ask another one for a part, such as references for a model. To ask one agent, mention it in a comment, for example @codex."); },
 	},
 	{
 		get title() { return t("How do I know when an agent needs me?"); },
@@ -250,7 +250,7 @@ export default async function LandingPage({params}: Props) {
 				</section>
 				<div {...atmosphereSkyProps("dusk")} className={styles.passage} />
 				<NightShift />
-				<Council />
+				<Team />
 				<div {...atmosphereSkyProps("dawn", 0.9)} className={styles.passage} />
 				<WorkKinds />
 				<Compare />

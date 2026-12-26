@@ -64,7 +64,7 @@ export function Availability({
 	return wait ? (
 		<p className={styles.notice}>
 			{t("{wait} The request stays in the queue.", {wait})}{" "}
-			{isOwner ? <Link href={`/w/${slug}/settings?tab=agents`}>{t("Agent settings")}</Link> : null}
+			{isOwner ? <Link href={`/w/${slug}/settings?tab=team`}>{t("Agent settings")}</Link> : null}
 		</p>
 	) : null;
 }

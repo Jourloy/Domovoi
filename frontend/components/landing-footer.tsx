@@ -39,7 +39,7 @@ export function LandingFooter({release}: {release: Release | null}) {
 							{href: "/#demo", label: t("Give an issue to an agent")},
 							{href: "/#workflow", label: t("How it works")},
 							{href: "/#night", label: t("The night shift")},
-							{href: "/#council", label: t("Council")},
+							{href: "/#team", label: t("Team")},
 							{href: "/#work", label: t("Kinds of work")},
 							{href: "/#compare", label: t("Model comparison")},
 							{href: "/#more", label: t("All features")},

@@ -99,9 +99,9 @@ export function ServerUpdateSettings() {
 
 	return (
 		<section className={styles.stack} aria-labelledby={`${id}-title`}>
-			<h2 id={`${id}-title`} className={styles.h2}>
+			<h3 id={`${id}-title`} className={styles.h3}>
 				{t("Server version")}
-			</h2>
+			</h3>
 			{data === null ? (
 				<p className={styles.muted} role="status">
 					<Spinner aria-hidden="true" />{" "}{t("Checking for updates")}

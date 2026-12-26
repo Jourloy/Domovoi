@@ -2,6 +2,7 @@
 
 import {PencilIcon, XIcon} from "lucide-react";
 import {useId, useState, type FormEvent} from "react";
+import {atmosphereDropProps} from "@jourloy/00/components";
 import {Badge} from "@jourloy/00/ui/badge";
 import {Button} from "@jourloy/00/ui/button";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
@@ -14,28 +15,25 @@ import {t} from "@/lib/language";
 import {ComputerNotesDialog} from "./agent-rules";
 import {Confirm} from "./confirm";
 import {NameEditor} from "./name-editor";
+import {Shelf} from "./settings-panel";
 import {useWorkspace} from "./workspace";
 import app from "./app.module.css";
 import styles from "./automation.module.css";
+import own from "./settings.module.css";
 
 /** The computers signed in to the workspace: their names can be changed, and one that is not needed turned away. */
 export function Devices({computers, onChange}: {computers: Computer[]; onChange: () => Promise<void>}) {
 	return (
-		<section className={styles.group} aria-labelledby="devices-title">
-			<div className={styles.groupHead}>
-				<h3 id="devices-title" className={styles.groupTitle}>
-					{t("Computers")}
-				</h3>
-				<p className={app.muted}>
-					{t("To add a computer, install the Domovoi app on it and sign in to this workspace. Choose which projects each computer takes below, in “Projects”. Add tags for what a computer has, such as a game engine: an issue can then ask for a computer with that tag or system.")}
-				</p>
-			</div>
-			<ul className={styles.devices}>
+		<Shelf
+			title={t("Connected computers")}
+			note={t("To add a computer, install the Domovoi app on it and sign in to this workspace. Tags say what a computer has, such as a game engine: an issue can then ask for a computer with that tag or system.")}
+		>
+			<ul className={own.cards}>
 				{computers.map(computer => (
 					<Device key={computer.id} computer={computer} alone={computers.length === 1} onChange={onChange} />
 				))}
 			</ul>
-		</section>
+		</Shelf>
 	);
 }
 
@@ -77,7 +75,7 @@ function Device({
 	};
 
 	return (
-		<li className={styles.device}>
+		<li {...atmosphereDropProps()} className={own.card}>
 			<NameEditor
 				label={t("Name##of a thing")}
 				value={computer.name}

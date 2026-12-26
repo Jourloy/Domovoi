@@ -6,7 +6,6 @@ use crate::{
     App, E, J, P, R,
     auth::{Role, Viewer, access},
     comments::{self, Ask},
-    evaluations::PATH_OF,
     issues::{self, Changes},
     models, text,
 };
@@ -266,14 +265,13 @@ impl Work {
         if self.is_model || self.status_type != "started" {
             return Ok(());
         }
-        let taken: bool = sqlx::query_scalar(&format!(
-            "SELECT EXISTS (SELECT 1 FROM workflow_steps w WHERE {PATH_OF} AND w.kind = 'work' AND w.status_id = $2)"
-        ))
-        .bind(self.project_id)
+        let taken: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM workflow_steps WHERE kind = 'work' AND status_id = $1)",
+        )
         .bind(self.status_id)
         .fetch_one(&mut *conn)
         .await?;
-        match work_status(conn, self.project_id, Some(self.status_id)).await? {
+        match work_status(conn, self.workspace_id, Some(self.status_id)).await? {
             Some(status) if !taken => {
                 issues::reopen(conn, self.workspace_id, self.id, actor, Some(status)).await
             }
@@ -282,20 +280,18 @@ impl Work {
     }
 }
 
-/// The status work is taken from in the project: of the step that leads through `from`, or of the one for whoever an issue
-/// is for.
+/// The status work is taken from: of the step that leads through `from`, or else the first one.
 async fn work_status(
     conn: &mut PgConnection,
-    project: Option<Uuid>,
+    workspace: Uuid,
     from: Option<Uuid>,
 ) -> R<Option<Uuid>> {
-    Ok(sqlx::query_scalar(&format!(
+    Ok(sqlx::query_scalar(
         "SELECT w.status_id FROM workflow_steps w JOIN statuses s ON s.id = w.status_id
-         WHERE {PATH_OF} AND w.kind = 'work'
-         ORDER BY w.progress_id IS NOT DISTINCT FROM $2::uuid AND $2 IS NOT NULL DESC,
-                  w.who IS NOT DISTINCT FROM 'performer' DESC, s.position LIMIT 1"
-    ))
-    .bind(project)
+         WHERE w.workspace_id = $1 AND w.kind = 'work'
+         ORDER BY w.progress_id IS NOT DISTINCT FROM $2::uuid AND $2 IS NOT NULL DESC, s.position LIMIT 1",
+    )
+    .bind(workspace)
     .bind(from)
     .fetch_optional(conn)
     .await?)
@@ -308,12 +304,10 @@ pub(crate) async fn settled(conn: &mut PgConnection, issue: Uuid, status: Uuid) 
         "SELECT d.id FROM issues i JOIN statuses s ON s.id = $2 AND s.type = 'started'
          JOIN LATERAL (SELECT id FROM statuses WHERE workspace_id = i.workspace_id AND type = 'completed'
                        ORDER BY position LIMIT 1) d ON true
-         LEFT JOIN projects p ON p.id = i.project_id
          WHERE i.id = $1 AND i.request_id IS NOT NULL AND (
              SELECT bool_or(w.to_id = s.id) AND NOT bool_or(w.status_id = s.id
-                        AND step_agent(w.who, w.agent_id, i.workspace_id, i.project_id) IS NOT NULL)
-             FROM workflow_steps w WHERE w.workspace_id = i.workspace_id
-               AND w.project_id IS NOT DISTINCT FROM (CASE WHEN p.own_path THEN p.id END))",
+                        AND step_agent(w.kind, i.workspace_id, i.project_id) IS NOT NULL)
+             FROM workflow_steps w WHERE w.workspace_id = i.workspace_id)",
     )
     .bind(issue)
     .bind(status)
@@ -364,7 +358,7 @@ async fn begin(conn: &mut PgConnection, work: &Work, request: &Request, person: 
     }
     .filter(|_| first);
     let actor = request.agent_id.unwrap_or(person);
-    let status = work_status(conn, work.project_id, None).await?;
+    let status = work_status(conn, work.workspace_id, None).await?;
     let mut waits_for = Vec::new();
     for item in request.items.iter() {
         let task = format!(
@@ -659,7 +653,7 @@ pub async fn send_back(
     if result.is_model {
         models::redo(&mut tx, id, viewer.id).await?;
     } else {
-        let status = work_status(&mut tx, result.project_id, None).await?;
+        let status = work_status(&mut tx, ws.id, None).await?;
         issues::reopen(&mut tx, ws.id, id, viewer.id, status).await?;
     }
     asker.put_back(&mut tx, viewer.id).await?;

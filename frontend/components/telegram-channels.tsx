@@ -16,6 +16,7 @@ import {t} from "@/lib/language";
 import {botStateNames, channelKindNames, channelStateNames} from "@/lib/posts";
 import {Confirm} from "./confirm";
 import {useIssuesChanged} from "./create-issue";
+import {Panel, Shelf} from "./settings-panel";
 import {useWorkspace} from "./workspace";
 import app from "./app.module.css";
 import styles from "./posts.module.css";
@@ -65,7 +66,7 @@ function failed(cause: unknown, fallback: string) {
 	toast.add({title: errorText(cause, fallback), type: "error"});
 }
 
-/** Settings → Telegram: the owner connects bots and arranges channels, the others see what there is. */
+/** Settings → Channels: the owner connects bots and arranges channels, the others see what there is. */
 export function TelegramChannels() {
 	const ws = useWorkspace();
 	const {setup, reload, failed: loadFailed} = useTelegram();
@@ -87,39 +88,35 @@ export function TelegramChannels() {
 
 	if (!setup) {
 		return loadFailed ? (
-			<section className={app.form}>
-				<h2 className={app.h2}>Telegram</h2>
-				<p className={app.muted}>{t("Could not load the bots and channels.")}</p>
+			<Panel title="Telegram" note={t("Could not load the bots and channels.")}>
 				<div>
 					<Button variant="outline" onClick={() => void reload()}>
 						{t("Try again")}
 					</Button>
 				</div>
-			</section>
+			</Panel>
 		) : (
-			<p className={app.muted} role="status">
-				<Spinner aria-hidden="true" />{" "}{t("Loading bots and channels")}
-			</p>
+			<Panel>
+				<p className={app.muted} role="status">
+					<Spinner aria-hidden="true" />{" "}{t("Loading bots and channels")}
+				</p>
+			</Panel>
 		);
 	}
 
 	const owner = ws.isOwner;
 	return (
-		<div className={app.stack}>
-			<section className={app.form} aria-labelledby="telegram-title">
-				<h2 id="telegram-title" className={app.h2}>
-					Telegram
-				</h2>
-				<p className={app.muted}>
+		<Shelf
+			title="Telegram"
+			note={
+				<>
 					{t("The workspace bot publishes posts to the channels and groups where it is an admin. An agent writes the post in an issue, a person reviews and accepts it, and the post goes out right away or at the set time.")}
-				</p>
-				{owner ? null : <p className={app.muted}>{t("Only a workspace owner can connect bots and channels.")}</p>}
-			</section>
+					{owner ? null : <> {t("Only a workspace owner can connect bots and channels.")}</>}
+				</>
+			}
+		>
 
-			<section className={app.form} aria-labelledby="telegram-bots">
-				<h3 id="telegram-bots" className={app.h3}>
-					{t("Bots")}
-				</h3>
+			<Panel title={t("Bots")}>
 				{!setup.configured ? (
 					<p className={app.muted}>{t("The server has no key for encrypting tokens, so a bot cannot be connected.")}</p>
 				) : owner ? (
@@ -177,15 +174,12 @@ export function TelegramChannels() {
 				) : (
 					<p className={app.muted}>{t("No bots yet.")}</p>
 				)}
-			</section>
+			</Panel>
 
-			<section className={app.form} aria-labelledby="telegram-channels">
-				<h3 id="telegram-channels" className={app.h3}>
-					{t("Channels and groups")}
-				</h3>
-				<p className={app.muted}>
-					{t("Make the bot an admin of a channel or group with the right to post messages, and the channel appears here on its own. If another program receives the bot's updates, add the channel by hand.")}
-				</p>
+			<Panel
+				title={t("Channels and groups")}
+				note={t("Make the bot an admin of a channel or group with the right to post messages, and the channel appears here on its own. If another program receives the bot's updates, add the channel by hand.")}
+			>
 				{owner && setup.bots.length ? (
 					<NewChannel bots={setup.bots} busy={busy} onAdd={(botId, handle) => run(() => api.addTelegramChannel(ws.slug, botId, handle), t("Could not add the channel."), t("Channel added, checking the bot's rights"))} />
 				) : null}
@@ -205,15 +199,12 @@ export function TelegramChannels() {
 				) : (
 					<p className={app.muted}>{t("No channels yet.")}</p>
 				)}
-			</section>
+			</Panel>
 
-			<section className={app.form} aria-labelledby="telegram-autopublish">
-				<h3 id="telegram-autopublish" className={app.h3}>
-					{t("Publishing without review")}
-				</h3>
-				<p className={app.muted}>
-					{t("Agents publish posts from the selected projects themselves, without review by a person. Posts of issues without a project always wait for review.")}
-				</p>
+			<Panel
+				title={t("Publishing without review")}
+				note={t("Agents publish posts from the selected projects themselves, without review by a person. Posts of issues without a project always wait for review.")}
+			>
 				{ws.projects.length ? (
 					<ul className={app.rows}>
 						{ws.projects.map(project => {
@@ -245,8 +236,8 @@ export function TelegramChannels() {
 				) : (
 					<p className={app.muted}>{t("No projects yet.")}</p>
 				)}
-			</section>
-		</div>
+			</Panel>
+		</Shelf>
 	);
 }
 

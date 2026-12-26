@@ -11,7 +11,10 @@ import videos from "./videos.module.css";
 /** What a rule starts with. */
 const THRESHOLD = 9;
 
-/** Who accepts what a role makes for 3D models: a person, nobody, or the scores of the checker. */
+/**
+ * Who accepts what a role makes for 3D models: a person, nobody, or the scores of the checker.
+ * For the checker itself: the scores an issue needs not to be sent back.
+ */
 export function Acceptance({
 	skill,
 	checked,
@@ -26,6 +29,7 @@ export function Acceptance({
 	onChange: (value: AutoAccept | null | undefined) => void;
 }) {
 	const id = useId();
+	const checker = skill === "checker";
 	const [rule, setRule] = useState<AutoAccept["rule"] | "me">(value?.rule ?? "me");
 	const [text, setText] = useState(String(value?.threshold ?? THRESHOLD));
 	const scored = rule === "average" || rule === "minimum";
@@ -40,17 +44,23 @@ export function Acceptance({
 	const wrong = scored && !(Number(text.trim().replace(",", ".")) >= 0.05 && Number(text.trim().replace(",", ".")) < 10.05);
 	return (
 		<div className={videos.autoAccept}>
-			<FieldLabel htmlFor={id}>{t("Who accepts its work on 3D models")}</FieldLabel>
+			<FieldLabel htmlFor={id}>{checker ? t("When work goes back") : t("Who accepts its work on 3D models")}</FieldLabel>
 			<div className={videos.autoBar}>
 				<NativeSelect id={id} value={rule} onChange={event => change(event.target.value as typeof rule, text)}>
-					<NativeSelectOption value="me">{t("You")}</NativeSelectOption>
+					<NativeSelectOption value="me">{checker ? t("Never, it only reports") : t("You")}</NativeSelectOption>
+					{checker ? (
+						<>
+							<NativeSelectOption value="average">{t("By the average score")}</NativeSelectOption>
+							<NativeSelectOption value="minimum">{t("By every score")}</NativeSelectOption>
+						</>
+					) : null}
 					{skill === "modeller" ? (
 						<>
 							<NativeSelectOption value="average" disabled={!checked}>{t("The checker, by the average score")}</NativeSelectOption>
 							<NativeSelectOption value="minimum" disabled={!checked}>{t("The checker, by every score")}</NativeSelectOption>
 						</>
 					) : null}
-					<NativeSelectOption value="always">{t("Nobody, it goes on at once")}</NativeSelectOption>
+					{checker ? null : <NativeSelectOption value="always">{t("Nobody, it goes on at once")}</NativeSelectOption>}
 				</NativeSelect>
 				{scored ? (
 					<Input
@@ -65,15 +75,23 @@ export function Acceptance({
 			</div>
 			{wrong ? (
 				<FieldError>{t("Enter a threshold from 0.1 to 10.")}</FieldError>
-			) : scored && !checked ? (
+			) : scored && !checked && !checker ? (
 				<FieldError>{t("Nobody in the team gives scores, so you accept everything. Add a checker.")}</FieldError>
 			) : (
 				<FieldDescription>
-					{rule === "me"
-						? t("The work waits for you, and you accept it or say what to change.")
-						: scored
-							? t("If the scores reach the threshold, the model is saved in the project at once. If not, it goes back, and after two returns you decide.")
-							: t("You can still take the acceptance back on the page of the model.")}
+					{!checker ? (
+						rule === "me"
+							? t("The work waits for you, and you accept it or say what to change.")
+							: scored
+								? t("If the scores reach the threshold, the model is saved in the project at once. If not, it goes back, and after two returns you decide.")
+								: t("You can still take the acceptance back on the page of the model.")
+					) : rule === "average" ? (
+						t("If the average score is below the threshold, the issue goes back to whoever did it. After three returns you decide.")
+					) : rule === "minimum" ? (
+						t("If any score is below the threshold, the issue goes back to whoever did it. After three returns you decide.")
+					) : (
+						t("You read the report and decide.")
+					)}
 				</FieldDescription>
 			)}
 		</div>

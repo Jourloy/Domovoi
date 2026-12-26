@@ -858,7 +858,7 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 								<p className={app.muted}>
 									{setup ? (
 										<>
-											{rich("No channels yet. Connect them in the <a>Telegram settings</a>.", {a: text => <Link href={`/w/${ws.slug}/settings?tab=telegram`}>{text}</Link>})}
+											{rich("No channels yet. Connect them in the <a>Telegram settings</a>.", {a: text => <Link href={`/w/${ws.slug}/settings?tab=channels`}>{text}</Link>})}
 										</>
 									) : (
 										t("Loading channels…")

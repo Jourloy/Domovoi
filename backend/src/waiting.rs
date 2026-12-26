@@ -55,9 +55,8 @@ pub(crate) fn unseen(person: &str) -> String {
         "(i.question_id IS NULL
           AND (s.type = 'completed' OR s.type = 'started' AND (
                SELECT bool_or(w.to_id = s.id) AND NOT bool_or(w.status_id = s.id
-                          AND step_agent(w.who, w.agent_id, i.workspace_id, i.project_id) IS NOT NULL) FROM workflow_steps w
-               WHERE w.workspace_id = i.workspace_id AND w.project_id IS NOT DISTINCT FROM
-                     (SELECT CASE WHEN own_path THEN id END FROM projects WHERE id = i.project_id)) IS TRUE)
+                          AND step_agent(w.kind, i.workspace_id, i.project_id) IS NOT NULL) FROM workflow_steps w
+               WHERE w.workspace_id = i.workspace_id) IS TRUE)
           AND NOT EXISTS (SELECT 1 FROM videos x WHERE x.issue_id = i.id)
           AND NOT EXISTS (SELECT 1 FROM models x WHERE x.issue_id = i.id)
           AND NOT EXISTS (SELECT 1 FROM project_builds x WHERE x.issue_id = i.id)

@@ -21,7 +21,7 @@ export function ReportCards({report}: {report: EvaluationReport}) {
 						: t("Check “{name}” first. For a good result every score must be above 8.", {name: first && t(first.name)}),
 				]
 			: bar === null
-				? [t("Report"), t("The evaluation step has no threshold, so the work moved on.")]
+				? [t("Report"), t("The checker has no threshold, so the work moved on.")]
 				: [
 						passed ? t("Good result") : t("Needs work"),
 						passed

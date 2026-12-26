@@ -3,9 +3,6 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 12px;
-	padding: 16px;
-	border: 1px solid var(--a00-border);
-	background: var(--a00-surface);
 }
 .computer p {
 	flex: 1 1 260px;
@@ -13,89 +10,8 @@
 	font-size: 14px;
 	line-height: 1.5;
 }
-.form {
-	display: grid;
-	gap: 40px;
-	min-width: 0;
-}
-.group {
-	display: grid;
-	gap: 16px;
-	min-width: 0;
-	padding-top: 24px;
-	border-top: 1px solid var(--a00-border);
-}
-.groupHead {
-	display: grid;
-	gap: 4px;
-}
-.groupTitle {
-	margin: 0;
-	font-size: 18px;
-	font-weight: 600;
-	line-height: 1.4;
-}
-/* The folded group opens from its title, which stands where the titles of the other groups do. */
-.groupTrigger {
-	display: inline-flex;
-	align-items: center;
-	gap: 8px;
-	min-height: 0;
-	padding: 0;
-	color: inherit;
-	font: inherit;
-	text-decoration: none;
-}
-.groupTrigger svg {
-	width: 20px;
-	height: 20px;
-	transition: rotate var(--a00-duration-ui) var(--a00-ease);
-}
-.groupTrigger[data-panel-open] svg {
-	rotate: 180deg;
-}
-@media (prefers-reduced-motion: reduce) {
-	.groupTrigger svg {
-		transition: none;
-	}
-}
-.agents {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-	gap: 16px;
-}
-.agent {
-	display: grid;
-	align-content: start;
-	gap: 12px;
-	min-width: 0;
-	padding: 16px;
-	border: 1px solid var(--a00-border);
-	background: var(--a00-surface);
-}
-.agentHead {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px 12px;
-}
-.agentHead h4 {
-	margin: 0;
-	font-size: 16px;
-	font-weight: 600;
-	overflow-wrap: anywhere;
-}
-.agentState {
-	margin-left: auto;
-}
 .back {
 	font-weight: 600;
-}
-.agentFields {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
-	gap: 12px;
-	align-items: start;
 }
 .scope {
 	display: flex;
@@ -170,54 +86,6 @@
 	font-size: 14px;
 	cursor: pointer;
 }
-.checkNote {
-	color: var(--a00-muted);
-}
-.mainTitle {
-	margin: 0;
-	font-size: 14px;
-	font-weight: 500;
-}
-.checks {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-	gap: 0 24px;
-}
-.warning {
-	margin: 0;
-	font-size: 14px;
-	line-height: 1.5;
-}
-/* Each group saves on its own, with its button under it. */
-.save {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px 16px;
-}
-.saveActions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-	margin-left: auto;
-}
-.devices {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-	gap: 16px;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-.device {
-	display: grid;
-	align-content: start;
-	gap: 12px;
-	min-width: 0;
-	padding: 16px;
-	border: 1px solid var(--a00-border);
-	background: var(--a00-surface);
-}
 .deviceState {
 	display: flex;
 	flex-wrap: wrap;
@@ -263,34 +131,6 @@
 }
 .deviceNotes button {
 	flex: none;
-}
-/* With several computers each project says which one works on it. */
-.shares {
-	display: grid;
-	gap: 0;
-}
-.share {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 4px 16px;
-	padding: 4px 0;
-	border-bottom: 1px solid var(--a00-border);
-}
-.share > .check {
-	flex: 1 1 260px;
-	min-width: 0;
-}
-.shareDevice {
-	flex: 0 1 260px;
-}
-.helpers {
-	display: flex;
-	flex: 1 0 100%;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 0 20px;
-	font-size: 14px;
 }
 /* The owner's rules and what comes of them. */
 .notesTrigger {

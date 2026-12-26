@@ -898,8 +898,8 @@ saved. One request takes no more than 500 issues including deletions, otherwise 
 An issue waits for the issues in `blockedBy` until each of them moves to a status of the type `completed` or `canceled`.
 Until then the tray app does not take it at any step of the path but shows it in the queue, and a person can start it by
 hand. Once the last one closes, the agent starts within a few seconds, so a chain of issues can be left overnight. It
-gets to the end without a person if the issue path ends with a completed status, for example through the evaluation
-step.
+gets to the end without a person if finished work comes to a completed status, for example through the checker of the
+team.
 
 - An issue can wait for any issue of the workspace, including a video, a 3D model or a goal. Videos, 3D models and
   project builds themselves cannot be made to wait (400): agents take them by stage. Only a 3D model whose agent has asked
@@ -1297,7 +1297,7 @@ An issue is done and not seen (`unseen` in the list, `done` in `waiting`) if som
 member has not opened it since, and the status is one of two:
 
 - of type `completed`;
-- of type `started`, where a step of the issue path leads and from which no agent takes it, for example `In Review`.
+- of type `started`, where a step of agents leads and from which no agent takes it, for example `In Review`.
 
 If an issue was sent back to work and done again, it is unseen again. Issues with an agent's question (they are waiting
 for an answer anyway), videos, 3D models and project builds are not counted, nor is anything done before the member
@@ -2105,8 +2105,7 @@ request came with and answers 204; a person gets 403. This is how the tray app s
 12 characters (`dmv_` and 8 more). An agent's name is unique among the workspace's active agents, ignoring case: it is
 the name the agent is called by in a comment (see "Mentions"). `lastUsedAt` is updated at most once a minute.
 
-An agent that is turned off also disappears from the settings of how agents work: the backlog grooming, council and
-issue evaluation it ran are switched off.
+An agent that is turned off also disappears from the settings of how agents work and from its roles in the team.
 
 ## Agent services
 
@@ -2280,7 +2279,7 @@ The full list is required, in the order of the criteria, with one integer score 
 up to 500 characters for each. Names are unique, up to 80 characters. If the issue has changed meanwhile, the API
 answers 409. Saving the report in the discussion and moving to the next stage happen together. The response `{ passed:
 boolean }` is positive only if **every** score is above 8. The average score is for reference. For `review` the
-threshold of the evaluation step decides, see below; for `model` the `autoAccept` threshold of the modeler, if it is set (see
+threshold of the checker decides, see below; for `model` the `autoAccept` threshold of the modeler, if it is set (see
 "3D models"); such a report also holds `threshold` and `rule`.
 
 The comment keeps the original Markdown in `body`, and in `report` the kind of check, the scores with explanations
@@ -2310,23 +2309,21 @@ type Assessments = {
 
 ### Evaluating issues in a status
 
-The path step `review` (see "How agents work") gives its agent every ordinary issue (`kind: "task"`) from the step's
-status in the agents' projects. Videos, 3D models, builds, goals and issues that evaluate a project are not evaluated
-this way. The evaluator first picks 3 to 8 criteria, then each criterion gets a score in a separate session, as for
-`project`. Only the agent of the step in the path of the issue's project sends the result, and only while the issue is
-in the status of this step (otherwise 409).
+The checker of the team (see "Team") gets every ordinary issue (`kind: "task"`) from the status of the path step `review`
+in the agents' projects. Videos, 3D models, builds, goals and issues that evaluate a project are not evaluated this way.
+The checker first picks 3 to 8 criteria, then each criterion gets a score in a separate session, as for `project`. Only
+the checker of the issue's project sends the result, and only while the issue is in the status of this step (otherwise
+409). Without a checker nobody takes issues from there, and a person looks at them.
 
-The step's `reviewThreshold` decides, by its `reviewRule`: with `average` the average score, rounded to one decimal
+The `autoAccept` of the checker's role decides what goes back: with `average` the average score, rounded to one decimal
 place, is compared with the threshold, with `minimum` every score is. Below the threshold means that the average score
 is below it or, with `minimum`, that at least one score is.
 
-- no threshold: `passed: true`, the issue moves to the step's `toId`;
+- `autoAccept: null`: `passed: true`, the issue moves to the step's `toId`;
 - not below the threshold: the same;
-- below the threshold: the work goes back. With `agentBack`, if the issue's assignee is an active agent with a work step
-  in the project's path, it goes to the status of that step; otherwise (a person did the work, there is no assignee or
-  `agentBack: false`) to the step's `returnId`. The issue's counter of returns grows by one;
-- below the threshold, but the issue has already been returned `reviewReturns` times: the report is posted as a
-  question, and the issue stays in the evaluation status and waits for a person's decision.
+- below the threshold: the work goes back to the step's `returnId`. The issue's counter of returns grows by one;
+- below the threshold, but the issue has already been returned three times: the report is posted as a question, and the
+  issue stays in the evaluation status and waits for a person's decision.
 
 The `report` of such a report also contains `threshold: number | null`, the threshold the scores were compared with, and
 `rule: "average" | "minimum" | null`, the rule of this threshold (`null` when there is no threshold).
@@ -2341,6 +2338,7 @@ folders, the paths to the agents' programs, sounds and launch at login.
 | --- | --- | --- | --- |
 | `GET /workspaces/{slug}/automation` | | `{ automation: Automation \| null, computer: Computer \| null, computers: Computer[], criteria: Criteria }` | member, agent |
 | `PUT /workspaces/{slug}/automation` | `Automation`; `paused`, `pushMain`, `computerId`, `projectComputers` and `projectHelpers` may be left out | `{ automation }` | owner; an agent only while there are no settings, 403 after that |
+| `PUT /workspaces/{slug}/automation/path` | | 204; issues go the usual way through the statuses again, see `usualPath` | owner |
 | `PUT /workspaces/{slug}/automation/paused` | `{ paused }` | 204; 409 without settings | owner: all work; agent: its own computer |
 | `POST /workspaces/{slug}/automation/pauses` | `PauseInput` | 201 `{ pauses: Pause[] }`; 409 without settings | owner |
 | `DELETE /workspaces/{slug}/automation/pauses/{id}` | | 204 | owner |
@@ -2370,27 +2368,22 @@ type Automation = {
   computerId: string | null;      // the main computer; null: there is none
   projectComputers: Record<string, string>; // projects given to a chosen computer; the main one takes the rest
   projectHelpers: Record<string, string[]>; // the other computers a project is shared with, without the first one
-  path: Step[];                   // the shared issue path, in the order of statuses
-  projectPaths: Record<string, Step[]>; // projects with a path of their own; the rest follow the shared one
+  path: Step[];                   // GET only: how issues go through the statuses, in the order of statuses
+  usualPath: boolean;             // GET only: this is the way the API lays by itself
+  projectPaths: Record<string, Step[]>; // GET only, for an app: the same path with the agents of the project's own team
   leadId?: string;                // PUT only: who leads if the workspace has no lead yet, see "Team"
 };
 
-// In the status statusId the agent agentId, or whoever `who` stands for, does kind and moves the issue to toId.
+// In the status statusId whoever `who` stands for does kind and moves the issue to toId.
 type Step = {
-  kind: "groom" | "work" | "council" | "review"; // grooming, work, council (agentId sums up), evaluation
+  kind: "groom" | "work" | "review"; // writing up, work, evaluation
   statusId: string;               // where the step takes issues from; not a completed or canceled one
-  agentId: string | null;         // with `who` the API fills in the agent of that role now; null: there is none
-  who: "lead" | "performer" | "checker" | null; // the step is for the team, not for a named agent, see "Team"
-  memberIds: string[];            // council: the members in turn, not empty; [] for other steps
+  who: "lead" | "performer" | "checker"; // of the team: groom is for the lead, work for the performer, review for the checker
+  agentId: string | null;         // the checker for review, the lead for the others; null: there is none
+  memberIds: string[];            // always []: apps before the team expect it
   progressId: string | null;      // work: where the app moves the issue when the agent starts; null: it stays
   toId: string;                   // where the issue goes next; for evaluation, if the work is not below the threshold
-  returnId: string | null;        // evaluation: where work below the threshold goes, required; null for other steps
-  agentBack: boolean;             // evaluation: return an agent's low work to the status of its work step
-  reviewThreshold: number | null; // evaluation: 0.1 to 10 with one decimal place, work with a lower score goes back;
-                                  // null: the evaluator only writes a report
-  reviewRule: "average" | "minimum"; // evaluation: what is compared with the threshold, the average score
-                                     // or every score; average by default
-  reviewReturns: number;          // evaluation: how many times one issue may be returned, 0–100, 3 by default
+  returnId: string | null;        // evaluation: where work below the threshold goes; null for other steps
 };
 
 // A pause of all work, a project, a kind of work or one issue: at most one of projectId, work and issue is set.
@@ -2439,16 +2432,16 @@ type ComputerSpecs = { osVersion: string; arch: string; cpu: string; cores: numb
 ```
 
 - A project from `projects` without a folder on the computer (it is not in `Computer.projects`) takes issues too: the
-  agent starts in the user's home folder. The site shows such a project in "Settings → Agents → Projects". The exception
+  agent starts in the user's home folder. The site shows such a project in "Settings → Projects". The exception
   is building a project with agents: without a folder the app runs none of its stages and no 3D models for it.
-- A path is steps by statuses: within one path only one step takes issues from a status. `toId` and `returnId` differ
-  from `statusId`, `progressId` differs from `toId` and from the statuses of all steps in the path. The API clears the
-  fields a kind of step does not need.
-- `PUT` replaces the shared path and the projects' paths entirely. A project without a key in `projectPaths` follows the
-  shared path.
-- An agent that is turned on for the first time and has no work step in any path gets a status with its name (the API
-  creates it if there is none) and a work step from it in the shared path. After the work the issue goes where it goes
-  for the other agents, otherwise to the evaluation status, otherwise to the last status of the `started` type.
+- A workspace has one path, and it is not a setting: the API lays it with the first settings. The lead writes issues up in
+  the backlog and moves them to the first `unstarted` status, whoever an issue is for takes it from there and hands it in,
+  the checker evaluates it. The API goes by the statuses a workspace comes with, and where one of them is gone, by those
+  of its type. A path set up before that stays until an owner sends `PUT …/automation/path`. From one status only one step
+  takes issues.
+- When a status is deleted or becomes a completed or canceled one, the step that starts in it goes too. If other steps lead
+  there or no work step is left, the API lays the usual path through the rest of the statuses.
+- `PUT …/automation` does not change the path: `path`, `projectPaths` and the older fields of apps are accepted and ignored.
 - Agents missing from the `PUT` body keep their settings, and without `paused` the pause stays as it was.
   Without `maxHeavy`, `heavyAuto`, `heavyMinutes` and `memoryGuard` the previous values stay too; new settings get 1,
   `false`, 60 and `false`.
@@ -2470,22 +2463,21 @@ type ComputerSpecs = { osVersion: string; arch: string; cpu: string; cores: numb
   continues the same session. Starting a run by hand from the app's queue ends the wait.
 - While an agent waits for its limit to reset, the issues of its work steps, along with the load check, are taken by
   `fallbackId`, if it is turned on and is not waiting itself. The issue stays in the same path step, and whoever took it
-  becomes the assignee. Comments, council, evaluation, backlog grooming, videos, 3D models and builds wait for their own
+  becomes the assignee. Comments, evaluation, backlog grooming, videos, 3D models and builds wait for their own
   agent. An analysis stage with no chosen agent is taken by any agent that has limit left. `fallbackId` is another
   active agent of the workspace, otherwise 400; when that agent is turned off, the field becomes `null`.
-- An agent that is turned off leaves all paths together with its steps; so does a council with no members left.
-- A status from any path cannot be deleted (409); first it has to be replaced in the path.
-- Apps from before the version with paths read and send the old fields: `afterTestingId`, `agents[].statusId`, `groom: {
-  agentId, fromId, toId }`, `council: { statusId, memberIds, summarizerId, toId }`, `review: { agentId, statusId, toId,
-  returnId }`. `GET` derives them from the first steps of the shared path. `PUT` without `path` builds the shared path
-  from them (an enabled agent with `statusId: null` gets a status with its name) and leaves the projects' paths alone.
+- Apps from before the version with paths read the old fields: `afterTestingId`, `groom: { agentId, fromId, toId }`,
+  `council: { statusId, memberIds, summarizerId, toId }`, `review: { agentId, statusId, toId, returnId }`. `GET` derives
+  them from the first steps of the path; `council` is always empty.
+- Councils are gone: the app still holds them on servers of earlier versions, and only those are meant where a council is
+  mentioned below.
 - `model`, `effort` and `mode` are up to 100 characters: Latin letters, digits and `-_.:/[]@`, not starting with a
   hyphen. They go into the command that starts the agent, and only the app knows the list of allowed values, so it
   replaces a mode or level it does not have with the default.
 - The mode without checks is turned on like the others, without confirmation in the app.
 - An agent that takes an issue in a work step becomes its assignee: before the run the app sends `assigneeId` with the
-  agent's key, replacing the previous assignee, and with `progressId` also the step's `statusId`. Backlog grooming,
-  council and answering a comment do not change the assignee.
+  agent's key, replacing the previous assignee, and with `progressId` also the step's `statusId`. Backlog grooming
+  and answering a comment do not change the assignee.
 - The app reports on every change and once a minute. Only a report that differs from the last one or came after a break
   gives an event in the stream. There is no event for a computer that has disappeared.
 - A pause: the app does not start the runs it covers but shows them in the queue, and a person can start any of them by
@@ -2533,12 +2525,13 @@ type RoleInput = {
   instructions?: string;          // what the owner adds, up to 10,000 characters
   enabled?: boolean;
   hands?: { agentId: string; model: string }[]; // who does the work, up to 6; an empty model: the one from the settings
-  autoAccept?: AutoAccept | null; // null: a person accepts its work on 3D models; only for artist, modeller, animator
+  autoAccept?: AutoAccept | null; // null: a person accepts its work on 3D models; only for artist, modeller, animator, checker
   files?: string[];               // ids of files its agents get with every 3D model, up to 20; for lead, checker and those three
   asks?: AskRule[];               // whom it may ask, where that is not the standard; left out, it stays
 };
-// always: every time; average and minimum, only for a modeller: when the average or every score of the checker is not below
-// threshold (from 0.1 to 10, to one decimal). See "3D models"
+// always: every time, not for a checker; average and minimum, only for a modeller: when the average or every score of the
+// checker is not below threshold (from 0.1 to 10, to one decimal). See "3D models". For the checker itself average and minimum
+// say when an issue goes back, null: never. See "Evaluating issues in a status"
 type AutoAccept = { rule: "always" | "average" | "minimum"; threshold: number | null };
 type Role = Omit<Required<RoleInput>, "files"> & {
   files: StageFile[];
@@ -2556,17 +2549,15 @@ type Role = Omit<Required<RoleInput>, "files"> & {
   until the owner edits them, and a text saved word for word counts as unedited.
 - In a project a version (`baseId`) replaces the role of the workspace, and the lead of the project replaces the lead. The
   role of an issue is always the id of the role of the workspace: its version is found by the project of the issue.
-- A step of the path is for a named agent (`agentId`) or for somebody of the team (`who`). `groom` and `council` may be for
-  the `lead`, `work` for the `performer` or the `lead`, `review` for the `checker` or the `lead`. Other pairs give 400.
-- `performer` is whoever the issue is for, decided by `performers` in the database. An issue given to a person waits for
+- The `performer` of a work step is whoever the issue is for, decided by `performers` in the database. An issue given to a person waits for
   that person. An issue given to an agent is done by it, with the model of its hand in the role if it has one. Otherwise the
   hands of the role take issues by turns, by the number of the issue, and those after the first stand in for it. Without a
   role, or when the role is off or has nobody, the lead does it.
 - Where a step is for the `checker` and there is none, no agent takes issues from that status: a person looks at them.
 - What a person has chosen, a role or an assignee, stays: the lead only fills in what is empty.
 - An agent that is disconnected leaves its roles.
-- On a new workspace the app sets a path for the team and names the lead (`leadId`). Paths from before the team keep the agents
-  named in them until the owner presses "Go by the team" on the site, and whoever wrote issues up there became the lead.
+- With the first settings of a workspace the app names the lead (`leadId`). Agents named in the steps of older paths have become
+  part of the team: whoever wrote issues up is the lead, whoever evaluated them is the checker, with the threshold of the step.
 
 ### Requests between roles
 
@@ -2618,11 +2609,11 @@ repository, and the agent's own program reads them.
 | What | Where it is set | What it is for |
 | --- | --- | --- |
 | Domovoi's own instructions | `desktop/prompts/`, with a version of the app | the `domovoi` command, questions, heavy programs |
-| Common rules | "Settings → Agents" | the order of work, commits, language |
+| Common rules | "Settings → Rules" | the order of work, commits, language |
 | Role in the team | "Settings → Team" | how this kind of work is done, see "Team" |
 | Rules of a project | the menu of the project's page | what is particular to agents' work in it |
 | AGENTS.md, CLAUDE.md | the repository | the code: how it is built, checked and written |
-| Notes on a computer | its card in "Settings → Agents" | paths, programs, what must not be touched |
+| Notes on a computer | its card in "Settings → Computers" | paths, programs, what must not be touched |
 
 | Method and path | Body | Response | Who |
 | --- | --- | --- | --- |
@@ -2688,7 +2679,7 @@ Each installation of the tray app is a separate computer with its own system, na
 - `name` from the app is only the first name: the computer's name in its system. After that the owner changes it on the
   site, and signing in again does not touch it.
 - The app tells the system and the hardware (`specs`) when it signs in and each time it starts. People see the hardware on the
-  computer's card in "Settings → Agents"; nothing is decided by it.
+  computer's card in "Settings → Computers"; nothing is decided by it.
 - `tags` are set by an owner on the same card: a game engine with its version, a program, a device. Issues may require them and
   the system of the computer ("What an issue requires").
 - One computer works on a project, the one chosen in `projectComputers` or the main one, unless the project is shared ("A

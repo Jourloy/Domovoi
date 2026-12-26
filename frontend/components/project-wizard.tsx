@@ -825,7 +825,7 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 													t("The artist draws how the project will look. The build starts when you accept the references.")
 												) : (
 													<>
-														{rich("Codex and Antigravity draw references. Turn on one of them in the <a>agent settings</a>.", {a: text => <Link href={`/w/${ws.slug}/settings?tab=agents`}>{text}</Link>})}
+														{rich("Codex and Antigravity draw references. Turn on one of them in the <a>agent settings</a>.", {a: text => <Link href={`/w/${ws.slug}/settings?tab=team`}>{text}</Link>})}
 													</>
 												)
 											}
@@ -967,7 +967,7 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 									{!automation
 										? t("Loading the agent settings…")
 										: t("Connect the Domovoi app and turn on at least one agent.")}{" "}
-									<Link href={`/w/${ws.slug}/settings?tab=agents`}>
+									<Link href={`/w/${ws.slug}/settings?tab=team`}>
 										{t("Agent settings")}
 									</Link>
 								</p>

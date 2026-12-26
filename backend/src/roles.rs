@@ -331,7 +331,7 @@ async fn checked(
     Ok(input)
 }
 
-/// What the role may let pass without a person, as it is stored.
+/// What the role may let pass without a person, as it is stored; for a checker, the bar below which issues go back.
 fn accepts(skill: &str, accept: Option<AutoAccept>) -> R<Option<AutoAccept>> {
     let Some(AutoAccept { rule, threshold }) = accept else {
         return Ok(None);
@@ -341,8 +341,8 @@ fn accepts(skill: &str, accept: Option<AutoAccept>) -> R<Option<AutoAccept>> {
             rule,
             threshold: None,
         })),
-        // Only finished models are scored.
-        "average" | "minimum" if skill == "modeller" => {
+        // Only issues and finished models are scored.
+        "average" | "minimum" if ["modeller", "checker"].contains(&skill) => {
             // A tenth at most, as the reports show scores.
             let threshold = threshold
                 .map(|t| (t * 10.0).round() / 10.0)

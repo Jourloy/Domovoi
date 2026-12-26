@@ -1032,31 +1032,21 @@ export type LoginService = "tripo" | "meshy";
 export type ServiceInvite = {name: string; slug: string; owner: string};
 
 /** How agents work in the workspace. The tray app follows it; folders and paths are set in the app. */
-export type StepKind = "groom" | "work" | "council" | "review";
-/** One step of an issue's path: in `statusId` the agent does `kind`, then moves the issue to `toId`. */
+export type StepKind = "groom" | "work" | "review";
 export type StepWho = "lead" | "performer" | "checker";
+/** One step of the way of issues through the statuses: in `statusId` somebody of the team does `kind`, then the issue goes to `toId`. */
 export type PathStep = {
 	kind: StepKind;
 	statusId: string;
-	/** Who grooms, works or reviews; the one who sums a council up. With `who`, whoever that is now, if anybody. */
+	/** Whom of the team the step is for; `performer` is whoever the issue is for. */
+	who: StepWho;
+	/** Who that is in the workspace now, if anybody. */
 	agentId: string | null;
-	/** The step is for somebody of the team, not for a named agent; `performer` is whoever the issue is for. */
-	who?: StepWho | null;
-	/** A council's members, in turn. */
-	memberIds: string[];
 	/** Work: where the app moves the issue as the agent starts; `null` — it stays. */
 	progressId: string | null;
-	/** Review: where work up to the bar goes. */
 	toId: string;
-	/** Review: where work below the bar goes. */
+	/** Review: where work below the checker's bar goes. */
 	returnId: string | null;
-	/** Review: an agent's work below the bar goes back to the agent's work step instead. */
-	agentBack: boolean;
-	/** Review: the score below which work goes back; `null` — the evaluator only reports. */
-	reviewThreshold: number | null;
-	reviewRule: ReviewRule;
-	/** Review: how many times one issue may go back before a person decides. */
-	reviewReturns: number;
 };
 /** Issues and their comments, 3D models of a set or a game build, other 3D models, and the rest by name. */
 export type PauseWork = "issues" | "videos" | "models" | "assets" | "builds" | "analyses";
@@ -1105,10 +1095,10 @@ export type Automation = {
 	projects: string[];
 	/** The projects whose issues are finished only in the main branch on the server. */
 	pushMain: string[];
-	/** The common path of an issue. */
+	/** The way of issues through the statuses. The API lays it, nobody sets it. */
 	path: PathStep[];
-	/** The projects that follow a path of their own. */
-	projectPaths: Record<string, PathStep[]>;
+	/** It is what the statuses the workspace has now give; `false` — one from before, or a status has been added since. */
+	usualPath: boolean;
 	/** The main computer: it takes the projects not given to another one, and analyses without a project. */
 	computerId: string | null;
 	/** The projects given to a computer by name. */
@@ -1156,7 +1146,7 @@ export type Roles = {
 	askStandards?: (Omit<AskRule, "roleId"> & {from: Skill; to: Skill})[];
 };
 export type EvaluationCriteria = Record<"model" | "video" | "video_check" | "build", {name: string; check: string}[]>;
-export type AutomationInput = Omit<Automation, "paused" | "pauses">;
+export type AutomationInput = Omit<Automation, "paused" | "pauses" | "path" | "usualPath">;
 export type AgentReport = {
 	id: string;
 	/** The agent's program is on the computer. */
@@ -2045,6 +2035,8 @@ export const api = {
 		request<void>(`/workspaces/${enc(ws)}/computer/commands?computer=${enc(computer)}`, send("POST", command)),
 	saveAutomation: (ws: string, input: AutomationInput) =>
 		request<{automation: Automation}>(`/workspaces/${enc(ws)}/automation`, send("PUT", input)),
+	/** Issues go the usual way through the statuses the workspace has now. */
+	resetPath: (ws: string) => request<void>(`/workspaces/${enc(ws)}/automation/path`, send("PUT")),
 	pauseAgents: (ws: string, paused: boolean) =>
 		request<void>(`/workspaces/${enc(ws)}/automation/paused`, send("PUT", {paused})),
 	pauseWork: (ws: string, input: PauseInput) =>

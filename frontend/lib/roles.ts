@@ -156,20 +156,14 @@ function by(role: TeamRole | undefined, agents: string[], names: string, task: s
 	};
 }
 
-/**
- * The way of an ordinary issue through the project's path. `chosen` is the role it is for, `null` for none; `nameOf` names an
- * agent of a step that is not for the team.
- */
-export function issueRoute(team: TeamRole[], path: PathStep[], chosen: TeamRole | null, nameOf: (id: string) => string): Stop[] {
+/** The way of an ordinary issue through the team. `chosen` is the role it is for, `null` for none. */
+export function issueRoute(team: TeamRole[], path: PathStep[], chosen: TeamRole | null): Stop[] {
 	const lead = skilled(team, "lead");
 	const checker = skilled(team, "checker");
-	const named = (kind: PathStep["kind"]) => [...new Set(path.filter(step => step.kind === kind && !step.who && step.agentId).map(step => step.agentId!))];
-	const names = (ids: string[]) => ids.map(nameOf).join(", ");
-	const forTeam = (kind: PathStep["kind"]) => path.some(step => step.kind === kind && step.who);
 	const has = (kind: PathStep["kind"]) => path.some(step => step.kind === kind);
 	const stops = [you("start", t("Create an issue"), t("A couple of sentences is enough. You can choose a role or an agent right away, and then nobody changes it."), t("Your idea"), t("Description"))];
 	if (has("groom")) {
-		stops.push(by(forTeam("groom") ? lead : undefined, named("groom"), names(named("groom")), t("Grooming"), {
+		stops.push(by(lead, [], "", t("Grooming"), {
 			key: "groom",
 			label: givable(team).length ? t("Writes it up and chooses who does it") : t("Writes it up"),
 			about: givable(team).length
@@ -179,42 +173,32 @@ export function issueRoute(team: TeamRole[], path: PathStep[], chosen: TeamRole 
 			gives: t("A clear issue"),
 		}));
 	}
-	if (has("council")) {
-		const members = [...new Set(path.filter(step => step.kind === "council").flatMap(step => step.memberIds))];
-		stops.push(by(undefined, members, t("Council"), t("Council"), {
-			key: "council",
-			label: t("Give their opinions"),
-			about: t("The participants leave their opinions in comments one by one, then one agent sums up, adds the decision to the description, and moves the issue."),
-			gets: t("The issue"),
-			gives: t("A decision"),
-		}));
-	}
 	if (has("work")) {
-		const role = forTeam("work") ? (chosen ?? lead) : undefined;
-		stops.push(by(role, named("work"), names(named("work")), t("Work"), {
+		const role = chosen ?? lead;
+		stops.push(by(role, [], "", t("Work"), {
 			key: "work",
-			label: role && role === lead ? t("Does it itself") : t("Does the work"),
-			about: !role
-				? t("The path names the agent, so roles have no say here.")
-				: role === lead
-					? t("No role fits or none is needed, so the lead does the issue.")
-					: role.hands.length > 1
-						? t("Agents of the role take issues in turn and stand in for each other when one is out of its limit.")
-						: t("Works by the description, with what you told this role."),
+			label: role === lead ? t("Does it itself") : t("Does the work"),
+			about: role === lead
+				? t("No role fits or none is needed, so the lead does the issue.")
+				: role!.hands.length > 1
+					? t("Agents of the role take issues in turn and stand in for each other when one is out of its limit.")
+					: t("Works by the description, with what you told this role."),
 			gets: t("Description and comments"),
 			gives: t("Changes in the project"),
 		}));
 	}
-	if (has("review") && (named("review").length || checker)) {
-		stops.push(by(forTeam("review") ? checker : undefined, named("review"), names(named("review")), t("Evaluation"), {
+	if (!checker) {
+		stops.push({key: "checker", who: "slot", skill: "checker", faces: [], name: t("Checker"), label: t("Would score the result"), about: "", gets: "", gives: "", told: []});
+	} else if (has("review")) {
+		stops.push(by(checker, [], "", t("Evaluation"), {
 			key: "review",
 			label: t("Scores the result"),
-			about: t("Picks a few criteria and scores each one apart. Work below the threshold of the path goes back."),
+			about: checker.autoAccept
+				? t("Picks a few criteria and scores each one apart. Work below its threshold goes back, and after three returns you decide.")
+				: t("Picks a few criteria and scores each one apart. It has no threshold, so it only reports and sends nothing back."),
 			gets: t("Description and changes"),
 			gives: t("A report with scores"),
 		}));
-	} else if (!checker) {
-		stops.push({key: "checker", who: "slot", skill: "checker", faces: [], name: t("Checker"), label: t("Would score the result"), about: "", gets: "", gives: "", told: []});
 	}
 	stops.push(you("end", t("Look at the result"), t("The issue waits for you with a comment on what has changed."), t("A comment and commits"), t("Done, or what to change")));
 	return stops;
@@ -249,8 +233,8 @@ export const makerOf = (team: TeamRole[], kind: ModelKind) =>
 
 /** The skills that work on 3D models: their files go to the agents with the model. */
 export const onModels: Skill[] = ["lead", "artist", "modeller", "animator", "checker"];
-/** Whose work a person may let pass, and only finished models have scores. */
-export const passes: Skill[] = ["artist", "modeller", "animator"];
+/** Whose work a person may let pass, and only finished models have scores. For the checker it is when it sends issues back. */
+export const passes: Skill[] = ["artist", "modeller", "animator", "checker"];
 
 /** Who does a stage of a model, for the stages that are not a person's. */
 export function stageRole(team: TeamRole[], stage: ModelStage): TeamRole | undefined {
@@ -469,18 +453,4 @@ export function modelQuality(team: TeamRole[], kind: ModelKind): Quality {
 			: t("The model is built from words alone, so its look is a surprise."), "artist");
 	if (!has("checker")) return fine(t("Pictures come first, but nobody checks the model before you."), "checker");
 	return good(t("Pictures come first, and the model is checked before it gets to you."));
-}
-
-/** Whether agents named in the path do what the team could. */
-export const namesAgents = (path: PathStep[], team: TeamRole[]) =>
-	path.some(step => !step.who && (step.kind === "groom" || step.kind === "work" || (step.kind === "review" && skilled(team, "checker"))));
-
-/** The same path with its steps for the team. An evaluator stays by name while there is no checker. */
-export function pathByTeam(path: PathStep[], team: TeamRole[]): PathStep[] {
-	return path.map(step => {
-		if (step.kind === "groom") return {...step, who: "lead"};
-		if (step.kind === "work") return {...step, who: "performer"};
-		if (step.kind === "review" && skilled(team, "checker")) return {...step, who: "checker"};
-		return step;
-	});
 }
