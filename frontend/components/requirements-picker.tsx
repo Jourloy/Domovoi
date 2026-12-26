@@ -14,17 +14,15 @@ import styles from "./pickers.module.css";
 export function RequirementsPicker({
 	value,
 	onChange,
-	layout = "row",
 }: {
 	value: string[];
 	onChange: (requires: string[]) => void;
-	layout?: "row" | "chip";
 }) {
 	const text = value.length ? value.join(", ") : t("Any computer");
 	return (
 		<Popover>
 			<PopoverTrigger
-				render={<Button variant={layout === "chip" ? "outline" : "ghost"} size="sm" className={styles[layout]} />}
+				render={<Button variant="ghost" size="sm" className={styles.row} />}
 				aria-label={t("Computer: {text}", {text})}
 			>
 				<MonitorIcon aria-hidden="true" size={16} strokeWidth={1.5} />
@@ -38,7 +36,7 @@ export function RequirementsPicker({
 }
 
 /** Mounted while the popover is open: the computers are read only then. */
-function RequirementOptions({value, onChange}: Omit<Parameters<typeof RequirementsPicker>[0], "layout">) {
+function RequirementOptions({value, onChange}: Parameters<typeof RequirementsPicker>[0]) {
 	const id = useId();
 	const [state] = useAutomation();
 	const known = requirementsOf(computersOf(state));
