@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-	askOf, countsAssets, givable, issueQuality, issueRoute, judgedRole, modelQuality, modelRoute, roleName, stageRole, teamOf,
+	askOf, countsAssets, givable, issueQuality, issueRoute, judgedRole, modelQuality, modelRoute, modelsAcceptedBy, roleName, stageRole, teamOf,
 	templates, wayOf, writesUp,
 } from "../lib/roles.ts";
 
@@ -95,6 +95,11 @@ test("work passes without a person only where the role says so", () => {
 	assert.equal(judgedRole([scored], review).id, "modeller");
 	assert.equal(judgedRole([scored], {...review, performer: {id: "codex"}}), undefined);
 	assert.equal(judgedRole([sure], {...review, stage: "references_review", isSet: true}), undefined, "a person says how many assets there are");
+	assert.equal(modelsAcceptedBy([lead]), "you", "an agent is chosen for each model");
+	assert.equal(modelsAcceptedBy([modeller, checker]), "you");
+	assert.equal(modelsAcceptedBy([scored, checker]), "checker");
+	assert.equal(modelsAcceptedBy([scored]), "you", "nobody gives scores");
+	assert.equal(modelsAcceptedBy([{...modeller, autoAccept: {rule: "always", threshold: null}}]), "nobody");
 	assert.equal(countsAssets([artist], "set"), false);
 	assert.equal(countsAssets([sure], "set"), true);
 	assert.equal(countsAssets([], "model"), false);

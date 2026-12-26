@@ -272,6 +272,14 @@ export function judgedRole(team: TeamRole[], model: Pick<Model, "stage" | "perfo
 	return stage === "model_review" ? skilled(team, "modeller") : stage === "animation_review" ? stageRole(team, "animating") : undefined;
 }
 
+/** Who accepts finished models of the team. Without a modeler an agent is chosen for each, and a person accepts its work. */
+export function modelsAcceptedBy(team: TeamRole[]): "you" | "checker" | "nobody" {
+	const rule = skilled(team, "modeller")?.autoAccept?.rule;
+	if (!rule) return "you";
+	if (rule === "always") return "nobody";
+	return skilled(team, "checker") ? "checker" : "you";
+}
+
 /** Whether the lead writes it up first: not for itself. */
 export function writesUp(team: TeamRole[], kind: ModelKind, performer: Pick<User, "id"> | null = null) {
 	const lead = skilled(team, "lead");

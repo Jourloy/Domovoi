@@ -21,6 +21,7 @@ import {announceIssuesChanged, useIssuesChanged} from "./create-issue";
 import {DraftFiles, useDraftFiles} from "./draft-files";
 import {UserAvatar, WaitingIcon} from "./icons";
 import {ProjectMark} from "./label";
+import {ModelAcceptance} from "./model-acceptance";
 import {PageHeader} from "./page-header";
 import {OrderFields, orderInput, orderOf, orderTrouble} from "./performer";
 import {SkillIcon} from "./skill-icon";
@@ -36,7 +37,7 @@ import waiting from "./waiting.module.css";
 export function ModelsPage({projectId}: {projectId: string}) {
 	const ws = useWorkspace();
 	const [models, setModels] = useState<Model[] | null>(null);
-	const [roles] = useRoles();
+	const [roles, loadRoles] = useRoles();
 	const [failed, setFailed] = useState(false);
 	const [creating, setCreating] = useState<ModelKind | null>(null);
 
@@ -105,6 +106,7 @@ export function ModelsPage({projectId}: {projectId: string}) {
 				)
 			) : (
 				<section className={issues.view} aria-label={t("3D models and animations")}>
+					<ModelAcceptance team={team} projectId={projectId} onSaved={loadRoles} />
 					<AcceptWaiting models={models} team={team} />
 					{models.length === 0 ? (
 						<Empty>

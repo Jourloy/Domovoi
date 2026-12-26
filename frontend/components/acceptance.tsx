@@ -84,7 +84,9 @@ export function Acceptance({
 							? t("The work waits for you, and you accept it or say what to change.")
 							: scored
 								? t("If the scores reach the threshold, the model is saved in the project at once. If not, it goes back, and after two returns you decide.")
-								: t("You can still take the acceptance back on the page of the model.")
+								: skill === "modeller" && !checked
+									? t("Nobody looks at the model before it is saved in the project. You can still take the acceptance back on its page.")
+									: t("You can still take the acceptance back on the page of the model.")
 					) : rule === "average" ? (
 						t("If the average score is below the threshold, the issue goes back to whoever did it. After three returns you decide.")
 					) : rule === "minimum" ? (
