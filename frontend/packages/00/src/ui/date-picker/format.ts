@@ -3,14 +3,13 @@
  * picker components alike. Dates are local calendar days: a `Date` carries its day in the fields of the local zone.
  */
 import type {DateRange} from "react-day-picker";
+import {intlLocale} from "../../locale";
 
 /** Only the locale code is read, so `ru` from `react-day-picker/locale` or `date-fns/locale` both fit. */
 export type DatePickerLocale = {code?: string} | undefined;
 
-const defaultCode = "ru";
-
 function code(locale: DatePickerLocale) {
-	return locale?.code ?? defaultCode;
+	return locale?.code ?? intlLocale();
 }
 
 /** Russian dates in `Intl` end with the era mark « г.» («12 октября 2026 г.»); in a field it is noise, so it is cut. */
@@ -102,7 +101,7 @@ function fullYear(text: string, allowShortYear: boolean) {
 }
 
 /**
- * Reads a typed date: `12.10.2026`, `12/10/2026`, `12-10-2026`, `12 10 2026`, `2026-10-12` and, for Russian, `12 октября 2026`
+ * Reads a typed date: `12.10.2026`, `12/10/2026`, `12-10-2026`, `12 10 2026`, `2026-10-12`, `2026/10/12` and, for Russian, `12 октября 2026`
  * (the month by name or abbreviation, the « г.» optional). Day first, as people write dates in Russian. Returns
  * `undefined` for text that is not a real calendar day.
  *
@@ -114,7 +113,7 @@ export function parsePickerDate(text: string, options: {allowShortYear?: boolean
 	if (!value) return undefined;
 	const allowShortYear = options.allowShortYear ?? false;
 
-	const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(value);
+	const iso = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(value);
 	if (iso) return build(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
 
 	const numeric = /^(\d{1,2})[./,\-\s]+(\d{1,2})[./,\-\s]+(\d{2}|\d{4})$/.exec(value);

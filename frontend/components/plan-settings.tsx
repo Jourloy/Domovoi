@@ -2,16 +2,16 @@
 
 import {useSearchParams} from "next/navigation";
 import {useCallback, useEffect, useId, useState, type FormEvent} from "react";
-import {atmosphereDropProps} from "@jourloy/00/components";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/ui/dialog";
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {Progress, ProgressLabel, ProgressValue} from "@jourloy/00/ui/progress";
 import {Spinner} from "@jourloy/00/ui/spinner";
 import {toast} from "@jourloy/00/ui/toast";
-import {ToggleGroup, ToggleGroupItem} from "@jourloy/00/ui/toggle-group";
+import {ToggleGroup, ToggleGroupItem} from "@/components/cast/toggle-group";
+import {main, sheet} from "@/components/cast/figures";
 import {useRouter} from "@/components/navigation";
 import {api, errorText} from "@/lib/api";
 import {billingPeriods, gigabytes, largerPlans, planPrice, type Billing, type BillingInterval, type Plan} from "@/lib/billing";
@@ -248,7 +248,7 @@ export function PlanSettings() {
 			>
 				<ul className={cards.cards}>
 					{plans.map(item => (
-						<li key={item.id} {...atmosphereDropProps(item.id === plan.id ? "yellow" : undefined)} className={`${cards.card} ${own.plan}`}>
+						<li key={item.id} {...(item.id === plan.id ? main : sheet)} className={`${cards.card} ${own.plan}`}>
 							<h3 className={styles.h3}>{item.name}</h3>
 							<p className={own.price}>
 								{item.price ? (
@@ -272,7 +272,7 @@ export function PlanSettings() {
 							</div>
 						</li>
 					))}
-					<li {...atmosphereDropProps()} className={`${cards.card} ${own.plan}`}>
+					<li {...sheet} className={`${cards.card} ${own.plan}`}>
 						<h3 className={styles.h3}>{t("Your own server")}</h3>
 						<p className={own.price}>{planPrice(0)}</p>
 						<ul>

@@ -3,7 +3,7 @@
 import {PlayIcon} from "lucide-react";
 import {useCallback, useEffect, useState} from "react";
 import {Badge} from "@jourloy/00/ui/badge";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {toast} from "@jourloy/00/ui/toast";
 import {api, errorText, type Automation, type AutomationInput, type Computer} from "@/lib/api";
 import {inputOf, type AutomationState} from "@/lib/automation";
@@ -44,7 +44,8 @@ export function useAgentSettings(automation: Automation | null | undefined, onSa
 		setBusy(true);
 		try {
 			await api.saveAutomation(ws.slug, {...inputOf(automation), ...change});
-			await onSaved();
+			// Which agents take issues of a project depends on the settings, and with it the statuses shown.
+			await Promise.all([onSaved(), ws.reload()]);
 			return true;
 		} catch (cause) {
 			toast.add({title: errorText(cause, t("Could not save the settings. Try again.")), type: "error"});

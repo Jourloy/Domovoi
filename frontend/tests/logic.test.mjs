@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import test, {mock} from "node:test";
 import {issueQuery} from "../lib/api.ts";
 import {buildActivity, buildAgents, buildDefaults, buildRoles, buildScopes, buildSteps, plannedStages, scopeText} from "../lib/builds.ts";
-import {ableComputers, agentTrouble, backText, commonReport, computerOf, inputOf, limitOf, requirementsOf, specsText, workStatusOf} from "../lib/automation.ts";
+import {ableComputers, agentTrouble, backText, commonReport, computerOf, inputOf, limitOf, requirementsOf, specsText} from "../lib/automation.ts";
 import {readyAgents} from "../lib/analyses.ts";
 import {billingPeriods, largerPlans, planPrice} from "../lib/billing.ts";
 import {channelGrids, channelHref, channelNames, channelText, linkChannels} from "../lib/channels.ts";
 import {preview, resultOf, stateNames} from "../lib/conversations.ts";
 import {fileMarkdown, insertBlocks, namesFile, withIds, withoutFile} from "../lib/files.ts";
-import {ISSUE_KEY_PATTERN, SLUG_PATTERN, count, fileSize, formatDay, issueKeyFrom, listOrder, mergeStatuses, slugify, startedStep} from "../lib/format.ts";
+import {ISSUE_KEY_PATTERN, SLUG_PATTERN, count, fileSize, formatDay, issueKeyFrom, listOrder, mergeStatuses, slugify, startedStep, startsBlock, statusesFor} from "../lib/format.ts";
 import {labelGrids, labelIcons} from "../lib/labels.ts";
 import {mentionAt, remarkMentions} from "../lib/mentions.ts";
 import {clothes, doubled, face, hairstyles, headOf, lookOf, shoulders, skins} from "../lib/portraits.ts";
@@ -629,9 +629,16 @@ test("what the API sets itself is not sent back with the settings", () => {
 		["agents", "computerId", "heavyAuto", "heavyMinutes", "maxHeavy", "maxParallel", "maxPerProject", "maxRunsPerDay", "memoryGuard", "projectComputers", "projectHelpers", "projects", "pushMain"]);
 });
 
-test("agents take issues from the first work step", () => {
-	assert.equal(workStatusOf(automation), "a-todo");
-	assert.equal(workStatusOf({path: []}), null);
+test("the status of an agent is shown only where the agent takes issues", () => {
+	const statuses = [["todo"], ["claude", "a"], ["codex", "b"]].map(([id, agentId], position) => ({id, name: id, type: "unstarted", position, agentId}));
+	const ids = (...where) => statusesFor(statuses, ...where).map(status => status.id);
+	assert.deepEqual(ids({agentIds: ["b"]}), ["todo", "codex"]);
+	assert.deepEqual(ids({agentIds: []}), ["todo"]);
+	assert.deepEqual(ids(null), ["todo"], "an issue without a project");
+	assert.deepEqual(ids({agentIds: []}, "claude"), ["todo", "claude"], "the one it is in stays");
+	const lines = list => list.filter(startsBlock).map(status => status.id);
+	assert.deepEqual(lines([...statuses, {id: "done"}]), ["claude", "done"], "a line above the agents and one below");
+	assert.deepEqual(lines(statuses.slice(1)), [], "no line at the edge of the menu");
 });
 
 test("statuses of the same name are one group, and the list starts with done", () => {

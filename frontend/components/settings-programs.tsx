@@ -2,8 +2,8 @@
 
 import {CopyIcon, PlusIcon} from "lucide-react";
 import {useCallback, useEffect, useId, useState, type FormEvent} from "react";
-import {Button} from "@jourloy/00/ui/button";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/ui/dialog";
+import {Button} from "@/components/cast/button";
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {Spinner} from "@jourloy/00/ui/spinner";

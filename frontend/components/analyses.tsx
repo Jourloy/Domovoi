@@ -4,17 +4,18 @@ import dynamic from "next/dynamic";
 import {ArrowLeftIcon, ArrowRightIcon, ChevronDownIcon, PlusIcon, Trash2Icon} from "lucide-react";
 import {useCallback, useEffect, useId, useState, type ReactNode} from "react";
 import {AtmosphereIcon} from "@jourloy/00/components/AtmosphereIcon";
-import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
-import {Button} from "@jourloy/00/ui/button";
+import {AtmosphereWindow} from "@/components/cast/window";
+import {Button} from "@/components/cast/button";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
 	DropdownMenuTrigger,
-} from "@jourloy/00/ui/dropdown-menu";
-import {Empty, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
+} from "@/components/cast/dropdown-menu";
+import {Empty, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {sheet} from "@/components/cast/figures";
 import {Link, useRouter} from "@/components/navigation";
 import {ApiError, api, errorText} from "@/lib/api";
 import {
@@ -192,7 +193,7 @@ export function Analyses() {
 							{rich("After {n} day, finished reports move to the <a>archive</a>.|After {n} days, finished reports move to the <a>archive</a>.", {n: workspace.archive.archiveAfter, a: text => <Link href={`/w/${slug}/archive`}>{text}</Link>})}
 						</p>
 					) : null}
-					<ul className={styles.list}>
+					<ul {...sheet} className={styles.list}>
 						{items.map(item => (
 							<li key={item.id}>
 								<Link className={styles.history} href={`/w/${slug}/analysis/${item.id}`}>

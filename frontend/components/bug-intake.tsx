@@ -2,7 +2,7 @@
 
 import {CopyIcon} from "lucide-react";
 import {useEffect, useState} from "react";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {
 	Dialog,
 	DialogContent,
@@ -10,12 +10,12 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-} from "@jourloy/00/ui/dialog";
+} from "@/components/cast/dialog";
 import {Field, FieldDescription, FieldLabel} from "@jourloy/00/ui/field";
 import {Spinner} from "@jourloy/00/ui/spinner";
 import {toast} from "@jourloy/00/ui/toast";
 import {api, errorText, type BugIntake, type Project} from "@/lib/api";
-import {formatDate} from "@/lib/format";
+import {formatDate, statusesFor} from "@/lib/format";
 import {t} from "@/lib/language";
 import {Confirm} from "./confirm";
 import {LabelsPicker, StatusPicker} from "./pickers";
@@ -117,7 +117,7 @@ export function BugIntakeDialog({project, onClose}: {project: Project; onClose: 
 							<Field>
 								<FieldLabel>{t("Status of new bugs")}</FieldLabel>
 								<StatusPicker
-									statuses={ws.statuses}
+									statuses={statusesFor(ws.statuses, project, status.id)}
 									value={status}
 									layout="chip"
 									onChange={next => void save({statusId: next.id})}

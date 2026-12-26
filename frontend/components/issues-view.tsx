@@ -16,7 +16,9 @@ import {
 	XIcon,
 } from "lucide-react";
 import {memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode} from "react";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
+import {AtmosphereCast, atmosphereCastProps} from "@jourloy/00/components/AtmosphereCast";
+import {picked, sheet} from "@/components/cast/figures";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {
 	ContextMenu,
@@ -24,7 +26,7 @@ import {
 	ContextMenuItem,
 	ContextMenuSeparator,
 	ContextMenuTrigger,
-} from "@jourloy/00/ui/context-menu";
+} from "@/components/cast/context-menu";
 import {
 	DropdownMenu,
 	DropdownMenuCheckboxItem,
@@ -34,14 +36,14 @@ import {
 	DropdownMenuSubContent,
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
-} from "@jourloy/00/ui/dropdown-menu";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
+} from "@/components/cast/dropdown-menu";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
 import {Input} from "@jourloy/00/ui/input";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {api, errorText, type BatchFailure, type Issue, type IssueFilter, type IssueKind, type IssuePatch, type Status, type StatusType} from "@/lib/api";
-import {ago, count, formatDay, listOrder, mergeStatuses, priorityNames, priorityOrder, sameStatus, startedStep, today, type StartedStep} from "@/lib/format";
+import {ago, count, formatDay, listOrder, mergeStatuses, priorityNames, priorityOrder, sameStatus, statusesFor, today} from "@/lib/format";
 import {bulkPatches, issueGroups, issueKind, issueNames, issuePage, openBlockers, scoreSummary, scoreTone, type BulkChange} from "@/lib/issues";
 import {t} from "@/lib/language";
 import {modelStageNames} from "@/lib/models";
@@ -50,7 +52,7 @@ import {Attachments} from "./attachments";
 import {BulkMenuItems} from "./bulk-actions";
 import {Confirm} from "./confirm";
 import {announceIssuesChanged, deleteIssues, useCreateIssue, useIssuesChanged, type IssueDraftDefaults} from "./create-issue";
-import {PriorityIcon, StatusIcon, UserAvatar, WaitingIcon} from "./icons";
+import {PriorityIcon, StatusMark, UserAvatar, WaitingIcon} from "./icons";
 import {GoalSteps, IssueMark, LightMark} from "./issue-kind";
 import {SkillIcon} from "./skill-icon";
 import {IssueMenu} from "./issue-menu";
@@ -58,10 +60,9 @@ import {IssueView} from "./issue-view";
 import {LabelMark, ProjectMark} from "./label";
 import {useWorkspace} from "./workspace";
 import styles from "./issues.module.css";
-import waiting from "./waiting.module.css";
 
 /** Issues of a status, `status` only with `everyStatus`; questions and open goals get their own groups. */
-type Group = {key: string; name: string; type?: StatusType; step?: StartedStep; status?: Status; issues: Issue[]};
+type Group = {key: string; name: string; type?: StatusType; mark?: Status; status?: Status; issues: Issue[]};
 type Filters = {kind: IssueKind[]; assignee: string[]; priority: number[]; label: string[]; project: string[]};
 const noFilters: Filters = {kind: [], assignee: [], priority: [], label: [], project: []};
 const DRAG_TYPE = "application/x-domovoi-issue";
@@ -184,7 +185,7 @@ export function IssuesView({
 				key: status.id,
 				name: status.name,
 				type: status.type,
-				step: startedStep(status, ws.statuses),
+				mark: status,
 				status: everyStatus ? status : undefined,
 				issues: list.filter(issue => sameStatus(issue.status, status)),
 			})),
@@ -340,8 +341,15 @@ export function IssuesView({
 
 	const filtered = Boolean(q) || Object.values(filters).some(values => values.length > 0);
 	const total = visible?.length ?? 0;
-	const hidden = (group: Group) => !group.issues.length && (filtered || !everyStatus || group.type === "canceled");
+	/** An empty status of an agent stands on the page of all issues only while the agent takes issues somewhere. */
+	const idle = (group: Group) => {
+		const agentId = group.type && ws.status(group.key)?.agentId;
+		return Boolean(agentId) && !ws.projects.some(project => project.agentIds?.includes(agentId as string));
+	};
+	const hidden = (group: Group) => !group.issues.length && (filtered || !everyStatus || group.type === "canceled" || idle(group));
 	const dragged = draggedId ? issues?.find(issue => issue.id === draggedId) : undefined;
+	const canGo = (issue: Issue, status: Status | undefined) =>
+		!status || statusesFor([status], ws.projects.find(project => project.id === issue.project?.id)).length > 0;
 	const finishDrag = () => {
 		setDraggedId(null);
 		setOver(null);
@@ -418,11 +426,11 @@ export function IssuesView({
 				<div className={opened ? styles.split : undefined}>
 					<div className={styles.list} onDragEnd={finishDrag}>
 						{groups
-							.filter(group => dragged || !hidden(group))
+							.filter(group => !hidden(group) || (dragged && canGo(dragged, ws.status(group.key))))
 							.map(group => {
 								const {type} = group;
 								const target = type && dragged ? ws.status(group.key) : undefined;
-								const canDrop = dragged && target && !sameStatus(dragged.status, target);
+								const canDrop = dragged && target && canGo(dragged, target) && !sameStatus(dragged.status, target);
 								const closedKey = filtered ? `filtered-${group.key}` : type && collapsed.has(type) ? type : group.key;
 								const open = !collapsed.has(closedKey);
 								const headingId = `group-${group.key}`;
@@ -431,7 +439,8 @@ export function IssuesView({
 								return (
 									<section
 										key={group.key}
-										className={`${styles.group} ${group.key === "waiting" ? waiting.waiting : group.key === "unseen" ? styles.unseen : group.key === "goals" ? styles.goals : ""}`}
+										{...sheet}
+										className={styles.group}
 										aria-labelledby={headingId}
 										data-revealed={hidden(group) || undefined}
 										data-drop-target={(canDrop && over === group.key) || undefined}
@@ -453,7 +462,7 @@ export function IssuesView({
 										}}
 									>
 										<ContextMenu>
-										<ContextMenuTrigger render={<div className={`${styles.groupHeader} ${type ? styles.band : ""}`} />}>
+										<ContextMenuTrigger render={<div {...picked(group.key === "waiting")} className={styles.groupHeader} />}>
 											<button
 												type="button"
 												className={styles.groupToggle}
@@ -465,7 +474,7 @@ export function IssuesView({
 												) : (
 													<ChevronRightIcon aria-hidden="true" size={16} strokeWidth={1.5} />
 												)}
-												{type ? <StatusIcon type={type} name={group.name} step={group.step} /> : group.key === "goals" ? <IssueMark kind="goal" /> : group.key === "unseen" ? <EyeOffIcon aria-hidden="true" size={16} strokeWidth={1.5} /> : <WaitingIcon />}
+												{group.mark ? <StatusMark status={group.mark} statuses={ws.statuses} /> : group.key === "goals" ? <IssueMark kind="goal" /> : group.key === "unseen" ? <EyeOffIcon aria-hidden="true" size={16} strokeWidth={1.5} /> : <WaitingIcon />}
 												<span id={headingId} className={styles.groupName}>
 													{group.name}
 												</span>
@@ -556,7 +565,8 @@ export function IssuesView({
 								);
 							})}
 						{selecting ? (
-							<div className={styles.selection} role="toolbar" aria-label={t("Selected issues")}>
+							<AtmosphereCast className={styles.selection}>
+							<div {...atmosphereCastProps("ink", {radius: 12})} className={styles.selectionBar} role="toolbar" aria-label={t("Selected issues")}>
 								<span className={styles.selectionCount}>{t("{n} issue selected|{n} issues selected", {n: chosen.length})}</span>
 								<DropdownMenu>
 									<DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
@@ -575,14 +585,18 @@ export function IssuesView({
 									<XIcon aria-hidden="true" strokeWidth={1.5} />
 								</Button>
 							</div>
+							</AtmosphereCast>
 						) : null}
 					</div>
 					{opened ? (
-						<div className={styles.detail}>
-							<Attachments key={opened} identifier={opened}>
-								<IssueView identifier={opened} onClose={() => openIssue(null)} />
-							</Attachments>
-						</div>
+						<section {...sheet} className={styles.detail}>
+							{/* It scrolls by itself, so its figures need a cast of their own. */}
+							<AtmosphereCast className={styles.detailCast}>
+								<Attachments key={opened} identifier={opened}>
+									<IssueView identifier={opened} onClose={() => openIssue(null)} />
+								</Attachments>
+							</AtmosphereCast>
+						</section>
 					) : null}
 				</div>
 			)}
@@ -805,6 +819,7 @@ const IssueRow = memo(function IssueRow({
 			onDeleted={selected ? () => onOpen(null) : undefined}
 			render={
 				<li
+					{...picked(selected || checked, selected ? "opened" : undefined)}
 					className={styles.row}
 					data-kind={kind}
 					aria-current={selected || undefined}

@@ -12,10 +12,10 @@ import {
 } from "lucide-react";
 import {useCallback, useEffect, useId, useState, type FormEvent, type ReactNode} from "react";
 import {Badge} from "@jourloy/00/ui/badge";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/ui/collapsible";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/ui/dialog";
-import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@jourloy/00/ui/dropdown-menu";
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
+import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@/components/cast/dropdown-menu";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Textarea} from "@jourloy/00/ui/textarea";

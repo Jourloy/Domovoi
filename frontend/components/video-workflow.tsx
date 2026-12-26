@@ -3,12 +3,12 @@
 import {ChevronRightIcon} from "lucide-react";
 import {useId, useState, type FormEvent} from "react";
 import {AtmosphereIcon} from "@jourloy/00/components/AtmosphereIcon";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {Link} from "@/components/navigation";
 import {t} from "@/lib/language";
 import {channelLabel, useYoutubeChannels} from "./youtube-channels";
-import {Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/ui/dialog";
+import {Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
 import {FieldError} from "@jourloy/00/ui/field";
 import {Switch} from "@jourloy/00/ui/switch";
 import {api, errorText, type Platform, type Project, type StageFile, type VideoWorkflow, type WorkStage} from "@/lib/api";

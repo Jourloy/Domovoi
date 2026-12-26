@@ -4,10 +4,11 @@ import {useSearchParams} from "next/navigation";
 import {PlusIcon, Trash2Icon} from "lucide-react";
 import {useCallback, useEffect, useId, useState, type FormEvent} from "react";
 import {Badge, type BadgeProps} from "@jourloy/00/ui/badge";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
+import {sheet} from "@/components/cast/figures";
 import {Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList} from "@jourloy/00/ui/combobox";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/ui/dialog";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
@@ -74,7 +75,7 @@ function Ago({iso}: {iso: string}) {
 export function ConversationList({conversations, withContact = true}: {conversations: Conversation[]; withContact?: boolean}) {
 	const ws = useWorkspace();
 	return (
-		<ul className={styles.rows}>
+		<ul {...sheet} className={styles.rows}>
 			{conversations.map(item => (
 				<li key={item.id} className={`${styles.row} ${styles.conversation} ${withContact ? "" : styles.short}`}>
 					<ChannelMark channel={item.channel} label />

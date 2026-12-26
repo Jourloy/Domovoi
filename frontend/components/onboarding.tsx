@@ -3,10 +3,12 @@
 import {useSearchParams} from "next/navigation";
 import {useEffect, useId, useState, type FormEvent} from "react";
 import {Alert, AlertDescription, AlertTitle} from "@jourloy/00/ui/alert";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {Field, FieldDescription, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {Spinner} from "@jourloy/00/ui/spinner";
+import {AtmosphereCast} from "@jourloy/00/components/AtmosphereCast";
+import {sheet} from "@/components/cast/figures";
 import {Link, useRouter} from "@/components/navigation";
 import {ApiError, api, errorText} from "@/lib/api";
 import {ISSUE_KEY_PATTERN, SLUG_PATTERN, formatDateTime, issueKeyFrom, slugify} from "@/lib/format";
@@ -175,8 +177,8 @@ export function OnboardingPage() {
 	const creating = params.get("new") === "1" || me.workspaces.length === 0;
 
 	return (
-		<main className={panel.page}>
-			<section className={panel.card} aria-labelledby="onboarding-title">
+		<AtmosphereCast><main className={panel.page}>
+			<section {...sheet} className={panel.card} aria-labelledby="onboarding-title">
 				<ProductMark size={48} />
 				{!named ? (
 					<>
@@ -226,7 +228,7 @@ export function OnboardingPage() {
 					{t("Sign out of Domovoi")}
 				</Button>
 			</section>
-		</main>
+		</main></AtmosphereCast>
 	);
 }
 
@@ -272,8 +274,8 @@ export function InvitePage({token}: {token: string}) {
 	};
 
 	return (
-		<main className={panel.page}>
-			<section className={panel.card} aria-labelledby="invite-title">
+		<AtmosphereCast><main className={panel.page}>
+			<section {...sheet} className={panel.card} aria-labelledby="invite-title">
 				<ProductMark size={48} />
 				{state.phase === "loading" ? (
 					<p className={panel.status} role="status">
@@ -329,6 +331,6 @@ export function InvitePage({token}: {token: string}) {
 					</>
 				)}
 			</section>
-		</main>
+		</main></AtmosphereCast>
 	);
 }

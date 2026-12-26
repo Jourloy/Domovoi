@@ -1,10 +1,10 @@
 "use client";
 
 import {useCallback, useEffect, useId, useState} from "react";
-import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
+import {AtmosphereWindow} from "@/components/cast/window";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@jourloy/00/ui/table";
+import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/cast/table";
 import {Tooltip, TooltipContent, TooltipTrigger} from "@jourloy/00/ui/tooltip";
 import {Link} from "@/components/navigation";
 import {api, type Assessment} from "@/lib/api";

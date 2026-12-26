@@ -3,21 +3,19 @@
 import {useSearchParams} from "next/navigation";
 import {ChartColumnIcon, CopyIcon, PauseIcon, PlayIcon, PlusIcon} from "lucide-react";
 import {useTheme} from "next-themes";
-import {useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode} from "react";
+import {useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode} from "react";
 import {
-	AtmosphereMerge,
-	atmosphereDropGroupProps,
-	atmosphereDropProps,
 	setAtmosphereMotionPaused,
 	useAtmosphereMotion,
 } from "@jourloy/00/components";
-import {Button, buttonVariants} from "@jourloy/00/ui/button";
+import {Button, buttonCast, buttonVariants} from "@/components/cast/button";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {NativeSelect, NativeSelectOptGroup, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@jourloy/00/ui/select";
 import {Spinner} from "@jourloy/00/ui/spinner";
 import {toast} from "@jourloy/00/ui/toast";
+import {picked} from "@/components/cast/figures";
 import {Link, useRouter} from "@/components/navigation";
 import {api, type Invite} from "@/lib/api";
 import {archiveLimits, type ArchiveTerms} from "@/lib/archive";
@@ -473,7 +471,7 @@ function sectionsFor({owner, selfHosted, admin}: {owner: boolean; selfHosted: bo
 			title: t("Agents"),
 			items: owner
 				? [
-						...item("team", t("Team"), t("Which agents pick up issues, and who does what."), () => <TeamSettings />),
+						...item("team", t("Team"), t("Which agents take issues from their statuses, and who does what."), () => <TeamSettings />),
 						...item("computers", t("Computers"), t("Where agents run and how much they do at once."), () => <ComputersSettings />),
 						...item("projects", t("Projects"), t("Where agents may work, and on which computer."), () => <ProjectsSettings />),
 						...item("rules", t("Rules"), t("What agents follow in every run."), () => <RulesSettings />),
@@ -523,13 +521,13 @@ export function SettingsPage() {
 			<PageHeader
 				title={t("Settings")}
 				actions={ws.isOwner ? (
-					<Link href={`/w/${ws.slug}/stats`} className={buttonVariants({variant: "outline"})}>
+					<Link href={`/w/${ws.slug}/stats`} {...buttonCast({variant: "outline"})} className={buttonVariants({variant: "outline"})}>
 						<ChartColumnIcon aria-hidden="true" strokeWidth={1.5} data-icon="inline-start" />
 						{t("Agent statistics")}
 					</Link>
 				) : null}
 			/>
-			<AtmosphereMerge className={own.root}>
+			<div className={own.root}>
 				<div className={own.layout}>
 					<div className={own.phoneMenu}>
 						<label className={styles.srOnly} htmlFor={`${id}-page`}>{t("Settings page")}</label>
@@ -544,50 +542,37 @@ export function SettingsPage() {
 						</NativeSelect>
 					</div>
 					<Menu sections={sections} current={current.id} address={address} />
-					<div {...atmosphereDropGroupProps(36)} ref={page} className={own.page}>
-						<header {...atmosphereDropProps()} className={own.head}>
+					<div ref={page} className={own.page}>
+						<header className={own.head}>
 							<h2 key={current.id} className={styles.h2}>{current.name}</h2>
 							<p key={`${current.id} about`} className={styles.muted}>{current.about}</p>
 						</header>
 						<div key={current.id} className={own.body}>{current.page()}</div>
 					</div>
 				</div>
-			</AtmosphereMerge>
+			</div>
 		</>
 	);
 }
 
-/** Plain lines and one drop: it flows to the line that has been chosen. A group of its own, so that scrolling does not shake it. */
+/** The colour glides to the line that has been chosen. The menu is a section, so that scrolling does not shake its figure. */
 function Menu({sections, current, address}: {sections: Section[]; current: string; address: (tab: string) => string}) {
-	const nav = useRef<HTMLElement>(null);
-	const [place, setPlace] = useState<{top: number; height: number} | null>(null);
-	useLayoutEffect(() => {
-		const root = nav.current;
-		if (!root) return;
-		// Also when a line wraps in a narrower menu, and when the menu comes instead of the list for a phone.
-		const observer = new ResizeObserver(() => {
-			const line = root.querySelector<HTMLElement>("[aria-current]");
-			if (!line?.offsetHeight) return setPlace(null);
-			setPlace({top: line.getBoundingClientRect().top - root.getBoundingClientRect().top, height: line.offsetHeight});
-		});
-		observer.observe(root);
-		return () => observer.disconnect();
-	}, [current]);
 	return (
-		<nav {...atmosphereDropGroupProps(26)} ref={nav} className={own.menu} aria-label={t("Settings")}>
-			{place ? <span {...atmosphereDropProps("yellow")} className={own.here} style={place} aria-hidden="true" /> : null}
-			{sections.map(section => (
-				<div key={section.title}>
-					<h3>{section.title}</h3>
-					<ul>
-						{section.items.map(item => (
-							<li key={item.id}>
-								<Link href={address(item.id)} aria-current={item.id === current ? "page" : undefined}>{item.name}</Link>
-							</li>
-						))}
-					</ul>
-				</div>
-			))}
-		</nav>
+		<section className={own.menu}>
+			<nav aria-label={t("Settings")}>
+				{sections.map(section => (
+					<div key={section.title}>
+						<h3>{section.title}</h3>
+						<ul>
+							{section.items.map(item => (
+								<li key={item.id}>
+									<Link {...picked(item.id === current, "settings")} href={address(item.id)} aria-current={item.id === current ? "page" : undefined}>{item.name}</Link>
+								</li>
+							))}
+						</ul>
+					</div>
+				))}
+			</nav>
+		</section>
 	);
 }

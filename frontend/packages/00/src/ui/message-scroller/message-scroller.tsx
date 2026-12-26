@@ -2,20 +2,21 @@
 /*
  * Client module. The parts of @shadcn/react are reached through one object (`MessageScroller.Root`, `.Viewport`, ...), and a
  * Server Component cannot dot into a client module: the property would be `undefined` ("Element type is invalid"). Importing
- * the wrappers from a Server Component is fine, because they are client references from here on. The three hooks are
- * re-exported as they are.
+ * the wrappers from a Server Component is fine, because they are client references from here on. Two of the three hooks are
+ * re-exported as they are; `useMessageScroller` adds one thing, see there.
  */
-import type {ComponentProps} from "react";
+import {useMemo, useRef, type ComponentProps} from "react";
 import {ArrowDownIcon} from "lucide-react";
 import {
 	MessageScroller as MessageScrollerPrimitive,
-	useMessageScroller,
+	useMessageScroller as useMessageScrollerPrimitive,
 	useMessageScrollerScrollable,
 	useMessageScrollerVisibility,
 } from "@shadcn/react/message-scroller";
 import {cn} from "../../utils";
 import {Button, type ButtonProps} from "../button";
 import styles from "./message-scroller.module.css";
+import {uiText} from "../../locale";
 
 export type MessageScrollerProviderProps = ComponentProps<typeof MessageScrollerPrimitive.Provider>;
 export type MessageScrollerProps = ComponentProps<typeof MessageScrollerPrimitive.Root>;
@@ -47,7 +48,7 @@ function MessageScroller({className, ...props}: MessageScrollerProps) {
  */
 function MessageScrollerViewport({
 	className,
-	"aria-label": ariaLabel = "Сообщения",
+	"aria-label": ariaLabel = uiText("Сообщения"),
 	...props
 }: MessageScrollerViewportProps) {
 	return (
@@ -110,10 +111,42 @@ function MessageScrollerButton({
 			{children ?? (
 				<>
 					<ArrowDownIcon strokeWidth={1.5} aria-hidden="true" />
-					<span className={styles.label}>{direction === "end" ? "Прокрутить вниз" : "Прокрутить вверх"}</span>
+					<span className={styles.label}>{direction === "end" ? uiText("Прокрутить вниз") : uiText("Прокрутить вверх")}</span>
 				</>
 			)}
 		</MessageScrollerPrimitive.Button>
+	);
+}
+
+/**
+ * The commands of the scroller. A row that was never on screen has only an estimated height (`content-visibility: auto`), so a jump lands
+ * next to its row as soon as the rows around it get their real height. An instant `scrollToMessage` is therefore repeated two frames later,
+ * when they have it, unless another command came in between.
+ */
+function useMessageScroller(): ReturnType<typeof useMessageScrollerPrimitive> {
+	const {scrollToMessage, scrollToStart, scrollToEnd} = useMessageScrollerPrimitive();
+	const frame = useRef(0);
+	return useMemo(
+		() => ({
+			scrollToMessage: (messageId, options) => {
+				cancelAnimationFrame(frame.current);
+				const found = scrollToMessage(messageId, options);
+				if (found && options?.behavior !== "smooth")
+					frame.current = requestAnimationFrame(() => {
+						frame.current = requestAnimationFrame(() => scrollToMessage(messageId, options));
+					});
+				return found;
+			},
+			scrollToStart: options => {
+				cancelAnimationFrame(frame.current);
+				return scrollToStart(options);
+			},
+			scrollToEnd: options => {
+				cancelAnimationFrame(frame.current);
+				return scrollToEnd(options);
+			},
+		}),
+		[scrollToMessage, scrollToStart, scrollToEnd]
 	);
 }
 

@@ -12,6 +12,7 @@ import {cn} from "../../utils";
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from "../dialog";
 import {InputGroup, InputGroupAddon} from "../input-group";
 import styles from "./command.module.css";
+import {uiText} from "../../locale";
 
 /*
  * "use client": `Command` keeps a ref to mark the input modality, and the dialog around it is a client component. All
@@ -45,7 +46,7 @@ const modifierKeys = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock"]);
  * rows; frame it with `className` (`border`) when it stands on the page, and open it in `CommandDialog`
  * for a palette. The keyboard is cmdk's: Arrow Up and Down, Home, End, Enter; `loop` wraps around the ends.
  */
-function Command({className, ref, onKeyDown, onPointerMove, label = "Команды", ...props}: CommandProps) {
+function Command({className, ref, onKeyDown, onPointerMove, label = uiText("Команды"), ...props}: CommandProps) {
 	// The modality is written straight to the DOM: switching it must not re-render the whole menu on every key.
 	const setRef = useCallback(
 		(node: HTMLDivElement | null) => {
@@ -84,8 +85,8 @@ function Command({className, ref, onKeyDown, onPointerMove, label = "Коман�
  * dialog has an invisible title and description for assistive technology; the `Command` goes inside as `children`.
  */
 function CommandDialog({
-	title = "Командное меню",
-	description = "Введите команду или начните поиск",
+	title = uiText("Командное меню"),
+	description = uiText("Введите команду или начните поиск"),
 	children,
 	className,
 	showCloseButton = false,
@@ -123,7 +124,7 @@ function CommandInput({className, ...props}: CommandInputProps) {
 }
 
 /** The scrolling list. cmdk names it «Suggestions» by default; here the default is «Результаты». */
-function CommandList({className, label = "Результаты", ...props}: CommandListProps) {
+function CommandList({className, label = uiText("Результаты"), ...props}: CommandListProps) {
 	return (
 		<CommandPrimitive.List
 			data-slot="command-list"
@@ -135,7 +136,7 @@ function CommandList({className, label = "Результаты", ...props}: Comm
 }
 
 /** Shown instead of the rows when the search finds nothing. Default text «Ничего не найдено». */
-function CommandEmpty({className, children = "Ничего не\u00a0найдено", ...props}: CommandEmptyProps) {
+function CommandEmpty({className, children = uiText("Ничего не\u00a0найдено"), ...props}: CommandEmptyProps) {
 	return (
 		<CommandPrimitive.Empty
 			data-slot="command-empty"

@@ -259,20 +259,19 @@ impl Work {
         .ok_or(E::Conflict("The project has no team to ask."))
     }
 
-    /// Whoever asks does not work on the issue while it waits: it goes back to where work is taken from. An issue nobody
+    /// Whoever asks does not work on the issue while it waits: it goes back to the status of that agent. An issue nobody
     /// has begun, or one an agent takes from its status anyway, stays.
     async fn put_back(&self, conn: &mut PgConnection, actor: Uuid) -> R<()> {
         if self.is_model || self.status_type != "started" {
             return Ok(());
         }
-        let taken: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM workflow_steps WHERE kind = 'work' AND status_id = $1)",
-        )
-        .bind(self.status_id)
-        .fetch_one(&mut *conn)
-        .await?;
-        match work_status(conn, self.workspace_id, Some(self.status_id)).await? {
-            Some(status) if !taken => {
+        let status: Option<Uuid> =
+            sqlx::query_scalar("SELECT id FROM statuses WHERE agent_id = $1")
+                .bind(actor)
+                .fetch_optional(&mut *conn)
+                .await?;
+        match status {
+            Some(status) if status != self.status_id => {
                 issues::reopen(conn, self.workspace_id, self.id, actor, Some(status)).await
             }
             _ => Ok(()),
@@ -280,21 +279,20 @@ impl Work {
     }
 }
 
-/// The status work is taken from: of the step that leads through `from`, or else the first one.
-async fn work_status(
-    conn: &mut PgConnection,
-    workspace: Uuid,
-    from: Option<Uuid>,
-) -> R<Option<Uuid>> {
-    Ok(sqlx::query_scalar(
-        "SELECT w.status_id FROM workflow_steps w JOIN statuses s ON s.id = w.status_id
-         WHERE w.workspace_id = $1 AND w.kind = 'work'
-         ORDER BY w.progress_id IS NOT DISTINCT FROM $2::uuid AND $2 IS NOT NULL DESC, s.position LIMIT 1",
+/// Gives an issue that was asked for to the first agent of its role that takes issues in the project, by turns as in
+/// `performers`. Without one it waits for a person.
+async fn hand(conn: &mut PgConnection, issue: Uuid) -> R<()> {
+    sqlx::query(
+        "UPDATE issues i SET status_id = s.id, assignee_id = s.agent_id
+         FROM (SELECT s.id, s.agent_id FROM issues i, jsonb_array_elements(performers(i.id)) WITH ORDINALITY AS x(p, n)
+               JOIN statuses s ON s.agent_id = (x.p ->> 'id')::uuid
+               WHERE i.id = $1 AND takes(i.project_id, s.agent_id) ORDER BY x.n LIMIT 1) s
+         WHERE i.id = $1",
     )
-    .bind(workspace)
-    .bind(from)
-    .fetch_optional(conn)
-    .await?)
+    .bind(issue)
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
 /// Where an agent's move of an issue leads. What another role has asked for needs no person: in the status where one would
@@ -358,7 +356,6 @@ async fn begin(conn: &mut PgConnection, work: &Work, request: &Request, person: 
     }
     .filter(|_| first);
     let actor = request.agent_id.unwrap_or(person);
-    let status = work_status(conn, work.workspace_id, None).await?;
     let mut waits_for = Vec::new();
     for item in request.items.iter() {
         let task = format!(
@@ -370,7 +367,6 @@ async fn begin(conn: &mut PgConnection, work: &Work, request: &Request, person: 
             project_id: Some(work.project_id),
             parent_id: Some(Some(work.id)),
             priority: Some(work.priority),
-            status_id: status.filter(|_| made.is_none()),
             role: made.is_none().then(|| Some(role.to_string())),
             ..Changes::default()
         };
@@ -386,6 +382,8 @@ async fn begin(conn: &mut PgConnection, work: &Work, request: &Request, person: 
             .await?;
         if let Some(kind) = made {
             models::requested(conn, id, actor, kind).await?;
+        } else {
+            hand(conn, id).await?;
         }
         waits_for.push(id);
     }
@@ -653,7 +651,13 @@ pub async fn send_back(
     if result.is_model {
         models::redo(&mut tx, id, viewer.id).await?;
     } else {
-        let status = work_status(&mut tx, ws.id, None).await?;
+        // It goes back to whoever did it.
+        let status: Option<Uuid> = sqlx::query_scalar(
+            "SELECT s.id FROM issues i JOIN statuses s ON s.agent_id = i.assignee_id WHERE i.id = $1",
+        )
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
         issues::reopen(&mut tx, ws.id, id, viewer.id, status).await?;
     }
     asker.put_back(&mut tx, viewer.id).await?;

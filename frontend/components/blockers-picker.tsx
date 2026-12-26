@@ -2,14 +2,13 @@
 
 import {HourglassIcon} from "lucide-react";
 import {useEffect, useId, useState} from "react";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {Input} from "@jourloy/00/ui/input";
 import {Popover, PopoverContent, PopoverTrigger} from "@jourloy/00/ui/popover";
 import {api, type IssueBrief} from "@/lib/api";
-import {startedStep} from "@/lib/format";
 import {t} from "@/lib/language";
-import {StatusIcon} from "./icons";
+import {StatusMark} from "./icons";
 import {useWorkspace} from "./workspace";
 import styles from "./pickers.module.css";
 
@@ -19,7 +18,6 @@ export function BlockersPicker({
 	onChange,
 	issue,
 	projectId,
-	layout = "row",
 }: {
 	value: IssueBrief[];
 	onChange: (blockers: IssueBrief[]) => void;
@@ -27,17 +25,16 @@ export function BlockersPicker({
 	issue?: string;
 	/** Its open issues are offered before anything is typed. */
 	projectId: string | null;
-	layout?: "row" | "chip";
 }) {
 	const text = value.length ? value.map(item => item.identifier).join(", ") : t("None");
 	return (
 		<Popover>
 			<PopoverTrigger
-				render={<Button variant={layout === "chip" ? "outline" : "ghost"} size="sm" className={styles[layout]} />}
+				render={<Button variant="ghost" size="sm" className={styles.row} />}
 				aria-label={t("Waits for issue: {text}", {text})}
 			>
 				<HourglassIcon aria-hidden="true" size={16} strokeWidth={1.5} />
-				<span className={styles.text}>{layout === "row" ? text : value.length ? t("Waits for {text}", {text}) : t("Waits for nothing")}</span>
+				<span className={styles.text}>{text}</span>
 			</PopoverTrigger>
 			<PopoverContent aria-label={t("Issues this one waits for")} className={styles.popover}>
 				<BlockerOptions value={value} onChange={onChange} issue={issue} projectId={projectId} />
@@ -47,7 +44,7 @@ export function BlockersPicker({
 }
 
 /** Mounted while the popover is open: the issues are read only then. */
-function BlockerOptions({value, onChange, issue, projectId}: Omit<Parameters<typeof BlockersPicker>[0], "layout">) {
+function BlockerOptions({value, onChange, issue, projectId}: Parameters<typeof BlockersPicker>[0]) {
 	const ws = useWorkspace();
 	const id = useId();
 	const [query, setQuery] = useState("");
@@ -96,7 +93,7 @@ function BlockerOptions({value, onChange, issue, projectId}: Omit<Parameters<typ
 								checked={chosen.has(item.id)}
 								onCheckedChange={on => onChange(on ? [...value, item] : value.filter(other => other.id !== item.id))}
 							/>
-							<StatusIcon type={item.status.type} name={item.status.name} step={startedStep(item.status, ws.statuses)} />
+							<StatusMark status={item.status} statuses={ws.statuses} />
 							<span className={styles.blocker}>
 								<span className={styles.blockerId}>{item.identifier}</span> {item.title}
 							</span>

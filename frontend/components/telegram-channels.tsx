@@ -3,7 +3,7 @@
 import {RefreshCwIcon, Trash2Icon} from "lucide-react";
 import {useCallback, useEffect, useId, useState, type FormEvent} from "react";
 import {Badge, type BadgeProps} from "@jourloy/00/ui/badge";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";

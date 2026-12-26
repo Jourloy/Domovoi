@@ -39,8 +39,11 @@
 	gap: 12px;
 	padding: 14px;
 }
-.item + .item {
+.item + .item:not([data-a00-cast]) {
 	border-top: 1px solid var(--a00-border);
+}
+.item[data-a00-cast] + .item[data-a00-cast] {
+	margin-top: 6px;
 }
 .empty {
 	margin: 0;
@@ -167,6 +170,9 @@
 }
 .programs .meta {
 	margin-left: auto;
+}
+.stoppedCast {
+	background: transparent;
 }
 /* Dozens may stop at once: the page below stays in reach. */
 .stopped {

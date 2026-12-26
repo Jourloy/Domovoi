@@ -1,6 +1,6 @@
 import {useLayoutEffect, useRef, useState} from "react";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
-import {ToggleGroup, ToggleGroupItem} from "@jourloy/00/ui/toggle-group";
+import {ToggleGroup, ToggleGroupItem} from "@/components/cast/toggle-group";
 import {toast} from "@jourloy/00/ui/toast";
 import {api, errorText, type AskRule, type Roles, type TeamRole} from "@/lib/api";
 import {t} from "@/lib/language";

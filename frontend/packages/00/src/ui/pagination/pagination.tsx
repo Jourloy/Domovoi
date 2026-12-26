@@ -9,6 +9,7 @@ import {ChevronLeftIcon, ChevronRightIcon, EllipsisIcon} from "lucide-react";
 import {cn} from "../../utils";
 import {buttonVariants, type ButtonVariantProps} from "../button";
 import styles from "./pagination.module.css";
+import {uiText} from "../../locale";
 
 export type PaginationProps = ComponentProps<"nav">;
 export type PaginationContentProps = ComponentProps<"ul">;
@@ -35,7 +36,7 @@ function Pagination({className, ...props}: PaginationProps) {
 	return (
 		<nav
 			role="navigation"
-			aria-label="Постраничная навигация"
+			aria-label={uiText("Постраничная навигация")}
 			data-slot="pagination"
 			className={cn(styles.root, className)}
 			{...props}
@@ -69,51 +70,48 @@ function PaginationLink({className, isActive, size = "icon", render, ...props}: 
 	});
 }
 
-const previousText = "Предыдущая";
-const nextText = "Следующая";
-
 function PaginationPrevious({
 	className,
-	text = previousText,
+	text,
 	size = "default",
 	"aria-label": ariaLabel,
 	...props
 }: PaginationPreviousProps) {
 	return (
 		<PaginationLink
-			aria-label={ariaLabel ?? (text === previousText ? "Предыдущая страница" : text)}
+			aria-label={ariaLabel ?? (text === undefined ? uiText("Предыдущая страница") : text)}
 			size={size}
 			className={cn(styles.step, className)}
 			{...props}
 		>
 			<ChevronLeftIcon data-icon="inline-start" className={styles.arrow} strokeWidth={1.5} aria-hidden="true" />
-			<span className={styles.text}>{text}</span>
+			<span className={styles.text}>{text ?? uiText("Предыдущая")}</span>
 		</PaginationLink>
 	);
 }
 
 function PaginationNext({
 	className,
-	text = nextText,
+	text,
 	size = "default",
 	"aria-label": ariaLabel,
 	...props
 }: PaginationNextProps) {
 	return (
 		<PaginationLink
-			aria-label={ariaLabel ?? (text === nextText ? "Следующая страница" : text)}
+			aria-label={ariaLabel ?? (text === undefined ? uiText("Следующая страница") : text)}
 			size={size}
 			className={cn(styles.step, className)}
 			{...props}
 		>
-			<span className={styles.text}>{text}</span>
+			<span className={styles.text}>{text ?? uiText("Следующая")}</span>
 			<ChevronRightIcon data-icon="inline-end" className={styles.arrow} strokeWidth={1.5} aria-hidden="true" />
 		</PaginationLink>
 	);
 }
 
 /** A gap in a long page list. Unlike shadcn it stays in the accessibility tree, so the gap is announced. */
-function PaginationEllipsis({className, label = "Другие страницы", ...props}: PaginationEllipsisProps) {
+function PaginationEllipsis({className, label = uiText("Другие страницы"), ...props}: PaginationEllipsisProps) {
 	return (
 		<span data-slot="pagination-ellipsis" className={cn(styles.ellipsis, className)} {...props}>
 			<EllipsisIcon strokeWidth={1.5} aria-hidden="true" />

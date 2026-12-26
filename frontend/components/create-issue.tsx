@@ -1,8 +1,9 @@
 "use client";
 
-import {createContext, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode} from "react";
-import {Button} from "@jourloy/00/ui/button";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/ui/dialog";
+import {ChevronDownIcon} from "lucide-react";
+import {createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode} from "react";
+import {Button} from "@/components/cast/button";
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
@@ -11,10 +12,10 @@ import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {ApiError, api, errorText, type IssueBrief, type IssueKind, type Label, type Priority, type Recurrence, type Status} from "@/lib/api";
-import {agentTrouble, workStatusOf} from "@/lib/automation";
-import {givable, roleKey, teamOf} from "@/lib/roles";
-import {formatDay, today} from "@/lib/format";
-import {issueNames} from "@/lib/issues";
+import {agentTrouble} from "@/lib/automation";
+import {givable, roleKey, teamOf, writerOf} from "@/lib/roles";
+import {formatDay, statusesFor, today} from "@/lib/format";
+import {draftTitle, issueNames} from "@/lib/issues";
 import {rich, t} from "@/lib/language";
 import {isMeasured, measureTrouble} from "@/lib/measurements";
 import {modelPage} from "@/lib/models";
@@ -163,7 +164,18 @@ export function CreateIssueProvider({children}: {children: ReactNode}) {
 
 /** Where a new issue goes unless the person says otherwise. */
 export function firstStatus(statuses: Status[]): Status | undefined {
-	return statuses.find(status => status.type === "backlog") ?? statuses.find(status => status.type === "unstarted") ?? statuses[0];
+	return statuses.find(status => status.type === "backlog") ?? statuses.find(status => status.type === "unstarted" && !status.agentId) ?? statuses[0];
+}
+
+/** A cell of the frame of properties: the name above, the picker fills it whole. */
+function Property({title, empty, children}: {title: string; empty?: boolean; children: ReactNode}) {
+	return (
+		<div className={styles.property} data-empty={empty || undefined}>
+			{/* The picker says its name itself. */}
+			<span aria-hidden="true" className={styles.propertyTitle}>{title}</span>
+			{children}
+		</div>
+	);
 }
 
 function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDone: () => void}) {
@@ -201,7 +213,7 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 	const [roleId, setRoleId] = useState(saved?.roleId ?? null);
 	const [roles] = useRoles();
 	const [chosenAgent, setChosenAgent] = useState((saved?.measure && saved.assigneeId) || "");
-	const [settings] = useAutomation(byAgent);
+	const [settings] = useAutomation(byAgent || kind === "task");
 	const [labelIds, setLabelIds] = useState<string[]>(saved?.labelIds ?? []);
 	// The bar button and the C key name no project: on a project page the issue goes to that project.
 	const [projectId, setProjectId] = useState<string | null>(
@@ -215,10 +227,15 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 	const [error, setError] = useState<ReactNode>(null);
 	/** The dialog stays open for the next issue. */
 	const [another, setAnother] = useState(false);
+	const [more, setMore] = useState(false);
 
-	const statuses = ws.statuses;
-	const status = statuses.find(item => item.id === statusId) ?? firstStatus(statuses);
+	/** The rarely needed properties of an issue are folded until asked for; those already set stay in sight. */
+	const folds = kind === "task" && !schedule;
+	const folded = folds && !more;
+
 	const project = ws.projects.find(item => item.id === projectId) ?? null;
+	const statuses = statusesFor(ws.statuses, project);
+	const status = statuses.find(item => item.id === statusId) ?? firstStatus(statuses);
 	const team = teamOf(roles?.roles ?? [], projectId);
 	/** Another project may have no such role. */
 	const role = givable(team).find(item => roleKey(item) === roleId) ?? null;
@@ -226,8 +243,13 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 	/** A post goes only to the channels of its project. */
 	const channels = project ? projectChannels(telegram, project.id) : [];
 	const automation = settings?.automation;
-	const takes = project && automation && workStatusOf(automation);
-	const agents = (takes && automation?.agents.filter(agent => agent.enabled && ws.member(agent.id))) || [];
+	/** The agent writes the title and the description itself, so one field is enough. A title that came with the draft stays. */
+	const writer = kind === "task" && !schedule && !defaults.title ? writerOf(team, automation, projectId, status?.id) : null;
+	if (writer && title) {
+		setDescription([title, description].filter(part => part.trim()).join("\n\n"));
+		setTitle("");
+	}
+	const agents = (project && automation?.agents.filter(agent => agent.enabled && ws.member(agent.id))) || [];
 	const selected = agents.find(agent => agent.id === chosenAgent) ?? agents[0];
 	const untyped = measure && project && !isMeasured(project.type);
 	const agentReady =
@@ -239,6 +261,14 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 		: null;
 	const defaultTitle = !byAgent || !project ? "" : measure ? t("Measure project “{name}”", {name: project.name}) : t("Evaluate project “{name}”", {name: project.name});
 
+	const {field} = drafts;
+	// The settings may come when a person is already typing the title: they go on in the field that has taken its place.
+	useLayoutEffect(() => {
+		if (!writer || document.activeElement !== document.body) return;
+		field.current?.focus();
+		field.current?.setSelectionRange(field.current.value.length, field.current.value.length);
+	}, [writer, field]);
+
 	const blocked = busy || drafts.uploading || (byAgent && !agentReady) || (staged && !project) || (post && !channels.length);
 	/** The next issue keeps the project and the other properties, but not what describes this one. */
 	const finish = () => {
@@ -246,13 +276,14 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 		setTitle("");
 		setDescription("");
 		setBlockedBy([]);
-		titleField.current?.focus();
+		(writer ? field : titleField).current?.focus();
 	};
 	const submit = async (event?: Pick<FormEvent, "preventDefault">) => {
 		event?.preventDefault();
 		if (blocked) return;
-		if (!title.trim() && !defaultTitle) {
-			setError("Enter a title.");
+		const name = title.trim() || (writer ? draftTitle(description) : defaultTitle);
+		if (!name) {
+			setError(writer ? t("Describe the issue.") : "Enter a title.");
 			return;
 		}
 		if (schedule && !schedule.startsOn) {
@@ -270,7 +301,6 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 		setBusy(true);
 		setError(null);
 		try {
-			const name = title.trim() || defaultTitle;
 			const text = drafts.finalText();
 			if (schedule && status) {
 				const input = {
@@ -401,28 +431,31 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 					</NativeSelect>
 				</Field>
 			)}
+			{writer ? null : (
+				<Field>
+					<FieldLabel htmlFor={titleId}>{t("Title")}</FieldLabel>
+					<Input
+						ref={titleField}
+						id={titleId}
+						value={title}
+						placeholder={goal ? t("Release a demo") : defaultTitle}
+						maxLength={255}
+						autoFocus
+						aria-invalid={error && !title.trim() && !defaultTitle ? true : undefined}
+						onChange={event => setTitle(event.target.value)}
+					/>
+				</Field>
+			)}
 			<Field>
-				<FieldLabel htmlFor={titleId}>{t("Title")}</FieldLabel>
-				<Input
-					ref={titleField}
-					id={titleId}
-					value={title}
-					placeholder={goal ? t("Release a demo") : defaultTitle}
-					maxLength={255}
-					autoFocus
-					aria-invalid={error && !title.trim() && !defaultTitle ? true : undefined}
-					onChange={event => setTitle(event.target.value)}
-				/>
-			</Field>
-			<Field>
-				<FieldLabel htmlFor={descriptionId}>{draftKinds[kind].label ?? t("Description")}</FieldLabel>
+				<FieldLabel htmlFor={descriptionId}>{writer ? t("What needs to be done") : (draftKinds[kind].label ?? t("Description"))}</FieldLabel>
 				<Textarea
 					ref={drafts.field}
 					id={descriptionId}
 					className={drafts.dropping ? draft.dropping : undefined}
 					value={description}
 					rows={byAgent || goal ? 3 : 5}
-					placeholder={schedule && !measure ? t("What needs to be done and how to check it. Markdown works.") : draftKinds[kind].placeholder}
+					aria-invalid={error && writer && !description.trim() ? true : undefined}
+					placeholder={writer ? t("Describe the issue in your own words. {agent} will write the title and the description. You can paste or drop files.", {agent: ws.member(writer)?.name}) : schedule && !measure ? t("What needs to be done and how to check it. Markdown works.") : draftKinds[kind].placeholder}
 					onChange={event => setDescription(event.target.value)}
 					onKeyDown={event => {
 						if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void submit(event);
@@ -466,71 +499,103 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 					) : null}
 				</Field>
 			) : null}
-			<div className={styles.chips} role="group" aria-label={t("Issue properties")}>
+			<div className={styles.properties} role="group" aria-label={t("Issue properties")}>
+				<Property title={t("Project")} empty={!project}>
+					<ProjectPicker
+						projects={ws.projects}
+						value={project}
+						onChange={id => {
+							setProjectId(id);
+							if (staged || post) setError(null);
+						}}
+					/>
+				</Property>
 				{staged ? null : (
 					<>
 						{status && !byAgent && !post ? (
-							<StatusPicker statuses={statuses} value={status} onChange={next => setStatusId(next.id)} layout="chip" />
-						) : null}
-						{post ? null : <PriorityPicker value={priority} onChange={setPriority} layout="chip" />}
-						{!byAgent ? (
-							<AssigneePicker
-								members={ws.members}
-								value={assigneeId ? (ws.member(assigneeId) ?? null) : null}
-								onChange={setAssigneeId}
-								layout="chip"
-							/>
-						) : null}
-						{kind === "task" && givable(team).length ? (
-							<RolePicker
-								team={team}
-								value={role && {id: roleKey(role), name: role.name, skill: role.skill}}
-								onChange={next => {
-									setRoleId(next);
-									// An agent chosen before would do it instead of the role.
-									if (next && assigneeId && ws.member(assigneeId)?.kind === "app") setAssigneeId(null);
-								}}
-								layout="chip"
-							/>
+							<Property title={t("Status")}>
+								<StatusPicker statuses={statuses} value={status} onChange={next => setStatusId(next.id)} />
+							</Property>
 						) : null}
 						{post ? null : (
-							<LabelsPicker
-								labels={labels}
-								value={labels.filter(label => labelIds.includes(label.id))}
-								onChange={setLabelIds}
-								onCreate={async name => {
-									const {label} = await api.createLabel(ws.slug, {name});
-									setLabels(current => [...current, label]);
-									void ws.reload();
-									return label;
-								}}
-								layout="chip"
-							/>
+							<Property title={t("Priority")} empty={!priority}>
+								<PriorityPicker value={priority} onChange={setPriority} />
+							</Property>
 						)}
-						{goal || schedule || post ? null : <BlockersPicker value={blockedBy} onChange={setBlockedBy} projectId={projectId} layout="chip" />}
-						{goal || post || measure ? null : <RequirementsPicker value={requires} onChange={setRequires} layout="chip" />}
-						{schedule || post ? null : <DueDatePicker value={dueDate} onChange={setDueDate} layout="chip" />}
-						{repeatable ? (
-							<RepeatPicker
-								value={repeat?.unit ?? null}
-								required={recurring}
-								onChange={unit => setRepeat(unit && {
-									...newSchedule(unit, today()),
-									...(repeat && {every: repeat.every, startsOn: repeat.startsOn, timeZone: repeat.timeZone}),
-								})}
-							/>
+						{!byAgent ? (
+							<Property title={t("Assignee")} empty={!assigneeId}>
+								<AssigneePicker
+									members={ws.members}
+									value={assigneeId ? (ws.member(assigneeId) ?? null) : null}
+									onChange={setAssigneeId}
+								/>
+							</Property>
+						) : null}
+						{kind === "task" && givable(team).length ? (
+							<Property title={t("Role")} empty={!role}>
+								<RolePicker
+									team={team}
+									value={role && {id: roleKey(role), name: role.name, skill: role.skill}}
+									onChange={next => {
+										setRoleId(next);
+										// An agent chosen before would do it instead of the role.
+										if (next && assigneeId && ws.member(assigneeId)?.kind === "app") setAssigneeId(null);
+									}}
+								/>
+							</Property>
+						) : null}
+						{post ? null : (
+							<Property title={t("Labels")} empty={!labelIds.length}>
+								<LabelsPicker
+									labels={labels}
+									value={labels.filter(label => labelIds.includes(label.id))}
+									onChange={setLabelIds}
+									onCreate={async name => {
+										const {label} = await api.createLabel(ws.slug, {name});
+										setLabels(current => [...current, label]);
+										void ws.reload();
+										return label;
+									}}
+								/>
+							</Property>
+						)}
+						{schedule || post ? null : (
+							<Property title={t("Due date")} empty={!dueDate}>
+								<DueDatePicker value={dueDate} onChange={setDueDate} />
+							</Property>
+						)}
+						{goal || schedule || post || (folded && !blockedBy.length) ? null : (
+							<Property title={t("Waits for")} empty={!blockedBy.length}>
+								<BlockersPicker value={blockedBy} onChange={setBlockedBy} projectId={projectId} />
+							</Property>
+						)}
+						{goal || post || measure || (folded && !requires.length) ? null : (
+							<Property title={t("Computer")} empty={!requires.length}>
+								<RequirementsPicker value={requires} onChange={setRequires} />
+							</Property>
+						)}
+						{repeatable && !folded ? (
+							<Property title={t("Repeats")} empty={!repeat}>
+								<RepeatPicker
+									value={repeat?.unit ?? null}
+									required={recurring}
+									onChange={unit => setRepeat(unit && {
+										...newSchedule(unit, today()),
+										...(repeat && {every: repeat.every, startsOn: repeat.startsOn, timeZone: repeat.timeZone}),
+									})}
+								/>
+							</Property>
+						) : null}
+						{folds ? (
+							<div className={styles.property}>
+								<Button type="button" variant="ghost" size="sm" className={styles.moreProperties} aria-expanded={more} onClick={() => setMore(!more)}>
+									{more ? t("Fewer properties") : t("More properties")}
+									<ChevronDownIcon aria-hidden="true" size={16} strokeWidth={1.5} />
+								</Button>
+							</div>
 						) : null}
 					</>
 				)}
-				<ProjectPicker
-					projects={ws.projects}
-					value={project}
-					onChange={id => {
-						setProjectId(id);
-						if (staged || post) setError(null);
-					}}
-					layout="chip"
-				/>
 			</div>
 			{schedule ? <RepeatFields value={schedule} onChange={setRepeat} /> : null}
 			{error ? <FieldError>{error}</FieldError> : null}

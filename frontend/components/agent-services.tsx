@@ -2,13 +2,13 @@
 
 import {useCallback, useEffect, useId, useRef, useState, type FormEvent} from "react";
 import {CheckIcon} from "lucide-react";
-import {atmosphereDropProps} from "@jourloy/00/components";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
-import {Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/ui/dialog";
+import {Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
 import {Field, FieldDescription, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {toast} from "@jourloy/00/ui/toast";
+import {sheet} from "@/components/cast/figures";
 import {
 	api,
 	errorText,
@@ -321,7 +321,7 @@ export function AgentServices() {
 						const blocked = !data.configured || !signIn;
 						const complete = next.step === 4 && !!result?.ok;
 						return (
-							<li key={service} {...atmosphereDropProps(complete ? "green" : undefined)} className={own.card}>
+							<li key={service} {...sheet} className={own.card}>
 								<div className={setup.head}>
 									<h3 className={app.h3}>{name}</h3>
 									<span data-complete={complete}>

@@ -1,5 +1,5 @@
 /* The team of a project: who is in it, what each kind of role is for, and the way an issue takes through it. */
-import type {AskRule, Model, ModelStage, PathStep, TeamRole, RoleInput, Roles, Skill, User} from "./api";
+import type {AskRule, Automation, Model, ModelStage, PathStep, TeamRole, RoleInput, Roles, Skill, User} from "./api";
 import {t} from "./language";
 import type {ModelWay} from "./models";
 
@@ -102,6 +102,14 @@ export function teamOf(roles: TeamRole[], projectId: string | null): TeamRole[] 
 export const skilled = (team: TeamRole[], skill: Skill) =>
 	team.find(role => role.skill === skill && role.enabled && role.hands.length > 0);
 
+/** The agent that writes up an issue created in this status of the project, title and description, if there is one. */
+export function writerOf(team: TeamRole[], automation: Pick<Automation, "agents" | "path" | "projects"> | null | undefined, projectId: string | null, statusId: string | undefined): string | null {
+	if (!automation || !projectId || !automation.projects.includes(projectId)) return null;
+	if (!automation.path.some(step => step.kind === "groom" && step.statusId === statusId)) return null;
+	const agentId = skilled(team, "lead")?.hands[0].agentId;
+	return automation.agents.find(agent => agent.id === agentId && agent.enabled)?.id ?? null;
+}
+
 /** Whom an issue may be given to. */
 export const givable = (team: TeamRole[]) =>
 	team.filter(role => role.enabled && role.hands.length > 0 && role.skill !== "lead" && role.skill !== "checker");
@@ -172,16 +180,17 @@ export function issueRoute(team: TeamRole[], path: PathStep[], chosen: TeamRole 
 			gets: t("Your issue, the project, the team"),
 			gives: t("A clear issue"),
 		}));
+		if (has("work")) stops.push(you("give", t("Choose the agent"), t("Move the issue to the status of an agent, and it starts. Until then nobody takes it."), t("A clear issue"), t("The status of an agent")));
 	}
 	if (has("work")) {
-		const role = chosen ?? lead;
-		stops.push(by(role, [], "", t("Work"), {
+		const agents = path.flatMap(step => (step.kind === "work" && step.agentId ? [step.agentId] : []));
+		stops.push(by(chosen ?? undefined, agents, t("Agent"), t("Work"), {
 			key: "work",
-			label: role === lead ? t("Does it itself") : t("Does the work"),
-			about: role === lead
-				? t("No role fits or none is needed, so the lead does the issue.")
-				: role!.hands.length > 1
-					? t("Agents of the role take issues in turn and stand in for each other when one is out of its limit.")
+			label: t("Does the work"),
+			about: !chosen
+				? t("The agent whose status the issue is in does it. For an issue without a role it can be any agent of the project.")
+				: chosen.hands.length > 1
+					? t("The agent whose status the issue is in does it, with what you told this role.")
 					: t("Works by the description, with what you told this role."),
 			gets: t("Description and comments"),
 			gives: t("Changes in the project"),
@@ -213,12 +222,12 @@ export function issueQuality(team: TeamRole[]): Quality {
 		return {
 			level: 2,
 			title: t("Fine"),
-			about: givable(team).length ? t("There are roles, but nobody checks their work before you.") : t("The lead writes issues up, does them and checks itself."),
+			about: givable(team).length ? t("There are roles, but nobody checks their work before you.") : t("The lead writes issues up, but nobody checks the work before you."),
 			lacks: "checker",
 		};
 	return givable(team).length
 		? {level: 3, title: t("Good"), about: t("The lead finds the right role, and another agent checks the result.")}
-		: {level: 3, title: t("Good"), about: t("The lead does everything, and another agent checks the result.")};
+		: {level: 3, title: t("Good"), about: t("The lead writes issues up, and another agent checks the result.")};
 }
 
 /* 3D models, sets, animations and references: the same rules are in the API (`models.rs`, `model_hand` in the database). */
@@ -434,8 +443,16 @@ export function modelRoute(team: TeamRole[], kind: ModelKind, performer: User | 
 	return stops;
 }
 
+/** The same way in a few lines, for whoever starts the work: what comes out of the agents each time, and what a person decides then. */
+export function shortRoute(stops: Stop[]): Stop[] {
+	const steps = stops.filter(stop => stop.who !== "slot" && stop.key !== "start" && stop.key !== "check");
+	return steps.filter((stop, index) =>
+		stop.who === "you" ? steps[index - 1]?.who !== "you" : !steps[index + 1] || steps[index + 1].who === "you"
+	);
+}
+
 /** How good a model, a set, an animation or a reference is going to be with such a team. */
-export function modelQuality(team: TeamRole[], kind: ModelKind): Quality {
+export function modelQuality(team: TeamRole[], kind: ModelKind, performer: User | null = null): Quality {
 	const has = (skill: Skill) => Boolean(skilled(team, skill));
 	const good = (about: string): Quality => ({level: 3, title: t("Good"), about});
 	const fine = (about: string, lacks: Template["skill"]): Quality => ({level: 2, title: t("Fine"), about, lacks});
@@ -459,6 +476,9 @@ export function modelQuality(team: TeamRole[], kind: ModelKind): Quality {
 		return poor(kind === "set"
 			? t("Without a common picture every asset will look its own way, and you choose their number in advance.")
 			: t("The model is built from words alone, so its look is a surprise."), "artist");
-	if (!has("checker")) return fine(t("Pictures come first, but nobody checks the model before you."), "checker");
+	if (!has("checker"))
+		return fine(!performer && modelsAcceptedBy(team) === "nobody"
+			? t("Pictures come first, but nobody checks the finished model: it is saved right away.")
+			: t("Pictures come first, but nobody checks the model before you."), "checker");
 	return good(t("Pictures come first, and the model is checked before it gets to you."));
 }

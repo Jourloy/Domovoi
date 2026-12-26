@@ -1,0 +1,54 @@
+/* Layers with a cast of their own: the window gives its padding to the cast, which paints up to its edges. */
+.layer.layer {
+	padding: 0;
+}
+.dialog {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	gap: 16px;
+	min-width: 0;
+	padding: 24px;
+	background: transparent;
+}
+/* The lines are holes in the menu, so it has the colour that shows through them. */
+.layer.layer:has(> .menu) {
+	background: var(--a00-ground);
+}
+.menu {
+	display: grid;
+	padding: 6px;
+	background: transparent;
+}
+.menu [data-a00-cast]:is([role^="menuitem"], a) {
+	justify-content: flex-start;
+	min-height: 40px;
+	padding: 8px 12px;
+	font: 400 14px/1.4 var(--a00-font-ui);
+}
+.table {
+	min-width: 0;
+	padding: 6px 8px;
+}
+.scroll {
+	background: transparent;
+}
+.choices {
+	padding: 4px;
+}
+.choices [data-slot="toggle-group-item"] {
+	min-height: 36px;
+	padding: 6px 14px;
+	font: 500 14px/1.4 var(--a00-font-ui);
+}
+@media (max-width: 639px) {
+	.dialog {
+		padding: 16px;
+	}
+}
+@media (pointer: coarse) {
+	.menu [data-a00-cast]:is([role^="menuitem"], a),
+	.choices [data-slot="toggle-group-item"] {
+		min-height: 44px;
+	}
+}

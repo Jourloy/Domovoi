@@ -126,6 +126,9 @@
 		border-radius: var(--a00-radius-control, var(--a00-radius-md, 0));
 		background: var(--a00-surface, #fafaf7);
 		font-size: 16px;
+	}
+	/* Doubled: the control also carries `.base` (line height 1.5), and which of the two comes later depends on the bundle. */
+	.control.control {
 		line-height: 1.4;
 	}
 	.control::placeholder {

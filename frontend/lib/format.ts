@@ -1,5 +1,5 @@
 /* Wording and formatting shared by the screens. */
-import type {GamePlatform, Priority, ProjectState, ProjectType, Status, StatusType} from "./api";
+import type {GamePlatform, Priority, Project, ProjectState, ProjectType, Status, StatusType} from "./api";
 import {perLanguage, t} from "./language";
 
 export const PRODUCT_NAME = "Domovoi";
@@ -31,6 +31,14 @@ export function mergeStatuses(statuses: Status[]): Status[] {
 		.filter((status, index) => statuses.findIndex(other => sameStatus(other, status)) === index)
 		.sort((a, b) => statusTypeOrder.indexOf(a.type) - statusTypeOrder.indexOf(b.type) || a.position - b.position);
 }
+
+/** The statuses an issue of the project can go to: an agent's only where the agent takes issues, and always the one it is in. */
+export const statusesFor = (statuses: Status[], project: Pick<Project, "agentIds"> | null | undefined, current?: string): Status[] =>
+	statuses.filter(status => !status.agentId || status.id === current || project?.agentIds?.includes(status.agentId));
+
+/** In a menu the statuses of agents stand apart from the others: whether a line goes before this one. */
+export const startsBlock = (status: Status, index: number, statuses: Status[]): boolean =>
+	index > 0 && Boolean(status.agentId) !== Boolean(statuses[index - 1].agentId);
 
 /** The place of a status among the "started" ones of the workspace; nothing for the other types. */
 export type StartedStep = {index: number; count: number};

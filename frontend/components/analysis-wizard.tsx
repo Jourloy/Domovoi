@@ -5,12 +5,14 @@ import {ArrowLeftIcon, ArrowRightIcon} from "lucide-react";
 import {useEffect, useRef, useState, type ClipboardEvent, type FormEvent} from "react";
 import {AtmosphereIcon} from "@jourloy/00/components/AtmosphereIcon";
 import {AtmosphereNumeral} from "@jourloy/00/components/AtmosphereNumeral";
-import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
-import {Button} from "@jourloy/00/ui/button";
+import {AtmosphereWindow} from "@/components/cast/window";
+import {Button} from "@/components/cast/button";
 import {Field, FieldDescription, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Textarea} from "@jourloy/00/ui/textarea";
+import {card} from "@/components/cast/figures";
+import {AtmosphereCast} from "@jourloy/00/components/AtmosphereCast";
 import {Link, useRouter} from "@/components/navigation";
 import {api, errorText, type ProjectType} from "@/lib/api";
 import {
@@ -318,6 +320,7 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 						{(["market", "idea", "decision"] as const).map(value => (
 							<button
 								key={value}
+								{...card}
 								type="button"
 								className={`${wizard.tile} ${styles.card}`}
 								onClick={() => {
@@ -351,6 +354,7 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 							{choices.map(item => (
 								<button
 									key={item.id}
+									{...card}
 									type="button"
 									className={`${wizard.tile} ${styles.product}`}
 									onClick={() => {
@@ -365,9 +369,11 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 							))}
 						</div>
 						<div className={`${wizard.actions} ${styles.actions}`}>
+							<AtmosphereCast className={wizard.actionsCast}>
 							<Button variant="outline" onClick={() => go(0)}>
 								<ArrowLeftIcon aria-hidden="true" />{" "}{t("Back")}
 							</Button>
+							</AtmosphereCast>
 						</div>
 					</>
 				) : null}
@@ -606,6 +612,7 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 								<FieldError>{drafts.trouble || error}</FieldError>
 							) : null}
 							<div className={`${wizard.actions} ${styles.actions}`}>
+								<AtmosphereCast className={wizard.actionsCast}>
 								<Button
 									type="button"
 									variant="outline"
@@ -623,6 +630,7 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 											: t("Start analysis")}
 									<ArrowRightIcon aria-hidden="true" />
 								</Button>
+								</AtmosphereCast>
 							</div>
 						</form>
 						<AtmosphereWindow title={t("What agents will check")} bodyClassName={styles.plan} padded>

@@ -102,8 +102,11 @@ and the commands never go through the API. The approval of commands and the fold
 a release and a test build do not run at once on a computer.
 
 Where an issue goes from status to status is the path (`workflow_steps`, "How agents work" in `docs/api.md`): one for the workspace,
-laid by the API itself (`usual` in `backend/src/automation.rs`). It is not a setting: who does what is decided by the team alone, do
-not bring back steps for a named agent or paths of projects. It is read by the API (evaluation, the issue for evaluating a project)
+laid by the API itself (`usual` in `backend/src/automation.rs`). It is not a setting: do not bring back paths of projects. Every
+agent has a status of its own (`statuses.agent_id`, `add_agent` in `backend/src/statuses.rs`, "Statuses" in `docs/api.md`), and work
+starts only from there: nobody takes issues from Todo by itself, a person moves them. Where an agent takes issues, only `takes` in the
+database decides; the site shows its status only there (`agentIds`, `statusesFor` in `frontend/lib/format.ts`). A new query that looks
+for a status by its type must leave out those of agents. The path is read by the API (evaluation, the issue for evaluating a project)
 and `desktop/src/runner.js`, which still knows councils and named agents for older servers. Agents may not create statuses.
 
 Who does the work is the team ("Team" in `docs/api.md`): the lead and the roles, `backend/src/roles.rs`, set in "Settings →
@@ -233,10 +236,15 @@ Game statistics are collected by `backend/src/stats.rs`: addresses of the stores
 Keys of the stores are needed in the clear, so they are encrypted in the database (`backend/src/secrets.rs`, `SECRETS_KEY`): do not write
 them to the log or give them out in answers ("Game statistics" in `docs/api.md`).
 
+The site is drawn in the "Cast" edition of 00 (§20.17 of the design system). Take buttons, dialogs, menus, tabs, tables and windows from
+`frontend/components/cast/`, not from `@jourloy/00/ui`, and give a surface its figure from `cast/figures.ts` (`sheet`, `card`, `main`,
+`picked`) instead of a border, a background or a shadow. What scrolls by itself, floats over the page or opens above it needs an
+`AtmosphereCast` of its own.
+
 The settings of the site (`frontend/components/settings.tsx`) are pages in groups: You, Workspace, Agents, Connections. A page has
 one subject and a sentence about it; a new setting goes to the page of its subject, what is changed rarely into a dialog. They are
-drawn in the "Merge" edition of 00: a subject is a drop (`Panel`, `Shelf` in `settings-panel.tsx`), a card or a frame inside a drop is not
-needed. An address that was once given out (`?tab=agents`) stays in `moved`: the app and old messages lead there.
+sheets of the "Cast" edition of 00: a subject is a sheet (`Panel`, `Shelf` in `settings-panel.tsx`), a card or a frame inside a sheet is
+not needed. An address that was once given out (`?tab=agents`) stays in `moved`: the app and old messages lead there.
 
 Checks: `cargo fmt`, `cargo clippy --all-targets`, `cargo test` in `backend/` and `telegram/`, `npm test` in `desktop/`,
 `npm run lint`, `npm run check-types`, `npm test` and `npm run build` in `frontend/`. The end-to-end test `tests/journey.rs` runs only

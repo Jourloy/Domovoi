@@ -3,9 +3,10 @@
 import dynamic from "next/dynamic";
 import {CopyIcon, DownloadIcon, PencilIcon, Trash2Icon, UploadIcon} from "lucide-react";
 import {useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject} from "react";
-import {Button} from "@jourloy/00/ui/button";
+import {Button, OnFoil} from "@/components/cast/button";
+import {main, sheet} from "@/components/cast/figures";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
@@ -65,7 +66,6 @@ import {UploadChoice, channelLabel, useYoutubeChannels} from "./youtube-channels
 import {usePageProject, useWorkspace} from "./workspace";
 import issueStyles from "./issue.module.css";
 import styles from "./videos.module.css";
-import waiting from "./waiting.module.css";
 
 type Loaded = {video: Video; workflow?: VideoWorkflow; comments: Comment[]; activity: Activity[]};
 /** Sends a change of the video and shows the result; `false` when the API has refused it. */
@@ -700,12 +700,14 @@ function Step({
 			? {title: t("The video is out"), text: t("It is published on every selected platform."), body: accepted ? again : null}
 			: {title: t("The video is done"), text: t("It has passed every stage. Publication is off in this project.")},
 	};
+	const waits = waitsFor({...video, questionId: null}, ws.viewer.id);
 	const {title, text, body} = content[stage];
 	const {instructions = "", files = []} = workflow?.stages.find(item => item.stage === stage) ?? {};
 
 	return (
 		<section
-			className={`${styles.step} ${waitsFor({...video, questionId: null}, ws.viewer.id) ? waiting.waiting : ""}`}
+			{...(waits ? main : sheet)}
+			className={styles.step}
 			aria-labelledby="step-title"
 		>
 			<h2 id="step-title" className={styles.stepTitle}>
@@ -732,7 +734,7 @@ function Step({
 					}}
 				/>
 			) : null}
-			{body}
+			<OnFoil value={waits}>{body}</OnFoil>
 		</section>
 	);
 }

@@ -17,7 +17,8 @@ export type Role = "owner" | "member" | "app";
 export type Member = User & {role: Role; joinedAt: string};
 
 export type StatusType = "backlog" | "unstarted" | "started" | "completed" | "canceled";
-export type Status = {id: string; name: string; type: StatusType; position: number};
+/** `agentId`: the agent that takes issues from this status; it comes and goes with the agent. Not in the status of an issue. */
+export type Status = {id: string; name: string; type: StatusType; position: number; agentId?: string | null};
 export type Label = {id: string; name: string} & LabelLook;
 
 export type ProjectState = "planned" | "started" | "paused" | "completed" | "canceled";
@@ -106,6 +107,8 @@ export type Project = {
 	ships?: boolean;
 	/** It has a file that says how to build it for tests, or was built before. Not in older APIs. */
 	testBuilds?: boolean;
+	/** The agents that take issues of the project: only their statuses are shown for it. Not in older APIs. */
+	agentIds?: string[];
 } & LabelLook;
 
 /** The platforms the API collects statistics from. */
@@ -1040,7 +1043,7 @@ export type PathStep = {
 	statusId: string;
 	/** Whom of the team the step is for; `performer` is whoever the issue is for. */
 	who: StepWho;
-	/** Who that is in the workspace now, if anybody. */
+	/** Who that is in the workspace now, if anybody. For `work` it is the agent the status belongs to. */
 	agentId: string | null;
 	/** Work: where the app moves the issue as the agent starts; `null` — it stays. */
 	progressId: string | null;

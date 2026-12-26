@@ -6,6 +6,7 @@ import {cn} from "../../utils";
 import {mergeClassName, usePortalContainer} from "../_internal";
 import {Button} from "../button";
 import styles from "./dialog.module.css";
+import {uiText} from "../../locale";
 
 export type DialogProps = DialogPrimitive.Root.Props;
 export type DialogTriggerProps = DialogPrimitive.Trigger.Props;
@@ -59,7 +60,7 @@ function DialogContent({
 	className,
 	children,
 	showCloseButton = true,
-	closeLabel = "Закрыть",
+	closeLabel = uiText("Закрыть"),
 	...props
 }: DialogContentProps) {
 	return (
@@ -92,7 +93,7 @@ function DialogHeader({className, ...props}: DialogHeaderProps) {
 function DialogFooter({
 	className,
 	showCloseButton = false,
-	closeLabel = "Закрыть",
+	closeLabel = uiText("Закрыть"),
 	children,
 	...props
 }: DialogFooterProps) {

@@ -2,12 +2,12 @@
 
 import {PencilIcon, XIcon} from "lucide-react";
 import {useId, useState, type FormEvent} from "react";
-import {atmosphereDropProps} from "@jourloy/00/components";
 import {Badge} from "@jourloy/00/ui/badge";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {toast} from "@jourloy/00/ui/toast";
+import {sheet} from "@/components/cast/figures";
 import {api, errorText, type Computer} from "@/lib/api";
 import {osNames, specsText} from "@/lib/automation";
 import {ago} from "@/lib/format";
@@ -75,7 +75,7 @@ function Device({
 	};
 
 	return (
-		<li {...atmosphereDropProps()} className={own.card}>
+		<li {...sheet} className={own.card}>
 			<NameEditor
 				label={t("Name##of a thing")}
 				value={computer.name}

@@ -1,9 +1,9 @@
 import {useEffect, useId, useState, type ReactNode} from "react";
 import {ArrowRightIcon, ChevronDownIcon, DownloadIcon} from "lucide-react";
 import {AtmosphereIcon} from "@jourloy/00/components/AtmosphereIcon";
-import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
-import {Button} from "@jourloy/00/ui/button";
-import {Tabs, TabsContent, TabsList, TabsTrigger} from "@jourloy/00/ui/tabs";
+import {AtmosphereWindow} from "@/components/cast/window";
+import {Button} from "@/components/cast/button";
+import {Tabs, TabsContent, TabsList, TabsTrigger} from "@/components/cast/tabs";
 import {Link} from "@/components/navigation";
 import {
 	analysisSteps,

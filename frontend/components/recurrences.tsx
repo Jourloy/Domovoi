@@ -2,8 +2,9 @@
 
 import {PauseIcon, PlayIcon, PlusIcon, Trash2Icon} from "lucide-react";
 import {useCallback, useState} from "react";
-import {Button} from "@jourloy/00/ui/button";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
+import {Button} from "@/components/cast/button";
+import {sheet} from "@/components/cast/figures";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {api, errorText, type Recurrence, type TeamRole} from "@/lib/api";
@@ -62,7 +63,7 @@ export function RecurrencesPage() {
 					}
 				>
 					{(recurrences: Recurrence[]) => (
-						<ul className={styles.rows}>
+						<ul {...sheet} className={styles.rows}>
 							{recurrences.map(recurrence => (
 								<Row key={recurrence.id} recurrence={recurrence} roles={roles?.roles ?? []} />
 							))}

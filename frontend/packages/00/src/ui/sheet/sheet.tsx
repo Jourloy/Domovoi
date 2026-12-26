@@ -6,6 +6,7 @@ import {cn} from "../../utils";
 import {mergeClassName, usePortalContainer} from "../_internal";
 import {Button} from "../button";
 import styles from "./sheet.module.css";
+import {uiText} from "../../locale";
 
 export type SheetSide = "top" | "right" | "bottom" | "left";
 
@@ -57,7 +58,7 @@ function SheetContent({
 	children,
 	side = "right",
 	showCloseButton = true,
-	closeLabel = "Закрыть",
+	closeLabel = uiText("Закрыть"),
 	...props
 }: SheetContentProps) {
 	return (

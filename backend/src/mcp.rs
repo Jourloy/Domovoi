@@ -552,7 +552,12 @@ fn find_status<'t>(statuses: &'t [Status], reference: &str) -> Result<&'t Status
     statuses
         .iter()
         .find(|status| status.id.to_string() == wanted || status.name.to_lowercase() == lower)
-        .or_else(|| statuses.iter().find(|status| status.kind == lower))
+        .or_else(|| {
+            // An agent is started only by the name of its status.
+            statuses
+                .iter()
+                .find(|status| status.kind == lower && status.agent_id.is_none())
+        })
         .ok_or_else(|| {
             let all: Vec<&str> = statuses.iter().map(|s| s.name.as_str()).collect();
             Fail(format!(
@@ -1213,6 +1218,7 @@ mod tests {
             name: name.into(),
             kind: kind.into(),
             position,
+            agent_id: None,
         };
         let statuses = [
             status("Backlog", "backlog", 0),

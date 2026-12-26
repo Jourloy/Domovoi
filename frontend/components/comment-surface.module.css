@@ -2,6 +2,8 @@
 	position: relative;
 	padding-bottom: 36px;
 	--a00-muted: light-dark(#595b60, #c1c4d8);
+}
+:is(.stars, .waves, .dawn)[data-animated]:not([data-a00-cast]) {
 	background: var(--tint);
 }
 .stars {

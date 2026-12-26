@@ -1,16 +1,15 @@
 import {useState} from "react";
 import {Badge} from "@jourloy/00/ui/badge";
-import {Button} from "@jourloy/00/ui/button";
+import {Button, OnFoil} from "@/components/cast/button";
+import {main} from "@/components/cast/figures";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {api, errorText, type Comment, type RoleRequest} from "@/lib/api";
-import {startedStep} from "@/lib/format";
 import {t} from "@/lib/language";
 import {announceIssuesChanged} from "./create-issue";
-import {StatusIcon, WaitingIcon} from "./icons";
+import {StatusMark, WaitingIcon} from "./icons";
 import {useWorkspace} from "./workspace";
 import styles from "./issue.module.css";
-import waiting from "./waiting.module.css";
 
 /** An agent asks for another role in its comment `question`, and a person decides. */
 export function AskedOf({request, question, identifier}: {request: RoleRequest; question: Comment; identifier: string}) {
@@ -28,21 +27,23 @@ export function AskedOf({request, question, identifier}: {request: RoleRequest; 
 		}
 	};
 	return (
-		<section className={`${styles.question} ${waiting.waiting}`} aria-labelledby="question-title">
-			<WaitingIcon />
-			<p>
-				<strong id="question-title">
-					{t("{agent} asks the role “{role}” for help.", {agent: question.author.name || t("An agent"), role: request.role.name})}
-				</strong>{" "}
-				{request.items.map(item => item.title).join(", ")}. <a href={`#comment-${question.id}`}>{t("What exactly")}</a>
-			</p>
-			{ws.isHuman ? (
-				<>
-					<Button size="sm" disabled={busy} onClick={() => void decide(true)}>{t("Allow")}</Button>
-					<Button size="sm" variant="outline" disabled={busy} onClick={() => void decide(false)}>{t("Decline")}</Button>
-				</>
-			) : null}
-		</section>
+		<OnFoil value={true}>
+			<section {...main} className={styles.question} aria-labelledby="question-title">
+				<WaitingIcon />
+				<p>
+					<strong id="question-title">
+						{t("{agent} asks the role “{role}” for help.", {agent: question.author.name || t("An agent"), role: request.role.name})}
+					</strong>{" "}
+					{request.items.map(item => item.title).join(", ")}. <a href={`#comment-${question.id}`}>{t("What exactly")}</a>
+				</p>
+				{ws.isHuman ? (
+					<>
+						<Button size="sm" disabled={busy} onClick={() => void decide(true)}>{t("Allow")}</Button>
+						<Button size="sm" variant="outline" disabled={busy} onClick={() => void decide(false)}>{t("Decline")}</Button>
+					</>
+				) : null}
+			</section>
+		</OnFoil>
 	);
 }
 
@@ -59,7 +60,7 @@ export function Requests({requests}: {requests: RoleRequest[]}) {
 					request.state === "granted"
 						? request.issues.map(issue => (
 								<li key={issue.id}>
-									<StatusIcon type={issue.status.type} name={issue.status.name} step={startedStep(issue.status, ws.statuses)} />
+									<StatusMark status={issue.status} statuses={ws.statuses} />
 									<span className={styles.identifier}>{issue.identifier}</span>
 									<Link href={`/w/${ws.slug}/issue/${issue.identifier}`}>{issue.title}</Link>
 									<Badge variant="outline">{request.role.name}</Badge>

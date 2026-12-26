@@ -8,11 +8,11 @@ import {
 	type DayButton,
 	type Locale,
 } from "react-day-picker";
-import {ru} from "react-day-picker/locale";
 import {ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon} from "lucide-react";
 import {cn} from "../../utils";
 import {Button, buttonVariants, type ButtonVariant} from "../button";
 import styles from "./calendar.module.css";
+import {calendarLocale} from "../../locale";
 
 /** shadcn's props: everything `DayPicker` takes (the three selection modes included) plus `buttonVariant` for the month arrows. */
 export type CalendarProps = ComponentProps<typeof DayPicker> & {
@@ -74,7 +74,7 @@ function Calendar({
 	showOutsideDays = true,
 	captionLayout = "label",
 	buttonVariant = "ghost",
-	locale = ru,
+	locale = calendarLocale(),
 	formatters,
 	components,
 	...props

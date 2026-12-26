@@ -51,6 +51,16 @@ test('the evaluator plans its own criteria for a task in the review status, then
   assert.deepEqual(jobs({ ...task, identifier: 'DOM-6' }, { ...settings, paths: { Other: steps } }), [], 'another project reviews');
 });
 
+test('each agent takes issues from its own status, on an older site from the common one', () => {
+  const workspace = { statuses: ['Todo', 'Claude', 'Codex', 'In Review'].map((name) => ({ id: name, name })), projects: [] };
+  const mine = { claude: 'u1', codex: 'u2' };
+  const agents = Object.values(mine).map((id) => ({ id, enabled: true, model: '', effort: '', mode: '' }));
+  const step = (statusId, agentId) => ({ kind: 'work', who: 'performer', statusId, agentId, progressId: null, toId: 'In Review' });
+  const from = (...path) => Object.values(work.resolve({ agents, projects: [], path }, workspace, mine).agents).map((a) => a.workStatus);
+  assert.deepEqual(from(step('Claude', 'u1'), step('Codex', 'u2')), ['Claude', 'Codex']);
+  assert.deepEqual(from(step('Todo', null)), ['Todo', 'Todo']);
+});
+
 test('the site names the evaluator and its status in the path, an older site none', () => {
   const workspace = { statuses: [{ id: 's1', name: 'In Review' }, { id: 's2', name: 'Done' }], projects: [{ id: 'p', name: 'Site' }] };
   const automation = { agents: [], projects: [] };

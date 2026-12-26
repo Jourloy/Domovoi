@@ -1,6 +1,6 @@
-import type {Priority, StatusType, User} from "@/lib/api";
-import {initials, priorityNames, statusTypeNames, type StartedStep} from "@/lib/format";
-import {agentMark, AgentMark} from "./agent-mark";
+import type {Priority, Status, StatusType, User} from "@/lib/api";
+import {initials, priorityNames, startedStep, statusTypeNames, type StartedStep} from "@/lib/format";
+import {agentMark, AgentMark, FaintMark} from "./agent-mark";
 import {PersonMark} from "./person-mark";
 import styles from "./icons.module.css";
 
@@ -62,6 +62,19 @@ export function StatusIcon({type, name, step = {index: 0, count: 1}}: {type: Sta
 			) : null}
 			{type === "completed" ? <path d="M5 8.2 7 10.2 11 5.8" fill="none" /> : null}
 			{type === "canceled" ? <path d="M5.5 5.5 10.5 10.5M10.5 5.5 5.5 10.5" fill="none" /> : null}
+		</svg>
+	);
+}
+
+/** The icon of a status of the workspace: the faint ghost of the agent it belongs to, or that of its type. */
+export function StatusMark({status, statuses}: {status: Status; statuses: Status[]}) {
+	// The status of an issue does not say whose it is; that of the workspace does.
+	const mark = statuses.find(item => item.id === status.id)?.agentId ? agentMark(status.name) : undefined;
+	if (!mark) return <StatusIcon type={status.type} name={status.name} step={startedStep(status, statuses)} />;
+	return (
+		<svg className={styles.faint} viewBox="0 0 16 16" width="16" height="16" shapeRendering="crispEdges" role="img" aria-label={status.name}>
+			<title>{status.name}</title>
+			<FaintMark mark={mark} />
 		</svg>
 	);
 }

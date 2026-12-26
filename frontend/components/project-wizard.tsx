@@ -8,13 +8,15 @@ import {ArrowLeftIcon, ArrowRightIcon} from "lucide-react";
 import {useEffect, useId, useRef, useState, type FormEvent, type ReactNode} from "react";
 import {AtmosphereIcon} from "@jourloy/00/components/AtmosphereIcon";
 import {AtmosphereNumeral} from "@jourloy/00/components/AtmosphereNumeral";
-import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
+import {AtmosphereWindow} from "@/components/cast/window";
 import {Badge} from "@jourloy/00/ui/badge";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {Switch} from "@jourloy/00/ui/switch";
 import {Textarea} from "@jourloy/00/ui/textarea";
+import {AtmosphereCast, atmosphereCastProps} from "@jourloy/00/components/AtmosphereCast";
+import {picked, sheet} from "@/components/cast/figures";
 import {Link, useRouter} from "@/components/navigation";
 import type {ProjectDraft} from "@/lib/analyses";
 import {
@@ -102,6 +104,9 @@ function still() {
 	);
 }
 
+const tile = (chosen: boolean, disabled?: boolean) =>
+	atmosphereCastProps(chosen ? "foil" : "paper", {radius: 12, hover: chosen || disabled ? undefined : "foil"});
+
 /**
  * Options as tiles or chips: radios for one value, checkboxes for several. The inputs stay real and only look different, so the
  * keyboard and screen readers work as with any form.
@@ -127,10 +132,11 @@ function Choices<T extends string | number | null>({
 	return (
 		<fieldset className={styles.choices}>
 			<legend className={styles.legend}>{label}</legend>
-			<div className={look === "tile" ? styles.tiles : styles.chips}>
+			<div {...(look === "chip" && sheet)} className={look === "tile" ? styles.tiles : styles.chips}>
 				{options.map((option, place) => (
 					<label
 						key={String(option.value)}
+						{...(look === "tile" ? tile(isChosen(option.value), option.disabled) : picked(isChosen(option.value)))}
 						className={look === "tile" ? styles.tile : styles.chip}
 					>
 						<input
@@ -219,7 +225,7 @@ function StageCard({
 			<span className={styles.stageMarker} aria-hidden="true">
 				{String(place).padStart(2, "0")}
 			</span>
-			<div className={styles.stageBody}>
+			<div {...(on ? sheet : {})} className={styles.stageBody}>
 				<div className={styles.stageHead}>
 					<AtmosphereIcon name={stageIcons[stage]} size={32} motion="hover" />
 					<h3 className={`${app.h3} ${styles.stageTitle}`} id={id}>
@@ -976,6 +982,7 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 					</div>
 
 					<footer className={styles.actions}>
+						<AtmosphereCast className={styles.actionsCast}>
 						{error ? <FieldError className={styles.error}>{error}</FieldError> : null}
 						{step > 0 ? (
 							<Button
@@ -991,6 +998,7 @@ export function ProjectWizard({initial}: {initial?: ProjectDraft}) {
 							{step === 0 && drafts.uploading ? t("Uploading files") : action}
 							{step < 2 ? <ArrowRightIcon aria-hidden="true" strokeWidth={1.5} /> : null}
 						</Button>
+						</AtmosphereCast>
 					</footer>
 				</form>
 

@@ -194,10 +194,6 @@ function troubleOn(
 	return null;
 }
 
-/** Where agents take issues from, the first such status when there are more. */
-export const workStatusOf = (automation: Pick<Automation, "path">): string | null =>
-	automation.path.find(step => step.kind === "work")?.statusId ?? null;
-
 /** What is sent to save the settings. The pause has its own button here and in the app, and the path is laid by the API. */
 export function inputOf(automation: Automation): AutomationInput {
 	const {

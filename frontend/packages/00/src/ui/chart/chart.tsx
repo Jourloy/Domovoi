@@ -13,6 +13,7 @@ import * as RechartsPrimitive from "recharts";
 import type {TooltipValueType} from "recharts";
 import {cn} from "../../utils";
 import styles from "./chart.module.css";
+import {intlLocale} from "../../locale";
 
 type TooltipNameType = number | string;
 
@@ -125,12 +126,10 @@ export type ChartTooltipContentProps = ComponentProps<typeof RechartsPrimitive.T
 		labelKey?: string;
 	} & Omit<RechartsPrimitive.DefaultTooltipContentProps<TooltipValueType, TooltipNameType>, "accessibilityLayer">;
 
-const numberFormat = new Intl.NumberFormat("ru-RU");
-
 /**
  * The tooltip of a chart on the shared popup surface (the same as a menu or popover): an optional label, then a row per
  * series with an indicator (`dot`, `line` or `dashed`), the name from the config and the value in Geist with tabular
- * digits, formatted for `ru-RU`. `labelKey` and `nameKey` pick another config key; `formatter` and `labelFormatter`
+ * digits, formatted for the current language. `labelKey` and `nameKey` pick another config key; `formatter` and `labelFormatter`
  * replace the text.
  */
 function ChartTooltipContent({
@@ -228,7 +227,7 @@ function ChartTooltipContent({
 											</div>
 											{item.value != null && (
 												<span className={styles.tooltipValue}>
-													{typeof item.value === "number" ? numberFormat.format(item.value) : String(item.value)}
+													{typeof item.value === "number" ? new Intl.NumberFormat(intlLocale()).format(item.value) : String(item.value)}
 												</span>
 											)}
 										</div>

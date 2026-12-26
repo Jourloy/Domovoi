@@ -26,6 +26,7 @@ import {
 	SettingsIcon,
 } from "lucide-react";
 import {useCallback, useEffect, useState, type ReactNode} from "react";
+import {AtmosphereCast, atmosphereCastProps} from "@jourloy/00/components/AtmosphereCast";
 import {Collapsible, CollapsibleContent} from "@jourloy/00/ui/collapsible";
 import {
 	DropdownMenu,
@@ -36,7 +37,7 @@ import {
 	DropdownMenuLinkItem,
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
-} from "@jourloy/00/ui/dropdown-menu";
+} from "@/components/cast/dropdown-menu";
 import {
 	Sidebar,
 	SidebarContent,
@@ -70,7 +71,6 @@ import {CreateIssueProvider, announceIssuesChanged, useIssuesChanged} from "./cr
 import {DownloadDialog} from "./download-dialog";
 import {ProductMark} from "./icons";
 import {LabelMark} from "./label";
-import {PixelBackdrop} from "./pixel-backdrop";
 import {ServerUpdateNotice} from "./server-update";
 import {useSession} from "./session";
 import {useTelegram} from "./telegram-channels";
@@ -144,6 +144,9 @@ function Menu() {
 		{path: "conversations", label: t("Conversations"), icon: MessagesSquareIcon},
 	];
 
+	// The colour under the open page glides from row to row.
+	const chosen = (isActive: boolean) => atmosphereCastProps(isActive && "foil", {name: "open", plain: true, radius: 8});
+
 	// The sidebar hides nested lists in icon mode. Keep the sections reachable as icons with tooltips.
 	const compact = !open && !isMobile;
 	const SectionMenu = compact ? SidebarMenu : SidebarMenuSub;
@@ -161,7 +164,7 @@ function Menu() {
 		const pinLabel = isPinned ? t("Unpin project “{name}”", {name: project.name}) : t("Pin project “{name}”", {name: project.name});
 		return (
 			<SidebarMenuItem key={project.id} className={compact ? undefined : styles.menuProject}>
-				<SidebarMenuButton size="sm" tooltip={tooltip} isActive={active(href)} render={<Link href={href} onClick={close} />}>
+				<SidebarMenuButton size="sm" tooltip={tooltip} isActive={active(href)} {...chosen(active(href))} render={<Link href={href} onClick={close} />}>
 					<LabelMark color={project.color} icon={project.icon} place="menu" />
 					<span className={styles.menuText}>{project.name}</span>
 					{ready ? (
@@ -206,6 +209,7 @@ function Menu() {
 											size="sm"
 											tooltip={compact ? item.label : undefined}
 											isActive={selected && isActive}
+											{...chosen(selected && isActive)}
 											render={<Link href={`${path}?project=${project.id}`} onClick={close} />}
 										>
 											<item.icon aria-hidden="true" strokeWidth={1.5} />
@@ -265,36 +269,39 @@ function Menu() {
 					</SidebarMenu>
 				</SidebarHeader>
 				<SidebarContent>
-					<nav aria-label={t("Workspace sections")}>
-						<SidebarGroup>
-							<SidebarGroupContent>
-								<SidebarMenu>
-									{main.map(item => (
-										<SidebarMenuItem key={item.href}>
-											<SidebarMenuButton
-												size="sm"
-												tooltip={item.label}
-												isActive={item.isActive}
-												render={<Link href={item.href} onClick={close} aria-current={item.isActive ? "page" : undefined} />}
-											>
-												<item.icon aria-hidden="true" strokeWidth={1.5} />
-												<span className={styles.menuText}>{item.label}</span>
-											</SidebarMenuButton>
-										</SidebarMenuItem>
-									))}
-									{ws.pageProject && !isActiveProject(ws.pageProject) ? projectItem(ws.pageProject) : null}
-								</SidebarMenu>
-							</SidebarGroupContent>
-						</SidebarGroup>
-						{projects.length === 0 ? null : (
+					<AtmosphereCast className={styles.menuCast}>
+						<nav aria-label={t("Workspace sections")}>
 							<SidebarGroup>
-								<SidebarGroupLabel className={styles.menuLabel}>{t("Active projects")}</SidebarGroupLabel>
 								<SidebarGroupContent>
-									<SidebarMenu>{projects.map(projectItem)}</SidebarMenu>
+									<SidebarMenu>
+										{main.map(item => (
+											<SidebarMenuItem key={item.href}>
+												<SidebarMenuButton
+													size="sm"
+													tooltip={item.label}
+													isActive={item.isActive}
+													{...chosen(item.isActive)}
+													render={<Link href={item.href} onClick={close} aria-current={item.isActive ? "page" : undefined} />}
+												>
+													<item.icon aria-hidden="true" strokeWidth={1.5} />
+													<span className={styles.menuText}>{item.label}</span>
+												</SidebarMenuButton>
+											</SidebarMenuItem>
+										))}
+										{ws.pageProject && !isActiveProject(ws.pageProject) ? projectItem(ws.pageProject) : null}
+									</SidebarMenu>
 								</SidebarGroupContent>
 							</SidebarGroup>
-						)}
-					</nav>
+							{projects.length === 0 ? null : (
+								<SidebarGroup>
+									<SidebarGroupLabel className={styles.menuLabel}>{t("Active projects")}</SidebarGroupLabel>
+									<SidebarGroupContent>
+										<SidebarMenu>{projects.map(projectItem)}</SidebarMenu>
+									</SidebarGroupContent>
+								</SidebarGroup>
+							)}
+						</nav>
+					</AtmosphereCast>
 				</SidebarContent>
 				<SidebarFooter>
 					<SidebarMenu className={compact ? undefined : styles.menuActions}>
@@ -372,7 +379,6 @@ export function AppShell({children}: {children: ReactNode}) {
 			<SidebarProvider cookieName="domovoi_menu_state">
 				<Menu />
 				<SidebarInset className={styles.inset} render={<div />}>
-					<PixelBackdrop />
 					<header className={styles.bar}>
 						<SidebarTrigger aria-label={t("Toggle sidebar")} />
 						<span className={styles.mobileBrand}>
@@ -381,9 +387,11 @@ export function AppShell({children}: {children: ReactNode}) {
 						</span>
 					</header>
 					<ServerUpdateNotice />
-					<main className={styles.content} data-a00-enter="none">
-						{children}
-					</main>
+					<AtmosphereCast className={styles.cast}>
+						<main className={styles.content} data-a00-enter="none">
+							{children}
+						</main>
+					</AtmosphereCast>
 				</SidebarInset>
 			</SidebarProvider>
 		</CreateIssueProvider>

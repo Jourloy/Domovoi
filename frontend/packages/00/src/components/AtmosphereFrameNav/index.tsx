@@ -3,6 +3,7 @@ import {cn} from "../../utils";
 import type {AtmosphereLinkComponent} from "../AtmosphereButton";
 import {AtmosphereFrameNavSpy} from "./spy";
 import styles from "./frame-nav.module.css";
+import {uiText} from "../../locale";
 
 export type AtmosphereFrameNavItem = {
 	/** Stable key and the value `current` matches. Default: `href`. */
@@ -89,7 +90,7 @@ export function AtmosphereFrameNav({
 	const all = lists.flatMap(list => list.items);
 	const tracked = all.some(item => item.href.startsWith("#") && item.href.length > 1);
 	const labelProps =
-		!landmark || props["aria-labelledby"] ? {} : {"aria-label": props["aria-label"] ?? "Разделы страницы"};
+		!landmark || props["aria-labelledby"] ? {} : {"aria-label": props["aria-label"] ?? uiText("Разделы страницы")};
 	const Root = landmark ? "nav" : "div";
 	return (
 		<Root {...props} {...labelProps} data-slot="frame-nav" className={cn(styles.root, className)}>

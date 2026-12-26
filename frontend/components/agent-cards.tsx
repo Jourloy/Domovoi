@@ -2,13 +2,13 @@
 
 import {SlidersHorizontalIcon} from "lucide-react";
 import {useId, useState, type FormEvent, type ReactNode} from "react";
-import {atmosphereDropProps} from "@jourloy/00/components";
 import {Badge} from "@jourloy/00/ui/badge";
-import {Button} from "@jourloy/00/ui/button";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/ui/dialog";
+import {Button} from "@/components/cast/button";
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@jourloy/00/ui/select";
 import {Switch} from "@jourloy/00/ui/switch";
+import {sheet} from "@/components/cast/figures";
 import {Link} from "@/components/navigation";
 import type {AutomationInput, Computer, TeamRole, User} from "@/lib/api";
 import {
@@ -101,7 +101,7 @@ function AgentCard({
 	const facts = [agent.model || report?.defaultModel || t("Default model"), effort ? effortName(effort) : "", mode ? modeName(mode) : ""].filter(Boolean);
 
 	return (
-		<li {...atmosphereDropProps(works ? "green" : "sheet")} className={`${own.card} ${own.swell}`} aria-labelledby={`${id}-name`}>
+		<li {...sheet} className={own.card} aria-labelledby={`${id}-name`}>
 			<div className={own.cardHead}>
 				<UserAvatar user={user} size="lg" />
 				<h4 id={`${id}-name`}>{user.name}</h4>
@@ -142,7 +142,7 @@ function AgentCard({
 						</p>
 					))}
 					<p className={own.quiet}>
-						{roles.length ? t("In the team: {roles}.", {roles: roles.join(", ")}) : t("Takes only the issues given to it by name.")}
+						{roles.length ? t("In the team: {roles}.", {roles: roles.join(", ")}) : t("Takes only the issues moved to its status.")}
 					</p>
 					{isUnchecked(agent.mode) ? (
 						<p>{rich("<b>No checks.</b> The agent can run any command on the computer without asking anyone.", {b: text => <strong>{text}</strong>})}</p>

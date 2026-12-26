@@ -81,6 +81,15 @@ test('codex gives the time in words, local and without seconds', () => {
   assert.equal(failed('stream disconnected before completion').limit, undefined);
 });
 
+test('a long prompt goes through stdin: Windows refuses a command line over 32,767 characters', () => {
+  const prompt = 'x'.repeat(40_000);
+  for (const agent of [claude, codex, antigravity]) {
+    const cmd = agent.command({ bin: 'agent', prompt, mode: Object.keys(agent.modes)[0], system: 'rules', folder: home, runDir: home, session: 's' });
+    assert.ok(cmd.stdin.endsWith(prompt), agent.name);
+    assert.ok(cmd.args.join(' ').length < 10_000, agent.name);
+  }
+});
+
 test('antigravity asks for its quota: the group of models that is back first', { skip: process.platform === 'win32' }, async () => {
   const result = (error) => last(antigravity, [{ event: 'result', result: { status: 'ERROR', error } }]);
   for (const error of ["You've reached your weekly quota limit. Resets in 3h.", 'individual quota reached', '5-hour usage limit reached', 'You have exhausted your quota on this model.']) assert.deepEqual(result(error).limit, { until: null }, error);

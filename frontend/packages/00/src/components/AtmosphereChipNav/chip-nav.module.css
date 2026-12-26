@@ -85,11 +85,15 @@
 			color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
 	}
 	/* Every chip is 36px tall; the layer below makes the target at least 44px tall around it (00.md section 10.1): the offset is counted from
-	   the padding box, inside the 1px line, so 5px on each side of the 34px box give 44px. */
-	.hit::after {
+	   the padding box, inside the 1px line, so 5px on each side of the 34px box give 44px. Tripled like the chip, and with its own size and
+	   place: a library button centres its layer with a width, a height and a translate, and with those left on the layer slips off the chip. */
+	.hit.hit.hit::after {
 		content: "";
 		position: absolute;
 		inset: -5px -3px;
+		width: auto;
+		height: auto;
+		translate: none;
 	}
 	.chip.chip.chip:focus-visible {
 		outline: 2px solid var(--a00-accent, #181918);

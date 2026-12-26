@@ -3,7 +3,7 @@
 import {CheckIcon, ExternalLinkIcon} from "lucide-react";
 import {useMemo, useState, type ReactNode} from "react";
 import {AtmosphereIcon} from "@jourloy/00/components/AtmosphereIcon";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import type {Build} from "@/lib/api";

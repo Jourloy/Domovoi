@@ -2,7 +2,7 @@
 
 import {useCallback, useState} from "react";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@jourloy/00/ui/table";
+import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/cast/table";
 import {api, type RunStats} from "@/lib/api";
 import {effortName} from "@/lib/automation";
 import {count} from "@/lib/format";

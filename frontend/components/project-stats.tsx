@@ -3,14 +3,14 @@
 import {ChevronDownIcon, SlidersHorizontalIcon, UnplugIcon} from "lucide-react";
 import {useCallback, useEffect, useId, useState, type FormEvent} from "react";
 import {Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis} from "recharts";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {ChartContainer, ChartTooltip, ChartTooltipContent} from "@jourloy/00/ui/chart";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/ui/collapsible";
-import {Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/ui/dialog";
+import {Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
 import {Field, FieldDescription, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@jourloy/00/ui/table";
+import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/cast/table";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {api, errorText, type ClosedIssue, type Project, type ProjectStats as Stats, type ReleaseMarker, type StatPlatform, type StatSource} from "@/lib/api";

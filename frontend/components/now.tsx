@@ -2,10 +2,11 @@
 
 import {FlagIcon, PlayIcon, SquareIcon} from "lucide-react";
 import {useCallback, useEffect, useId, useMemo, useState, type ReactNode} from "react";
-import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
+import {picked as working} from "@/components/cast/figures";
+import {AtmosphereWindow} from "@/components/cast/window";
 import {Badge} from "@jourloy/00/ui/badge";
-import {Button} from "@jourloy/00/ui/button";
-import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@jourloy/00/ui/dropdown-menu";
+import {Button} from "@/components/cast/button";
+import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@/components/cast/dropdown-menu";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Progress} from "@jourloy/00/ui/progress";
@@ -313,7 +314,7 @@ function Run({
 }) {
 	const {isOwner} = useWorkspace();
 	return (
-		<li className={styles.item}>
+		<li {...working(true, `run ${run.id}`)} className={styles.item}>
 			<JobHead job={run} details={`${where ? ` · ${where}` : ""} · ${formatDuration(run.seconds * 1000)}`}>
 				{run.waits && !stopping ? <Badge variant="warning">{t("Waiting for a slot")}</Badge> : null}
 				{isOwner && run.wrapUp && !stopping ? (

@@ -33,6 +33,7 @@ import {
 	type SidebarMenuButtonVariant,
 	type SidebarMenuButtonVariantProps,
 } from "./variants";
+import {uiText} from "../../locale";
 
 /** Default cookie that remembers whether the sidebar is open. The same name as in shadcn, so a server layout can read it. */
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
@@ -276,8 +277,8 @@ function Sidebar({
 	className,
 	children,
 	dir,
-	mobileTitle = "Боковая панель",
-	mobileDescription = "Разделы и действия приложения.",
+	mobileTitle = uiText("Боковая панель"),
+	mobileDescription = uiText("Разделы и действия приложения."),
 	style,
 	...props
 }: SidebarProps) {
@@ -387,7 +388,7 @@ function SidebarTrigger({className, onClick, ...props}: SidebarTriggerProps) {
 			{...props}
 		>
 			<PanelLeftIcon strokeWidth={1.5} aria-hidden="true" className={styles.triggerIcon} />
-			<span className={styles.srOnly}>Переключить боковую панель</span>
+			<span className={styles.srOnly}>{uiText("Переключить боковую панель")}</span>
 		</Button>
 	);
 }
@@ -406,11 +407,11 @@ function SidebarRail({className, ...props}: SidebarRailProps) {
 			type="button"
 			data-sidebar="rail"
 			data-slot="sidebar-rail"
-			aria-label="Переключить боковую панель"
+			aria-label={uiText("Переключить боковую панель")}
 			aria-hidden="true"
 			tabIndex={-1}
 			onClick={toggleSidebar}
-			title="Переключить боковую панель"
+			title={uiText("Переключить боковую панель")}
 			className={cn(styles.rail, className)}
 			{...props}
 		/>

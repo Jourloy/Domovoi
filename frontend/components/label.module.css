@@ -44,6 +44,11 @@
 	--label-soft: light-dark(#f9def0, #482d49);
 }
 
+/* The foil is light in both themes, and a pixel icon on it takes its light colour. */
+:global([data-a00-cast="foil"]) > .mark {
+	color-scheme: light;
+}
+
 /* A cell is one pixel: buttons and menus must not stretch the icon to the size of their own. */
 .mark {
 	--mark-size: 16px;

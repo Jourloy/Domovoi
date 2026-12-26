@@ -5,6 +5,7 @@ import type {ComponentProps} from "react";
 import {LoaderCircleIcon} from "lucide-react";
 import {cn} from "../../utils";
 import styles from "./spinner.module.css";
+import {uiText} from "../../locale";
 
 /** 16, 20 and 24 px, the sizes of UI icons (00.md section 9.3). */
 export type SpinnerSize = 16 | 20 | 24;
@@ -30,7 +31,7 @@ function Spinner({className, size = 16, ...props}: SpinnerProps) {
 		<LoaderCircleIcon
 			data-slot="spinner"
 			role="status"
-			aria-label="Загрузка"
+			aria-label={uiText("Загрузка")}
 			strokeWidth={1.5}
 			className={cn(styles.root, sizeClass[size], className)}
 			{...props}

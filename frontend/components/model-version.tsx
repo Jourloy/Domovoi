@@ -2,9 +2,9 @@
 
 import {ArrowUpRightIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, DownloadIcon, PlayIcon} from "lucide-react";
 import {useRef, useState} from "react";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/ui/collapsible";
-import {DropdownMenu, DropdownMenuContent, DropdownMenuLinkItem, DropdownMenuTrigger} from "@jourloy/00/ui/dropdown-menu";
+import {DropdownMenu, DropdownMenuContent, DropdownMenuLinkItem, DropdownMenuTrigger} from "@/components/cast/dropdown-menu";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@jourloy/00/ui/select";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import type {ModelVersion} from "@/lib/api";

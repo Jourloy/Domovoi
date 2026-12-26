@@ -8,7 +8,8 @@ import {AlertIcon, CheckIcon} from "../../ui-icons";
 import {AtmosphereLink, type AtmosphereLinkComponent} from "../AtmosphereButton";
 import base from "../../atmosphere-base.module.css";
 import styles from "./data.module.css";
-const percentFormat = new Intl.NumberFormat("ru-RU", {style: "percent", maximumFractionDigits: 0});
+import {intlLocale, uiText} from "../../locale";
+const percentFormat = () => new Intl.NumberFormat(intlLocale(), {style: "percent", maximumFractionDigits: 0});
 export type AtmosphereStatusTone = "neutral" | "pending" | "success" | "warning" | "danger" | "info";
 export type AtmosphereStatusBadgeProps = HTMLAttributes<HTMLSpanElement> & {
 	tone?: AtmosphereStatusTone;
@@ -83,7 +84,7 @@ export function AtmosphereTechnicalMetric({
 	animate = true,
 	duration = 1300,
 	delay = 0,
-	locale = "ru-RU",
+	locale = intlLocale(),
 	formatOptions,
 	className,
 	...props
@@ -137,7 +138,7 @@ export function AtmosphereBarcodeMeter({
 	animate = true,
 	duration = 1300,
 	valueText,
-	emptyLabel = "Нет данных",
+	emptyLabel = uiText("Нет данных"),
 	className,
 	style,
 	...props
@@ -159,7 +160,7 @@ export function AtmosphereBarcodeMeter({
 		<div {...props} ref={ref} className={cn(base.base, styles.meter, className)}>
 			<div className={styles.meterHeader}>
 				<span>{label}</span>
-				<span>{valid ? (valueText ?? percentFormat.format(percent / 100)) : emptyLabel}</span>
+				<span>{valid ? (valueText ?? percentFormat().format(percent / 100)) : emptyLabel}</span>
 			</div>
 			<div
 				className={styles.barcode}
@@ -321,10 +322,10 @@ export function AtmosphereMetricChart({
 	data,
 	unit,
 	kind = "bar",
-	tableLabel = "Таблица данных",
-	emptyLabel = "Нет данных",
-	valueLabel = "Значение",
-	locale = "ru-RU",
+	tableLabel = uiText("Таблица данных"),
+	emptyLabel = uiText("Нет данных"),
+	valueLabel = uiText("Значение"),
+	locale = intlLocale(),
 	animate = true,
 	duration = 1500,
 	curve = "linear",

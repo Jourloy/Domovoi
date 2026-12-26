@@ -1,4 +1,5 @@
 import type {AnchorHTMLAttributes, ComponentType, ReactNode} from "react";
+import {uiText} from "../locale";
 
 export type SidebarIcon = ComponentType<{
 	className?: string;
@@ -166,10 +167,22 @@ export function isSidebarNavSection(
 }
 
 export const defaultSidebarLabels: SidebarLabels = {
-	collapse: "Свернуть меню",
-	pin: "Закрепить меню",
-	navigation: "Основная навигация",
-	brandTitle: "Боковая панель",
-	brandSigil: "БП",
-	brandAriaLabel: "Навигация боковой панели",
+	get collapse() {
+		return uiText("Свернуть меню");
+	},
+	get pin() {
+		return uiText("Закрепить меню");
+	},
+	get navigation() {
+		return uiText("Основная навигация");
+	},
+	get brandTitle() {
+		return uiText("Боковая панель");
+	},
+	get brandSigil() {
+		return uiText("БП");
+	},
+	get brandAriaLabel() {
+		return uiText("Навигация боковой панели");
+	},
 };

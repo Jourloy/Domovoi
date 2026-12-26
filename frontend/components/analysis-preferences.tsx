@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {preferencesByPopularity, type MarketReport} from "@/lib/analyses";
 import {rich, t} from "@/lib/language";
 import app from "./app.module.css";

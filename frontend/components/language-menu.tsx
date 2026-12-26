@@ -8,7 +8,7 @@ import {
 	DropdownMenuRadioItem,
 	DropdownMenuTrigger,
 	type DropdownMenuTriggerProps,
-} from "@jourloy/00/ui/dropdown-menu";
+} from "@/components/cast/dropdown-menu";
 import {language, t} from "@/lib/language";
 import {languageCodes, languages, withLanguage, withoutLanguage, type Language} from "@/lib/language/list";
 

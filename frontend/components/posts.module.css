@@ -183,9 +183,7 @@
 .bubble {
 	display: grid;
 	overflow: hidden;
-	border: 1px solid var(--a00-ink);
-	background: var(--a00-sheet);
-	box-shadow: var(--a00-shadow-hard-sm);
+	padding: 6px;
 }
 .channelName {
 	margin: 0;

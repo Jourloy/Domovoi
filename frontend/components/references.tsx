@@ -2,8 +2,8 @@
 
 import {PlusIcon} from "lucide-react";
 import {useCallback, useEffect, useState} from "react";
-import {Button} from "@jourloy/00/ui/button";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
+import {Button} from "@/components/cast/button";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {api, type Model} from "@/lib/api";
 import {t} from "@/lib/language";

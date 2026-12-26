@@ -3,21 +3,22 @@
 import {useSearchParams} from "next/navigation";
 import {ChevronDownIcon, PlayIcon, PlusIcon, SquareIcon, Trash2Icon} from "lucide-react";
 import {useEffect, useId, useState, type FormEvent, type ReactNode} from "react";
-import {atmosphereDropProps} from "@jourloy/00/components";
 import {Badge} from "@jourloy/00/ui/badge";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/ui/collapsible";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/ui/dialog";
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
 import {Field, FieldDescription, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
+import {card, main, sheet} from "@/components/cast/figures";
+import {atmosphereCastProps} from "@jourloy/00/components/AtmosphereCast";
 import {Link} from "@/components/navigation";
 import {api, errorText, type Automation, type Hand, type StageFile, type TeamRole, type RoleInput, type Roles, type Skill} from "@/lib/api";
-import {commonReport, computersOf, workStatusOf} from "@/lib/automation";
-import {rich, t} from "@/lib/language";
+import {commonReport, computersOf} from "@/lib/automation";
+import {t} from "@/lib/language";
 import {canDraw} from "@/lib/models";
 import {
 	givable,
@@ -104,20 +105,11 @@ export function TeamSettings() {
 	return (
 		<>
 			<AgentCards state={state} team={teamOf(roles.roles, null)} onChange={reloadState} />
-			{automation && !workStatusOf(automation) ? (
-				<Panel tone="pink">
-					<p>
-						{rich("Agents have no status to take issues from. Bring back the usual order in <a>statuses</a>.", {
-							a: text => <Link href={`/w/${ws.slug}/settings?tab=statuses`}>{text}</Link>,
-						})}
-					</p>
-				</Panel>
-			) : null}
 			<Shelf
 				title={t("Roles")}
 				note={scope
 					? t("Roles of the workspace work here too. Change one, and the project gets a version of its own.")
-					: t("The lead writes issues up and gives them to roles. What no role fits, it does itself.")}
+					: t("The lead writes issues up and gives them to roles. An agent starts once an issue is moved to its status.")}
 				action={projects.length ? (
 					<NativeSelect
 						size="sm"
@@ -141,10 +133,10 @@ export function TeamSettings() {
 				<ul className={styles.team} aria-label={t("Roles")}>
 					{lead ? null : (
 						<li>
-							<button {...atmosphereDropProps("pink")} type="button" className={`${styles.card} ${own.swell}`} aria-haspopup="dialog" onClick={() => setEditing({skill: "lead"})}>
+							<button {...main} type="button" className={styles.card} aria-haspopup="dialog" onClick={() => setEditing({skill: "lead"})}>
 								<span className={styles.faces}><SkillIcon skill="lead" size={28} /></span>
 								<b>{t("Choose the lead")}</b>
-								<small>{t("Without a lead agents take only issues given to them by name.")}</small>
+								<small>{t("Without a lead nobody writes issues up.")}</small>
 							</button>
 						</li>
 					)}
@@ -155,7 +147,7 @@ export function TeamSettings() {
 					))}
 					{lead ? (
 						<li>
-							<button {...atmosphereDropProps("lilac")} type="button" className={`${styles.card} ${own.swell}`} aria-haspopup="dialog" onClick={() => setEditing("templates")}>
+							<button {...card} type="button" className={styles.card} aria-haspopup="dialog" onClick={() => setEditing("templates")}>
 								<span className={styles.faces}><PlusIcon aria-hidden="true" size={28} strokeWidth={1.5} /></span>
 								<b>{t("Add role")}</b>
 								<small>{t("From a template or your own")}</small>
@@ -211,9 +203,9 @@ function RoleCard({role, scope, onClick}: {role: TeamRole; scope: string | null;
 	const names = [...new Set(role.hands.map(hand => ws.member(hand.agentId)?.name ?? t("disconnected agent")))].join(", ");
 	return (
 		<button
-			{...atmosphereDropProps(role.skill === "lead" ? "yellow" : "sheet")}
+			{...(role.skill === "lead" ? main : card)}
 			type="button"
-			className={`${styles.card} ${own.swell}`}
+			className={styles.card}
 			data-off={role.enabled ? undefined : ""}
 			aria-haspopup="dialog"
 			onClick={onClick}
@@ -358,7 +350,7 @@ function RoleEditor({
 	const removal: {button: string; title: string; about: string} = role?.baseId
 		? {button: t("Take the one of the workspace"), title: t("Take the role of the workspace?"), about: t("What was changed for this project goes away.")}
 		: lead
-			? {button: t("Work without a lead"), title: t("Work without a lead?"), about: t("Nobody writes issues up or takes the ones without an agent. Agents do only what is given to them by name.")}
+			? {button: t("Work without a lead"), title: t("Work without a lead?"), about: t("Nobody writes issues up. You move them to the statuses of agents yourself.")}
 			: {button: t("Delete role"), title: t("Delete “{name}”?", {name: role ? roleName(role) : ""}), about: t("Its issues go to the lead.")};
 
 	return (
@@ -550,7 +542,9 @@ function Scheme({
 	const [chosenKey, setChosen] = useState("");
 	const roles = givable(team);
 	const chosen = roles.find(role => roleKey(role) === chosenKey) ?? null;
-	const stops = way !== "issue" ? modelRoute(team, way) : automation ? issueRoute(team, automation.path, chosen) : null;
+	const isOn = (agentId: string | null) => automation?.agents.some(agent => agent.id === agentId && agent.enabled);
+	const path = automation?.path.filter(step => step.kind !== "work" || isOn(step.agentId));
+	const stops = way !== "issue" ? modelRoute(team, way) : path ? issueRoute(team, path, chosen) : null;
 
 	return (
 		<Shelf
@@ -591,7 +585,7 @@ function Scheme({
 function Verdict({quality, onAdd}: {quality: Quality; onAdd: (skill: Template["skill"]) => void}) {
 	const {level, title, about, lacks} = quality;
 	return (
-		<div {...atmosphereDropProps(level === 3 ? "green" : "sheet")} className={styles.verdict}>
+		<div {...sheet} className={styles.verdict}>
 			<span className={styles.meter} role="img" aria-label={t("{level} out of 3", {level})}>
 				{[1, 2, 3].map(step => <i key={step} data-on={step <= level ? "" : undefined} />)}
 			</span>
@@ -630,7 +624,11 @@ function Flow({stops, onAdd, onRole}: {stops: Stop[]; onAdd: (skill: Skill) => v
 				{stops.map((stop, index) => (
 					<li key={stop.key} className={styles.stop} data-who={stop.who}>
 						<button
-							{...atmosphereDropProps(stop.who === "slot" ? "pink" : stop.who === "you" ? "lilac" : "sheet")}
+							{...atmosphereCastProps(index === selected ? "foil" : stop.who === "you" ? "ink" : "paper", {
+								group: stop.who === "slot" ? undefined : "way",
+								radius: 12,
+								hover: stop.who === "slot" ? "foil" : undefined,
+							})}
 							type="button"
 							className={styles.node}
 							aria-pressed={stop.who === "slot" ? undefined : index === selected}
@@ -647,7 +645,7 @@ function Flow({stops, onAdd, onRole}: {stops: Stop[]; onAdd: (skill: Skill) => v
 					</li>
 				))}
 			</ol>
-			<div {...atmosphereDropProps()} className={styles.inspector} aria-live={playing ? "off" : "polite"}>
+			<div {...sheet} className={styles.inspector} aria-live={playing ? "off" : "polite"}>
 				<div className={styles.inspectorHead}>
 					<h4>{shown.name}: {shown.label}</h4>
 					<Button

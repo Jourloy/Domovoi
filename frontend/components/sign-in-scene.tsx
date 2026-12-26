@@ -1,6 +1,7 @@
 import {useState} from "react";
-import {AtmosphereDither} from "@jourloy/00/components/AtmosphereDither";
-import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
+import {AtmosphereGlyphField} from "@jourloy/00/components/AtmosphereGlyphField";
+import {AtmosphereWindow} from "@/components/cast/window";
+import {picked} from "@/components/cast/figures";
 import type {Priority, StatusType, User} from "@/lib/api";
 import {t} from "@/lib/language";
 import {PriorityIcon, StatusIcon, UserAvatar} from "./icons";
@@ -72,7 +73,7 @@ export function SignInScene() {
 	const [selected, select] = useState(groups[0].rows[0]);
 	return (
 		<div className={styles.scene}>
-			<AtmosphereDither kind="clouds" seed={7} cell={4} />
+			<AtmosphereGlyphField placement="full" />
 			<div className={styles.windows}>
 				<span className={styles.hint}>{t("Choose an issue ↓")}</span>
 				<AtmosphereWindow as="figure" title={t("Issues")} footer={t("An example with a fictional team")}>
@@ -87,6 +88,7 @@ export function SignInScene() {
 								{group.rows.map(row => (
 									<li key={row.id}>
 										<button
+											{...picked(selected === row, "example")}
 											type="button"
 											className={styles.row}
 											aria-pressed={selected === row}

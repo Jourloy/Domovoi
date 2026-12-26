@@ -1,4 +1,5 @@
 import type {ReactNode} from "react";
+import {picked} from "@/components/cast/figures";
 import type {Appearance} from "@/lib/appearance";
 import styles from "./comment-surface.module.css";
 import issue from "./issue.module.css";
@@ -48,14 +49,17 @@ export function CommentSurface({
 	children,
 	id,
 	className = "",
+	waiting,
 }: {
 	look: Appearance;
 	children: ReactNode;
 	id?: string;
 	className?: string;
+	/** The author waits for the viewer's answer. */
+	waiting?: boolean;
 }) {
 	return (
-		<div id={id} className={`${issue.comment} ${styles[look.theme] ?? ""} ${className}`} data-animated={look.animated}>
+		<div id={id} {...picked(waiting)} className={`${issue.comment} ${styles[look.theme] ?? ""} ${className}`} data-animated={look.animated}>
 			{children}
 			<Landscape theme={look.theme} />
 		</div>
