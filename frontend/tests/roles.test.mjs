@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-	askOf, countsAssets, givable, issueQuality, issueRoute, judgedRole, modelQuality, modelRoute, modelsAcceptedBy, roleName, stageRole, teamOf,
+	askOf, countsAssets, givable, issueQuality, issueRoute, judgedRole, modelQuality, modelRoute, modelsAcceptedBy, roleName, shortRoute, stageRole, teamOf,
 	templates, wayOf, writerOf, writesUp,
 } from "../lib/roles.ts";
 
@@ -87,6 +87,20 @@ test("a model goes from the lead to the artist and the modeler, and comes to a p
 	assert.deepEqual(keys(full, "animation"), ["start", "finding", "source", "draw", "look", "make", "end"]);
 	const two = {...modeller, hands: [...modeller.hands, ...lead.hands]};
 	assert.ok(keys([lead, artist, two], "model").includes("split"), "several modelers share the work");
+});
+
+test("whoever starts a model sees only what comes out of the agents and what is asked of a person", () => {
+	const keys = (team, kind, performer) => shortRoute(modelRoute(team, kind, performer)).map(stop => stop.key);
+	const full = [lead, artist, modeller, checker];
+	const sure = {...modeller, autoAccept: {rule: "always", threshold: null}};
+	assert.deepEqual(keys(full, "model"), ["draw", "look", "make", "end"]);
+	assert.deepEqual(keys(full, "set"), ["draw", "look", "make", "end"]);
+	assert.deepEqual(keys([lead, artist, sure], "set"), ["draw", "look", "make"], "nobody is asked about the assets");
+	assert.deepEqual(keys([lead, modeller], "model"), ["make", "end"]);
+	assert.deepEqual(keys(full, "reference"), ["draw", "look"]);
+	assert.deepEqual(keys(full, "animation"), ["finding", "source", "draw", "look", "make", "end"]);
+	assert.match(modelQuality([lead, artist, sure], "set").about, /saved right away/);
+	assert.match(modelQuality([lead, artist, sure], "set", {id: "codex"}).about, /before you/, "a person accepts the work of a chosen agent");
 });
 
 test("the lead does not write a task up for itself", () => {

@@ -2534,6 +2534,7 @@
 	"Pictures and a description": "图片和描述",
 	"Pictures are needed: a reference, a model sheet, a texture, an icon, a concept.": "需要图片：参考图、模型设定图、贴图、图标、概念图。",
 	"Pictures come first, and the model is checked before it gets to you.": "先有图片，而且模型在交给你之前会经过检查。",
+	"Pictures come first, but nobody checks the finished model: it is saved right away.": "先有图片，但没有人检查完成的模型：它会直接保存。",
 	"Pictures come first, but nobody checks the model before you.": "先有图片，但在你之前没有人检查模型。",
 	"Pictures of the asset and its task": "资产图片及其任务",
 	"Pictures of the models found will stay in the issue.": "已找到模型的图片会保留在任务中。",

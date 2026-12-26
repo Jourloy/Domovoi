@@ -2534,6 +2534,7 @@
 	"Pictures and a description": "Imágenes y una descripción",
 	"Pictures are needed: a reference, a model sheet, a texture, an icon, a concept.": "Hacen falta imágenes: una referencia, una hoja de modelo, una textura, un icono, un concepto.",
 	"Pictures come first, and the model is checked before it gets to you.": "Primero van las imágenes, y el modelo se revisa antes de llegar a ti.",
+	"Pictures come first, but nobody checks the finished model: it is saved right away.": "Primero van las imágenes, pero nadie revisa el modelo terminado: se guarda de inmediato.",
 	"Pictures come first, but nobody checks the model before you.": "Primero van las imágenes, pero nadie revisa el modelo antes que tú.",
 	"Pictures of the asset and its task": "Imágenes del asset y su tarea",
 	"Pictures of the models found will stay in the issue.": "Las imágenes de los modelos encontrados se conservarán en la tarea.",

@@ -302,45 +302,42 @@
 .meter i[data-on] {
 	background: currentColor;
 }
-/* The same way in one row: under the form of a new model. */
+/* The same way in short, a line for each turn: under the form of a new model. */
 .preview {
 	display: grid;
 	gap: 8px;
 	min-width: 0;
 }
-.strip {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px 0;
+.previewTitle {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 500;
+}
+.steps {
+	display: grid;
+	grid-template-columns: auto fit-content(40%) minmax(0, 1fr);
+	gap: 8px 10px;
 	margin: 0;
 	padding: 0;
 	list-style: none;
+	font-size: 14px;
+	line-height: 20px;
 }
-.strip li {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	padding: 4px 8px;
-	border: 1px solid var(--a00-border);
-	font-size: 13px;
-	line-height: 1.3;
+.steps li {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+	align-items: start;
 }
-.strip li + li {
-	margin-inline-start: 14px;
-	position: relative;
+.steps .stepName {
+	overflow-wrap: anywhere;
+	color: var(--a00-muted);
 }
-.strip li + li::before {
-	content: "";
-	position: absolute;
-	inset-inline-start: -15px;
-	top: 50%;
-	width: 14px;
-	border-top: 1px solid var(--a00-ink);
+.steps b {
+	font-weight: 400;
 }
-.strip li[data-who="you"] {
-	border-color: var(--dom-on-yellow);
-	background: var(--dom-yellow);
-	color: var(--dom-on-yellow);
+.steps [data-who="you"] b {
+	font-weight: 600;
 }
 @container (max-width: 620px) {
 	.flow {
