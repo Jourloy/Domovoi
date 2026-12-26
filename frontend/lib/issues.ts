@@ -24,6 +24,26 @@ export function issuePage(issue: Pick<Issue, "kind" | "video" | "model">) {
 	return issue.video ? "video" : issue.model ? (issue.kind === "reference" ? "reference" : "model") : "issue";
 }
 
+const TITLE_LENGTH = 80;
+
+const FILE_LINE = /^\s*!?\[.*\]\(attachment:[^)]*\)\s*$/;
+
+/** What an issue written in one field is called until an agent writes it up: the start of its first words, or a file without any. */
+export function draftTitle(text: string): string {
+	const plain = (line: string) =>
+		line
+			.replace(/!?\[((?:\\.|[^\]\\])*)\]\([^)]*\)/g, "$1")
+			.replace(/^\s*(?:#{1,6}|>|[-*+]|\d+[.)])\s+/, "")
+			.replace(/\*\*|`/g, "")
+			.replace(/\\([\\[\]*<])/g, "$1")
+			.trim();
+	const lines = text.split("\n");
+	const words = [...lines.filter(line => !FILE_LINE.test(line)), ...lines].map(plain).find(line => /[\p{L}\p{N}]/u.test(line));
+	const letters = [...(words ?? text.trim())];
+	if (letters.length <= TITLE_LENGTH) return letters.join("");
+	return `${letters.slice(0, TITLE_LENGTH - 1).join("").replace(/\s+\S*$/, "")}…`;
+}
+
 /** What an issue still waits for: agents do not take it until these are closed. */
 export function openBlockers(issue: Pick<Issue, "blockedBy">) {
 	return (issue.blockedBy ?? []).filter(({status}) => status.type !== "completed" && status.type !== "canceled");

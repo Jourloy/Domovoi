@@ -1,5 +1,5 @@
 /* The team of a project: who is in it, what each kind of role is for, and the way an issue takes through it. */
-import type {AskRule, Model, ModelStage, PathStep, TeamRole, RoleInput, Roles, Skill, User} from "./api";
+import type {AskRule, Automation, Model, ModelStage, PathStep, TeamRole, RoleInput, Roles, Skill, User} from "./api";
 import {t} from "./language";
 import type {ModelWay} from "./models";
 
@@ -101,6 +101,14 @@ export function teamOf(roles: TeamRole[], projectId: string | null): TeamRole[] 
 /** The role with the skill that gets the work of this kind; one that is off or has no agents gets none. */
 export const skilled = (team: TeamRole[], skill: Skill) =>
 	team.find(role => role.skill === skill && role.enabled && role.hands.length > 0);
+
+/** The agent that writes up an issue created in this status of the project, title and description, if there is one. */
+export function writerOf(team: TeamRole[], automation: Pick<Automation, "agents" | "path" | "projects"> | null | undefined, projectId: string | null, statusId: string | undefined): string | null {
+	if (!automation || !projectId || !automation.projects.includes(projectId)) return null;
+	if (!automation.path.some(step => step.kind === "groom" && step.statusId === statusId)) return null;
+	const agentId = skilled(team, "lead")?.hands[0].agentId;
+	return automation.agents.find(agent => agent.id === agentId && agent.enabled)?.id ?? null;
+}
 
 /** Whom an issue may be given to. */
 export const givable = (team: TeamRole[]) =>

@@ -1,6 +1,6 @@
 "use client";
 
-import {createContext, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode} from "react";
+import {createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode} from "react";
 import {Button} from "@jourloy/00/ui/button";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/ui/dialog";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
@@ -12,9 +12,9 @@ import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {ApiError, api, errorText, type IssueBrief, type IssueKind, type Label, type Priority, type Recurrence, type Status} from "@/lib/api";
 import {agentTrouble, workStatusOf} from "@/lib/automation";
-import {givable, roleKey, teamOf} from "@/lib/roles";
+import {givable, roleKey, teamOf, writerOf} from "@/lib/roles";
 import {formatDay, today} from "@/lib/format";
-import {issueNames} from "@/lib/issues";
+import {draftTitle, issueNames} from "@/lib/issues";
 import {rich, t} from "@/lib/language";
 import {isMeasured, measureTrouble} from "@/lib/measurements";
 import {modelPage} from "@/lib/models";
@@ -201,7 +201,7 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 	const [roleId, setRoleId] = useState(saved?.roleId ?? null);
 	const [roles] = useRoles();
 	const [chosenAgent, setChosenAgent] = useState((saved?.measure && saved.assigneeId) || "");
-	const [settings] = useAutomation(byAgent);
+	const [settings] = useAutomation(byAgent || kind === "task");
 	const [labelIds, setLabelIds] = useState<string[]>(saved?.labelIds ?? []);
 	// The bar button and the C key name no project: on a project page the issue goes to that project.
 	const [projectId, setProjectId] = useState<string | null>(
@@ -226,6 +226,12 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 	/** A post goes only to the channels of its project. */
 	const channels = project ? projectChannels(telegram, project.id) : [];
 	const automation = settings?.automation;
+	/** The agent writes the title and the description itself, so one field is enough. A title that came with the draft stays. */
+	const writer = kind === "task" && !schedule && !defaults.title ? writerOf(team, automation, projectId, status?.id) : null;
+	if (writer && title) {
+		setDescription([title, description].filter(part => part.trim()).join("\n\n"));
+		setTitle("");
+	}
 	const takes = project && automation && workStatusOf(automation);
 	const agents = (takes && automation?.agents.filter(agent => agent.enabled && ws.member(agent.id))) || [];
 	const selected = agents.find(agent => agent.id === chosenAgent) ?? agents[0];
@@ -239,6 +245,14 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 		: null;
 	const defaultTitle = !byAgent || !project ? "" : measure ? t("Measure project “{name}”", {name: project.name}) : t("Evaluate project “{name}”", {name: project.name});
 
+	const {field} = drafts;
+	// The settings may come when a person is already typing the title: they go on in the field that has taken its place.
+	useLayoutEffect(() => {
+		if (!writer || document.activeElement !== document.body) return;
+		field.current?.focus();
+		field.current?.setSelectionRange(field.current.value.length, field.current.value.length);
+	}, [writer, field]);
+
 	const blocked = busy || drafts.uploading || (byAgent && !agentReady) || (staged && !project) || (post && !channels.length);
 	/** The next issue keeps the project and the other properties, but not what describes this one. */
 	const finish = () => {
@@ -246,13 +260,14 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 		setTitle("");
 		setDescription("");
 		setBlockedBy([]);
-		titleField.current?.focus();
+		(writer ? field : titleField).current?.focus();
 	};
 	const submit = async (event?: Pick<FormEvent, "preventDefault">) => {
 		event?.preventDefault();
 		if (blocked) return;
-		if (!title.trim() && !defaultTitle) {
-			setError("Enter a title.");
+		const name = title.trim() || (writer ? draftTitle(description) : defaultTitle);
+		if (!name) {
+			setError(writer ? t("Describe the issue.") : "Enter a title.");
 			return;
 		}
 		if (schedule && !schedule.startsOn) {
@@ -270,7 +285,6 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 		setBusy(true);
 		setError(null);
 		try {
-			const name = title.trim() || defaultTitle;
 			const text = drafts.finalText();
 			if (schedule && status) {
 				const input = {
@@ -401,28 +415,31 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 					</NativeSelect>
 				</Field>
 			)}
+			{writer ? null : (
+				<Field>
+					<FieldLabel htmlFor={titleId}>{t("Title")}</FieldLabel>
+					<Input
+						ref={titleField}
+						id={titleId}
+						value={title}
+						placeholder={goal ? t("Release a demo") : defaultTitle}
+						maxLength={255}
+						autoFocus
+						aria-invalid={error && !title.trim() && !defaultTitle ? true : undefined}
+						onChange={event => setTitle(event.target.value)}
+					/>
+				</Field>
+			)}
 			<Field>
-				<FieldLabel htmlFor={titleId}>{t("Title")}</FieldLabel>
-				<Input
-					ref={titleField}
-					id={titleId}
-					value={title}
-					placeholder={goal ? t("Release a demo") : defaultTitle}
-					maxLength={255}
-					autoFocus
-					aria-invalid={error && !title.trim() && !defaultTitle ? true : undefined}
-					onChange={event => setTitle(event.target.value)}
-				/>
-			</Field>
-			<Field>
-				<FieldLabel htmlFor={descriptionId}>{draftKinds[kind].label ?? t("Description")}</FieldLabel>
+				<FieldLabel htmlFor={descriptionId}>{writer ? t("What needs to be done") : (draftKinds[kind].label ?? t("Description"))}</FieldLabel>
 				<Textarea
 					ref={drafts.field}
 					id={descriptionId}
 					className={drafts.dropping ? draft.dropping : undefined}
 					value={description}
 					rows={byAgent || goal ? 3 : 5}
-					placeholder={schedule && !measure ? t("What needs to be done and how to check it. Markdown works.") : draftKinds[kind].placeholder}
+					aria-invalid={error && writer && !description.trim() ? true : undefined}
+					placeholder={writer ? t("Describe the issue in your own words. {agent} will write the title and the description. You can paste or drop files.", {agent: ws.member(writer)?.name}) : schedule && !measure ? t("What needs to be done and how to check it. Markdown works.") : draftKinds[kind].placeholder}
 					onChange={event => setDescription(event.target.value)}
 					onKeyDown={event => {
 						if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void submit(event);

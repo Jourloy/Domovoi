@@ -2439,6 +2439,8 @@ type ComputerSpecs = { osVersion: string; arch: string; cpu: string; cores: numb
   the checker evaluates it. The API goes by the statuses a workspace comes with, and where one of them is gone, by those
   of its type. A path set up before that stays until an owner sends `PUT …/automation/path`. From one status only one step
   takes issues.
+- Where the lead writes issues up, the site asks for one text instead of a title and a description: it becomes the
+  description, its first words the title, and the lead writes both anew.
 - When a status is deleted or becomes a completed or canceled one, the step that starts in it goes too. If other steps lead
   there or no work step is left, the API lays the usual path through the rest of the statuses.
 - `PUT …/automation` does not change the path: `path`, `projectPaths` and the older fields of apps are accepted and ignored.

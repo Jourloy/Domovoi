@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {bulkPatches, issueGroups, issueKind, issuePage, openBlockers, readReport, reviewPassed, scoreSummary, scoreTone} from "../lib/issues.ts";
+import {bulkPatches, draftTitle, issueGroups, issueKind, issuePage, openBlockers, readReport, reviewPassed, scoreSummary, scoreTone} from "../lib/issues.ts";
 
 test("the list keeps workflow pages and distinct model kinds, even at the same stage", () => {
 	for (const kind of ["model", "animation", "set", "asset", "reference"]) {
@@ -88,4 +88,15 @@ test("a bulk change skips issues that already have the value and leaves videos a
 	assert.deepEqual(ids(bulkPatches([task, done], {addLabel: "y"})), [["1", {labelIds: ["x", "y"]}], ["2", {labelIds: ["y"]}]]);
 	assert.deepEqual(ids(bulkPatches([task, done], {removeLabel: "x"})), [["1", {labelIds: []}]]);
 	assert.deepEqual(ids(bulkPatches([task], {assigneeId: null})), []);
+});
+
+test("an issue written in one field is called by its first words until an agent writes it up", () => {
+	assert.equal(draftTitle("Fix the **login** page\n\nIt fails on a phone."), "Fix the login page");
+	assert.equal(draftTitle("![shot.png](attachment:1)\n\n- See [the log](https://example.com) first"), "See the log first");
+	assert.equal(draftTitle("![my \\[1\\].png](attachment:1)"), "my [1].png", "there is nothing but a file");
+	assert.equal(draftTitle("```\npanic at main\n```"), "panic at main");
+	assert.equal(draftTitle(" \n "), "");
+	const long = draftTitle("слово ".repeat(100));
+	assert.ok(long.length <= 80 && long.endsWith("слово…"));
+	assert.equal([...draftTitle("😀字".repeat(500))].length, 80, "a text without spaces is cut too, and not inside a letter");
 });

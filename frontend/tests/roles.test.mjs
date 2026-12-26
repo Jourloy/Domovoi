@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
 	askOf, countsAssets, givable, issueQuality, issueRoute, judgedRole, modelQuality, modelRoute, modelsAcceptedBy, roleName, stageRole, teamOf,
-	templates, wayOf, writesUp,
+	templates, wayOf, writerOf, writesUp,
 } from "../lib/roles.ts";
 
 const role = (id, skill, extra = {}) => ({
@@ -38,6 +38,18 @@ test("the way of an issue goes by the path and shows who is missing", () => {
 	const returns = issueRoute([lead, {...checker, autoAccept: {rule: "average", threshold: 8}}], path, null)[3].about;
 	assert.match(reports, /only reports/);
 	assert.match(returns, /goes back/, "the checker has a threshold");
+});
+
+test("an issue needs no title of its own only where the lead of the project will write it up", () => {
+	const automation = {projects: ["farm"], path, agents: [{id: "claude", enabled: true}, {id: "codex", enabled: false}]};
+	assert.equal(writerOf([lead], automation, "farm", "groom"), "claude");
+	assert.equal(writerOf([lead], automation, "farm", "work"), null, "another status");
+	assert.equal(writerOf([lead], automation, "shop", "groom"), null, "agents do not work in the project");
+	assert.equal(writerOf([lead], automation, null, "groom"), null);
+	assert.equal(writerOf([checker], automation, "farm", "groom"), null, "nobody leads");
+	assert.equal(writerOf([{...lead, hands: [{agentId: "codex", model: ""}]}], automation, "farm", "groom"), null, "the agent is off");
+	assert.equal(writerOf([lead], {...automation, path: path.slice(1)}, "farm", "groom"), null, "issues are not written up");
+	assert.equal(writerOf([lead], null, "farm", "groom"), null);
 });
 
 test("whom a role may ask is the standard until the owner sets it, for a project's version too", () => {
