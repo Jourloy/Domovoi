@@ -203,11 +203,11 @@ const antigravity = {
       'meshy_text_to_motion', 'meshy_text_to_image', 'meshy_image_to_image', 'meshy_image_to_relief', 'meshy_resize_model',
       'meshy_download_model', 'meshy_get_task', 'meshy_list_tasks', 'meshy_get_balance', 'meshy_get_account'];
     const settings = { permissions: { allow: ['command(domovoi)', ...(evaluating || options.analysis ? [] : tools.map((name) => `mcp(domovoi/${name})`))] } };
-    const args = ['-p', `${system}\n\n${prompt}`, '--output-format', 'stream-json', '--mode', mode === 'skip' ? 'auto' : mode, '--settings', JSON.stringify(settings), '--add-dir', runDir];
+    const args = ['--output-format', 'stream-json', '--mode', mode === 'skip' ? 'auto' : mode, '--settings', JSON.stringify(settings), '--add-dir', runDir];
     if (mode === 'skip') args.push('--dangerously-skip-permissions');
     if (model) args.push('--model', model);
     if (session) args.push('--conversation', session);
-    return { bin, args, stdin: null }; // stdin must be closed or agy can hang on Windows
+    return { bin, args, stdin: `${system}\n\n${prompt}` }; // not -p: Windows takes a command line of 32,767 characters at most
   },
   parser: () => {
     const text = new Map(); // step_index → streamed response text

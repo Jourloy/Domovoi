@@ -9,7 +9,7 @@ import {Link} from "@/components/navigation";
 import {api, errorText, type Model, type TeamRole} from "@/lib/api";
 import {t} from "@/lib/language";
 import {assetList, canDraw} from "@/lib/models";
-import {countsAssets, kindOf, makerOf, modelQuality, modelRoute, roleName, type ModelKind} from "@/lib/roles";
+import {countsAssets, kindOf, makerOf, modelQuality, modelRoute, roleName, shortRoute, type ModelKind} from "@/lib/roles";
 import {AssetFields, type AssetDraft} from "./asset-fields";
 import {announceIssuesChanged} from "./create-issue";
 import {UserAvatar} from "./icons";
@@ -54,18 +54,22 @@ export function PerformerField({
 	);
 }
 
-/** Whom it goes through and where a person is asked, in one row, and what the team lacks for it. */
+/** What the agents do and where a person is asked, a line each, and what the team lacks for it. The whole way is in the settings of the team. */
 export function RoutePreview({kind, team, performerId, projectId}: {kind: ModelKind; team: TeamRole[]; performerId: string; projectId: string}) {
 	const ws = useWorkspace();
-	const stops = modelRoute(team, kind, ws.member(performerId) ?? null).filter(stop => stop.who !== "slot");
-	const quality = modelQuality(team, kind);
+	const id = useId();
+	const performer = ws.member(performerId) ?? null;
+	const stops = shortRoute(modelRoute(team, kind, performer));
+	const quality = modelQuality(team, kind, performer);
 	return (
 		<div className={styles.preview}>
-			<ol className={styles.strip} aria-label={t("Who does what")}>
+			<p id={id} className={styles.previewTitle}>{t("Who does what")}</p>
+			<ol className={styles.steps} aria-labelledby={id}>
 				{stops.map(stop => (
 					<li key={stop.key} data-who={stop.who}>
 						<UserAvatar user={stop.who === "you" ? ws.viewer : (ws.member(stop.faces[0] ?? "") ?? null)} size="sm" />
-						<span>{stop.label}</span>
+						<span className={styles.stepName}>{stop.name}</span>
+						<b>{stop.label}</b>
 					</li>
 				))}
 			</ol>

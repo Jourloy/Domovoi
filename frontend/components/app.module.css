@@ -296,6 +296,74 @@
 		order: 1;
 	}
 }
+/* The properties of a new issue: one frame, equal cells, hairlines between them. */
+.properties {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 1px;
+	border: 1px solid var(--a00-border);
+	background: var(--a00-border);
+}
+.property {
+	position: relative;
+	display: grid;
+	min-width: 0;
+	background: var(--a00-surface);
+}
+.property:focus-within {
+	z-index: 1;
+}
+/* The last one takes the rest of its row. */
+.property:last-child:nth-child(3n + 1) {
+	grid-column: span 3;
+}
+.property:last-child:nth-child(3n + 2) {
+	grid-column: span 2;
+}
+.propertyTitle {
+	position: absolute;
+	z-index: 1;
+	inset: 9px 12px auto;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--a00-muted);
+	font-size: 12px;
+	line-height: 16px;
+	pointer-events: none;
+}
+/* An open picker puts focus guards around its button, so it is not always the next one. */
+.propertyTitle ~ button {
+	min-height: 60px;
+	padding: 28px 12px 8px;
+}
+.property > button:focus-visible {
+	outline-offset: -2px;
+}
+.property[data-empty] > button {
+	color: var(--a00-muted);
+}
+.moreProperties {
+	min-height: 44px;
+	color: var(--a00-muted);
+}
+.moreProperties[aria-expanded="true"] {
+	background: transparent;
+}
+.moreProperties[aria-expanded="true"] svg {
+	rotate: 180deg;
+}
+@media (max-width: 560px) {
+	.properties {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.property:last-child:nth-child(n) {
+		grid-column: auto;
+	}
+	.property:last-child:nth-child(odd) {
+		grid-column: span 2;
+	}
+}
 .chips {
 	display: flex;
 	flex-wrap: wrap;

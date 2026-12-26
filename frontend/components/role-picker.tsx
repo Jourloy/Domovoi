@@ -22,12 +22,10 @@ export function RolePicker({
 	team,
 	value,
 	onChange,
-	layout = "row",
 }: {
 	team: TeamRole[];
 	value: Issue["role"];
 	onChange: (roleId: string | null) => void;
-	layout?: "row" | "chip";
 }) {
 	const roles = givable(team);
 	const chosen = roles.find(role => roleKey(role) === value?.id);
@@ -35,7 +33,7 @@ export function RolePicker({
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger
-				render={<Button variant={layout === "chip" ? "outline" : "ghost"} size="sm" className={styles[layout]} />}
+				render={<Button variant="ghost" size="sm" className={styles.row} />}
 				aria-label={t("Role: {text}", {text})}
 			>
 				<SkillIcon skill={chosen?.skill ?? value?.skill ?? "custom"} size={16} />

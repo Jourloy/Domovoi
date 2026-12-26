@@ -371,7 +371,7 @@ export function RepeatPicker({
 	const text = value ? repeatNames[value] : t("Does not repeat");
 	return (
 		<DropdownMenu>
-			<Trigger label={t("Repeats: {text}", {text})} layout="chip">
+			<Trigger label={t("Repeats: {text}", {text})} layout="row">
 				<RepeatIcon aria-hidden="true" size={16} strokeWidth={1.5} />
 				<span className={styles.text}>{text}</span>
 			</Trigger>
@@ -396,11 +396,9 @@ export function RepeatPicker({
 export function DueDatePicker({
 	value,
 	onChange,
-	layout = "row",
 }: {
 	value: string | null;
 	onChange: (day: string | null) => void;
-	layout?: Layout;
 }) {
 	const [open, setOpen] = useState(false);
 	const text = value ? formatDay(value) : t("No due date");
@@ -412,7 +410,7 @@ export function DueDatePicker({
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
 			<PopoverTrigger
-				render={<Button variant={layout === "chip" ? "outline" : "ghost"} size="sm" className={styles[layout]} />}
+				render={<Button variant="ghost" size="sm" className={styles.row} />}
 				aria-label={t("Due date: {text}", {text})}
 			>
 				<CalendarIcon aria-hidden="true" size={16} strokeWidth={1.5} />

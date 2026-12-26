@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-	askOf, countsAssets, givable, issueQuality, issueRoute, judgedRole, modelQuality, modelRoute, modelsAcceptedBy, roleName, stageRole, teamOf,
-	templates, wayOf, writesUp,
+	askOf, countsAssets, givable, issueQuality, issueRoute, judgedRole, modelQuality, modelRoute, modelsAcceptedBy, roleName, shortRoute, stageRole, teamOf,
+	templates, wayOf, writerOf, writesUp,
 } from "../lib/roles.ts";
 
 const role = (id, skill, extra = {}) => ({
@@ -40,6 +40,18 @@ test("the way of an issue goes by the path and shows who is missing", () => {
 	assert.match(returns, /goes back/, "the checker has a threshold");
 });
 
+test("an issue needs no title of its own only where the lead of the project will write it up", () => {
+	const automation = {projects: ["farm"], path, agents: [{id: "claude", enabled: true}, {id: "codex", enabled: false}]};
+	assert.equal(writerOf([lead], automation, "farm", "groom"), "claude");
+	assert.equal(writerOf([lead], automation, "farm", "work"), null, "another status");
+	assert.equal(writerOf([lead], automation, "shop", "groom"), null, "agents do not work in the project");
+	assert.equal(writerOf([lead], automation, null, "groom"), null);
+	assert.equal(writerOf([checker], automation, "farm", "groom"), null, "nobody leads");
+	assert.equal(writerOf([{...lead, hands: [{agentId: "codex", model: ""}]}], automation, "farm", "groom"), null, "the agent is off");
+	assert.equal(writerOf([lead], {...automation, path: path.slice(1)}, "farm", "groom"), null, "issues are not written up");
+	assert.equal(writerOf([lead], null, "farm", "groom"), null);
+});
+
 test("whom a role may ask is the standard until the owner sets it, for a project's version too", () => {
 	const standards = [{from: "modeller", to: "artist", mode: "free", max: 5}];
 	const version = role("version", "artist", {projectId: "farm", baseId: "artist"});
@@ -75,6 +87,20 @@ test("a model goes from the lead to the artist and the modeler, and comes to a p
 	assert.deepEqual(keys(full, "animation"), ["start", "finding", "source", "draw", "look", "make", "end"]);
 	const two = {...modeller, hands: [...modeller.hands, ...lead.hands]};
 	assert.ok(keys([lead, artist, two], "model").includes("split"), "several modelers share the work");
+});
+
+test("whoever starts a model sees only what comes out of the agents and what is asked of a person", () => {
+	const keys = (team, kind, performer) => shortRoute(modelRoute(team, kind, performer)).map(stop => stop.key);
+	const full = [lead, artist, modeller, checker];
+	const sure = {...modeller, autoAccept: {rule: "always", threshold: null}};
+	assert.deepEqual(keys(full, "model"), ["draw", "look", "make", "end"]);
+	assert.deepEqual(keys(full, "set"), ["draw", "look", "make", "end"]);
+	assert.deepEqual(keys([lead, artist, sure], "set"), ["draw", "look", "make"], "nobody is asked about the assets");
+	assert.deepEqual(keys([lead, modeller], "model"), ["make", "end"]);
+	assert.deepEqual(keys(full, "reference"), ["draw", "look"]);
+	assert.deepEqual(keys(full, "animation"), ["finding", "source", "draw", "look", "make", "end"]);
+	assert.match(modelQuality([lead, artist, sure], "set").about, /saved right away/);
+	assert.match(modelQuality([lead, artist, sure], "set", {id: "codex"}).about, /before you/, "a person accepts the work of a chosen agent");
 });
 
 test("the lead does not write a task up for itself", () => {
