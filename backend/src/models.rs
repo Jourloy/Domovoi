@@ -1398,7 +1398,8 @@ async fn to_review(
     Ok(())
 }
 
-/// When a review of what the stage `work` has made passes by itself, as the role of whoever made it says.
+/// When a review of what the stage `work` has made passes by itself, as the role of whoever made it says. The work of an
+/// agent a person has chosen for the model is accepted by a person, even if that agent has a hand in the role too.
 pub(crate) async fn acceptance(
     conn: &mut PgConnection,
     id: Uuid,
@@ -1406,7 +1407,9 @@ pub(crate) async fn acceptance(
 ) -> R<Option<AutoAccept>> {
     Ok(sqlx::query_as(
         "SELECT r.auto_accept AS rule, round(r.auto_threshold::numeric, 1)::float8 AS threshold FROM model_hand($1, $2) h JOIN roles r ON r.id = h.role
-         WHERE r.auto_accept IS NOT NULL",
+         WHERE r.auto_accept IS NOT NULL AND NOT EXISTS (
+             SELECT 1 FROM models md WHERE md.issue_id = $1 AND md.performer_id = h.agent
+               AND ($2 IN ('modeling', 'animating') OR md.is_reference AND $2 = 'references'))",
     )
     .bind(id)
     .bind(work)

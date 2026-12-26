@@ -14242,17 +14242,20 @@ async fn the_team_makes_a_model_from_a_brief() {
     let drawing = send(&path, lead).await;
     assert_eq!(drawing["stage"], "references");
     assert_eq!(names(&drawing["files"], "fileName"), ["style.pdf"]);
-    let issue = path.replace("/models/", "/issues/");
-    let file = Some(json!({"fileName": "sheet.png", "size": 2}));
-    let attachments = format!("{issue}/attachments");
-    let upload = api.ok(M::POST, &attachments, artist, file).await["upload"].clone();
-    let link = upload["parts"][0].as_str().unwrap();
-    api.http.put(link).body("ok").send().await.unwrap();
-    let done = format!("{attachments}/{}/complete", upload["id"].as_str().unwrap());
-    let sheet = api.ok(M::POST, &done, artist, None).await["attachment"]["markdown"].clone();
-    api.ok(M::POST, &versions, artist, Some(json!({ "body": sheet })))
-        .await;
-    let taken = send(&path, artist).await;
+    let draw = async |path: &str| {
+        let attachments = format!("{}/attachments", path.replace("/models/", "/issues/"));
+        let file = Some(json!({"fileName": "sheet.png", "size": 2}));
+        let upload = api.ok(M::POST, &attachments, artist, file).await["upload"].clone();
+        let link = upload["parts"][0].as_str().unwrap();
+        api.http.put(link).body("ok").send().await.unwrap();
+        let done = format!("{attachments}/{}/complete", upload["id"].as_str().unwrap());
+        let sheet = api.ok(M::POST, &done, artist, None).await["attachment"]["markdown"].clone();
+        let body = Some(json!({ "body": sheet }));
+        api.ok(M::POST, &format!("{path}/versions"), artist, body)
+            .await;
+        send(path, artist).await
+    };
+    let taken = draw(&path).await;
     assert_eq!(taken["stage"], "saved");
     assert_eq!(taken["undoTo"], "references_review");
     let back = Some(json!({"to": "references_review"}));
@@ -14263,6 +14266,14 @@ async fn the_team_makes_a_model_from_a_brief() {
         api.ok(M::POST, &waiting, &owner, None).await,
         json!({"accepted": 1, "waiting": 1})
     );
+
+    // The work of an agent a person has chosen waits for them, though the same agent has a hand in the role.
+    let path = order(json!({"title": "Lantern", "isReference": true, "performerId": codex})).await;
+    assert_eq!(send(&path, &owner).await["stage"], "brief");
+    api.ok(M::POST, &format!("{path}/versions"), lead, words())
+        .await;
+    assert_eq!(send(&path, lead).await["stage"], "references");
+    assert_eq!(draw(&path).await["stage"], "references_review");
 
     // A role that no longer needs its files leaves them.
     drawer["files"] = json!([]);
