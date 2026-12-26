@@ -4,6 +4,7 @@
 import {Progress as ProgressPrimitive} from "@base-ui/react/progress";
 import {mergeClassName} from "../_internal";
 import styles from "./progress.module.css";
+import {intlLocale, uiText} from "../../locale";
 
 export type ProgressProps = ProgressPrimitive.Root.Props;
 export type ProgressTrackProps = ProgressPrimitive.Track.Props;
@@ -12,15 +13,15 @@ export type ProgressLabelProps = ProgressPrimitive.Label.Props;
 export type ProgressValueProps = ProgressPrimitive.Value.Props;
 
 /** What a screen reader says for a bar of unknown length. Base UI's own text for it is English ("indeterminate progress"). */
-const indeterminateValueText = "Идёт выполнение";
+const indeterminateValueText = () => uiText("Идёт выполнение");
 
 /**
  * A progress bar. `value` is a number from `min` to `max` (0 to 100), or `null` for work of unknown length. Children
  * (`ProgressLabel`, `ProgressValue`) come first, the track and the indicator are added after them. Without a
- * `ProgressLabel` give the bar a name with `aria-label`. The value is formatted for ru-RU unless `locale` says otherwise;
+ * `ProgressLabel` give the bar a name with `aria-label`. The value is formatted for the current language unless `locale` says otherwise;
  * a bar of unknown length reads «Идёт выполнение» (pass `aria-valuetext` or `getAriaValueText` to say something else).
  */
-function Progress({className, children, value, locale = "ru-RU", getAriaValueText, ...props}: ProgressProps) {
+function Progress({className, children, value, locale = intlLocale(), getAriaValueText, ...props}: ProgressProps) {
 	// Base UI treats a missing or non-finite value as indeterminate; it would announce its English default text.
 	const unknown = value == null || !Number.isFinite(value);
 	return (
@@ -30,7 +31,7 @@ function Progress({className, children, value, locale = "ru-RU", getAriaValueTex
 			getAriaValueText={getAriaValueText}
 			data-slot="progress"
 			className={mergeClassName(styles.root, className)}
-			{...(unknown && !getAriaValueText ? {"aria-valuetext": indeterminateValueText} : null)}
+			{...(unknown && !getAriaValueText ? {"aria-valuetext": indeterminateValueText()} : null)}
 			{...props}
 		>
 			{children}

@@ -2,6 +2,7 @@
 import {useCallback, useEffect, useRef, useState, type ComponentProps, type Ref} from "react";
 import {cn} from "../../utils";
 import styles from "./table.module.css";
+import {uiText} from "../../locale";
 
 export type TableProps = ComponentProps<"table"> & {
 	/** Class of the scroll container around `<table>`; `className` goes to the `<table>` itself, as in shadcn. */
@@ -71,7 +72,7 @@ function Table({className, containerClassName, containerLabel, ref, ...props}: T
 		[ref]
 	);
 
-	const regionLabel = containerLabel ?? ariaLabel ?? (label || "Таблица");
+	const regionLabel = containerLabel ?? ariaLabel ?? (label || uiText("Таблица"));
 	return (
 		<div
 			ref={containerRef}

@@ -12,6 +12,7 @@ import {
 import {mergeClassName, usePortalContainer} from "../_internal";
 import {Button} from "../button";
 import styles from "./toast.module.css";
+import {uiText} from "../../locale";
 
 /**
  * Types the built-in renderer knows (the same set as shadcn): `success`, `info`, `warning`, `error`, `loading`.
@@ -49,13 +50,27 @@ export type ToasterProps = ToastPrimitive.Provider.Props & {
 };
 
 const defaultLabels = {
-	viewport: "Уведомления",
-	close: "Закрыть уведомление",
-	success: "Успешно",
-	info: "Информация",
-	warning: "Предупреждение",
-	error: "Ошибка",
-	loading: "Загрузка",
+	get viewport() {
+		return uiText("Уведомления");
+	},
+	get close() {
+		return uiText("Закрыть уведомление");
+	},
+	get success() {
+		return uiText("Успешно");
+	},
+	get info() {
+		return uiText("Информация");
+	},
+	get warning() {
+		return uiText("Предупреждение");
+	},
+	get error() {
+		return uiText("Ошибка");
+	},
+	get loading() {
+		return uiText("Загрузка");
+	},
 } satisfies Required<ToastLabels>;
 
 /** Defaults with the given labels on top. A label passed as `undefined` keeps its default instead of printing "undefined". */

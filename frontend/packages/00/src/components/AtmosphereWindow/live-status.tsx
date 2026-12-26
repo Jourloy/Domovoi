@@ -2,6 +2,7 @@
 import {useEffect, useRef, type HTMLAttributes, type ReactNode} from "react";
 import {cn} from "../../utils";
 import styles from "./window.module.css";
+import {uiText} from "../../locale";
 
 export type AtmosphereLiveStatusProps = Omit<HTMLAttributes<HTMLParagraphElement>, "children"> & {
 	/** The words before the time. Default «Обновлено в». */
@@ -18,7 +19,7 @@ export type AtmosphereLiveStatusProps = Omit<HTMLAttributes<HTMLParagraphElement
  * under the global pause. It is not a live region by itself: pass `role="status"` when the change of the time must be announced.
  */
 export function AtmosphereLiveStatus({
-	label = "Обновлено в",
+	label = uiText("Обновлено в"),
 	time,
 	dateTime,
 	className,

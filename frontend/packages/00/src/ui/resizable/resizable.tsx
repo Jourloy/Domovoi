@@ -4,6 +4,7 @@ import {GripVerticalIcon} from "lucide-react";
 import * as ResizablePrimitive from "react-resizable-panels";
 import {cn} from "../../utils";
 import styles from "./resizable.module.css";
+import {uiText} from "../../locale";
 
 export type ResizablePanelGroupProps = ResizablePrimitive.GroupProps;
 export type ResizablePanelProps = ResizablePrimitive.PanelProps;
@@ -60,7 +61,7 @@ function ResizableHandle({withHandle, className, children, disabled, ...props}: 
 	return (
 		<ResizablePrimitive.Separator
 			data-slot="resizable-handle"
-			aria-label="Изменить размер панелей"
+			aria-label={uiText("Изменить размер панелей")}
 			className={cn(styles.handle, className)}
 			disabled={disabled ?? groupDisabled}
 			{...props}

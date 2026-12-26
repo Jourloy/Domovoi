@@ -7,6 +7,7 @@ import {
 	AtmosphereStatusScreen,
 	type AtmosphereStatusScreenProps,
 } from "../../components/AtmosphereStatusScreen";
+import {uiText} from "../../locale";
 
 export type LoadingScreenProps = Omit<AtmosphereStatusScreenProps, "tone" | "title"> & {
 	/** Names the screen for assistive technology (visually hidden): the word on the screen is decoration. Default «Загрузка». No trailing dot. */
@@ -22,7 +23,7 @@ export type LoadingScreenProps = Omit<AtmosphereStatusScreenProps, "tone" | "tit
  * `onExited`. A library extension: shadcn has no such component. It is `AtmosphereStatusScreen` in the pending tone, nothing
  * of the morph or the exit is copied.
  */
-function LoadingScreen({title = "Загрузка", ...props}: LoadingScreenProps) {
+function LoadingScreen({title = uiText("Загрузка"), ...props}: LoadingScreenProps) {
 	return <AtmosphereStatusScreen data-slot="loading-screen" {...props} tone="pending" title={title} />;
 }
 

@@ -7,6 +7,7 @@
 		"./components/*": "./src/components/*/index.tsx",
 		"./ui": "./src/ui/index.ts",
 		"./ui/*": "./src/ui/*/index.tsx",
+		"./locale": "./src/locale.ts",
 		"./utils": "./src/utils.ts"
 	},
 	"typesVersions": {
@@ -22,6 +23,9 @@
 			],
 			"ui/*": [
 				"src/ui/*/index.tsx"
+			],
+			"locale": [
+				"src/locale.ts"
 			],
 			"utils": [
 				"src/utils.ts"

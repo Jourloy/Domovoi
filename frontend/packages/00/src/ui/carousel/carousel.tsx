@@ -15,6 +15,7 @@ import {useDirection} from "@base-ui/react/direction-provider";
 import {cn} from "../../utils";
 import {Button} from "../button";
 import styles from "./carousel.module.css";
+import {uiText} from "../../locale";
 
 export type CarouselApi = UseEmblaCarouselType[1];
 type UseCarouselParameters = Parameters<typeof useEmblaCarousel>;
@@ -157,8 +158,8 @@ function Carousel({
 		<CarouselContext.Provider value={value}>
 			<div
 				role="region"
-				aria-roledescription="карусель"
-				aria-label="Слайды"
+				aria-roledescription={uiText("карусель")}
+				aria-label={uiText("Слайды")}
 				data-slot="carousel"
 				data-orientation={orientation}
 				data-direction={direction}
@@ -192,7 +193,7 @@ function CarouselItem({className, ...props}: CarouselItemProps) {
 	return (
 		<div
 			role="group"
-			aria-roledescription="слайд"
+			aria-roledescription={uiText("слайд")}
 			data-slot="carousel-item"
 			data-orientation={orientation}
 			className={cn(styles.item, className)}
@@ -217,7 +218,7 @@ function CarouselPrevious({
 			data-orientation={orientation}
 			variant={variant}
 			size={size}
-			aria-label="Предыдущий слайд"
+			aria-label={uiText("Предыдущий слайд")}
 			className={cn(styles.nav, styles.previous, className)}
 			disabled={!canScrollPrev}
 			focusableWhenDisabled
@@ -248,7 +249,7 @@ function CarouselNext({
 			data-orientation={orientation}
 			variant={variant}
 			size={size}
-			aria-label="Следующий слайд"
+			aria-label={uiText("Следующий слайд")}
 			className={cn(styles.nav, styles.next, className)}
 			disabled={!canScrollNext}
 			focusableWhenDisabled

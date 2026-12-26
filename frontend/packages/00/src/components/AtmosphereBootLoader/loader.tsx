@@ -5,6 +5,7 @@ import {cn} from "../../utils";
 import {AtmosphereWindow} from "../AtmosphereWindow";
 import {ATMOSPHERE_BOOT_HOLD_ATTRIBUTE} from "./hold";
 import styles from "./boot-loader.module.css";
+import {uiText} from "../../locale";
 
 /*
  * AtmosphereBootLoader: on a full load of the page a small window with the name and the version of the product stands over a screen of dots,
@@ -97,7 +98,7 @@ export type AtmosphereBootLoaderProps = {
 /** The boot window of a product: see the comment above. A client component; the cover is part of the server HTML. */
 export function AtmosphereBootLoader({
 	title,
-	label = "Загрузка…",
+	label = uiText("Загрузка…"),
 	hint,
 	mark,
 	play = "document",

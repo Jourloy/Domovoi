@@ -5,6 +5,7 @@ import {useEffect, useId, useRef, useState, type ComponentPropsWithoutRef, type 
 import {cn} from "../../utils";
 import type {AtmosphereLinkComponent} from "../AtmosphereButton";
 import styles from "./chip-nav.module.css";
+import {uiText} from "../../locale";
 
 export type AtmosphereChipNavItem = {
 	/** Stable key. Default: `href`. */
@@ -25,9 +26,15 @@ export type AtmosphereChipNavLabels = {
 };
 
 const defaultLabels: AtmosphereChipNavLabels = {
-	nav: "Разделы страницы",
-	openMenu: "Открыть меню",
-	closeMenu: "Закрыть меню",
+	get nav() {
+		return uiText("Разделы страницы");
+	},
+	get openMenu() {
+		return uiText("Открыть меню");
+	},
+	get closeMenu() {
+		return uiText("Закрыть меню");
+	},
 };
 
 export type AtmosphereChipNavClassNames = Partial<

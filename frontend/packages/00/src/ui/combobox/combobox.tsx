@@ -7,6 +7,7 @@ import {mergeClassName, usePortalContainer} from "../_internal";
 import {Button} from "../button";
 import {InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput} from "../input-group";
 import styles from "./combobox.module.css";
+import {uiText} from "../../locale";
 
 /*
  * "use client": ComboboxContent reads the portal container and `useComboboxAnchor` is a hook. Every part is exported
@@ -82,7 +83,7 @@ function ComboboxTrigger({className, children, ...props}: ComboboxTriggerProps) 
 }
 
 /** Clears the chosen value; it appears only while there is something to clear. Always inside an addon of the field. */
-function ComboboxClear({className, "aria-label": ariaLabel = "Очистить", ...props}: ComboboxClearProps) {
+function ComboboxClear({className, "aria-label": ariaLabel = uiText("Очистить"), ...props}: ComboboxClearProps) {
 	return (
 		<ComboboxPrimitive.Clear
 			data-slot="combobox-clear"
@@ -107,8 +108,8 @@ function ComboboxInput({
 	disabled = false,
 	showTrigger = true,
 	showClear = false,
-	triggerLabel = "Открыть список",
-	clearLabel = "Очистить",
+	triggerLabel = uiText("Открыть список"),
+	clearLabel = uiText("Очистить"),
 	...props
 }: ComboboxInputProps) {
 	return (
@@ -217,7 +218,7 @@ function ComboboxCollection(props: ComboboxCollectionProps) {
 }
 
 /** Text shown instead of the list when the search finds nothing. Default «Ничего не найдено». */
-function ComboboxEmpty({className, children = "Ничего не\u00a0найдено", ...props}: ComboboxEmptyProps) {
+function ComboboxEmpty({className, children = uiText("Ничего не\u00a0найдено"), ...props}: ComboboxEmptyProps) {
 	return (
 		<ComboboxPrimitive.Empty
 			data-slot="combobox-empty"
@@ -270,7 +271,7 @@ function ComboboxChip({
 					className={styles.chipRemove}
 					data-slot="combobox-chip-remove"
 					aria-label={
-						removeLabel ?? (typeof children === "string" ? `Убрать «${children}»` : "Убрать")
+						removeLabel ?? (typeof children === "string" ? uiText("Убрать «{item}»", {item: children}) : uiText("Убрать"))
 					}
 				>
 					<XIcon size={16} strokeWidth={1.5} aria-hidden="true" />

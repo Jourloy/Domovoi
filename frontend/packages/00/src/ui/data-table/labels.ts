@@ -1,7 +1,8 @@
 /*
- * No "use client": strings and small pure functions. Russian is the default; every text of the table parts can be
+ * No "use client": strings and small pure functions. The texts follow the current language (`locale.ts`); every text of the table parts can be
  * replaced through the `labels` prop of `DataTable`, `DataTablePagination`, `DataTableColumnHeader` and the others.
  */
+import {intlLocale, uiText} from "../../locale";
 
 /** Texts of the data table parts. Functions take the numbers and return a ready phrase. */
 export type DataTableLabels = {
@@ -41,42 +42,48 @@ export type DataTableLabels = {
 	pagination: string;
 };
 
-const rules = new Intl.PluralRules("ru-RU");
-const nbsp = " ";
-
 /** "строки" after 1, 21, 31; "строк" otherwise: the genitive that follows "из". */
-function rowsGenitive(total: number) {
-	return rules.select(total) === "one" ? "строки" : "строк";
+function isSingular(total: number) {
+	return new Intl.PluralRules(intlLocale()).select(total) === "one";
 }
 
-export const defaultDataTableLabels: DataTableLabels = {
-	noResults: "Ничего не найдено",
-	loading: "Загрузка данных",
-	filter: "Поиск по таблице",
-	filterPlaceholder: "Поиск",
-	columns: "Столбцы",
-	toggleColumns: "Показать столбцы",
-	selectAll: "Выбрать все строки на странице",
-	selectRow: "Выбрать строку",
-	sortAscending: "По возрастанию",
-	sortDescending: "По убыванию",
-	resetSorting: "Сбросить сортировку",
-	hideColumn: "Скрыть столбец",
-	sortBy: (title, direction) =>
-		`Сортировка: ${title}${direction === "asc" ? ", по возрастанию" : direction === "desc" ? ", по убыванию" : ""}`,
-	resetFilter: "Сбросить фильтр",
-	filtered: count => `Выбрано${nbsp}${count}`,
-	selectedRows: (selected, total) => `Выбрано${nbsp}${selected}${nbsp}из${nbsp}${total}${nbsp}${rowsGenitive(total)}`,
-	rowsPerPage: "Строк на странице",
-	pageOf: (page, pages) => `Страница${nbsp}${page}${nbsp}из${nbsp}${pages}`,
-	firstPage: "На первую страницу",
-	previousPage: "На предыдущую страницу",
-	nextPage: "На следующую страницу",
-	lastPage: "На последнюю страницу",
-	pagination: "Постраничная навигация таблицы",
-};
+export function defaultDataTableLabels(): DataTableLabels {
+	return {
+		noResults: uiText("Ничего не найдено"),
+		loading: uiText("Загрузка данных"),
+		filter: uiText("Поиск по таблице"),
+		filterPlaceholder: uiText("Поиск"),
+		columns: uiText("Столбцы"),
+		toggleColumns: uiText("Показать столбцы"),
+		selectAll: uiText("Выбрать все строки на странице"),
+		selectRow: uiText("Выбрать строку"),
+		sortAscending: uiText("По возрастанию"),
+		sortDescending: uiText("По убыванию"),
+		resetSorting: uiText("Сбросить сортировку"),
+		hideColumn: uiText("Скрыть столбец"),
+		resetFilter: uiText("Сбросить фильтр"),
+		rowsPerPage: uiText("Строк на странице"),
+		firstPage: uiText("На первую страницу"),
+		previousPage: uiText("На предыдущую страницу"),
+		nextPage: uiText("На следующую страницу"),
+		lastPage: uiText("На последнюю страницу"),
+		pagination: uiText("Постраничная навигация таблицы"),
+		sortBy: (title, direction) =>
+			direction === "asc"
+				? uiText("Сортировка: {title}, по возрастанию", {title})
+				: direction === "desc"
+					? uiText("Сортировка: {title}, по убыванию", {title})
+					: uiText("Сортировка: {title}", {title}),
+		filtered: count => uiText("Выбрано\u00a0{count}", {count}),
+		selectedRows: (selected, total) =>
+			isSingular(total)
+				? uiText("Выбрано\u00a0{selected}\u00a0из\u00a0{total}\u00a0строки", {selected, total})
+				: uiText("Выбрано\u00a0{selected}\u00a0из\u00a0{total}\u00a0строк", {selected, total}),
+		pageOf: (page, pages) => uiText("Страница\u00a0{page}\u00a0из\u00a0{pages}", {page, pages}),
+	};
+}
 
 /** Defaults with the given overrides on top. */
 export function resolveLabels(labels?: Partial<DataTableLabels>): DataTableLabels {
-	return labels ? {...defaultDataTableLabels, ...labels} : defaultDataTableLabels;
+	return {...defaultDataTableLabels(), ...labels};
 }

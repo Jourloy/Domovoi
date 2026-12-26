@@ -15,6 +15,7 @@ import {CloseIcon} from "../../ui-icons";
 import {AtmosphereIconButton} from "../AtmosphereComposition";
 import base from "../../atmosphere-base.module.css";
 import styles from "./toast.module.css";
+import {uiText} from "../../locale";
 export type AtmosphereToastOptions = {
 	title: string;
 	description?: string;
@@ -94,8 +95,8 @@ export function AtmosphereToastProvider({
 	children,
 	duration = 5000,
 	max = 3,
-	label = "Уведомления",
-	closeLabel = "Закрыть уведомление",
+	label = uiText("Уведомления"),
+	closeLabel = uiText("Закрыть уведомление"),
 	className,
 	style,
 }: AtmosphereToastProviderProps) {

@@ -7,6 +7,7 @@ import {useRender} from "@base-ui/react/use-render";
 import {ChevronRightIcon, EllipsisIcon} from "lucide-react";
 import {cn} from "../../utils";
 import styles from "./breadcrumb.module.css";
+import {uiText} from "../../locale";
 
 export type BreadcrumbProps = ComponentProps<"nav">;
 export type BreadcrumbListProps = ComponentProps<"ol">;
@@ -22,7 +23,7 @@ export type BreadcrumbEllipsisProps = ComponentProps<"span"> & {
 function Breadcrumb({className, ...props}: BreadcrumbProps) {
 	return (
 		<nav
-			aria-label="Навигационная цепочка"
+			aria-label={uiText("Навигационная цепочка")}
 			data-slot="breadcrumb"
 			className={cn(styles.root, className)}
 			{...props}
@@ -77,7 +78,7 @@ function BreadcrumbSeparator({children, className, ...props}: BreadcrumbSeparato
 }
 
 /** Marks a collapsed part of the path. Sits in an `<li>`, alone or inside the trigger of a menu with the hidden parts. */
-function BreadcrumbEllipsis({className, label = "Скрытые разделы", ...props}: BreadcrumbEllipsisProps) {
+function BreadcrumbEllipsis({className, label = uiText("Скрытые разделы"), ...props}: BreadcrumbEllipsisProps) {
 	return (
 		<span data-slot="breadcrumb-ellipsis" className={cn(styles.ellipsis, className)} {...props}>
 			<EllipsisIcon strokeWidth={1.5} aria-hidden="true" />

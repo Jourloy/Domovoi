@@ -5,6 +5,7 @@ import {CloseIcon} from "../../ui-icons";
 import {AtmosphereIconButton} from "../AtmosphereComposition";
 import base from "../../atmosphere-base.module.css";
 import styles from "./dialog.module.css";
+import {uiText} from "../../locale";
 export type AtmosphereDialogProps = Omit<
 	HTMLAttributes<HTMLDialogElement>,
 	"title" | "onClose" | "onCancel"
@@ -24,7 +25,7 @@ export function AtmosphereDialog({
 	title,
 	description,
 	actions,
-	closeLabel = "Закрыть",
+	closeLabel = uiText("Закрыть"),
 	initialFocusRef,
 	closeOnBackdrop = true,
 	className,

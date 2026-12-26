@@ -3,6 +3,7 @@ import {cn} from "../../utils";
 import {AtmosphereStatusExitFade} from "./atmosphere-status-exit";
 import {AtmosphereStatusWord} from "./atmosphere-status-word";
 import styles from "./atmosphere-status-screen.module.css";
+import {uiText} from "../../locale";
 
 export type AtmosphereStatusScreenTone = "pending" | "error";
 
@@ -53,7 +54,7 @@ export function AtmosphereStatusScreen({
 	tone = "pending",
 	title,
 	description,
-	word = "Загрузка",
+	word = uiText("Загрузка"),
 	name,
 	actions,
 	footer,

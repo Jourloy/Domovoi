@@ -10,6 +10,7 @@ import {CheckIcon} from "lucide-react";
 import {cn} from "../../utils";
 import {buttonVariants, type ButtonProps} from "../button";
 import styles from "./questionnaire.module.css";
+import {uiText} from "../../locale";
 
 type NavigationStyleProps = Pick<ButtonProps, "size" | "variant">;
 
@@ -49,7 +50,7 @@ function QuestionnaireProgress({
 	className,
 	children,
 	render,
-	"aria-label": ariaLabel = "Ход опроса",
+	"aria-label": ariaLabel = uiText("Ход опроса"),
 	"aria-valuetext": valueText,
 	...props
 }: QuestionnaireProgressProps) {
@@ -60,7 +61,7 @@ function QuestionnaireProgress({
 			className={cn(styles.progress, className)}
 			render={(progressProps, state) => {
 				// No-break spaces: «Вопрос 2 из 3» never ends a line on «из» (00.md section 5.5).
-				const text = state.total ? `Вопрос ${state.current}\u00a0из\u00a0${state.total}` : undefined;
+				const text = state.total ? uiText("Вопрос {current}\u00a0из\u00a0{total}", {current: state.current, total: state.total}) : undefined;
 				const localized: Record<string, unknown> = {...progressProps, "aria-valuetext": valueText ?? text, children: children ?? text};
 				if (typeof render === "function") return render(localized, state);
 				if (render) {
@@ -188,7 +189,7 @@ function QuestionnaireError({className, children, ...props}: QuestionnaireErrorP
 	const required = useContext(RequiredContext);
 	return (
 		<QuestionnairePrimitive.Error data-slot="questionnaire-error" className={cn(styles.error, className)} {...props}>
-			{children ?? (required ? "Выберите ответ, чтобы продолжить" : "Выберите ответ или пропустите вопрос")}
+			{children ?? (required ? uiText("Выберите ответ, чтобы продолжить") : uiText("Выберите ответ или пропустите вопрос"))}
 		</QuestionnairePrimitive.Error>
 	);
 }
@@ -214,7 +215,7 @@ function QuestionnairePrevious({
 			className={cn(buttonVariants({size, variant}), styles.navigation, styles.previous, className)}
 			{...props}
 		>
-			{children ?? "Назад"}
+			{children ?? uiText("Назад")}
 		</QuestionnairePrimitive.Previous>
 	);
 }
@@ -235,7 +236,7 @@ function QuestionnaireSkip({
 			className={cn(buttonVariants({size, variant}), styles.navigation, className)}
 			{...props}
 		>
-			{children ?? "Пропустить"}
+			{children ?? uiText("Пропустить")}
 		</QuestionnairePrimitive.Skip>
 	);
 }
@@ -256,7 +257,7 @@ function QuestionnaireNext({
 			className={cn(buttonVariants({size, variant}), styles.navigation, className)}
 			{...props}
 		>
-			{children ?? "Далее"}
+			{children ?? uiText("Далее")}
 		</QuestionnairePrimitive.Next>
 	);
 }
@@ -277,7 +278,7 @@ function QuestionnaireSubmit({
 			className={cn(buttonVariants({size, variant}), styles.navigation, className)}
 			{...props}
 		>
-			{children ?? "Отправить"}
+			{children ?? uiText("Отправить")}
 		</QuestionnairePrimitive.Submit>
 	);
 }

@@ -11,7 +11,6 @@ import {
 } from "react";
 import {CalendarIcon} from "lucide-react";
 import type {DateRange, Locale} from "react-day-picker";
-import {ru} from "react-day-picker/locale";
 import {cn} from "../../utils";
 import {Button, type ButtonVariant} from "../button";
 import {Calendar, type CalendarProps} from "../calendar";
@@ -25,6 +24,7 @@ import {
 	toIsoDate,
 } from "./format";
 import styles from "./date-picker.module.css";
+import {calendarLocale, uiText} from "../../locale";
 
 /*
  * "use client": the pickers keep the date, the open state and the typed text. Every part is exported from this one
@@ -74,7 +74,7 @@ type PickerShared = PickerAria & {
 	 * `role="button"`), so the mark «обязательное поле» is the form's text, as the library contract asks.
 	 */
 	required?: boolean;
-	/** Calendar and number format locale (`ru` from `react-day-picker/locale` by default). */
+	/** Calendar and number format locale (the current language by default). */
 	locale?: Partial<Locale>;
 	/** `Button` variant of the trigger. Default `outline`. */
 	variant?: ButtonVariant | null;
@@ -337,22 +337,22 @@ function DatePicker(props: DatePickerProps) {
 		value,
 		defaultValue,
 		onValueChange,
-		placeholder = "Выберите дату",
+		placeholder = uiText("Выберите дату"),
 		formatDate,
 		closeOnSelect = true,
 		presets,
-		presetsLabel = "Готовые даты",
+		presetsLabel = uiText("Готовые даты"),
 		name,
 		id,
 		disabled,
 		required,
-		locale = ru,
+		locale = calendarLocale(),
 		variant,
 		align = "start",
 		open: openProp,
 		defaultOpen = false,
 		onOpenChange,
-		popupLabel = "Выбор даты",
+		popupLabel = uiText("Выбор даты"),
 		contentClassName,
 		className,
 		calendarProps,
@@ -467,24 +467,24 @@ function DateRangePicker(props: DateRangePickerProps) {
 		value,
 		defaultValue,
 		onValueChange,
-		placeholder = "Выберите период",
+		placeholder = uiText("Выберите период"),
 		formatRange,
 		closeOnSelect = false,
 		presets,
-		presetsLabel = "Готовые периоды",
+		presetsLabel = uiText("Готовые периоды"),
 		numberOfMonths: numberOfMonthsProp,
 		nameFrom,
 		nameTo,
 		id,
 		disabled,
 		required,
-		locale = ru,
+		locale = calendarLocale(),
 		variant,
 		align = "start",
 		open: openProp,
 		defaultOpen = false,
 		onOpenChange,
-		popupLabel = "Выбор периода",
+		popupLabel = uiText("Выбор периода"),
 		contentClassName,
 		className,
 		calendarProps,
@@ -578,9 +578,9 @@ function DatePickerInput(props: DatePickerInputProps) {
 		formatDate,
 		parseDate,
 		onInvalidText,
-		locale = ru,
-		buttonLabel = "Выбрать дату",
-		popupLabel = "Выбор даты",
+		locale = calendarLocale(),
+		buttonLabel = uiText("Выбрать дату"),
+		popupLabel = uiText("Выбор даты"),
 		align = "end",
 		open: openProp,
 		defaultOpen = false,
@@ -589,7 +589,7 @@ function DatePickerInput(props: DatePickerInputProps) {
 		className,
 		calendarProps,
 		name,
-		placeholder = "дд.мм.гггг",
+		placeholder = uiText("дд.мм.гггг"),
 		onFocus,
 		"aria-invalid": ariaInvalid,
 		...rest
