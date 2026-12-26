@@ -45,9 +45,14 @@ impl Step {
 }
 
 /// The way issues go in a workspace nobody has changed anything in: by the statuses it came with, and where one of them is
-/// gone, by the first or the last one of its type.
+/// gone, by the first or the last one of its type. Work is taken only from the statuses of agents: what is written up or
+/// sent back to nobody waits in Todo until a person gives it to one.
 fn usual(statuses: &[Status]) -> Vec<Step> {
-    let of = |kind: &'static str| statuses.iter().filter(move |s| s.kind == kind);
+    let of = |kind: &'static str| {
+        statuses
+            .iter()
+            .filter(move |s| s.kind == kind && s.agent_id.is_none())
+    };
     let named = |name: &str, kind| {
         of(kind)
             .find(|s| s.name.eq_ignore_ascii_case(name))
@@ -73,15 +78,18 @@ fn usual(statuses: &[Status]) -> Vec<Step> {
         return_id: None,
     };
     let groom = named("Backlog", "backlog").map(|from| step("groom", from, todo));
-    let work = Step {
-        progress_id: progress,
-        ..step("work", todo, check.unwrap_or(done))
-    };
+    let work = statuses
+        .iter()
+        .filter(|s| s.agent_id.is_some())
+        .map(|s| Step {
+            progress_id: progress,
+            ..step("work", s.id, check.unwrap_or(done))
+        });
     let review = check.map(|from| Step {
         return_id: Some(todo),
         ..step("review", from, done)
     });
-    groom.into_iter().chain([work]).chain(review).collect()
+    groom.into_iter().chain(work).chain(review).collect()
 }
 
 async fn path(conn: &mut PgConnection, workspace: Uuid) -> sqlx::Result<Vec<Step>> {
@@ -102,24 +110,44 @@ async fn lay(conn: &mut PgConnection, workspace: Uuid, statuses: &[Status]) -> R
         .execute(&mut *conn)
         .await?;
     for step in usual(statuses) {
-        sqlx::query(
-            "INSERT INTO workflow_steps (workspace_id, kind, status_id, progress_id, to_id, return_id)
-             VALUES ($1, $2, $3, $4, $5, $6)",
-        )
-        .bind(workspace)
-        .bind(&step.kind)
-        .bind(step.status_id)
-        .bind(step.progress_id)
-        .bind(step.to_id)
-        .bind(step.return_id)
-        .execute(&mut *conn)
-        .await?;
+        add(conn, workspace, &step).await?;
     }
     Ok(())
 }
 
+async fn add(conn: &mut PgConnection, workspace: Uuid, step: &Step) -> R<()> {
+    sqlx::query(
+        "INSERT INTO workflow_steps (workspace_id, kind, status_id, progress_id, to_id, return_id)
+         VALUES ($1, $2, $3, $4, $5, $6)",
+    )
+    .bind(workspace)
+    .bind(&step.kind)
+    .bind(step.status_id)
+    .bind(step.progress_id)
+    .bind(step.to_id)
+    .bind(step.return_id)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+/// A new agent takes issues from its status, once it is set up how agents work.
+pub(crate) async fn with_agent(conn: &mut PgConnection, workspace: Uuid, status: Uuid) -> R<()> {
+    let set_up: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM automation WHERE workspace_id = $1)")
+            .bind(workspace)
+            .fetch_one(&mut *conn)
+            .await?;
+    let steps = usual(&statuses::load(&mut *conn, workspace).await?);
+    let step = steps.iter().find(|s| s.status_id == status);
+    match step.filter(|_| set_up) {
+        Some(step) => add(conn, workspace, step).await,
+        None => Ok(()),
+    }
+}
+
 /// A status goes away or stops being one agents work in; `rest` are the others. A step that starts there goes with it.
-/// When other steps lead there, or no work is left to take, issues go the usual way through the rest.
+/// When other steps lead there, issues go the usual way through the rest.
 pub(crate) async fn without(
     conn: &mut PgConnection,
     workspace: Uuid,
@@ -134,7 +162,7 @@ pub(crate) async fn without(
     if from.is_empty() && !led {
         return Ok(());
     }
-    if led || left.iter().all(|s| s.kind != "work") {
+    if led {
         return lay(conn, workspace, rest).await;
     }
     sqlx::query("DELETE FROM workflow_steps WHERE workspace_id = $1 AND status_id = $2")
@@ -183,7 +211,9 @@ async fn load(conn: &mut PgConnection, workspace: Uuid) -> sqlx::Result<Option<V
         return Ok(None);
     };
     let steps = path(conn, workspace).await?;
-    let usual = steps == usual(&statuses::load(&mut *conn, workspace).await?);
+    let statuses = statuses::load(&mut *conn, workspace).await?;
+    let usual = steps == usual(&statuses);
+    let own = |status: Uuid| statuses.iter().find(|s| s.id == status)?.agent_id;
     let (lead, checker): (Option<Uuid>, Option<Uuid>) =
         sqlx::query_as("SELECT step_agent('work', $1, NULL), step_agent('review', $1, NULL)")
             .bind(workspace)
@@ -193,7 +223,11 @@ async fn load(conn: &mut PgConnection, workspace: Uuid) -> sqlx::Result<Option<V
         .iter()
         .map(|s| {
             json!({"kind": s.kind, "statusId": s.status_id, "who": s.who(),
-                   "agentId": if s.kind == "review" { checker } else { lead }, "memberIds": [],
+                   "agentId": match s.kind.as_str() {
+                       "review" => checker,
+                       "work" => own(s.status_id),
+                       _ => lead,
+                   }, "memberIds": [],
                    "progressId": s.progress_id, "toId": s.to_id, "returnId": s.return_id})
         })
         .collect();
@@ -263,11 +297,11 @@ pub async fn get(viewer: Viewer, State(app): State<App>, P(slug): P<String>) -> 
             for (id, lead, checker) in resolved {
                 let mut path = automation["path"].clone();
                 for step in path.as_array_mut().unwrap() {
-                    step["agentId"] = json!(if step["who"] == "checker" {
-                        checker
-                    } else {
-                        lead
-                    });
+                    match step["who"].as_str() {
+                        Some("checker") => step["agentId"] = json!(checker),
+                        Some("lead") => step["agentId"] = json!(lead),
+                        _ => {}
+                    }
                 }
                 if path != automation["path"] {
                     automation["projectPaths"][id.to_string()] = path;
@@ -760,6 +794,7 @@ mod tests {
                     name: (*name).into(),
                     kind: (*kind).into(),
                     position: 0,
+                    agent_id: ["Claude", "Codex"].contains(name).then(Uuid::new_v4),
                 })
                 .collect()
         };
@@ -783,6 +818,7 @@ mod tests {
             ("Backlog", "backlog"),
             ("Claude", "unstarted"),
             ("Todo", "unstarted"),
+            ("Codex", "unstarted"),
             ("In Progress", "started"),
             ("In Review", "started"),
             ("Blocked", "started"),
@@ -792,16 +828,18 @@ mod tests {
             way(&full),
             [
                 "groom: Backlog (-) > Todo < -",
-                "work: Todo (In Progress) > In Review < -",
+                "work: Claude (In Progress) > In Review < -",
+                "work: Codex (In Progress) > In Review < -",
                 "review: In Review (-) > Done < Todo"
             ]
         );
         let own = board(&[
             ("Next", "unstarted"),
+            ("Claude", "unstarted"),
             ("Doing", "started"),
             ("Shipped", "completed"),
         ]);
-        assert_eq!(way(&own), ["work: Next (Doing) > Shipped < -"]);
+        assert_eq!(way(&own), ["work: Claude (Doing) > Shipped < -"]);
     }
 
     #[test]

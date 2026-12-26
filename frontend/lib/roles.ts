@@ -180,16 +180,17 @@ export function issueRoute(team: TeamRole[], path: PathStep[], chosen: TeamRole 
 			gets: t("Your issue, the project, the team"),
 			gives: t("A clear issue"),
 		}));
+		if (has("work")) stops.push(you("give", t("Choose the agent"), t("Move the issue to the status of an agent, and it starts. Until then nobody takes it."), t("A clear issue"), t("The status of an agent")));
 	}
 	if (has("work")) {
-		const role = chosen ?? lead;
-		stops.push(by(role, [], "", t("Work"), {
+		const agents = path.flatMap(step => (step.kind === "work" && step.agentId ? [step.agentId] : []));
+		stops.push(by(chosen ?? undefined, agents, t("Agent"), t("Work"), {
 			key: "work",
-			label: role === lead ? t("Does it itself") : t("Does the work"),
-			about: role === lead
-				? t("No role fits or none is needed, so the lead does the issue.")
-				: role!.hands.length > 1
-					? t("Agents of the role take issues in turn and stand in for each other when one is out of its limit.")
+			label: t("Does the work"),
+			about: !chosen
+				? t("The agent whose status the issue is in does it. For an issue without a role it can be any agent of the project.")
+				: chosen.hands.length > 1
+					? t("The agent whose status the issue is in does it, with what you told this role.")
 					: t("Works by the description, with what you told this role."),
 			gets: t("Description and comments"),
 			gives: t("Changes in the project"),
@@ -221,12 +222,12 @@ export function issueQuality(team: TeamRole[]): Quality {
 		return {
 			level: 2,
 			title: t("Fine"),
-			about: givable(team).length ? t("There are roles, but nobody checks their work before you.") : t("The lead writes issues up, does them and checks itself."),
+			about: givable(team).length ? t("There are roles, but nobody checks their work before you.") : t("The lead writes issues up, but nobody checks the work before you."),
 			lacks: "checker",
 		};
 	return givable(team).length
 		? {level: 3, title: t("Good"), about: t("The lead finds the right role, and another agent checks the result.")}
-		: {level: 3, title: t("Good"), about: t("The lead does everything, and another agent checks the result.")};
+		: {level: 3, title: t("Good"), about: t("The lead writes issues up, and another agent checks the result.")};
 }
 
 /* 3D models, sets, animations and references: the same rules are in the API (`models.rs`, `model_hand` in the database). */

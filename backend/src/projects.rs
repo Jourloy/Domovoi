@@ -124,6 +124,8 @@ pub struct Project {
     pub ships: bool,
     /// It has a file that says how to build it for a person to try, or this is set up.
     pub test_builds: bool,
+    /// The agents that take issues here: only their statuses are of use in the project.
+    pub agent_ids: Vec<Uuid>,
 }
 
 /// Canceled issues count neither as issues nor as completed ones; the build is part of the project itself.
@@ -152,7 +154,9 @@ pub async fn load(pool: &PgPool, workspace: Uuid, id: Option<Uuid>) -> sqlx::Res
                                AND c.report -> 'shipping' @> jsonb_build_array(jsonb_build_object('project', p.id))) AS ships,
                 EXISTS (SELECT 1 FROM test_build_rules r WHERE r.project_id = p.id)
                     OR EXISTS (SELECT 1 FROM computers c WHERE c.workspace_id = p.workspace_id
-                               AND c.report -> 'testBuilds' @> jsonb_build_array(jsonb_build_object('project', p.id))) AS test_builds
+                               AND c.report -> 'testBuilds' @> jsonb_build_array(jsonb_build_object('project', p.id))) AS test_builds,
+                ARRAY(SELECT s.agent_id FROM statuses s WHERE s.workspace_id = p.workspace_id AND s.agent_id IS NOT NULL
+                      AND takes(p.id, s.agent_id) ORDER BY s.position) AS agent_ids
          FROM projects p LEFT JOIN users u ON u.id = p.lead_id
          WHERE p.workspace_id = $1 AND (p.id = $2 OR $2::uuid IS NULL AND p.archived_at IS NULL)
          ORDER BY p.updated_at DESC, p.id",

@@ -45,7 +45,8 @@ function resolve(automation, workspace, mine) {
   const elsewhere = (project) => (!a.projects.includes(project) && first(project) !== a.computer?.id && a.computers?.find((c) => c.id === first(project))?.name) || '';
   const shared = (project) => Boolean(a.projectHelpers?.[project]?.length);
   const here = a.computer?.pausedAt; // a site before it pauses all computers together
-  const work = (id) => path.find((x) => x.kind === 'work' && !x.who && x.agent === id) ?? path.find((x) => x.who === 'performer');
+  // Each agent has a status of its own; a site before that has one for whoever an issue is for.
+  const work = (id) => path.find((x) => x.kind === 'work' && x.agent === id) ?? path.find((x) => x.who === 'performer');
   return {
     paused: a.paused,
     pausedHere: here === undefined ? a.paused : here !== null,

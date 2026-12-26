@@ -16,8 +16,8 @@ import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {api, errorText, type Automation, type Hand, type StageFile, type TeamRole, type RoleInput, type Roles, type Skill} from "@/lib/api";
-import {commonReport, computersOf, workStatusOf} from "@/lib/automation";
-import {rich, t} from "@/lib/language";
+import {commonReport, computersOf} from "@/lib/automation";
+import {t} from "@/lib/language";
 import {canDraw} from "@/lib/models";
 import {
 	givable,
@@ -104,20 +104,11 @@ export function TeamSettings() {
 	return (
 		<>
 			<AgentCards state={state} team={teamOf(roles.roles, null)} onChange={reloadState} />
-			{automation && !workStatusOf(automation) ? (
-				<Panel tone="pink">
-					<p>
-						{rich("Agents have no status to take issues from. Bring back the usual order in <a>statuses</a>.", {
-							a: text => <Link href={`/w/${ws.slug}/settings?tab=statuses`}>{text}</Link>,
-						})}
-					</p>
-				</Panel>
-			) : null}
 			<Shelf
 				title={t("Roles")}
 				note={scope
 					? t("Roles of the workspace work here too. Change one, and the project gets a version of its own.")
-					: t("The lead writes issues up and gives them to roles. What no role fits, it does itself.")}
+					: t("The lead writes issues up and gives them to roles. An agent starts once an issue is moved to its status.")}
 				action={projects.length ? (
 					<NativeSelect
 						size="sm"
@@ -144,7 +135,7 @@ export function TeamSettings() {
 							<button {...atmosphereDropProps("pink")} type="button" className={`${styles.card} ${own.swell}`} aria-haspopup="dialog" onClick={() => setEditing({skill: "lead"})}>
 								<span className={styles.faces}><SkillIcon skill="lead" size={28} /></span>
 								<b>{t("Choose the lead")}</b>
-								<small>{t("Without a lead agents take only issues given to them by name.")}</small>
+								<small>{t("Without a lead nobody writes issues up.")}</small>
 							</button>
 						</li>
 					)}
@@ -358,7 +349,7 @@ function RoleEditor({
 	const removal: {button: string; title: string; about: string} = role?.baseId
 		? {button: t("Take the one of the workspace"), title: t("Take the role of the workspace?"), about: t("What was changed for this project goes away.")}
 		: lead
-			? {button: t("Work without a lead"), title: t("Work without a lead?"), about: t("Nobody writes issues up or takes the ones without an agent. Agents do only what is given to them by name.")}
+			? {button: t("Work without a lead"), title: t("Work without a lead?"), about: t("Nobody writes issues up. You move them to the statuses of agents yourself.")}
 			: {button: t("Delete role"), title: t("Delete “{name}”?", {name: role ? roleName(role) : ""}), about: t("Its issues go to the lead.")};
 
 	return (
@@ -550,7 +541,9 @@ function Scheme({
 	const [chosenKey, setChosen] = useState("");
 	const roles = givable(team);
 	const chosen = roles.find(role => roleKey(role) === chosenKey) ?? null;
-	const stops = way !== "issue" ? modelRoute(team, way) : automation ? issueRoute(team, automation.path, chosen) : null;
+	const isOn = (agentId: string | null) => automation?.agents.some(agent => agent.id === agentId && agent.enabled);
+	const path = automation?.path.filter(step => step.kind !== "work" || isOn(step.agentId));
+	const stops = way !== "issue" ? modelRoute(team, way) : path ? issueRoute(team, path, chosen) : null;
 
 	return (
 		<Shelf

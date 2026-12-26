@@ -34,6 +34,10 @@ pub struct Status {
     #[sqlx(rename = "type")]
     pub kind: String,
     pub position: i32,
+    /// The agent that takes issues from it; only in the statuses of a workspace, not in those of issues.
+    #[sqlx(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_id: Option<Uuid>,
 }
 
 fn clean_status_name(name: &str) -> R<String> {
@@ -76,7 +80,7 @@ pub fn insert_position(statuses: &[Status], kind: &str) -> i32 {
 /// By position.
 pub async fn load(pool: impl PgExecutor<'_>, workspace: Uuid) -> sqlx::Result<Vec<Status>> {
     sqlx::query_as(
-        "SELECT id, name, type, position FROM statuses WHERE workspace_id = $1 ORDER BY position, name",
+        "SELECT id, name, type, position, agent_id FROM statuses WHERE workspace_id = $1 ORDER BY position, name",
     )
     .bind(workspace)
     .fetch_all(pool)
@@ -106,7 +110,7 @@ pub(crate) async fn locked(conn: &mut PgConnection, workspace: Uuid) -> R<Vec<St
         .execute(&mut *conn)
         .await?;
     Ok(sqlx::query_as(
-        "SELECT id, name, type, position FROM statuses WHERE workspace_id = $1 ORDER BY position, name",
+        "SELECT id, name, type, position, agent_id FROM statuses WHERE workspace_id = $1 ORDER BY position, name",
     )
     .bind(workspace)
     .fetch_all(&mut *conn)
@@ -127,7 +131,7 @@ async fn renumber(conn: &mut PgConnection, order: &[Uuid]) -> R<()> {
 
 async fn status(pool: &PgPool, id: Uuid) -> R<Status> {
     Ok(
-        sqlx::query_as("SELECT id, name, type, position FROM statuses WHERE id = $1")
+        sqlx::query_as("SELECT id, name, type, position, agent_id FROM statuses WHERE id = $1")
             .bind(id)
             .fetch_one(pool)
             .await?,
@@ -176,12 +180,9 @@ pub async fn status_create(
     J(input): J<StatusInput>,
 ) -> R<Json<Value>> {
     let ws = access(&app, &viewer, &slug).await?;
+    ws.human()?;
     let name = clean_status_name(&input.name)?;
     let kind = clean_type(&input.kind)?;
-    // An agent adds only the status it takes its issues from: the one that bears its name.
-    if name != viewer.name || kind != "unstarted" {
-        ws.human()?;
-    }
     let mut tx = app.pool.begin().await?;
     let statuses = locked(&mut tx, ws.id).await?;
     let id = add_status(&mut tx, ws.id, &statuses, &name, &kind).await?;
@@ -197,9 +198,109 @@ pub struct StatusPatch {
     position: Option<i32>,
 }
 
+/// Statuses of agents do not count: an issue put there does not wait, it starts.
 fn last_of_its_type(statuses: &[Status], status: &Status) -> bool {
     REQUIRED_TYPES.contains(&status.kind.as_str())
-        && statuses.iter().filter(|s| s.kind == status.kind).count() == 1
+        && !statuses
+            .iter()
+            .any(|s| s.id != status.id && s.kind == status.kind && s.agent_id.is_none())
+}
+
+const AGENT_S: E = E::Conflict(
+    "Issues are given to an agent in this status. It changes and goes together with the agent.",
+);
+
+/// A name for the status of an agent that no other status has.
+fn free_name(statuses: &[Status], name: &str) -> String {
+    let taken = |name: &str| {
+        statuses
+            .iter()
+            .any(|s| s.name.to_lowercase() == name.to_lowercase())
+    };
+    let cut = |most: usize| name.chars().take(most).collect::<String>();
+    std::iter::once(cut(40))
+        .chain((2..).map(|n| format!("{} {n}", cut(36))))
+        .find(|name| !taken(name))
+        .unwrap()
+}
+
+/// A new agent gets the status it takes issues from.
+pub(crate) async fn add_agent(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+    agent: Uuid,
+    name: &str,
+) -> R<()> {
+    let statuses = locked(conn, workspace).await?;
+    let name = free_name(&statuses, name);
+    let id = add_status(conn, workspace, &statuses, &name, "unstarted").await?;
+    sqlx::query("UPDATE statuses SET agent_id = $2 WHERE id = $1")
+        .bind(id)
+        .bind(agent)
+        .execute(&mut *conn)
+        .await?;
+    automation::with_agent(conn, workspace, id).await
+}
+
+/// The status goes by the new name of its agent.
+pub(crate) async fn rename_agent(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+    agent: Uuid,
+    name: &str,
+) -> R<()> {
+    let mut statuses = locked(conn, workspace).await?;
+    statuses.retain(|s| s.agent_id != Some(agent));
+    sqlx::query("UPDATE statuses SET name = $2 WHERE agent_id = $1")
+        .bind(agent)
+        .bind(free_name(&statuses, name))
+        .execute(conn)
+        .await?;
+    Ok(())
+}
+
+/// The agent is gone, and its status with it: its issues wait where nobody takes them.
+pub(crate) async fn remove_agent(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+    agent: Uuid,
+    actor: Uuid,
+) -> R<()> {
+    let statuses = locked(conn, workspace).await?;
+    let waiting = |s: &&Status| s.kind == "unstarted" && s.agent_id.is_none();
+    let (Some(own), Some(rest)) = (
+        statuses.iter().find(|s| s.agent_id == Some(agent)),
+        statuses.iter().find(waiting),
+    ) else {
+        return Ok(());
+    };
+    issues::move_status(conn, own, rest, actor).await?;
+    for table in ["bug_intakes", "recurrences"] {
+        sqlx::query(&format!(
+            "UPDATE {table} SET status_id = $2 WHERE status_id = $1"
+        ))
+        .bind(own.id)
+        .bind(rest.id)
+        .execute(&mut *conn)
+        .await?;
+    }
+    let left: Vec<Status> = statuses
+        .iter()
+        .filter(|s| s.id != own.id)
+        .cloned()
+        .collect();
+    drop_status(conn, workspace, own.id, &left).await
+}
+
+/// Nothing is in the status and nothing leads there but the way of issues; `rest` are the others.
+async fn drop_status(conn: &mut PgConnection, workspace: Uuid, id: Uuid, rest: &[Status]) -> R<()> {
+    automation::without(conn, workspace, id, rest).await?;
+    sqlx::query("DELETE FROM statuses WHERE id = $1")
+        .bind(id)
+        .execute(&mut *conn)
+        .await?;
+    let order: Vec<Uuid> = rest.iter().map(|s| s.id).collect();
+    renumber(conn, &order).await
 }
 
 pub async fn status_patch(
@@ -216,6 +317,9 @@ pub async fn status_patch(
         .iter()
         .find(|s| s.id == id)
         .ok_or(E::NotFound("Status not found."))?;
+    if current.agent_id.is_some() && (input.name.is_some() || input.kind.is_some()) {
+        return Err(AGENT_S);
+    }
     if let Some(name) = &input.name {
         sqlx::query("UPDATE statuses SET name = $2 WHERE id = $1")
             .bind(id)
@@ -277,6 +381,9 @@ pub async fn status_delete(
         .iter()
         .find(|s| s.id == id)
         .ok_or(E::NotFound("Status not found."))?;
+    if current.agent_id.is_some() {
+        return Err(AGENT_S);
+    }
     if last_of_its_type(&statuses, current) {
         return Err(E::Conflict(
             "The last status of this type cannot be deleted.",
@@ -324,13 +431,7 @@ pub async fn status_delete(
             })?;
         issues::move_status(&mut tx, current, target, viewer.id).await?;
     }
-    automation::without(&mut tx, ws.id, id, &rest).await?;
-    sqlx::query("DELETE FROM statuses WHERE id = $1")
-        .bind(id)
-        .execute(&mut *tx)
-        .await?;
-    let order: Vec<Uuid> = statuses.iter().map(|s| s.id).filter(|s| *s != id).collect();
-    renumber(&mut tx, &order).await?;
+    drop_status(&mut tx, ws.id, id, &rest).await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -348,6 +449,7 @@ mod tests {
                 name: format!("s{position}"),
                 kind: (*kind).into(),
                 position: position as i32,
+                agent_id: None,
             })
             .collect()
     }
@@ -371,5 +473,20 @@ mod tests {
         assert!(last_of_its_type(&board, &board[1]));
         assert!(last_of_its_type(&board, &board[2]));
         assert!(!last_of_its_type(&board, &board[3]));
+        let mut board = statuses(&["unstarted", "unstarted"]);
+        assert!(!last_of_its_type(&board, &board[0]));
+        board[1].agent_id = Some(Uuid::new_v4());
+        assert!(
+            last_of_its_type(&board, &board[0]),
+            "nothing waits in the status of an agent"
+        );
+    }
+
+    #[test]
+    fn the_status_of_an_agent_gets_a_name_nobody_has() {
+        let board = statuses(&["backlog", "unstarted"]);
+        assert_eq!(free_name(&board, "Claude"), "Claude");
+        assert_eq!(free_name(&board, "S1"), "S1 2");
+        assert_eq!(free_name(&board, &"я".repeat(80)).chars().count(), 40);
     }
 }

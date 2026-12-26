@@ -102,8 +102,11 @@ and the commands never go through the API. The approval of commands and the fold
 a release and a test build do not run at once on a computer.
 
 Where an issue goes from status to status is the path (`workflow_steps`, "How agents work" in `docs/api.md`): one for the workspace,
-laid by the API itself (`usual` in `backend/src/automation.rs`). It is not a setting: who does what is decided by the team alone, do
-not bring back steps for a named agent or paths of projects. It is read by the API (evaluation, the issue for evaluating a project)
+laid by the API itself (`usual` in `backend/src/automation.rs`). It is not a setting: do not bring back paths of projects. Every
+agent has a status of its own (`statuses.agent_id`, `add_agent` in `backend/src/statuses.rs`, "Statuses" in `docs/api.md`), and work
+starts only from there: nobody takes issues from Todo by itself, a person moves them. Where an agent takes issues, only `takes` in the
+database decides; the site shows its status only there (`agentIds`, `statusesFor` in `frontend/lib/format.ts`). A new query that looks
+for a status by its type must leave out those of agents. The path is read by the API (evaluation, the issue for evaluating a project)
 and `desktop/src/runner.js`, which still knows councils and named agents for older servers. Agents may not create statuses.
 
 Who does the work is the team ("Team" in `docs/api.md`): the lead and the roles, `backend/src/roles.rs`, set in "Settings →

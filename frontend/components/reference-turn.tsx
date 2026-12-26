@@ -7,6 +7,7 @@ import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {api, errorText, type Model, type ReferenceTarget, type TeamRole} from "@/lib/api";
+import {statusesFor} from "@/lib/format";
 import {issueNames} from "@/lib/issues";
 import {t} from "@/lib/language";
 import {assetList} from "@/lib/models";
@@ -74,7 +75,8 @@ function TurnForm({model, team, onClose, onTurned}: {model: Model; team: TeamRol
 	const [error, setError] = useState<string | null>(null);
 	const drafts = useDraftFiles({text, onTextChange: setText, identifier: model.identifier});
 	const {about, label, placeholder, missing, action} = targets[into];
-	const status = ws.statuses.find(item => item.id === statusId) ?? firstStatus(ws.statuses);
+	const statuses = statusesFor(ws.statuses, ws.projects.find(item => item.id === model.project.id));
+	const status = statuses.find(item => item.id === statusId) ?? firstStatus(statuses);
 	const order = assetList(assets.text, assets.assetCount);
 
 	const submit = async (event: FormEvent) => {
@@ -141,7 +143,7 @@ function TurnForm({model, team, onClose, onTurned}: {model: Model; team: TeamRol
 			{into === "task" && status ? (
 				<>
 					<div className={app.chips} role="group" aria-label={t("Issue properties")}>
-						<StatusPicker statuses={ws.statuses} value={status} onChange={next => setStatusId(next.id)} layout="chip" />
+						<StatusPicker statuses={statuses} value={status} onChange={next => setStatusId(next.id)} layout="chip" />
 					</div>
 					<p className={app.muted}>
 						{t("For an agent to take the issue, choose the agent's status. The issue cannot be turned back into a reference.{part}", {part: model.versions.filter(version => version.stage === "references").length > 1

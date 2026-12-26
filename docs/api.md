@@ -25,8 +25,7 @@ A person is a `users` row with `kind = "human"`. It is made together with the ac
 email. `name` is empty at first: the site asks for the name at the first sign-in.
 
 An agent is a `users` row with `kind = "app"` and belongs to one workspace. Its key gives access to that workspace only,
-without managing members, invites, agents and statuses (403). The exception is a status with the agent's own name: the
-agent can create it itself.
+without managing members, invites, agents and statuses (403).
 
 People have two roles in a workspace: `owner` and `member`. An owner can also change the workspace, members, invites and
 agents. The last owner can be neither removed nor demoted.
@@ -48,7 +47,8 @@ type User = { id: string; name: string; kind: "human" | "app" | "intake" }; // i
 type Member = User & { role: "owner" | "member" | "app"; joinedAt: string };
 
 type StatusType = "backlog" | "unstarted" | "started" | "completed" | "canceled";
-type Status = { id: string; name: string; type: StatusType; position: number };
+// agentId — only in Bootstrap and only in the status of an agent, see "Statuses"
+type Status = { id: string; name: string; type: StatusType; position: number; agentId?: string };
 
 type Label = { id: string; name: string; color: LabelColor; icon: LabelIcon }; // the names are in "Labels"
 
@@ -73,6 +73,7 @@ type Project = {
   issueCount: number; completedIssueCount: number; // completed: a status of the type completed; canceled counts in neither
   ships: boolean;                                  // releases are set up or there has been one, see "Releases"
   testBuilds: boolean;                             // the same for "Test builds"
+  agentIds: string[];                              // the agents that take issues of the project, see "Statuses"
 };
 
 // 0 — no priority, 1 — urgent, 2 — high, 3 — medium, 4 — low (as in Linear)
@@ -325,7 +326,7 @@ issues assigned to them lose their assignee.
 
 | Method and path | Body | Response | Who |
 | --- | --- | --- | --- |
-| `POST /workspaces/{slug}/statuses` | `{ name, type }` | `{ status }` at the end of its group | a person who is a member; an agent — only a `name` equal to its own name and `type: "unstarted"` |
+| `POST /workspaces/{slug}/statuses` | `{ name, type }` | `{ status }` at the end of its group | a person who is a member |
 | `PATCH /workspaces/{slug}/statuses/{statusId}` | `{ name?, type?, position? }` | `{ status }` | a person who is a member |
 | `DELETE /workspaces/{slug}/statuses/{statusId}` | `{ moveTo?: statusId }` | 204 | a person who is a member |
 
@@ -333,6 +334,18 @@ Statuses are shared by the workspace. A status name is unique, ignoring case. A 
 status of each of the types `unstarted`, `completed` and `canceled`: the last such status cannot be deleted and cannot
 change its type (409). A status with issues is deleted only with `moveTo` (another status), otherwise 409. A status
 chosen in the settings of how agents work cannot be deleted until it is replaced there (409).
+
+Every agent has a status of its own, of the type `unstarted`, with `agentId`: an issue moved there is given to that agent.
+The API makes it together with the agent, renames it with the agent (a number is added if the name is taken) and deletes it
+with the agent: its issues move to the first other `unstarted` status. People may only change its `position`; another name
+or type and deleting it are 409. It does not count as the status of the type `unstarted` a workspace has to keep.
+
+- An issue may be in the status of an agent only where the agent takes issues: the agent is turned on, the project is open
+  to agents and not archived, and a computer that works on the project has reported the agent's program (or none has
+  reported yet). `takes` in the database decides that, `Project.agentIds` is its answer, and the site shows the statuses of only
+  these agents for an issue of the project. Creating an issue there or moving it otherwise, or without a project, is 400.
+- With the move the agent becomes the assignee, whoever was it before.
+- Nobody takes issues from the other `unstarted` statuses, whoever is their assignee.
 
 ## Labels
 
@@ -2379,7 +2392,7 @@ type Step = {
   kind: "groom" | "work" | "review"; // writing up, work, evaluation
   statusId: string;               // where the step takes issues from; not a completed or canceled one
   who: "lead" | "performer" | "checker"; // of the team: groom is for the lead, work for the performer, review for the checker
-  agentId: string | null;         // the checker for review, the lead for the others; null: there is none
+  agentId: string | null;         // the lead for groom, the agent of the status for work, the checker for review; null: there is none
   memberIds: string[];            // always []: apps before the team expect it
   progressId: string | null;      // work: where the app moves the issue when the agent starts; null: it stays
   toId: string;                   // where the issue goes next; for evaluation, if the work is not below the threshold
@@ -2435,8 +2448,9 @@ type ComputerSpecs = { osVersion: string; arch: string; cpu: string; cores: numb
   agent starts in the user's home folder. The site shows such a project in "Settings → Projects". The exception
   is building a project with agents: without a folder the app runs none of its stages and no 3D models for it.
 - A workspace has one path, and it is not a setting: the API lays it with the first settings. The lead writes issues up in
-  the backlog and moves them to the first `unstarted` status, whoever an issue is for takes it from there and hands it in,
-  the checker evaluates it. The API goes by the statuses a workspace comes with, and where one of them is gone, by those
+  the backlog and moves them to the first `unstarted` status that is not an agent's, and there they wait for a person. Each
+  agent has a work step from its own status ("Statuses") and hands the work in, the checker evaluates it. Work below the
+  threshold goes back to the status of the agent that did it, a person's to `returnId`. The API goes by the statuses a workspace comes with, and where one of them is gone, by those
   of its type. A path set up before that stays until an owner sends `PUT …/automation/path`. From one status only one step
   takes issues.
 - Where the lead writes issues up, the site asks for one text instead of a title and a description: it becomes the
@@ -2551,10 +2565,10 @@ type Role = Omit<Required<RoleInput>, "files"> & {
   until the owner edits them, and a text saved word for word counts as unedited.
 - In a project a version (`baseId`) replaces the role of the workspace, and the lead of the project replaces the lead. The
   role of an issue is always the id of the role of the workspace: its version is found by the project of the issue.
-- The `performer` of a work step is whoever the issue is for, decided by `performers` in the database. An issue given to a person waits for
-  that person. An issue given to an agent is done by it, with the model of its hand in the role if it has one. Otherwise the
-  hands of the role take issues by turns, by the number of the issue, and those after the first stand in for it. Without a
-  role, or when the role is off or has nobody, the lead does it.
+- Work starts only from the status of an agent, and that agent does it, with the model of its hand in the role of the issue if
+  it has one. In the other statuses `performers` only says whose the issue would be: a person's is that person's, an
+  agent's is that agent's, otherwise the hands of the role by turns, by the number of the issue, or the lead. The API
+  goes by it when it gives an issue out itself ("Requests between roles").
 - Where a step is for the `checker` and there is none, no agent takes issues from that status: a person looks at them.
 - What a person has chosen, a role or an assignee, stays: the lead only fills in what is empty.
 - An agent that is disconnected leaves its roles.
@@ -2589,11 +2603,12 @@ type RoleRequest = {
   role asks by the rules of the lead. An agent hears whom it may ask together with the rules for agents.
 - Everything asked for becomes a sub-issue with the priority of the issue that asked, and that one is blocked by it. A request to
   the `artist` makes a reference, to the `modeller` a 3D model, to the `animator` an animation, all of them without a
-  brief; the other roles, and a second role of the same skill, get an ordinary issue in the status for work.
+  brief; the other roles, and a second role of the same skill, get an ordinary issue in the status of the first of its
+  performers that takes issues of the project, or in Todo if there is none.
 - The agent that asked judges the result, not a person: drawings pass by themselves, and an ordinary issue that an agent
   moves to a status where only a person would look at it is completed. A model and an animation still wait for a
   person unless the role has `autoAccept`. A result can be sent back twice.
-- An ordinary issue that was in progress goes back to the status it is taken from; a 3D model stays at its stage.
+- An ordinary issue that was in progress goes back to the status of its agent; a 3D model stays at its stage.
 - What the rules do not let the agent decide becomes its question: a comment, `questionId` and a request in the state `asked`. The
   agent goes on either way, with the result or without it. A new request replaces the one that is still `asked`. If a person
   answers with a comment instead, the agent passes its id as `approvalId`: it allows one request, even one that is `no`.

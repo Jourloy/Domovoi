@@ -12,9 +12,9 @@ import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {ApiError, api, errorText, type IssueBrief, type IssueKind, type Label, type Priority, type Recurrence, type Status} from "@/lib/api";
-import {agentTrouble, workStatusOf} from "@/lib/automation";
+import {agentTrouble} from "@/lib/automation";
 import {givable, roleKey, teamOf, writerOf} from "@/lib/roles";
-import {formatDay, today} from "@/lib/format";
+import {formatDay, statusesFor, today} from "@/lib/format";
 import {draftTitle, issueNames} from "@/lib/issues";
 import {rich, t} from "@/lib/language";
 import {isMeasured, measureTrouble} from "@/lib/measurements";
@@ -164,7 +164,7 @@ export function CreateIssueProvider({children}: {children: ReactNode}) {
 
 /** Where a new issue goes unless the person says otherwise. */
 export function firstStatus(statuses: Status[]): Status | undefined {
-	return statuses.find(status => status.type === "backlog") ?? statuses.find(status => status.type === "unstarted") ?? statuses[0];
+	return statuses.find(status => status.type === "backlog") ?? statuses.find(status => status.type === "unstarted" && !status.agentId) ?? statuses[0];
 }
 
 /** A cell of the frame of properties: the name above, the picker fills it whole. */
@@ -233,9 +233,9 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 	const folds = kind === "task" && !schedule;
 	const folded = folds && !more;
 
-	const statuses = ws.statuses;
-	const status = statuses.find(item => item.id === statusId) ?? firstStatus(statuses);
 	const project = ws.projects.find(item => item.id === projectId) ?? null;
+	const statuses = statusesFor(ws.statuses, project);
+	const status = statuses.find(item => item.id === statusId) ?? firstStatus(statuses);
 	const team = teamOf(roles?.roles ?? [], projectId);
 	/** Another project may have no such role. */
 	const role = givable(team).find(item => roleKey(item) === roleId) ?? null;
@@ -249,8 +249,7 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 		setDescription([title, description].filter(part => part.trim()).join("\n\n"));
 		setTitle("");
 	}
-	const takes = project && automation && workStatusOf(automation);
-	const agents = (takes && automation?.agents.filter(agent => agent.enabled && ws.member(agent.id))) || [];
+	const agents = (project && automation?.agents.filter(agent => agent.enabled && ws.member(agent.id))) || [];
 	const selected = agents.find(agent => agent.id === chosenAgent) ?? agents[0];
 	const untyped = measure && project && !isMeasured(project.type);
 	const agentReady =

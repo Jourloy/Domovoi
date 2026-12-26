@@ -41,7 +41,7 @@ import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {api, errorText, type BatchFailure, type Issue, type IssueFilter, type IssueKind, type IssuePatch, type Status, type StatusType} from "@/lib/api";
-import {ago, count, formatDay, listOrder, mergeStatuses, priorityNames, priorityOrder, sameStatus, startedStep, today, type StartedStep} from "@/lib/format";
+import {ago, count, formatDay, listOrder, mergeStatuses, priorityNames, priorityOrder, sameStatus, startedStep, statusesFor, today, type StartedStep} from "@/lib/format";
 import {bulkPatches, issueGroups, issueKind, issueNames, issuePage, openBlockers, scoreSummary, scoreTone, type BulkChange} from "@/lib/issues";
 import {t} from "@/lib/language";
 import {modelStageNames} from "@/lib/models";
@@ -340,8 +340,15 @@ export function IssuesView({
 
 	const filtered = Boolean(q) || Object.values(filters).some(values => values.length > 0);
 	const total = visible?.length ?? 0;
-	const hidden = (group: Group) => !group.issues.length && (filtered || !everyStatus || group.type === "canceled");
+	/** An empty status of an agent stands on the page of all issues only while the agent takes issues somewhere. */
+	const idle = (group: Group) => {
+		const agentId = group.type && ws.status(group.key)?.agentId;
+		return Boolean(agentId) && !ws.projects.some(project => project.agentIds?.includes(agentId as string));
+	};
+	const hidden = (group: Group) => !group.issues.length && (filtered || !everyStatus || group.type === "canceled" || idle(group));
 	const dragged = draggedId ? issues?.find(issue => issue.id === draggedId) : undefined;
+	const canGo = (issue: Issue, status: Status | undefined) =>
+		!status || statusesFor([status], ws.projects.find(project => project.id === issue.project?.id)).length > 0;
 	const finishDrag = () => {
 		setDraggedId(null);
 		setOver(null);
@@ -418,11 +425,11 @@ export function IssuesView({
 				<div className={opened ? styles.split : undefined}>
 					<div className={styles.list} onDragEnd={finishDrag}>
 						{groups
-							.filter(group => dragged || !hidden(group))
+							.filter(group => !hidden(group) || (dragged && canGo(dragged, ws.status(group.key))))
 							.map(group => {
 								const {type} = group;
 								const target = type && dragged ? ws.status(group.key) : undefined;
-								const canDrop = dragged && target && !sameStatus(dragged.status, target);
+								const canDrop = dragged && target && canGo(dragged, target) && !sameStatus(dragged.status, target);
 								const closedKey = filtered ? `filtered-${group.key}` : type && collapsed.has(type) ? type : group.key;
 								const open = !collapsed.has(closedKey);
 								const headingId = `group-${group.key}`;

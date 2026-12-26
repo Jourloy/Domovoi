@@ -24,16 +24,14 @@ import {
 	type Label,
 	type Priority,
 } from "@/lib/api";
-import {workStatusOf} from "@/lib/automation";
 import {givable, teamOf} from "@/lib/roles";
-import {ago, formatDateTime, formatDay, priorityNames, startedStep} from "@/lib/format";
+import {ago, formatDateTime, formatDay, priorityNames, startedStep, statusesFor} from "@/lib/format";
 import {issueKind, issueNames, issuePage, openBlockers, readReport, reportNames} from "@/lib/issues";
 import {rich, t} from "@/lib/language";
 import {modelStageNames} from "@/lib/models";
 import {scheduleText} from "@/lib/recurrences";
 import {runKindNames} from "@/lib/runs";
 import {stageNames} from "@/lib/videos";
-import {useAutomation} from "./automation";
 import {BlockersPicker} from "./blockers-picker";
 import {CommentSurface} from "./comment-surface";
 import {Confirm} from "./confirm";
@@ -240,7 +238,7 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 			<dt>{t("Status")}</dt>
 			<dd>
 				<StatusPicker
-					statuses={ws.statuses}
+					statuses={statusesFor(ws.statuses, ws.projects.find(item => item.id === issue.project?.id), issue.status.id)}
 					value={issue.status}
 					onChange={status => void patch({statusId: status.id})}
 				/>
@@ -360,7 +358,7 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 				) : question ? (
 					<Question question={question} identifier={issue.identifier}>
 						{kind === "task" && question.author.kind === "app" ? (
-							<PassOn issue={issue} from={question.author.id} onPass={(statusId, assigneeId) => void patch({statusId, assigneeId})} />
+							<PassOn issue={issue} from={question.author.id} onPass={statusId => void patch({statusId})} />
 						) : null}
 					</Question>
 				) : null}
@@ -479,15 +477,11 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 
 /** An agent's question above the issue: it leads to the comment or takes the question off. */
 /** Another agent takes an issue from its own status: the issue goes there, and the question is dropped with the move. */
-function PassOn({issue, from, onPass}: {issue: Issue; from: string; onPass: (statusId: string, agentId: string) => void}) {
+function PassOn({issue, from, onPass}: {issue: Issue; from: string; onPass: (statusId: string) => void}) {
 	const ws = useWorkspace();
-	const [state] = useAutomation();
-	const {automation} = state ?? {};
-	if (!automation) return null;
-	const others = automation.agents.flatMap(({id, enabled}) => {
-		const statusId = id !== from && enabled ? workStatusOf(automation) : null;
-		const agent = ws.member(id);
-		return agent && statusId && statusId !== issue.status.id ? [{agent, statusId}] : [];
+	const others = statusesFor(ws.statuses, ws.projects.find(item => item.id === issue.project?.id)).flatMap(status => {
+		const agent = status.agentId && status.agentId !== from && status.id !== issue.status.id ? ws.member(status.agentId) : undefined;
+		return agent ? [{agent, statusId: status.id}] : [];
 	});
 	if (!others.length) return null;
 	return (
@@ -495,7 +489,7 @@ function PassOn({issue, from, onPass}: {issue: Issue; from: string; onPass: (sta
 			<DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>{t("Replace agent")}</DropdownMenuTrigger>
 			<DropdownMenuContent align="end">
 				{others.map(({agent, statusId}) => (
-					<DropdownMenuItem key={agent.id} onClick={() => onPass(statusId, agent.id)}>
+					<DropdownMenuItem key={agent.id} onClick={() => onPass(statusId)}>
 						<UserAvatar user={agent} size="sm" />
 						{agent.name}
 					</DropdownMenuItem>

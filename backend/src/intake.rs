@@ -87,7 +87,7 @@ pub async fn issue(
     let token = invite_token();
     sqlx::query(
         "INSERT INTO bug_intakes (project_id, token_hash, status_id)
-         SELECT $1, $2, id FROM statuses WHERE workspace_id = $3 AND type IN ('backlog', 'unstarted')
+         SELECT $1, $2, id FROM statuses WHERE workspace_id = $3 AND type IN ('backlog', 'unstarted') AND agent_id IS NULL
          ORDER BY type = 'backlog' DESC, position LIMIT 1
          ON CONFLICT (project_id) DO UPDATE SET token_hash = EXCLUDED.token_hash, issued_at = now()",
     )

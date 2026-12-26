@@ -466,7 +466,7 @@ pub async fn follow(conn: &mut PgConnection, issue: Uuid, stage: &str, actor: Uu
         "SELECT s.id, s.name, cur.name FROM issues i
          JOIN statuses cur ON cur.id = i.status_id
          JOIN LATERAL (SELECT id, name FROM statuses WHERE workspace_id = i.workspace_id AND type = $2
-                       ORDER BY position LIMIT 1) s ON true
+                       AND agent_id IS NULL ORDER BY position LIMIT 1) s ON true
          WHERE i.id = $1 AND i.status_id <> s.id AND NOT (cur.type = 'completed' AND $2 = 'completed')",
     )
     .bind(issue)

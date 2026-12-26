@@ -44,7 +44,8 @@ export function useAgentSettings(automation: Automation | null | undefined, onSa
 		setBusy(true);
 		try {
 			await api.saveAutomation(ws.slug, {...inputOf(automation), ...change});
-			await onSaved();
+			// Which agents take issues of a project depends on the settings, and with it the statuses shown.
+			await Promise.all([onSaved(), ws.reload()]);
 			return true;
 		} catch (cause) {
 			toast.add({title: errorText(cause, t("Could not save the settings. Try again.")), type: "error"});
