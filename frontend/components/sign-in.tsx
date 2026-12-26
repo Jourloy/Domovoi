@@ -2,10 +2,10 @@
 
 import {useSearchParams} from "next/navigation";
 import {useEffect, useRef, useState} from "react";
-import {AtmosphereCircled, AtmosphereShiftTitle} from "@jourloy/00/components/AtmosphereShift";
 import {Alert, AlertDescription, AlertTitle} from "@jourloy/00/ui/alert";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {Spinner} from "@jourloy/00/ui/spinner";
+import {AtmosphereCast} from "@jourloy/00/components/AtmosphereCast";
 import {Link, useRouter} from "@/components/navigation";
 import {api, refreshSession} from "@/lib/api";
 import {t} from "@/lib/language";
@@ -102,7 +102,7 @@ export function SignIn({projectCode, own}: {projectCode: string; own: boolean}) 
 		`/auth/start/${provider}${next ? `?next=${encodeURIComponent(next)}` : ""}`;
 
 	return (
-		<div className={styles.page}>
+		<AtmosphereCast className={styles.page}>
 			<div className={styles.side}>
 				<header className={styles.header}>
 					<Link href="/" className={styles.brand} aria-label={t("Domovoi, home page")}>
@@ -116,7 +116,7 @@ export function SignIn({projectCode, own}: {projectCode: string; own: boolean}) 
 				</header>
 				<main className={styles.form}>
 					<h1 className={styles.title}>
-						<AtmosphereShiftTitle lines={[t("Sign in to"), <AtmosphereCircled key="name">Domovoi</AtmosphereCircled>]} />
+						{t("Sign in to")} Domovoi
 					</h1>
 					<p className={styles.lead}>
 						{!own
@@ -143,10 +143,10 @@ export function SignIn({projectCode, own}: {projectCode: string; own: boolean}) 
 						) : (
 							providers
 								.filter(provider => methods.includes(provider.id))
-								.map(provider => (
+								.map((provider, index) => (
 									<Button
 										key={provider.id}
-										variant={methods.length === 1 ? "default" : "outline"}
+										variant={index === 0 ? "default" : "outline"}
 										size="lg"
 										className={styles.provider}
 										nativeButton={false}
@@ -161,7 +161,7 @@ export function SignIn({projectCode, own}: {projectCode: string; own: boolean}) 
 				</main>
 			</div>
 			<SignInScene />
-		</div>
+		</AtmosphereCast>
 	);
 }
 

@@ -1,5 +1,4 @@
 .center {
-	background: var(--a00-band-lilac);
 	display: grid;
 	place-items: center;
 	min-height: 100dvh;
@@ -10,9 +9,6 @@
 .center > :is(.form, [data-slot="empty"]) {
 	width: min(100%, 550px);
 	padding: clamp(18px, 4vw, 40px);
-	border: 1px solid var(--a00-ink);
-	background: var(--a00-sheet);
-	box-shadow: var(--a00-shadow-hard);
 }
 .menu [data-sidebar="header"] {
 	padding-block: 14px;
@@ -24,6 +20,10 @@
 .menu [data-sidebar="footer"] {
 	border-top: 1px solid var(--a00-ink);
 }
+.menu [data-sidebar="footer"] [data-active] {
+	color: var(--a00-foil-ink, #000000);
+	background: var(--a00-foil-yellow, #ffdf54);
+}
 .menuActions {
 	flex-direction: row;
 	justify-content: space-between;
@@ -33,20 +33,23 @@
 	width: 44px;
 	padding-inline: 0;
 }
-.menu :is([data-sidebar="menu-button"], [data-sidebar="menu-sub-button"]) {
-	border: 1px solid transparent;
+/* The rows keep the measures of 00: only the colour under the open one is a figure. */
+.menuCast {
+	min-height: 100%;
+	background: transparent;
 }
-.menu [data-sidebar][data-active] {
-	border-color: var(--a00-ink);
-	box-shadow: var(--a00-shadow-hard-sm);
+.menu .menuCast a[data-sidebar][data-a00-cast] {
+	display: flex;
+	justify-content: flex-start;
+	gap: 12px;
+	padding-inline: 12px;
+	font: 500 14px/1.4 var(--a00-font-ui);
+	color: var(--a00-ink);
 }
 .menu .menuWorkspace {
 	font: 700 21px/1.15 var(--a00-font-display);
 	letter-spacing: -0.04em;
 	color: var(--a00-ink);
-}
-.menuWorkspace > svg:first-child {
-	color: var(--a00-pencil);
 }
 .mobileBrand {
 	display: flex;
@@ -54,13 +57,6 @@
 	align-items: center;
 	font: 700 22px var(--a00-font-display);
 	letter-spacing: -0.04em;
-}
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-	.menu [data-sidebar="menu-button"]:not([data-a00-motion="paused"] *):hover svg {
-		rotate: -9deg;
-		scale: 1.09;
-		transition: scale 220ms var(--a00-spring), rotate 220ms var(--a00-spring);
-	}
 }
 /* Shell */
 .inset {
@@ -74,7 +70,6 @@
 	align-items: center;
 	gap: 12px;
 	padding: 12px clamp(20px, 3.4vw, 64px);
-	background: var(--ui-sidebar-surface);
 	border-bottom: 1px solid;
 }
 /* Only on a phone, where the menu is a sheet and this button is the way to it; it scrolls away with the page. */
@@ -84,13 +79,16 @@
 	align-items: center;
 	padding: 4px 12px;
 	gap: 8px;
-	background: var(--ui-sidebar-surface);
 	border-bottom: 1px solid;
 }
 @media (min-width: 1024px) {
 	.bar {
 		display: none;
 	}
+}
+.cast {
+	flex: 1;
+	min-width: 0;
 }
 .content {
 	position: relative;
@@ -142,8 +140,8 @@
 	width: 18px;
 	height: 18px;
 	margin-inline-start: auto;
-	color: var(--dom-on-yellow);
-	background: var(--dom-yellow);
+	color: var(--a00-foil-ink, #000000);
+	background: var(--a00-foil-yellow, #ffdf54);
 }
 /* How many issues of the project wait for the viewer. */
 .menuWaits,
@@ -228,32 +226,6 @@
 	justify-content: space-between;
 	gap: 16px;
 }
-.headline {
-	width: fit-content;
-	max-width: 100%;
-	position: relative;
-	padding-bottom: 0.12em;
-}
-.headline::after {
-	content: "";
-	position: absolute;
-	pointer-events: none;
-	bottom: 0;
-	left: -1%;
-	width: 105%;
-	height: 0.13em;
-	background: var(--a00-correction);
-	clip-path: polygon(0 75%, 9% 42%, 88% 0, 100% 15%, 87% 31%, 96% 48%, 27% 70%, 2% 100%);
-	transform-origin: 0 50%;
-}
-@keyframes underline {
-	from { scale: 0 1; }
-}
-@media (prefers-reduced-motion: no-preference) {
-	.headline:not([data-a00-motion="paused"] *)::after {
-		animation: underline 380ms var(--a00-ease) 120ms backwards;
-	}
-}
 .headerText {
 	display: grid;
 	gap: 14px;
@@ -303,9 +275,6 @@
 	gap: 8px;
 }
 
-.headerActions > [data-slot="button"]:not([aria-label]) {
-	box-shadow: var(--a00-shadow-hard-sm);
-}
 /* New issue dialog */
 .createDialog {
 	width: min(100% - 32px, 720px);
@@ -330,7 +299,7 @@
 .chips {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 8px;
+	gap: 12px;
 }
 
 /* Forms and lists of settings, projects, onboarding */
@@ -389,9 +358,10 @@
 	list-style: none;
 	margin: 0;
 	padding: 0;
-	border: 1px solid var(--a00-ink);
-	box-shadow: var(--a00-shadow-hard-sm);
-	background: var(--a00-sheet);
+	padding: 0;
+}
+.rows[data-a00-cast] {
+	padding: 6px;
 }
 .rows > .rowItem {
 	padding-inline: 14px;

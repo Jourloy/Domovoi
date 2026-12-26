@@ -2,8 +2,9 @@
 
 import {RotateCcwIcon} from "lucide-react";
 import {useCallback, useEffect, useState} from "react";
-import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
-import {Button} from "@jourloy/00/ui/button";
+import {AtmosphereCast} from "@jourloy/00/components/AtmosphereCast";
+import {AtmosphereWindow} from "@/components/cast/window";
+import {Button} from "@/components/cast/button";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {api, errorText, type StoppedIssue} from "@/lib/api";
@@ -61,6 +62,8 @@ export function StoppedAgents() {
 				) : null
 			}
 		>
+			{/* The list scrolls, so its buttons need a cast that is cut off with it. */}
+			<AtmosphereCast className={styles.stoppedCast}>
 			<ul className={`${styles.list} ${styles.stopped}`}>
 				{issues.map(issue => {
 					const agent = ws.member(issue.agentId);
@@ -99,6 +102,7 @@ export function StoppedAgents() {
 					);
 				})}
 			</ul>
+			</AtmosphereCast>
 		</AtmosphereWindow>
 	);
 }

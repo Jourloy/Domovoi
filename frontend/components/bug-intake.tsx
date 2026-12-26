@@ -2,7 +2,7 @@
 
 import {CopyIcon} from "lucide-react";
 import {useEffect, useState} from "react";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {
 	Dialog,
 	DialogContent,
@@ -10,7 +10,7 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-} from "@jourloy/00/ui/dialog";
+} from "@/components/cast/dialog";
 import {Field, FieldDescription, FieldLabel} from "@jourloy/00/ui/field";
 import {Spinner} from "@jourloy/00/ui/spinner";
 import {toast} from "@jourloy/00/ui/toast";

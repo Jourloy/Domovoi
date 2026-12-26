@@ -1,8 +1,8 @@
 "use client";
 
 import {useId, useState, type FormEvent} from "react";
-import {Button} from "@jourloy/00/ui/button";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger} from "@jourloy/00/ui/dialog";
+import {Button} from "@/components/cast/button";
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger} from "@/components/cast/dialog";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Textarea} from "@jourloy/00/ui/textarea";

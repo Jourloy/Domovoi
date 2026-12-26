@@ -2,12 +2,12 @@
 
 import {ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon} from "lucide-react";
 import {useCallback, useRef, useState, type CSSProperties, type KeyboardEvent} from "react";
-import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
-import {Button} from "@jourloy/00/ui/button";
+import {AtmosphereWindow} from "@/components/cast/window";
+import {Button} from "@/components/cast/button";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/ui/collapsible";
 import {Popover, PopoverContent, PopoverTitle, PopoverTrigger} from "@jourloy/00/ui/popover";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@jourloy/00/ui/table";
+import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/cast/table";
 import {ToggleGroup, ToggleGroupItem} from "@jourloy/00/ui/toggle-group";
 import {Tooltip, TooltipContent, TooltipTrigger} from "@jourloy/00/ui/tooltip";
 import {Link} from "@/components/navigation";

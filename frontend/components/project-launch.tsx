@@ -9,9 +9,9 @@ import {ArrowLeftIcon, ArrowRightIcon} from "lucide-react";
 import {useEffect, useId, useState, type CSSProperties} from "react";
 import {AtmosphereIcon, type AtmosphereIconName} from "@jourloy/00/components/AtmosphereIcon";
 import {AtmosphereTypewriter} from "@jourloy/00/components/AtmosphereTypewriter";
-import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
+import {AtmosphereWindow} from "@/components/cast/window";
 import {Badge} from "@jourloy/00/ui/badge";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {FieldError} from "@jourloy/00/ui/field";
 import {Spinner} from "@jourloy/00/ui/spinner";
 import type {BuildStage, Member} from "@/lib/api";
@@ -21,6 +21,7 @@ import type {LabelLook} from "@/lib/labels";
 import {t} from "@/lib/language";
 import {UserAvatar} from "./icons";
 import {LabelMark} from "./label";
+import {sheet} from "@/components/cast/figures";
 import app from "./app.module.css";
 import label from "./label.module.css";
 import styles from "./project-launch.module.css";
@@ -113,7 +114,7 @@ export function ProjectLaunch({
 			}
 		>
 			<div className={styles.hero}>
-				<div className={`${label.look} ${label[look.color] ?? ""} ${styles.emblem}`}>
+				<div {...sheet} className={`${label.look} ${label[look.color] ?? ""} ${styles.emblem}`}>
 					<span className={styles.mark}>
 						<LabelMark {...look} />
 					</span>

@@ -45,11 +45,10 @@
 }
 .portrait[data-pressed],
 .theme[data-pressed] {
-	outline: 2px solid var(--a00-signature);
+	outline: 3px solid var(--a00-ink);
 	outline-offset: 1px;
 	color: var(--a00-ink);
-	background: var(--tint, var(--a00-signature-soft));
-	border-color: var(--a00-signature);
+	background: var(--tint, var(--a00-surface));
 }
 .themes {
 	display: grid;

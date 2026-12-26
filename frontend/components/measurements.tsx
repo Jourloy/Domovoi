@@ -4,14 +4,15 @@ import {CalendarClockIcon, ChevronDownIcon, GaugeIcon, PinIcon, PinOffIcon, Plus
 import {useCallback, useEffect, useId, useState} from "react";
 import {CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis} from "recharts";
 import {Badge} from "@jourloy/00/ui/badge";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
+import {sheet} from "@/components/cast/figures";
 import {ChartContainer, ChartTooltip, ChartTooltipContent} from "@jourloy/00/ui/chart";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/ui/collapsible";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@jourloy/00/ui/table";
+import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/cast/table";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {
@@ -91,7 +92,7 @@ export function MeasurementsPage() {
 					}
 				>
 					{(projects: MeasuredProject[]) => (
-						<ul className={styles.rows}>
+						<ul {...sheet} className={styles.rows}>
 							{projects.map(item => (
 								<ProjectRow key={item.projectId} item={item} />
 							))}
@@ -568,7 +569,7 @@ function History({
 			<p className={app.muted}>
 				{t("Each measurement is compared with the previous one and with the baseline. Set as the baseline the one you want to count changes from, for example the last release.")}
 			</p>
-			<ul className={styles.rows}>
+			<ul {...sheet} className={styles.rows}>
 				{items.toReversed().map(item => {
 					const pinned = item.id === data.baselineId;
 					const [worse, better] = [changed(item, "worse"), changed(item, "better")];

@@ -83,7 +83,7 @@
 }
 .day:focus-visible,
 .day[aria-pressed="true"] {
-	outline: 2px solid var(--a00-pencil);
+	outline: 2px solid var(--a00-ink);
 	outline-offset: 1px;
 }
 .side {
@@ -228,7 +228,7 @@
 }
 .bar:focus-visible {
 	z-index: 1;
-	outline: 2px solid var(--a00-pencil);
+	outline: 2px solid var(--a00-ink);
 	outline-offset: 1px;
 }
 .axis {

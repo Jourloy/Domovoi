@@ -7,8 +7,8 @@
 .toolbar {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: stretch;
-	gap: 8px;
+	align-items: center;
+	gap: 12px;
 }
 .search {
 	position: relative;
@@ -26,9 +26,6 @@
 .searchInput {
 	width: 100%;
 	padding-left: 36px;
-}
-.toolbar > button {
-	box-shadow: var(--a00-shadow-hard-sm);
 }
 .summary {
 	align-self: center;
@@ -65,13 +62,17 @@
 .detail {
 	position: sticky;
 	top: 16px;
+	display: flex;
 	max-height: calc(100dvh - 32px);
-	overflow-y: auto;
-	padding: 20px;
-	border: 1px solid var(--a00-ink);
-	background: var(--a00-sheet);
-	box-shadow: var(--dom-sheet-shadow);
+	padding: 6px;
 	min-width: 0;
+}
+.detailCast {
+	flex: 1;
+	min-width: 0;
+	padding: 16px;
+	overflow-y: auto;
+	background: transparent;
 }
 .list {
 	container-type: inline-size;
@@ -81,14 +82,7 @@
 }
 .group {
 	min-width: 0;
-	border: 1px solid var(--a00-ink);
-	box-shadow: var(--a00-shadow-hard-sm);
-}
-.group:has(.rows) .groupHeader {
-	border-bottom: 1px solid var(--a00-ink);
-}
-.group:has(.band) {
-	background: var(--a00-sheet);
+	padding: 6px;
 }
 .group .row:last-child {
 	border-bottom: 0;
@@ -100,18 +94,14 @@
 .group[data-drop-target] {
 	outline: 2px dashed var(--a00-ink);
 }
-.group[data-drop-target] .band {
-	background: var(--a00-signature-soft);
-}
 .groupHeader {
 	display: flex;
 	align-items: center;
 	gap: 8px;
 	padding: 0 4px 0 0;
 }
-/* The group of questions has the tint of waiting instead. */
-.band {
-	background: color-mix(in srgb, var(--a00-band-lilac) 48%, var(--a00-sheet));
+.group:has(.row) .groupHeader:not([data-a00-cast]) {
+	border-bottom: 1px solid var(--a00-border);
 }
 .groupToggle {
 	display: inline-flex;
@@ -134,9 +124,7 @@
 	font-weight: 600;
 }
 .groupCount {
-	color: var(--a00-sheet);
-	background: var(--a00-ink);
-	padding: 2px 6px;
+	color: var(--a00-muted);
 	font: 600 12px/1.3 var(--a00-font-system-mono);
 	font-variant-numeric: tabular-nums;
 }
@@ -161,9 +149,10 @@
 .row[data-popup-open] {
 	background: var(--a00-soft);
 }
-.row[aria-current="true"] {
-	background: color-mix(in srgb, var(--a00-sticker) 42%, var(--a00-sheet));
-	box-shadow: inset 3px 0 var(--a00-ink);
+/* The line under a figure would cross its edge. */
+.row[data-a00-cast] {
+	background: none;
+	border-bottom: 1px solid transparent;
 }
 .role {
 	display: inline-flex;
@@ -263,26 +252,24 @@
 }
 .row:has(.title:hover) .title {
 	text-decoration: underline;
-	text-decoration-color: var(--a00-pencil);
 	text-underline-offset: 3px;
 }
-.row[data-checked] {
-	background: var(--a00-signature-soft);
-}
+/* It lies over the rows, so it has a cast of its own above theirs; the room around it is for the shadow. */
 .selection {
 	position: sticky;
-	bottom: 16px;
+	bottom: 8px;
 	z-index: 2;
+	justify-self: start;
+	order: 2;
+	padding: 0 8px 8px 0;
+	background: transparent;
+}
+.selectionBar {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px;
-	justify-self: start;
-	order: 2;
-	padding: 8px 8px 8px 16px;
-	background: var(--a00-surface);
-	border: 1px solid var(--a00-control-border);
-	box-shadow: var(--a00-overlay-shadow);
+	padding: 8px 8px 8px 20px;
 }
 .selectionCount {
 	margin-right: 8px;
@@ -322,33 +309,14 @@
 	font-weight: 500;
 	white-space: nowrap;
 }
-/* Finished and not seen yet: marked like a question, but still, since nobody waits. */
-.unseen {
-	background: var(--a00-sheet);
-	box-shadow: inset 3px 0 0 var(--a00-success), var(--a00-shadow-hard-sm);
-}
-.unseen .groupHeader {
-	background: var(--a00-success-soft);
-	color: var(--a00-success);
-}
-.goals {
-	border: 1px solid var(--a00-signature);
-	background: var(--a00-surface);
-}
-.goals .groupHeader,
 .row[data-kind="goal"] .mark {
-	background: var(--a00-signature-soft);
-	color: var(--a00-signature);
 	border-color: transparent;
 }
 .row[data-kind="goal"] .kind {
 	color: var(--a00-signature);
 }
-.goals .row {
+.row[data-kind="goal"] {
 	padding-block: 16px;
-}
-.goals .row:last-child {
-	border-bottom: 0;
 }
 .row[data-kind="goal"] .title {
 	font-size: 16px;

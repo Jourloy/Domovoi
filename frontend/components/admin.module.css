@@ -9,9 +9,7 @@
 	display: grid;
 	grid-template-columns: repeat(4, minmax(0, 1fr));
 	margin: 0;
-	border: 1px solid var(--a00-ink);
-	box-shadow: var(--dom-sheet-shadow);
-	background: var(--a00-sheet);
+	padding: 6px;
 }
 .metric {
 	display: grid;

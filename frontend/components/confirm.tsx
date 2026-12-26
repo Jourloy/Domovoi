@@ -11,7 +11,7 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 	AlertDialogTrigger,
-} from "@jourloy/00/ui/alert-dialog";
+} from "@/components/cast/alert-dialog";
 import {t} from "@/lib/language";
 
 /** A destructive action behind a question that names its consequences (00.md §10.6). */

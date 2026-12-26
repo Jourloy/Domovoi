@@ -1,7 +1,7 @@
 "use client";
 
 import {useCallback, useEffect, useId, useState} from "react";
-import {Button, buttonVariants} from "@jourloy/00/ui/button";
+import {Button, buttonCast, buttonVariants} from "@/components/cast/button";
 import {Switch} from "@jourloy/00/ui/switch";
 import {toast} from "@jourloy/00/ui/toast";
 import {ApiError, api, errorText, type TelegramSettings as Settings} from "@/lib/api";
@@ -131,7 +131,7 @@ export function TelegramSettings() {
 				<>
 					<p role="status">{t("Press Start in the bot. The link works for 15 minutes.")}</p>
 					<div className={styles.chips}>
-						<a className={buttonVariants({variant: "outline"})} href={link} target="_blank" rel="noreferrer">
+						<a {...buttonCast({variant: "outline"})} className={buttonVariants({variant: "outline"})} href={link} target="_blank" rel="noreferrer">
 							{t("Open bot")}
 						</a>
 						<Button variant="ghost" onClick={() => setLink(null)}>

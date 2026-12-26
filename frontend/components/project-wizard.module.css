@@ -77,7 +77,7 @@
 	color: var(--a00-ink);
 }
 .steps li[aria-current]::before {
-	background: var(--a00-sticker);
+	background: var(--a00-foil-yellow);
 }
 .steps li[aria-current] {
 	font-weight: 600;
@@ -146,15 +146,11 @@
 }
 .stepHeader h1 {
 	width: fit-content;
-	rotate: -1deg;
 }
 .stepHeader h1:focus {
 	outline: none;
-	box-shadow: 0 3px var(--a00-correction);
 }
 .numeral {
-	rotate: -4deg;
-	color: var(--a00-pencil);
 	--numeral-size: clamp(64px, 5vw + 24px, 112px);
 }
 .fields {
@@ -179,14 +175,16 @@
 	position: sticky;
 	bottom: 0;
 	z-index: 2;
+	border-top: 1px solid var(--a00-ink);
+}
+/* The page scrolls under the buttons, so they have a cast of their own above it. */
+.actionsCast {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: flex-end;
 	gap: 12px;
-	padding-block: 16px;
-	border-top: 1px solid var(--a00-ink);
-	background: var(--a00-ground);
+	padding: 16px 8px 16px 0;
 }
 .error {
 	margin-right: auto;
@@ -210,27 +208,20 @@
 .chips {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 8px;
+	justify-self: start;
+	gap: 4px;
+	padding: 8px;
 }
 .tiles {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
-	gap: 16px;
-	/* The shadow of the chosen tile. */
-	padding: 0 6px 6px 0;
+	gap: 20px;
 }
 .chip,
 .tile {
 	position: relative;
 	box-sizing: border-box;
-	border: 1px solid var(--a00-border);
-	background: var(--a00-surface);
 	cursor: pointer;
-	transition:
-		translate var(--a00-duration-ui, 320ms) var(--a00-ease),
-		box-shadow var(--a00-duration-ui, 320ms) var(--a00-ease),
-		border-color var(--a00-duration-ui, 320ms) var(--a00-ease),
-		background-color var(--a00-duration-ui, 320ms) var(--a00-ease);
 }
 .chip input,
 .tile input {
@@ -256,52 +247,22 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 8px;
-	min-height: 36px;
-	padding: 6px 12px;
+	min-height: 40px;
+	padding: 6px 14px;
 	font-size: 14px;
 }
-.chip:hover,
-.tile:hover {
-	border-color: var(--a00-ink);
-}
 .chip:has(input:checked) {
-	border-color: var(--a00-ink);
-	background: var(--a00-band-lilac);
-	box-shadow: var(--a00-shadow-hard-sm);
-	color: var(--a00-ink);
 	font-weight: 600;
+}
+.chip:not([data-a00-cast]):hover {
+	background: var(--a00-soft);
 }
 .tile {
 	display: grid;
 	align-content: start;
 	gap: 6px;
 	min-height: 132px;
-	padding: 18px 16px 16px;
-	border-color: var(--a00-ink);
-}
-.tile:hover {
-	translate: -2px -2px;
-	box-shadow: 2px 2px 0 var(--a00-ink);
-}
-/* The chosen tile lifts on a hard shadow and gets the striped bar of a window. */
-.tile:has(input:checked) {
-	background: var(--a00-sticker);
-	--a00-muted: light-dark(#4a4435, #f3e7ca);
-	translate: -4px -4px;
-	box-shadow: 6px 6px 0 var(--a00-ink);
-}
-.tile::before {
-	content: "";
-	position: absolute;
-	inset: 0 0 auto;
-	height: 8px;
-	background: repeating-linear-gradient(180deg, var(--a00-ink) 0 1px, transparent 1px 3px);
-	transform: scaleY(0);
-	transform-origin: top;
-	transition: transform var(--a00-duration-ui, 320ms) var(--a00-ease);
-}
-.tile:has(input:checked)::before {
-	transform: none;
+	padding: 20px;
 }
 .tileIndex {
 	color: var(--a00-muted);
@@ -320,7 +281,7 @@
 	line-height: 1.4;
 }
 
-/* The stages on a dotted rail; a stage that is on is a window-like card on a hard shadow. */
+/* The stages on a dotted rail; a stage that is on is a figure. */
 .rail {
 	position: relative;
 	display: grid;
@@ -373,16 +334,10 @@
 	margin-right: 6px;
 	padding: 16px 18px;
 	border: 1px dashed var(--a00-border);
-	transition:
-		translate var(--a00-duration-ui, 320ms) var(--a00-ease),
-		box-shadow var(--a00-duration-ui, 320ms) var(--a00-ease),
-		border-color var(--a00-duration-ui, 320ms) var(--a00-ease),
-		background-color var(--a00-duration-ui, 320ms) var(--a00-ease);
 }
 .stageCard[data-on] .stageBody {
-	border: 1px solid var(--a00-ink);
-	background: var(--a00-surface);
-	box-shadow: 4px 4px 0 var(--a00-ink);
+	padding: 20px;
+	border: 0;
 }
 .stageHead {
 	display: flex;

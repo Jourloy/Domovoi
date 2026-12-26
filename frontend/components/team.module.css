@@ -1,8 +1,8 @@
-/* The team: cards of roles, the editor of one and the scheme of the way work takes. Drops of "Слияние", see settings.module.css. */
+/* The team: cards of roles, the editor of one and the scheme of the way work takes. */
 .team {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-	gap: 14px;
+	gap: 20px;
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -11,7 +11,7 @@
 	display: grid;
 	min-width: 0;
 }
-/* Doubled to come over the look of a drop that is a button. */
+/* Doubled to come over the look of a figure that is a button. */
 .card.card {
 	position: relative;
 	display: flex;
@@ -22,7 +22,6 @@
 	min-width: 0;
 	min-height: 148px;
 	padding: 24px;
-	border-radius: 40px;
 	font: inherit;
 	text-align: start;
 }
@@ -170,17 +169,17 @@
 	line-height: 1.4;
 }
 
-/* The scheme: steps that hand work to each other run together, and a missing one breaks the chain. */
+/* The scheme: steps that hand work to each other grow together, and a missing one breaks the chain. */
 .ways {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 8px;
+	gap: 12px;
 }
 .flow {
 	display: flex;
 	flex-wrap: wrap;
 	/* A second row is a line of its own. */
-	gap: 38px 6px;
+	gap: 32px 0;
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -204,15 +203,10 @@
 	min-width: 0;
 	min-height: 0;
 	margin: 0;
-	padding: 18px 13px;
-	border-radius: 32px;
+	padding: 18px 16px;
 	hyphens: auto;
 	font: inherit;
 	text-align: start;
-}
-.node.node[aria-pressed="true"] {
-	margin: -5px -2px;
-	padding: 23px 18px;
 }
 .node b {
 	font-size: 15px;
@@ -227,6 +221,7 @@
 .inspector {
 	display: grid;
 	gap: 12px;
+	padding: 24px;
 	font-size: 14px;
 	line-height: 1.5;
 }
@@ -271,9 +266,9 @@
 	font-size: 13px;
 }
 .told > span[data-own] {
-	border-color: var(--dom-on-yellow);
-	background: var(--dom-yellow);
-	color: var(--dom-on-yellow);
+	border-color: var(--a00-foil-ink);
+	background: var(--a00-foil-yellow);
+	color: var(--a00-foil-ink);
 }
 .toRole {
 	justify-self: start;
@@ -283,6 +278,7 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 10px 16px;
+	padding: 18px 24px;
 }
 .verdict p {
 	flex: 1 1 280px;
@@ -338,15 +334,15 @@
 	border-top: 1px solid var(--a00-ink);
 }
 .strip li[data-who="you"] {
-	border-color: var(--dom-on-yellow);
-	background: var(--dom-yellow);
-	color: var(--dom-on-yellow);
+	border-color: var(--a00-foil-ink);
+	background: var(--a00-foil-yellow);
+	color: var(--a00-foil-ink);
 }
 @container (max-width: 620px) {
 	.flow {
 		flex-direction: column;
 		flex-wrap: nowrap;
-		gap: 6px;
+		gap: 0;
 	}
 	.stop {
 		max-width: none;

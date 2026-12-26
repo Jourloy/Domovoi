@@ -7,8 +7,8 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenu,
 	DropdownMenuTrigger,
-} from "@jourloy/00/ui/dropdown-menu";
-import {Button} from "@jourloy/00/ui/button";
+} from "@/components/cast/dropdown-menu";
+import {Button} from "@/components/cast/button";
 import type {Issue, TeamRole} from "@/lib/api";
 import {t} from "@/lib/language";
 import {givable, roleKey, roleName} from "@/lib/roles";

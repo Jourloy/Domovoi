@@ -2,10 +2,10 @@
 
 import {ChevronDownIcon} from "lucide-react";
 import {useEffect, useMemo, useState, type CSSProperties, type PointerEvent} from "react";
-import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
+import {AtmosphereWindow} from "@/components/cast/window";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/ui/collapsible";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@jourloy/00/ui/table";
+import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/cast/table";
 import {Tooltip, TooltipContent, TooltipTrigger} from "@jourloy/00/ui/tooltip";
 import {Link} from "@/components/navigation";
 import {api, type PulsePoint} from "@/lib/api";

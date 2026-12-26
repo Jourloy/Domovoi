@@ -3,7 +3,7 @@
 import {useEffect, useState, type CSSProperties} from "react";
 import {PauseIcon, PlayIcon, RotateCcwIcon} from "lucide-react";
 import {AtmosphereIcon, type AtmosphereIconName} from "@jourloy/00/components/AtmosphereIcon";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import type {User, VideoStage, WorkStage} from "@/lib/api";
 import {t} from "@/lib/language";
 import {routeSteps, stageNames, stageOrder} from "@/lib/videos";

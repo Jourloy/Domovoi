@@ -2,7 +2,7 @@
 
 import {MonitorIcon} from "lucide-react";
 import {useId} from "react";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {Popover, PopoverContent, PopoverTrigger} from "@jourloy/00/ui/popover";
 import {ableComputers, computersOf, requirementsOf} from "@/lib/automation";

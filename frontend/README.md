@@ -348,12 +348,15 @@ The formats of the report and of the API responses are described in "YouTube cha
 - Admin pages: `components/admin.tsx` has the overview, people and workspaces, read only. They are open to the admin,
   who is the first account of the server; the API checks the rights ("Admin pages" in `docs/api.md`). The admin opens
   `/admin` by a direct link.
-- The landing page follows the "Merge" edition of 00 (§20.16 of the design system): `AtmosphereMerge` draws every
-  `atmosphereDropProps` element as a drop of one liquid, and `atmosphereSkyProps` gives a section its colour of the day.
-  On the first screen (`components/landing-hero.tsx`) an agent is given an issue by dragging, a press or the Enter key.
+- The site is drawn in the "Cast" edition of 00 (§20.17 of the design system): `AtmosphereCast` paints the figures of the elements
+  marked with `atmosphereCastProps` on a canvas under the content. Paper is a calm surface, foil what is chosen or the main action,
+  ink a destructive action. `components/cast/` has the buttons, dialogs, menus, tabs, tables and windows of 00 made into figures, and
+  `components/cast/figures.ts` the figures the pages use. A background inside a figure covers it, so a figure with rows has a padding
+  of 6 px. A box that scrolls by itself or floats over the page has its own `AtmosphereCast`.
+- On the first screen of the landing page (`components/landing-hero.tsx`) an agent is given an issue by dragging, a press or the
+  Enter key.
   The pause in the header and the system setting for reduced motion turn the animation off; every choice stays
-  available. Without WebGL 2 the drops are plain rounded surfaces. The page is always light for now
-  (`components/theme-provider.tsx`); the theme chosen in the tracker applies everywhere else.
+  available. Without WebGL 2 the figures are plain surfaces.
 - The heavy slots on the landing page copy the window of the desktop app. When it changes there, update `HeavySlots` in
   `components/landing-sections.tsx` and the icons in `components/program-icon.tsx`.
 - The installers of the tray app on the site come from the update manifests in the GitHub release (`lib/releases.ts`,
@@ -365,8 +368,7 @@ The formats of the report and of the API responses are described in "YouTube cha
   px the menu opens from the top bar. The pin in a project's row keeps it at the top of the "Active projects" list. The
   API stores the pins: each member has their own, the same on all their devices. The number in a project's row is how
   many of its issues wait for you: agents' questions, your stages of videos and 3D models, checks when a project is
-  launched. Above nine the menu shows `9+`. Statuses and counters are set in Geist. The pixel field in the top right corner (`components/pixel-backdrop.tsx`)
-  freezes with `prefers-reduced-motion` and the global pause of 00.
+  launched. Above nine the menu shows `9+`. Statuses and counters are set in Geist.
 - Videos, 3D models, contacts and conversations appear in the menu of an open project. Links from the menu and from the
   project page (the "Videos" heading is a link to the section) pass the same `?project=<id>`. If the project is not
   given or not available, `components/project-section.tsx` opens the list of projects. On the page of a single issue,
@@ -578,8 +580,8 @@ The formats of the report and of the API responses are described in "YouTube cha
   `components/channel.tsx`. The letter is drawn by `AtmosphereIcon`, the website is the globe from `lib/labels.ts`, the
   rest are drawn here. The API checks the same list of names (`backend/src/contacts.rs`); add a new name in both places.
 - Settings (`components/settings.tsx`): pages in four groups, with a menu on the left and a list on a phone; the address keeps the
-  page (`?tab=`), and older ones lead to where their settings are now. They are drawn in the "Merge" edition of 00 like the
-  landing page: a subject is a drop (`components/settings-panel.tsx`), and a drop flows to the chosen line of the menu.
+  page (`?tab=`), and older ones lead to where their settings are now. A subject is a sheet
+  (`components/settings-panel.tsx`), and the foil glides to the chosen line of the menu.
 - How agents work: the pages "Team" (`components/team.tsx`, `agent-cards.tsx`), "Computers" (`agent-computers.tsx`), "Projects"
   (`agent-projects.tsx`) and "Rules" (`agent-rules.tsx`) save through `components/automation.tsx`,
   `lib/automation.ts` has the names of the modes and the reasons why an agent will not start (the video page shows them

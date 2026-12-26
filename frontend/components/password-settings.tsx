@@ -1,7 +1,7 @@
 "use client";
 
 import {useId, useState, type FormEvent} from "react";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {Field, FieldDescription, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {toast} from "@jourloy/00/ui/toast";

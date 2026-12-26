@@ -2,9 +2,10 @@
 
 import {ChartColumnIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, ListIcon, PlusIcon, SlidersHorizontalIcon} from "lucide-react";
 import {useCallback, useEffect, useId, useState, type DragEvent, type FormEvent} from "react";
-import {Button} from "@jourloy/00/ui/button";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/ui/dialog";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
+import {Button} from "@/components/cast/button";
+import {picked, sheet} from "@/components/cast/figures";
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
@@ -41,7 +42,6 @@ import {useWorkspace} from "./workspace";
 import app from "./app.module.css";
 import issues from "./issues.module.css";
 import styles from "./videos.module.css";
-import waiting from "./waiting.module.css";
 
 type View = "list" | "calendar" | "analytics";
 const VIEW_KEY = "domovoi:view:videos";
@@ -281,10 +281,11 @@ function VideoList({videos}: {videos: Video[]}) {
 				{groups.map(group => (
 					<section
 						key={group.key}
-						className={`${issues.group} ${group.key === "waiting" ? waiting.waiting : ""}`}
+						{...sheet}
+						className={issues.group}
 						aria-labelledby={`videos-${group.key}`}
 					>
-						<div className={`${issues.groupHeader} ${styles.groupHeader}`}>
+						<div {...picked(group.key === "waiting")} className={`${issues.groupHeader} ${styles.groupHeader}`}>
 							{group.key === "waiting" ? <WaitingIcon /> : null}
 							<h2 id={`videos-${group.key}`} className={`${styles.groupName} ${issues.groupName}`}>
 								{group.name}

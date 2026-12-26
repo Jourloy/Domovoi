@@ -1,7 +1,7 @@
 import {useEffect} from "react";
 import {ExternalLinkIcon} from "lucide-react";
 import {AtmosphereIcon} from "@jourloy/00/components/AtmosphereIcon";
-import {AtmosphereWindow} from "@jourloy/00/components/AtmosphereWindow";
+import {AtmosphereWindow} from "@/components/cast/window";
 import type {ProjectType} from "@/lib/api";
 import {
 	decisionSteps,

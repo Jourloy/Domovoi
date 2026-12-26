@@ -16,7 +16,9 @@ import {
 	XIcon,
 } from "lucide-react";
 import {memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode} from "react";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
+import {AtmosphereCast, atmosphereCastProps} from "@jourloy/00/components/AtmosphereCast";
+import {picked, sheet} from "@/components/cast/figures";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {
 	ContextMenu,
@@ -24,7 +26,7 @@ import {
 	ContextMenuItem,
 	ContextMenuSeparator,
 	ContextMenuTrigger,
-} from "@jourloy/00/ui/context-menu";
+} from "@/components/cast/context-menu";
 import {
 	DropdownMenu,
 	DropdownMenuCheckboxItem,
@@ -34,8 +36,8 @@ import {
 	DropdownMenuSubContent,
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
-} from "@jourloy/00/ui/dropdown-menu";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
+} from "@/components/cast/dropdown-menu";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
 import {Input} from "@jourloy/00/ui/input";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {toast} from "@jourloy/00/ui/toast";
@@ -58,7 +60,6 @@ import {IssueView} from "./issue-view";
 import {LabelMark, ProjectMark} from "./label";
 import {useWorkspace} from "./workspace";
 import styles from "./issues.module.css";
-import waiting from "./waiting.module.css";
 
 /** Issues of a status, `status` only with `everyStatus`; questions and open goals get their own groups. */
 type Group = {key: string; name: string; type?: StatusType; step?: StartedStep; status?: Status; issues: Issue[]};
@@ -431,7 +432,8 @@ export function IssuesView({
 								return (
 									<section
 										key={group.key}
-										className={`${styles.group} ${group.key === "waiting" ? waiting.waiting : group.key === "unseen" ? styles.unseen : group.key === "goals" ? styles.goals : ""}`}
+										{...sheet}
+										className={styles.group}
 										aria-labelledby={headingId}
 										data-revealed={hidden(group) || undefined}
 										data-drop-target={(canDrop && over === group.key) || undefined}
@@ -453,7 +455,7 @@ export function IssuesView({
 										}}
 									>
 										<ContextMenu>
-										<ContextMenuTrigger render={<div className={`${styles.groupHeader} ${type ? styles.band : ""}`} />}>
+										<ContextMenuTrigger render={<div {...picked(group.key === "waiting")} className={styles.groupHeader} />}>
 											<button
 												type="button"
 												className={styles.groupToggle}
@@ -556,7 +558,8 @@ export function IssuesView({
 								);
 							})}
 						{selecting ? (
-							<div className={styles.selection} role="toolbar" aria-label={t("Selected issues")}>
+							<AtmosphereCast className={styles.selection}>
+							<div {...atmosphereCastProps("ink", {radius: 12})} className={styles.selectionBar} role="toolbar" aria-label={t("Selected issues")}>
 								<span className={styles.selectionCount}>{t("{n} issue selected|{n} issues selected", {n: chosen.length})}</span>
 								<DropdownMenu>
 									<DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
@@ -575,14 +578,18 @@ export function IssuesView({
 									<XIcon aria-hidden="true" strokeWidth={1.5} />
 								</Button>
 							</div>
+							</AtmosphereCast>
 						) : null}
 					</div>
 					{opened ? (
-						<div className={styles.detail}>
-							<Attachments key={opened} identifier={opened}>
-								<IssueView identifier={opened} onClose={() => openIssue(null)} />
-							</Attachments>
-						</div>
+						<section {...sheet} className={styles.detail}>
+							{/* It scrolls by itself, so its figures need a cast of their own. */}
+							<AtmosphereCast className={styles.detailCast}>
+								<Attachments key={opened} identifier={opened}>
+									<IssueView identifier={opened} onClose={() => openIssue(null)} />
+								</Attachments>
+							</AtmosphereCast>
+						</section>
 					) : null}
 				</div>
 			)}
@@ -805,6 +812,7 @@ const IssueRow = memo(function IssueRow({
 			onDeleted={selected ? () => onOpen(null) : undefined}
 			render={
 				<li
+					{...picked(selected || checked, selected ? "opened" : undefined)}
 					className={styles.row}
 					data-kind={kind}
 					aria-current={selected || undefined}

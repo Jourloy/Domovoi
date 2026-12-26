@@ -25,9 +25,9 @@
 	border-color: var(--a00-ink);
 }
 .stages .stageNow {
-	background: var(--a00-sticker);
-	border-color: var(--a00-ink);
-	color: var(--a00-ink);
+	background: var(--a00-foil-yellow);
+	border-color: var(--a00-foil-ink);
+	color: var(--a00-foil-ink);
 	font-weight: 600;
 }
 
@@ -70,9 +70,7 @@
 	display: grid;
 	gap: 12px;
 	justify-items: start;
-	padding: 16px;
-	border: 1px solid var(--a00-border);
-	background: var(--a00-surface);
+	padding: 20px;
 }
 .stepTitle {
 	margin: 0;
@@ -440,7 +438,8 @@ label.stageName {
 }
 
 /* List */
-.groupHeader {
+/* Twice: the header has the class of the issue list too. */
+.groupHeader.groupHeader {
 	min-height: 44px;
 	padding-inline: 12px;
 }

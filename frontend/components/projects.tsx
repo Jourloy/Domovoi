@@ -3,12 +3,13 @@
 import {CalendarIcon, EllipsisIcon, ExternalLinkIcon, PencilIcon, PlusIcon, Trash2Icon} from "lucide-react";
 import {useCallback, useEffect, useId, useMemo, useState, type ComponentProps, type FormEvent, type ReactNode} from "react";
 import {Badge, type BadgeProps} from "@jourloy/00/ui/badge";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
+import {sheet} from "@/components/cast/figures";
 import {RadioGroup, RadioGroupItem} from "@jourloy/00/ui/radio-group";
 import {DatePickerInput, parsePickerDate, toIsoDate} from "@jourloy/00/ui/date-picker";
-import {Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger} from "@jourloy/00/ui/dialog";
-import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLinkItem, DropdownMenuTrigger} from "@jourloy/00/ui/dropdown-menu";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
+import {Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger} from "@/components/cast/dialog";
+import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLinkItem, DropdownMenuTrigger} from "@/components/cast/dropdown-menu";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@jourloy/00/ui/select";
@@ -387,7 +388,7 @@ export function ProjectsPage() {
 					</EmptyContent>
 				</Empty>
 			) : (
-				<ul className={styles.rows}>
+				<ul {...sheet} className={styles.rows}>
 					{ws.projects.map(project => (
 						<li key={project.id} className={`${styles.rowItem} ${own.projectRow}`}>
 							<Link href={`/w/${ws.slug}/projects/${project.id}`} className={own.projectName}>

@@ -1,7 +1,6 @@
 .page {
 	min-height: 100dvh;
 	box-sizing: border-box;
-	border: clamp(4px, 0.6vw, 10px) solid var(--a00-ink);
 	display: grid;
 	grid-template-columns: minmax(400px, 5fr) minmax(0, 7fr);
 }
@@ -49,8 +48,7 @@
 .title {
 	margin: 0;
 	font-family: var(--a00-font-display);
-	font-size: clamp(50px, 6.1vw, 84px);
-	padding-bottom: 0.25em;
+	font-size: clamp(44px, 5vw, 68px);
 	font-weight: var(--a00-heading-1-weight);
 	line-height: 1;
 	letter-spacing: var(--a00-heading-1-tracking);
@@ -79,21 +77,8 @@
 	margin-top: 16px;
 }
 .actions .provider {
-	border: 1px solid var(--a00-ink);
-	background: var(--a00-sheet);
-	box-shadow: var(--dom-sheet-shadow);
-	font-weight: 600;
 	width: 100%;
-	justify-content: center;
-}
-
-.actions .provider:first-child {
-	background: var(--dom-yellow);
-	color: var(--dom-on-yellow);
-}
-.actions .provider:is(:hover, :focus-visible) {
-	background: var(--a00-band-lilac);
-	color: var(--a00-ink);
+	min-height: 52px;
 }
 @media (max-width: 959px) {
 	.page {

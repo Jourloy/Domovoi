@@ -2,7 +2,7 @@
 
 import {HourglassIcon} from "lucide-react";
 import {useEffect, useId, useState} from "react";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {Input} from "@jourloy/00/ui/input";
 import {Popover, PopoverContent, PopoverTrigger} from "@jourloy/00/ui/popover";

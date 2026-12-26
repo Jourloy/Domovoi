@@ -1,8 +1,8 @@
 "use client";
 
 import {useState, type FormEvent} from "react";
-import {Button} from "@jourloy/00/ui/button";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/ui/dialog";
+import {Button} from "@/components/cast/button";
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
 import {FieldError} from "@jourloy/00/ui/field";
 import {toast} from "@jourloy/00/ui/toast";
 import {api, errorText, type AutoAccept, type TeamRole} from "@/lib/api";

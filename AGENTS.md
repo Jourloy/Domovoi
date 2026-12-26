@@ -230,10 +230,15 @@ Game statistics are collected by `backend/src/stats.rs`: addresses of the stores
 Keys of the stores are needed in the clear, so they are encrypted in the database (`backend/src/secrets.rs`, `SECRETS_KEY`): do not write
 them to the log or give them out in answers ("Game statistics" in `docs/api.md`).
 
+The site is drawn in the "Cast" edition of 00 (§20.17 of the design system). Take buttons, dialogs, menus, tabs, tables and windows from
+`frontend/components/cast/`, not from `@jourloy/00/ui`, and give a surface its figure from `cast/figures.ts` (`sheet`, `card`, `main`,
+`picked`) instead of a border, a background or a shadow. What scrolls by itself, floats over the page or opens above it needs an
+`AtmosphereCast` of its own.
+
 The settings of the site (`frontend/components/settings.tsx`) are pages in groups: You, Workspace, Agents, Connections. A page has
 one subject and a sentence about it; a new setting goes to the page of its subject, what is changed rarely into a dialog. They are
-drawn in the "Merge" edition of 00: a subject is a drop (`Panel`, `Shelf` in `settings-panel.tsx`), a card or a frame inside a drop is not
-needed. An address that was once given out (`?tab=agents`) stays in `moved`: the app and old messages lead there.
+sheets of the "Cast" edition of 00: a subject is a sheet (`Panel`, `Shelf` in `settings-panel.tsx`), a card or a frame inside a sheet is
+not needed. An address that was once given out (`?tab=agents`) stays in `moved`: the app and old messages lead there.
 
 Checks: `cargo fmt`, `cargo clippy --all-targets`, `cargo test` in `backend/` and `telegram/`, `npm test` in `desktop/`,
 `npm run lint`, `npm run check-types`, `npm test` and `npm run build` in `frontend/`. The end-to-end test `tests/journey.rs` runs only

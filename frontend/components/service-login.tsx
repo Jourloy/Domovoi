@@ -1,7 +1,9 @@
 "use client";
 
 import {useEffect, useRef, useState, type ReactNode} from "react";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
+import {AtmosphereCast} from "@jourloy/00/components/AtmosphereCast";
+import {sheet} from "@/components/cast/figures";
 import {Link, useRouter} from "@/components/navigation";
 import {api, errorText, refreshSession, type LoginService, type ServiceInvite} from "@/lib/api";
 import styles from "@/components/app.module.css";
@@ -71,8 +73,8 @@ export function LoginCallback({service}: {service: LoginService}) {
 		}
 	}, [router, service, name, forbidden]);
 	return (
-		<main className={styles.center}>
-			<section className={styles.form}>
+		<AtmosphereCast><main className={styles.center}>
+			<section {...sheet} className={styles.form}>
 				<h1 className={styles.h2}>{title}</h1>
 				{error ? (
 					<>
@@ -87,7 +89,7 @@ export function LoginCallback({service}: {service: LoginService}) {
 					<p role="status">{t("Connecting {name}…", {name})}</p>
 				)}
 			</section>
-		</main>
+		</main></AtmosphereCast>
 	);
 }
 
@@ -123,9 +125,9 @@ export function LoginInvite({service}: {service: "tripo"}) {
 	};
 
 	return (
-		<main className={styles.center}>
+		<AtmosphereCast><main className={styles.center}>
 			<title>{t("{name} invite · Domovoi", {name})}</title>
-			<section className={styles.form}>
+			<section {...sheet} className={styles.form}>
 				<h1 className={styles.h2}>{t("Connect your {name} account", {name})}</h1>
 				{error ? (
 					<p role="alert">{error}</p>
@@ -147,6 +149,6 @@ export function LoginInvite({service}: {service: "tripo"}) {
 					<p role="status">{t("Checking the invite…")}</p>
 				)}
 			</section>
-		</main>
+		</main></AtmosphereCast>
 	);
 }

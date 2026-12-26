@@ -3,9 +3,11 @@
 import {useSearchParams} from "next/navigation";
 import {useId, useState} from "react";
 import {Alert, AlertDescription, AlertTitle} from "@jourloy/00/ui/alert";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {AtmosphereCast} from "@jourloy/00/components/AtmosphereCast";
+import {sheet} from "@/components/cast/figures";
 import {api, errorText} from "@/lib/api";
 import {perLanguage, t} from "@/lib/language";
 import {connectRequest} from "@/lib/routes";
@@ -46,8 +48,8 @@ export function ConnectPage() {
 	};
 
 	return (
-		<main className={panel.page}>
-			<section className={panel.card} aria-labelledby="connect-title">
+		<AtmosphereCast><main className={panel.page}>
+			<section {...sheet} className={panel.card} aria-labelledby="connect-title">
 				<ProductMark size={48} />
 				{params.has("done") ? (
 					<>
@@ -119,6 +121,6 @@ export function ConnectPage() {
 					</>
 				)}
 			</section>
-		</main>
+		</main></AtmosphereCast>
 	);
 }

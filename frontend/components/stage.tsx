@@ -3,7 +3,7 @@
 /* What the stages of videos and 3D models have in common: the way through them, and what a project sets up for each. */
 import {ChevronDownIcon, DownloadIcon, FileIcon, PaperclipIcon, XIcon} from "lucide-react";
 import {useEffect, useRef, useState, type ReactNode} from "react";
-import {Button} from "@jourloy/00/ui/button";
+import {Button} from "@/components/cast/button";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/ui/collapsible";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";

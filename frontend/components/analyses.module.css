@@ -45,13 +45,14 @@
 .step .card,
 .step .product {
 	min-width: 0;
-	color: inherit;
+	color: var(--a00-ink);
 	text-align: left;
-	box-shadow: var(--a00-shadow-hard);
+	justify-content: stretch;
+	font: inherit;
 	gap: 12px;
 }
 .step .card {
-	padding: 0;
+	padding: 6px;
 	gap: 0;
 }
 .cardCopy {
@@ -67,14 +68,6 @@
 }
 .cardCopy > :last-child {
 	color: var(--a00-muted);
-}
-.step :is(.card, .product):is(:hover, :focus-visible) {
-	translate: -3px -3px;
-	box-shadow: 7px 7px 0 var(--a00-signature);
-}
-.step :is(.card, .product):focus-visible {
-	outline: 2px solid var(--a00-signature);
-	outline-offset: 3px;
 }
 .step .product {
 	padding: 24px;
@@ -120,14 +113,6 @@
 .timeline p {
 	font-size: 14px;
 }
-@media (prefers-reduced-motion: reduce) {
-	.step :is(.card, .product) {
-		transition: none;
-	}
-}
-:global([data-a00-motion="paused"]) .step :is(.card, .product) {
-	transition: none;
-}
 .step textarea {
 	max-height: 50vh;
 	overflow-y: auto;
@@ -168,13 +153,18 @@
 	padding: 12px 16px;
 	background: var(--a00-warning-soft);
 }
+.list[data-a00-cast] {
+	padding: 6px;
+}
 .history {
 	display: grid;
 	align-items: center;
 	gap: 12px;
 	grid-template-columns: minmax(0, 1.7fr) 1.1fr 1fr auto auto;
-	padding: 16px 8px;
+	padding: 16px 12px;
 	text-decoration: none;
+}
+li + li > .history {
 	border-top: 1px solid var(--a00-border);
 }
 .groupCount {

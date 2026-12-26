@@ -2,9 +2,11 @@
 
 import {CheckIcon, Maximize2Icon, PencilIcon, PlusIcon, RotateCcwIcon, Trash2Icon, XIcon} from "lucide-react";
 import {Fragment, useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode} from "react";
-import {Button} from "@jourloy/00/ui/button";
-import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@jourloy/00/ui/dropdown-menu";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
+import {Button, OnFoil} from "@/components/cast/button";
+import {atmosphereCastProps} from "@jourloy/00/components/AtmosphereCast";
+import {main, sheet} from "@/components/cast/figures";
+import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@/components/cast/dropdown-menu";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
 import {FieldError} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
@@ -57,7 +59,6 @@ import {useRoles} from "./use-roles";
 import {useAppearance, usePageProject, useWorkspace} from "./workspace";
 import draft from "./draft-files.module.css";
 import styles from "./issue.module.css";
-import waiting from "./waiting.module.css";
 
 type Loaded = {issue: Issue; children: IssueBrief[]};
 
@@ -205,7 +206,7 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 			<span aria-hidden="true">/</span>
 			<span>{issue.identifier}</span>
 			{kind === "evaluation" || kind === "measurement" || kind === "post" ? <span>· {issueNames[kind]}</span> : goal ? <span>{t("· Goal")}</span> : null}
-			{!panel ? <a href="#properties" className={styles.jump}>{t("Properties")}</a> : null}
+			{!panel ? <a {...atmosphereCastProps("foil", {radius: 8})} href="#properties" className={styles.jump}>{t("Properties")}</a> : null}
 			{issue.parent ? (
 				<>
 					<span aria-hidden="true">·</span>
@@ -367,7 +368,7 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 				<TitleEditor label={goal ? t("Goal title") : t("Issue title")} title={issue.title} onSave={title => patch({title})} />
 				{panel ? properties : null}
 				{goal ? (
-					<section className={styles.goal} aria-label={t("Goal progress")}>
+					<section {...sheet} className={styles.goal} aria-label={t("Goal progress")}>
 						<div className={styles.goalState}>
 							<IssueMark kind="goal" />
 							{issue.status.type === "completed" ? t("Goal reached") : issue.status.type === "canceled" ? t("Goal canceled") : t("Active goal")}
@@ -465,7 +466,7 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 			</article>
 
 			{panel ? null : (
-				<aside id="properties" className={styles.side} aria-label={t("Issue properties")}>
+				<aside id="properties" {...atmosphereCastProps("paper", {radius: 12, rigid: true})} className={styles.side} aria-label={t("Issue properties")}>
 					{properties}
 					<p className={styles.facts}>
 						{issue.creator.kind === "app" ? rich("Created by {name} (agent) <time>{ago}</time>, updated <time2>{ago2}</time2>.", {name: issue.creator.name || t("a member"), time: text => <time dateTime={issue.createdAt} title={formatDateTime(issue.createdAt)}>{text}</time>, ago: ago(issue.createdAt), time2: text => <time dateTime={issue.updatedAt} title={formatDateTime(issue.updatedAt)}>{text}</time>, ago2: ago(issue.updatedAt)}) : rich("Created by {name} <time>{ago}</time>, updated <time2>{ago2}</time2>.", {name: issue.creator.name || t("a member"), time: text => <time dateTime={issue.createdAt} title={formatDateTime(issue.createdAt)}>{text}</time>, ago: ago(issue.createdAt), time2: text => <time dateTime={issue.updatedAt} title={formatDateTime(issue.updatedAt)}>{text}</time>, ago2: ago(issue.updatedAt)})}
@@ -537,41 +538,43 @@ export function Question({
 		}
 	};
 	return (
-		<section className={`${styles.question} ${waiting.waiting}`} aria-labelledby="question-title">
-			<WaitingIcon />
-			<p>
-				<strong id="question-title">
-					{question.author.name || t("An agent")} {question.retry ? t("has stopped.") : t("is waiting for your answer.")}
-				</strong>{" "}
-				{question.retry ? (
-					<>
-						{rich("Retry when the cause is fixed, or reply under its comment to tell it more. <a>All stopped agents</a>", {a: text => <Link href={`/w/${ws.slug}/now`}>{text}</Link>})}
-					</>
-				) : question.parentId ? (
-					t("Mention the agent with @ in your reply.")
-				) : (
-					t("Reply under the question, or mention the agent with @ in a new comment.")
-				)}
-			</p>
-			{question.retry && ws.isHuman ? (
-				<Button size="sm" disabled={retrying} aria-busy={retrying || undefined} onClick={() => void retry()}>
-					<RotateCcwIcon aria-hidden="true" strokeWidth={1.5} />
-					{retrying ? t("Retrying") : t("Retry")}
+		<OnFoil value={true}>
+			<section {...main} className={styles.question} aria-labelledby="question-title">
+				<WaitingIcon />
+				<p>
+					<strong id="question-title">
+						{question.author.name || t("An agent")} {question.retry ? t("has stopped.") : t("is waiting for your answer.")}
+					</strong>{" "}
+					{question.retry ? (
+						<>
+							{rich("Retry when the cause is fixed, or reply under its comment to tell it more. <a>All stopped agents</a>", {a: text => <Link href={`/w/${ws.slug}/now`}>{text}</Link>})}
+						</>
+					) : question.parentId ? (
+						t("Mention the agent with @ in your reply.")
+					) : (
+						t("Reply under the question, or mention the agent with @ in a new comment.")
+					)}
+				</p>
+				{question.retry && ws.isHuman ? (
+					<Button size="sm" disabled={retrying} aria-busy={retrying || undefined} onClick={() => void retry()}>
+						<RotateCcwIcon aria-hidden="true" strokeWidth={1.5} />
+						{retrying ? t("Retrying") : t("Retry")}
+					</Button>
+				) : null}
+				<Button
+					variant={question.retry ? "outline" : undefined}
+					size="sm"
+					nativeButton={false}
+					render={<a href={`#comment-${question.id}`} />}
+				>
+					{question.retry ? t("Go to comment") : t("Go to question")}
 				</Button>
-			) : null}
-			<Button
-				variant={question.retry ? "outline" : undefined}
-				size="sm"
-				nativeButton={false}
-				render={<a href={`#comment-${question.id}`} />}
-			>
-				{question.retry ? t("Go to comment") : t("Go to question")}
-			</Button>
-			{children}
-			<Button variant="outline" size="sm" onClick={() => void dismiss()}>
-				{t("No answer needed")}
-			</Button>
-		</section>
+				{children}
+				<Button variant="outline" size="sm" onClick={() => void dismiss()}>
+					{t("No answer needed")}
+				</Button>
+			</section>
+		</OnFoil>
 	);
 }
 
@@ -890,7 +893,7 @@ export function Discussion({
 							<RunOutcome run={item.run} />
 						</li>
 					) : item.thread ? (
-						<li key={item.thread.root.id} className={styles.thread}>
+						<li key={item.thread.root.id} {...sheet} className={styles.thread}>
 							<CommentItem
 								issue={issue}
 								comment={item.thread.root}
@@ -965,7 +968,7 @@ function CommentItem({
 	};
 
 	return (
-		<CommentSurface look={look} className={`${reply ? styles.reply : ""} ${asks ? waiting.waiting : ""}`} id={`comment-${comment.id}`}>
+		<CommentSurface look={look} className={reply ? styles.reply : ""} waiting={asks} id={`comment-${comment.id}`}>
 			<div className={styles.commentHead}>
 				<UserAvatar user={comment.author} size="sm" />
 				<strong>{comment.author.name || t("Member")}</strong>

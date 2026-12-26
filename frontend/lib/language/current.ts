@@ -1,4 +1,5 @@
 import {createContext, use} from "react";
+import {setLocaleSource} from "@jourloy/00/locale";
 import type {Language} from "./list";
 import type {Dictionary} from "./translate";
 
@@ -22,5 +23,8 @@ export function currentLanguage(): Language {
 	// eslint-disable-next-line react-hooks/rules-of-hooks
 	return use(LanguageContext);
 }
+
+/* The texts and dates inside the components of 00. */
+setLocaleSource(currentLanguage);
 
 export const dictionaryOf = (language: Language) => dictionaries.get(language);

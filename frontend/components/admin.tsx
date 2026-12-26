@@ -2,12 +2,14 @@
 
 import {SearchIcon} from "lucide-react";
 import {useCallback, useEffect, useState, type ReactNode} from "react";
-import {Button} from "@jourloy/00/ui/button";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
+import {Button} from "@/components/cast/button";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
 import {Input} from "@jourloy/00/ui/input";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@jourloy/00/ui/table";
-import {Tabs, TabsContent, TabsList, TabsTrigger} from "@jourloy/00/ui/tabs";
+import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/cast/table";
+import {Tabs, TabsContent, TabsList, TabsTrigger} from "@/components/cast/tabs";
+import {AtmosphereCast} from "@jourloy/00/components/AtmosphereCast";
+import {sheet} from "@/components/cast/figures";
 import {Link} from "@/components/navigation";
 import {api, type AdminOverview, type AdminPerson, type AdminWorkspace, type PersonRuns} from "@/lib/api";
 import {ago, formatDate} from "@/lib/format";
@@ -60,7 +62,7 @@ function Overview() {
 		},
 	];
 	return (
-		<dl className={own.metrics}>
+		<dl {...sheet} className={own.metrics}>
 			{metrics.map(({label, value, note}) => (
 				<div key={label} className={own.metric}>
 					<dt>{label}</dt>
@@ -415,7 +417,7 @@ export function AdminPage() {
 		);
 	}
 	return (
-		<>
+		<AtmosphereCast>
 			<header className={styles.adminBar}>
 				<span className={own.brand}>
 					<ProductMark size={24} />
@@ -487,6 +489,6 @@ export function AdminPage() {
 					</TabsContent>
 				</Tabs>
 			</main>
-		</>
+		</AtmosphereCast>
 	);
 }

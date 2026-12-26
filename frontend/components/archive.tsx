@@ -2,9 +2,10 @@
 
 import {ArchiveRestoreIcon} from "lucide-react";
 import {useCallback, useState} from "react";
-import {Button} from "@jourloy/00/ui/button";
-import {Empty, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
-import {ToggleGroup, ToggleGroupItem} from "@jourloy/00/ui/toggle-group";
+import {Button} from "@/components/cast/button";
+import {sheet} from "@/components/cast/figures";
+import {Empty, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
+import {ToggleGroup, ToggleGroupItem} from "@/components/cast/toggle-group";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {modes} from "@/lib/analyses";
@@ -167,7 +168,7 @@ export function ArchivePage() {
 					}
 				>
 					{(items: ArchiveItem[]) => (
-						<ul className={styles.rows}>
+						<ul {...sheet} className={styles.rows}>
 							{items.map(item => (
 								<Row key={item.id} item={item} />
 							))}

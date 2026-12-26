@@ -3,8 +3,9 @@
 import {useSearchParams} from "next/navigation";
 import {PlusIcon} from "lucide-react";
 import {useCallback, useEffect, useState} from "react";
-import {Button} from "@jourloy/00/ui/button";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
+import {Button} from "@/components/cast/button";
+import {sheet} from "@/components/cast/figures";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Link, usePathname, useRouter} from "@/components/navigation";
@@ -127,7 +128,7 @@ export function PostsPage() {
 						</p>
 						<div className={issues.list}>
 							{groups.map(group => (
-								<section key={group.stage} className={issues.group} aria-labelledby={`posts-${group.stage}`}>
+								<section key={group.stage} {...sheet} className={issues.group} aria-labelledby={`posts-${group.stage}`}>
 									<div className={`${issues.groupHeader} ${videos.groupHeader}`}>
 										<h2 id={`posts-${group.stage}`} className={`${videos.groupName} ${issues.groupName}`}>
 											{postStageNames[group.stage]}

@@ -2,9 +2,10 @@
 
 import {PlusIcon, Trash2Icon, XIcon} from "lucide-react";
 import {useCallback, useEffect, useId, useState, type FormEvent} from "react";
-import {Button} from "@jourloy/00/ui/button";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/ui/dialog";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/ui/empty";
+import {Button} from "@/components/cast/button";
+import {sheet} from "@/components/cast/figures";
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
 import {Field, FieldDescription, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
@@ -80,7 +81,7 @@ export function ContactsPage({projectId}: {projectId: string}) {
 					}
 				>
 					{(contacts: Contact[]) => (
-						<ul className={styles.rows}>
+						<ul {...sheet} className={styles.rows}>
 							{contacts.map(contact => (
 								<li key={contact.id} className={`${styles.row} ${styles.contact}`}>
 									<div className={styles.main}>
