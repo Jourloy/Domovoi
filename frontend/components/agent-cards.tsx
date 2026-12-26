@@ -142,7 +142,7 @@ function AgentCard({
 						</p>
 					))}
 					<p className={own.quiet}>
-						{roles.length ? t("In the team: {roles}.", {roles: roles.join(", ")}) : t("Takes only the issues given to it by name.")}
+						{roles.length ? t("In the team: {roles}.", {roles: roles.join(", ")}) : t("Takes only the issues moved to its status.")}
 					</p>
 					{isUnchecked(agent.mode) ? (
 						<p>{rich("<b>No checks.</b> The agent can run any command on the computer without asking anyone.", {b: text => <strong>{text}</strong>})}</p>

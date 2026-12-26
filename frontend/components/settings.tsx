@@ -471,7 +471,7 @@ function sectionsFor({owner, selfHosted, admin}: {owner: boolean; selfHosted: bo
 			title: t("Agents"),
 			items: owner
 				? [
-						...item("team", t("Team"), t("Which agents pick up issues, and who does what."), () => <TeamSettings />),
+						...item("team", t("Team"), t("Which agents take issues from their statuses, and who does what."), () => <TeamSettings />),
 						...item("computers", t("Computers"), t("Where agents run and how much they do at once."), () => <ComputersSettings />),
 						...item("projects", t("Projects"), t("Where agents may work, and on which computer."), () => <ProjectsSettings />),
 						...item("rules", t("Rules"), t("What agents follow in every run."), () => <RulesSettings />),

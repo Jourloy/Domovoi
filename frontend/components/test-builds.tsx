@@ -12,7 +12,7 @@ import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {api, errorText, type Project, type ProjectTestBuilds, type TestBuild, type TestBuildPlan, type TestBuildRule} from "@/lib/api";
 import {computersOf, osNames} from "@/lib/automation";
-import {ago, fileSize, formatDateTime, listOrder} from "@/lib/format";
+import {ago, fileSize, formatDateTime, listOrder, statusesFor} from "@/lib/format";
 import {rich, t} from "@/lib/language";
 import {EXAMPLE, buildNote, buildStates, copyNote, isMoving, isOpen, latestBuilds} from "@/lib/test-builds";
 import {useAutomation} from "./automation";
@@ -370,7 +370,7 @@ function RuleDialog({
 						<FieldLabel htmlFor={`${id}-status`}>{t("Build when an issue comes to")}</FieldLabel>
 						<NativeSelect id={`${id}-status`} value={statusId} disabled={!pushed && !statusId} onChange={event => setStatusId(event.target.value)}>
 							<NativeSelectOption value="">{t("Only when I press “Build now”")}</NativeSelectOption>
-							{listOrder(ws.statuses)
+							{listOrder(statusesFor(ws.statuses, project, statusId))
 								.filter(status => status.type !== "canceled")
 								.map(status => (
 									<NativeSelectOption key={status.id} value={status.id}>

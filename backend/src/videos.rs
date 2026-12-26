@@ -986,7 +986,7 @@ pub(crate) async fn follow(
     };
     let (status, kind): (Uuid, String) = sqlx::query_as(
         "SELECT id, type FROM statuses
-         WHERE workspace_id = (SELECT workspace_id FROM issues WHERE id = $1) AND type = ANY($2)
+         WHERE workspace_id = (SELECT workspace_id FROM issues WHERE id = $1) AND type = ANY($2) AND agent_id IS NULL
          ORDER BY array_position($2::text[], type), position LIMIT 1",
     )
     .bind(id)

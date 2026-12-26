@@ -560,7 +560,7 @@ pub(crate) async fn workspace_status(
 /// Where an issue goes when nobody says where, and the type of that status.
 async fn default_status(conn: &mut PgConnection, workspace: Uuid) -> R<(Uuid, String)> {
     Ok(sqlx::query_as(
-        "SELECT id, type FROM statuses WHERE workspace_id = $1 AND type IN ('backlog', 'unstarted')
+        "SELECT id, type FROM statuses WHERE workspace_id = $1 AND type IN ('backlog', 'unstarted') AND agent_id IS NULL
          ORDER BY type = 'backlog' DESC, position LIMIT 1",
     )
     .bind(workspace)
@@ -583,6 +583,29 @@ pub(crate) async fn assignee_name(
         .fetch_one(conn)
         .await?;
     Ok(name)
+}
+
+/// The agent whose status it is: an issue put there is its own.
+async fn agent_of(conn: &mut PgConnection, status: Uuid) -> R<Option<Uuid>> {
+    Ok(
+        sqlx::query_scalar("SELECT agent_id FROM statuses WHERE id = $1")
+            .bind(status)
+            .fetch_one(conn)
+            .await?,
+    )
+}
+
+/// An issue goes to the status of an agent only where the agent takes it.
+async fn check_taker(conn: &mut PgConnection, agent: Uuid, project: Option<Uuid>) -> R<()> {
+    let takes: Option<bool> = sqlx::query_scalar("SELECT takes($1, $2)")
+        .bind(project)
+        .bind(agent)
+        .fetch_one(conn)
+        .await?;
+    match takes {
+        Some(true) => Ok(()),
+        _ => Err(E::Bad("This agent does not take issues of the project.")),
+    }
 }
 
 async fn user_name(conn: &mut PgConnection, user: Option<Uuid>) -> R<Option<String>> {
@@ -797,7 +820,13 @@ pub async fn create_issue(
     if let Some(tags) = changes.requires {
         changes.requires = Some(computers::requirements(&mut tx, workspace, tags, &[]).await?);
     }
+    let (status, project) = (changes.status_id, changes.project_id.flatten());
     let id = insert_issue(&mut tx, workspace, actor, changes).await?;
+    if let Some(status) = status
+        && let Some(agent) = agent_of(&mut tx, status).await?
+    {
+        check_taker(&mut tx, agent, project).await?;
+    }
     tx.commit().await?;
     Ok(id)
 }
@@ -871,7 +900,10 @@ async fn insert(
         Some(id) => (id, workspace_status(conn, workspace, id).await?.1),
         None => default_status(conn, workspace).await?,
     };
-    let assignee = changes.assignee_id.flatten();
+    let assignee = match agent_of(conn, status).await? {
+        Some(agent) => Some(agent),
+        None => changes.assignee_id.flatten(),
+    };
     if let Some(user) = assignee {
         assignee_name(conn, workspace, user).await?;
     }
@@ -1139,7 +1171,15 @@ async fn apply_changes(
     if role != current.role_id {
         log.push(("role", current.role_name.clone(), role_name));
     }
+    let taker = match status == current.status_id {
+        true => None,
+        false => agent_of(tx, status).await?,
+    };
+    if let Some(agent) = taker {
+        check_taker(tx, agent, project).await?;
+    }
     let assignee = match changes.assignee_id {
+        _ if taker.is_some() => taker,
         Some(assignee) => assignee,
         // The agent before did it in another role or as the lead; a person keeps the issue.
         None if given && current.by_agent => None,

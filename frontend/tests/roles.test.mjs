@@ -29,13 +29,13 @@ test("a project has its own roles and versions next to those of the workspace", 
 });
 
 test("the way of an issue goes by the path and shows who is missing", () => {
-	assert.deepEqual(kinds(issueRoute([lead], path, null)), [["start", "you", null], ["groom", "role", "lead"], ["work", "role", "lead"], ["checker", "slot", null], ["end", "you", null]]);
+	assert.deepEqual(kinds(issueRoute([lead], path, null)), [["start", "you", null], ["groom", "role", "lead"], ["give", "you", null], ["work", "agent", null], ["checker", "slot", null], ["end", "you", null]]);
 	const full = issueRoute([lead, artist, checker], path, artist);
-	assert.deepEqual(kinds(full), [["start", "you", null], ["groom", "role", "lead"], ["work", "role", "artist"], ["review", "role", "checker"], ["end", "you", null]]);
-	assert.deepEqual(full[2].faces, ["codex", "claude"]);
-	assert.deepEqual(full[2].told.map(part => Boolean(part.own)), [false, false, true, false]);
-	const reports = issueRoute([lead, checker], path, null)[3].about;
-	const returns = issueRoute([lead, {...checker, autoAccept: {rule: "average", threshold: 8}}], path, null)[3].about;
+	assert.deepEqual(kinds(full), [["start", "you", null], ["groom", "role", "lead"], ["give", "you", null], ["work", "role", "artist"], ["review", "role", "checker"], ["end", "you", null]]);
+	assert.deepEqual(full[3].faces, ["codex", "claude"]);
+	assert.deepEqual(full[3].told.map(part => Boolean(part.own)), [false, false, true, false]);
+	const reports = issueRoute([lead, checker], path, null)[4].about;
+	const returns = issueRoute([lead, {...checker, autoAccept: {rule: "average", threshold: 8}}], path, null)[4].about;
 	assert.match(reports, /only reports/);
 	assert.match(returns, /goes back/, "the checker has a threshold");
 });

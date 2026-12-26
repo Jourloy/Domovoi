@@ -221,7 +221,7 @@ impl Report {
     }
 }
 
-/// The status the enabled agent takes its work from, the first one when there are more.
+/// The status the enabled agent takes its work from.
 pub(crate) async fn agent_status(
     conn: &mut PgConnection,
     workspace: Uuid,
@@ -232,11 +232,9 @@ pub(crate) async fn agent_status(
         return Err(E::Bad("Choose a project to evaluate."));
     }
     sqlx::query_scalar(
-        "SELECT w.status_id FROM workflow_steps w
-         JOIN agent_settings s ON s.agent_id = $2 AND s.enabled
-         JOIN users u ON u.id = $2 AND u.disabled_at IS NULL AND u.workspace_id = $1
-         JOIN statuses st ON st.id = w.status_id
-         WHERE w.workspace_id = $1 AND w.kind = 'work' ORDER BY st.position LIMIT 1",
+        "SELECT w.status_id FROM workflow_steps w JOIN statuses s ON s.id = w.status_id
+         JOIN agent_settings a ON a.agent_id = s.agent_id AND a.enabled
+         WHERE w.workspace_id = $1 AND w.kind = 'work' AND s.agent_id = $2",
     )
     .bind(workspace)
     .bind(agent)
@@ -331,7 +329,8 @@ async fn model_bar(conn: &mut PgConnection, id: Uuid) -> R<Option<Bar>> {
     }))
 }
 
-/// The checker has scored a task. Work up to its bar goes on, work below it goes back. Once the returns are spent, the
+/// The checker has scored a task. Work up to its bar goes on, work below it goes back to the agent that did it, or waits
+/// for a person when no agent did. Once the returns are spent, the
 /// checker asks a person instead and the task stays where it is.
 async fn review(
     conn: &mut PgConnection,
@@ -341,7 +340,8 @@ async fn review(
     report: &Report,
 ) -> R<()> {
     let (from, returns, to, back): (String, i32, Uuid, Uuid) = sqlx::query_as(&format!(
-        "SELECT s.name, i.review_returns, w.to_id, w.return_id
+        "SELECT s.name, i.review_returns, w.to_id, COALESCE(
+                 (SELECT o.id FROM statuses o WHERE o.agent_id = i.assignee_id AND takes(p.id, o.agent_id)), w.return_id)
              FROM issues i JOIN statuses s ON s.id = i.status_id {STEP}
              WHERE i.id = $1 AND i.workspace_id = $3 AND {REVIEWED} FOR UPDATE OF i"
     ))

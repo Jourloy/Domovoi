@@ -45,7 +45,7 @@ const steps = [
 	},
 	{
 		get title() { return t("Move an issue to an agent"); },
-		get description() { return t("Move an issue to Todo, and an agent of your team picks it up on the next check. Assign it to Codex, for example, to have Codex do it."); },
+		get description() { return t("Each agent has a status of its own. Move an issue to “Codex”, for example, and Codex picks it up on the next check. Nobody takes issues from Todo."); },
 	},
 	{
 		get title() { return t("Review the changes"); },
@@ -140,7 +140,7 @@ const questions = [
 	},
 	{
 		get title() { return t("Can an agent help plan the backlog?"); },
-		get answer() { return t("Yes. The lead of your team adds missing details to the issues of the backlog and moves them to Todo. If it needs more information, it asks in a comment."); },
+		get answer() { return t("Yes. The lead of your team adds missing details to the issues of the backlog and moves them to Todo, where they wait for you to choose an agent. If it needs more information, it asks in a comment."); },
 	},
 	{
 		get title() { return t("Can several agents work on one issue?"); },

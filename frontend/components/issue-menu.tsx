@@ -28,6 +28,7 @@ import {DropdownMenuCheckboxItem, DropdownMenuLinkItem} from "@/components/cast/
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {errorText, type Issue, type IssuePatch} from "@/lib/api";
+import {statusesFor} from "@/lib/format";
 import {issuePage} from "@/lib/issues";
 import {t} from "@/lib/language";
 import {PauseDialog} from "./agent-pauses";
@@ -108,7 +109,7 @@ export function IssueMenu({
 							</ContextMenuSubTrigger>
 							<ContextMenuSubContent>
 								<StatusOptions
-									statuses={ws.statuses}
+									statuses={statusesFor(ws.statuses, ws.projects.find(item => item.id === issue.project?.id), issue.status.id)}
 									value={issue.status}
 									onChange={status => onPatch({statusId: status.id})}
 								/>

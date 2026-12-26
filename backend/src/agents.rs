@@ -3,7 +3,7 @@
 use crate::{
     App, E, J, P, R, User,
     auth::{self, Viewer, access},
-    issues, text, unique,
+    issues, statuses, text, unique,
 };
 use axum::{Json, extract::State, http::StatusCode};
 use chrono::{DateTime, Utc};
@@ -63,14 +63,16 @@ async fn issue_key(
 }
 
 async fn insert(conn: &mut PgConnection, workspace: Uuid, name: &str) -> R<User> {
-    sqlx::query_as(
+    let agent: User = sqlx::query_as(
         "INSERT INTO users (kind, name, workspace_id) VALUES ('app', $1, $2) RETURNING id, name, kind",
     )
     .bind(name)
     .bind(workspace)
-    .fetch_one(conn)
+    .fetch_one(&mut *conn)
     .await
-    .map_err(|e| unique(e, TAKEN))
+    .map_err(|e| unique(e, TAKEN))?;
+    statuses::add_agent(conn, workspace, agent.id, name).await?;
+    Ok(agent)
 }
 
 /// The enabled agent of this name, made if there is none, and a new key for it.
@@ -173,6 +175,8 @@ pub async fn patch(
 ) -> R<Json<Value>> {
     let ws = access(&app, &viewer, &slug).await?;
     ws.owner()?;
+    let name = clean_name(&input.name)?;
+    let mut tx = app.pool.begin().await?;
     let agent: Option<User> = sqlx::query_as(
         "UPDATE users SET name = $3
          WHERE id = $1 AND workspace_id = $2 AND kind = 'app' AND disabled_at IS NULL
@@ -180,11 +184,14 @@ pub async fn patch(
     )
     .bind(id)
     .bind(ws.id)
-    .bind(clean_name(&input.name)?)
-    .fetch_optional(&app.pool)
+    .bind(&name)
+    .fetch_optional(&mut *tx)
     .await
     .map_err(|e| unique(e, TAKEN))?;
-    Ok(Json(json!({"agent": agent.ok_or(E::NotFound(MISSING))?})))
+    let agent = agent.ok_or(E::NotFound(MISSING))?;
+    statuses::rename_agent(&mut tx, ws.id, agent.id, &name).await?;
+    tx.commit().await?;
+    Ok(Json(json!({"agent": agent})))
 }
 
 /// Disables the agent: its keys are revoked, its issues and comments keep their author.
@@ -225,6 +232,7 @@ pub async fn remove(
     .execute(&mut *tx)
     .await?;
     issues::unassign(&mut tx, ws.id, id, viewer.id).await?;
+    statuses::remove_agent(&mut tx, ws.id, id, viewer.id).await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }

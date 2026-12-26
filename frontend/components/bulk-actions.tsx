@@ -10,7 +10,7 @@ import {
 	DropdownMenuSubTrigger,
 } from "@/components/cast/dropdown-menu";
 import type {Issue} from "@/lib/api";
-import {priorityNames, priorityOrder, startedStep} from "@/lib/format";
+import {priorityNames, priorityOrder, startedStep, statusesFor} from "@/lib/format";
 import type {BulkChange} from "@/lib/issues";
 import {t} from "@/lib/language";
 import {PriorityIcon, StatusIcon, UserAvatar} from "./icons";
@@ -47,6 +47,7 @@ export function BulkMenuItems({
 	const ws = useWorkspace();
 	const people = ws.members.filter(member => member.kind === "human");
 	const agents = ws.members.filter(member => member.kind === "app");
+	const projectOf = (issue: Issue) => ws.projects.find(project => project.id === issue.project?.id);
 	const present = new Set(issues.flatMap(issue => issue.labels.map(label => label.id)));
 	const labelsOn = ws.labels.filter(label => present.has(label.id));
 	const item = (key: string, change: BulkChange, children: ReactNode) => (
@@ -58,7 +59,7 @@ export function BulkMenuItems({
 		<>
 			<Sub label={statusId ? t("Move all to status") : t("Status")} glyph={<CircleDashedIcon {...icon} />}>
 				{ws.statuses
-					.filter(status => status.id !== statusId)
+					.filter(status => status.id !== statusId && issues.every(issue => statusesFor([status], projectOf(issue)).length))
 					.map(status =>
 						item(
 							status.id,
