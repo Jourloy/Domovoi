@@ -50,7 +50,7 @@ async function main() {
     fs.copyFileSync(file, path.join(dir, copy), fs.constants.COPYFILE_FICLONE);
     files.push({ path: file, copy });
   }
-  const { ok, text } = await ask(dir, { args, input, files }, m || files.length || ['video', 'model', 'build', 'article'].includes(args[0]) ? FILES_TIMEOUT : TIMEOUT);
+  const { ok, text } = await ask(dir, { args, input, files }, m || files.length || ['video', 'model', 'build', 'article', 'deal'].includes(args[0]) ? FILES_TIMEOUT : TIMEOUT);
   finish(text, ok ? 0 : 1);
 }
 
