@@ -9,6 +9,8 @@ The artist draws one sheet that settles how everything in the set looks, the own
 4. which few objects show the style best on the sheet: the requested ones first. The full list is made after the owner accepts the style;
 5. what you have decided yourself, so that the owner can object.
 
+If the title is only the first words of the description, the owner wrote no title: give it a short one that names the set, in the language of the description, with `domovoi update {{id}} --title "TEXT"`. Leave any other title as it is.
+
 Keep every wish of the owner in it and stay within half a page, in the language of the description. Hand it in with `domovoi model-version {{id}} --file -`, then `domovoi model-submit {{id}}`.
 
 Ask only when two readings of the description would make two different sets: all the questions in one `domovoi comment {{id}} --question --file -`, each with your own proposal, then finish without handing on.

@@ -35,7 +35,7 @@ import styles from "./app.module.css";
 import draft from "./draft-files.module.css";
 
 type DraftKind = Exclude<IssueKind, "asset">;
-const draftKinds: Record<DraftKind, {title: string; placeholder: string; label?: string}> = {
+const draftKinds: Record<DraftKind, {title: string; placeholder: string; label?: string; /** Asks for the only text: an agent gives these a title. */ empty?: string}> = {
 	task: {
 		get title() { return t("New issue"); },
 		get placeholder() { return t("What needs to be done and how to check it. Markdown works, and you can paste or drop files."); },
@@ -52,10 +52,10 @@ const draftKinds: Record<DraftKind, {title: string; placeholder: string; label?:
 		get placeholder() { return t("Leave empty for a regular measurement, or say what the scenario should cover."); },
 	},
 	video: {get title() { return t("New video"); }, get label() { return t("Idea"); }, get placeholder() { return t("What should the video show, and who is it for?"); }},
-	model: {get title() { return t("New 3D model"); }, get placeholder() { return t("Describe the shape, size and style of the model. You can attach references."); }},
-	animation: {get title() { return t("New animation"); }, get placeholder() { return t("Which model in the project should move, and how?"); }},
-	reference: {get title() { return t("New reference"); }, get label() { return t("What to draw"); }, get placeholder() { return t("What to draw and in what style. You can attach images."); }},
-	set: {get title() { return t("New asset set"); }, get placeholder() { return t("Which assets are in the set, and what do they have in common?"); }},
+	model: {get title() { return t("New 3D model"); }, get empty() { return t("Describe the model you need."); }, get placeholder() { return t("Describe the shape, size and style of the model. You can attach references."); }},
+	animation: {get title() { return t("New animation"); }, get label() { return t("Model and motion"); }, get empty() { return t("Describe which model to find and how it should move."); }, get placeholder() { return t("Which model in the project should move, and how?"); }},
+	reference: {get title() { return t("New reference"); }, get label() { return t("What to draw"); }, get empty() { return t("Describe what to draw."); }, get placeholder() { return t("What to draw and in what style. You can attach images."); }},
+	set: {get title() { return t("New asset set"); }, get label() { return t("Idea of the set"); }, get empty() { return t("Describe the idea of the set."); }, get placeholder() { return t("Which assets are in the set, and what do they have in common?"); }},
 	post: {get title() { return t("New post"); }, get label() { return t("What to write about"); }, get placeholder() { return t("The topic, who the post is for, which images it needs. Markdown works."); }},
 };
 
@@ -245,8 +245,8 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 	const automation = settings?.automation;
 	/** The agent writes the title and the description itself, so one field is enough. A title that came with the draft stays. */
 	const writer = kind === "task" && !schedule && !defaults.title ? writerOf(team, automation, projectId, status?.id) : null;
-	/** The same goes for a reference: whoever draws it gives it a title. */
-	const untitled = Boolean(writer) || (kind === "reference" && !defaults.title);
+	/** The same goes for a model, an animation, a set and a reference: the first agent that takes it gives it a title. */
+	const untitled = Boolean(writer) || (Boolean(draftKinds[kind].empty) && !defaults.title);
 	if (untitled && title) {
 		setDescription([title, description].filter(part => part.trim()).join("\n\n"));
 		setTitle("");
@@ -285,7 +285,7 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 		if (blocked) return;
 		const name = title.trim() || (untitled ? draftTitle(description) : defaultTitle);
 		if (!name) {
-			setError(writer ? t("Describe the issue.") : untitled ? t("Describe what to draw.") : t("Enter a title."));
+			setError(untitled ? (draftKinds[kind].empty ?? t("Describe the issue.")) : t("Enter a title."));
 			return;
 		}
 		if (schedule && !schedule.startsOn) {

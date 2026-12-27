@@ -1600,6 +1600,9 @@ A 3D model works like a video: it is an issue with a number, comments, questions
 the list of issues and the project's counters. Its status, assignee and project are not changed through
 `PATCH /issues/…` (400).
 
+For a model, an animation, a set and a reference the site asks for one text instead of a title and a description: its
+first words become the title until the first agent that takes it gives it a proper one.
+
 The stages are done by the team of the project (see "Team"), and what the team has nobody for is left out:
 
 - `brief`: the lead writes the description up for whoever is next. There is none for an animation, a set variant and the
@@ -1764,8 +1767,7 @@ type Model = {
 
 With `isReference: true` the work ends with drawings: `idea` → `brief` → `references` → `references_review` → `saved`. A
 person accepts them, and the artist of the team draws them, or the agent chosen in `performerId`. On the site references
-have their own section, `/w/{slug}/references`. The site asks for one text instead of a title and a description: its
-first words become the title until the agent that takes the reference gives it a proper one.
+have their own section, `/w/{slug}/references`.
 
 `isReference` cannot be chosen together with `isSet` or `isAnimation` (400). The kind of such an issue (`kind`) is
 `reference`. An accepted reference, like a saved model, goes to the archive after a while.
