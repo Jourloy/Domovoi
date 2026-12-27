@@ -240,6 +240,11 @@
 	margin: auto;
 	opacity: 0;
 }
+/* The hidden input of the checkbox is fixed to the corner of the window, and Chromium draws a dragged row together with
+   everything up to that corner. */
+.mark input {
+	position: absolute !important;
+}
 .row:hover .check,
 .row:focus-within .check,
 .row[data-selecting] .check {
