@@ -14920,6 +14920,8 @@ struct BlogMock {
     kept: Arc<std::sync::Mutex<Kept>>,
     /// The language it cannot save.
     broken: Arc<std::sync::Mutex<String>>,
+    /// The messages it has taken: the same one again changes nothing.
+    taken: Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
 }
 
 impl BlogMock {
@@ -14949,11 +14951,13 @@ impl BlogMock {
         }
         let message: Value = serde_json::from_str(&body).unwrap();
         let article = message["article"].clone();
+        let new = !self.taken.lock().unwrap().contains(&header("webhook-id"));
         let of = |field: &str| article[field].as_str().unwrap_or_default().to_owned();
         let place = (of("id"), of("language"));
         match message["type"].as_str().unwrap() {
             "check" => Json(json!({"languages": ["en", "ru", "de"]})).into_response(),
             "article.remove" => {
+                self.taken.lock().unwrap().insert(header("webhook-id"));
                 self.kept.lock().unwrap().remove(&place);
                 Json(json!({})).into_response()
             }
@@ -14963,9 +14967,12 @@ impl BlogMock {
             }
             _ => {
                 let url = format!("{}/{}/{}", self.base.lock().unwrap(), place.1, of("slug"));
-                let mut kept = self.kept.lock().unwrap();
-                let times = kept.get(&place).map_or(0, |(_, times)| *times);
-                kept.insert(place, (article, times + 1));
+                if new {
+                    self.taken.lock().unwrap().insert(header("webhook-id"));
+                    let mut kept = self.kept.lock().unwrap();
+                    let times = kept.get(&place).map_or(0, |(_, times)| *times);
+                    kept.insert(place, (article, times + 1));
+                }
                 Json(json!({ "url": url })).into_response()
             }
         }
@@ -15372,6 +15379,19 @@ async fn an_article_goes_from_a_topic_to_the_blog() {
     assert_eq!(live("en"), 0, "{article}");
     assert!(live("de") > 3);
 
+    // A language nobody wants any more leaves the blog and can come back.
+    let speak = async |languages: Value| {
+        let change = json!({"languages": languages});
+        api.ok(M::PATCH, &it, &owner, Some(change)).await["article"]["stage"].clone()
+    };
+    assert_eq!(speak(json!(["de"])).await, "published");
+    domovoi::blogs::tend(&app).await.unwrap();
+    assert_eq!(count(), 2);
+    assert_eq!(speak(json!(["de", "ru"])).await, "publication");
+    domovoi::blogs::tend(&app).await.unwrap();
+    assert_eq!(count(), 3);
+    assert_eq!(speak(json!(["de", "ru"])).await, "published");
+
     // A correction goes through the same way and updates what is there.
     let again = ok(
         "return",
@@ -15418,6 +15438,20 @@ async fn an_article_goes_from_a_topic_to_the_blog() {
     assert!(article["publishAt"].is_null());
     domovoi::blogs::tend(&app).await.unwrap();
     assert_eq!(count(), 0);
+    // The same text may go out again, also when it has not had the time to leave.
+    let publish = async || {
+        api.ok(M::POST, &format!("{it}/publish"), &owner, Some(json!({})))
+            .await
+    };
+    publish().await;
+    domovoi::blogs::tend(&app).await.unwrap();
+    let times = || -> Vec<usize> { blog.kept.lock().unwrap().values().map(|k| k.1).collect() };
+    assert_eq!(times(), [1]);
+    api.ok(M::DELETE, &format!("{it}/publish"), &owner, None)
+        .await;
+    publish().await;
+    domovoi::blogs::tend(&app).await.unwrap();
+    assert_eq!(times(), [2]);
     assert_eq!(
         api.status(M::DELETE, &format!("{ws}/issues/{number}"), &owner, None)
             .await,

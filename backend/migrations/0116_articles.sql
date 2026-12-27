@@ -129,6 +129,8 @@ CREATE TABLE article_publications (
     -- The version the blog has now; NULL: none.
     version_id uuid REFERENCES article_versions ON DELETE SET NULL,
     removing boolean NOT NULL DEFAULT false,
+    -- The next message to the blog: the same until it gets through, so that the blog can tell a repeated one from a new one.
+    message uuid NOT NULL DEFAULT gen_random_uuid(),
     url text NOT NULL DEFAULT '',
     first_sent_at timestamptz,
     sent_at timestamptz,

@@ -1926,7 +1926,7 @@ Whose a stage is, only `article_hand` in the database decides. What waits for a 
 | `GET /workspaces/{slug}/articles` | `?project=…&stage=…`, both may repeat | member, agent |
 | `POST /workspaces/{slug}/articles` | `{ projectId, topic, minutes, language, languages, reviewPlan, publishAt?, start? }`; 409 with `start` and nobody to write | person |
 | `GET …/articles/{identifier}` | | member, agent |
-| `PATCH …/articles/{identifier}` | `{ topic?, minutes?, language?, languages?, reviewPlan?, publishAt? }`: `language` only before the text is written; a language added after acceptance is translated at once | person |
+| `PATCH …/articles/{identifier}` | `{ topic?, minutes?, language?, languages?, reviewPlan?, publishAt? }`: `language` only before the text is written; a language added after acceptance is translated at once, one left out also leaves the blog | person |
 | `POST …/{identifier}/research` | `{ summary, sources: { url? \| knowledgeId?, title, published?, facts: { claim, quote, found? }[] }[] }`, adds to what there is | whose stage it is |
 | `PATCH …/{identifier}/facts` | `{ facts: { fact, wrong, note? }[] }` | the checker, a person; in `research` whose stage it is, only with `wrong: true` |
 | `POST …/{identifier}/versions` | `{ language?, title, slug, description, tags, body, coverAlt? }`; an outline needs only `title` and `body` | whose stage it is; a person: the text in `writing` and `review`, a translation in `localization` and `publication` |

@@ -369,21 +369,22 @@ pub async fn tend(app: &App) -> R<()> {
         publish(app, &text).await?;
     }
     // A language nobody wants any more, or an article a person has taken away.
-    let gone: Vec<(Uuid, Uuid, String)> = sqlx::query_as(
-        "SELECT x.issue_id, i.project_id, x.language FROM article_publications x JOIN issues i ON i.id = x.issue_id
+    let gone: Vec<(Uuid, Uuid, String, Uuid)> = sqlx::query_as(
+        "SELECT x.issue_id, i.project_id, x.language, x.message FROM article_publications x JOIN issues i ON i.id = x.issue_id
          JOIN blogs b ON b.project_id = i.project_id AND b.address IS NOT NULL
          WHERE x.removing AND (x.attempts = 0 OR x.retry_at <= now()) LIMIT 50",
     )
     .fetch_all(&app.pool)
     .await?;
-    for (issue, project, language) in gone {
+    for (issue, project, language, event) in gone {
         let message =
             json!({"type": "article.remove", "article": {"id": issue, "language": language}});
-        match send(app, project, &Uuid::new_v4().to_string(), &message).await {
+        match send(app, project, &event.to_string(), &message).await {
             Ok(_) => {
                 sqlx::query(
                     "UPDATE article_publications SET removing = false, version_id = NULL, url = '', sent_at = NULL,
-                            first_sent_at = NULL, attempts = 0, retry_at = NULL, error = '', details = '', live = NULL
+                            first_sent_at = NULL, attempts = 0, retry_at = NULL, error = '', details = '', live = NULL,
+                            message = gen_random_uuid()
                      WHERE issue_id = $1 AND language = $2 AND removing",
                 )
                 .bind(issue)
@@ -441,8 +442,16 @@ async fn publish(app: &App, due: &Due) -> R<()> {
         .await;
     }
     let message = message(app, due).await?;
-    // The same text has the same id, so the blog may tell a repeated message from a new one.
-    let event = format!("{}-{}", due.version_id, due.language);
+    let event: Uuid = sqlx::query_scalar(
+        "INSERT INTO article_publications (issue_id, language) VALUES ($1, $2)
+         ON CONFLICT (issue_id, language) DO UPDATE SET language = EXCLUDED.language RETURNING message",
+    )
+    .bind(id)
+    .bind(&due.language)
+    .fetch_one(&app.pool)
+    .await?;
+    // Until it gets through, the same text goes with the same id.
+    let event = format!("{event}-{}", due.version_id);
     let answer = match send(app, due.project_id, &event, &message).await {
         Ok(answer) => answer,
         Err(fail) => return failed(app, id, &due.language, fail).await,
@@ -463,7 +472,8 @@ async fn publish(app: &App, due: &Due) -> R<()> {
         "INSERT INTO article_publications AS x (issue_id, language, version_id, url, first_sent_at, sent_at, removing)
          VALUES ($1, $2, $3, $4, now(), now(), $5)
          ON CONFLICT (issue_id, language) DO UPDATE SET version_id = $3, url = $4, sent_at = now(), removing = $5,
-             first_sent_at = COALESCE(x.first_sent_at, now()), attempts = 0, retry_at = NULL, error = '', details = ''",
+             first_sent_at = COALESCE(x.first_sent_at, now()), attempts = 0, retry_at = NULL, error = '', details = '',
+             message = gen_random_uuid()",
     )
     .bind(id)
     .bind(&due.language)

@@ -9,7 +9,7 @@ Read it with `domovoi article {{id}}`: the owner's `topic` with their wishes, th
 5. Save as you go with `domovoi article-research {{id}} --file -`. A fact is one claim in your words, in `language`, with the words of the page it rests on as `quote`: whole phrases, exactly as they stand there, in the page's own language. The app opens the page and looks for the quote itself; what is not there is refused. A page the app cannot open is kept as not checked: look for another source for the same fact. If you find a mistake in a fact you have saved, turn it down with `domovoi article-facts {{id}} --file -` and JSON `[{"fact": 2, "wrong": true, "note": "why"}]`, and save the right one.
 6. From `knowledge` with `use` "cite" you may take facts too: name its `knowledgeId` instead of `url`.
 
-`minSources` is the least number of different sources. Take more when the topic needs it, and do not fill the number with pages that say the same.
+`minSources` is the least number of different sources. Take more when the topic needs it, and do not fill the number with pages that say the same. Stop when the questions are answered: an article of `minutes` minutes has room for about four facts a minute, so fifty facts for five minutes only make the choice harder for the one who plans.
 
 In `summary` write in `language`, for the one who plans the article: the short answer to the topic, what readers usually get wrong, where the sources disagree, what you looked for and did not find, and what similar articles in the search results leave out. The numbers of facts come back from the command; name them there as [^3].
 

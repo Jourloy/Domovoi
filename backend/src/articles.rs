@@ -496,14 +496,47 @@ pub async fn patch(
     .bind(input.publish_at.unwrap_or(article.publish_at))
     .execute(&mut *tx)
     .await?;
+    // A language nobody wants any more leaves the blog, one that is wanted again comes back.
+    sqlx::query(
+        "DELETE FROM article_publications WHERE issue_id = $1 AND language <> $2 AND language <> ALL($3) AND version_id IS NULL",
+    )
+    .bind(id)
+    .bind(&language)
+    .bind(&others)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query(
+        "UPDATE article_publications p SET removing = NOT p.removing, attempts = 0, retry_at = NULL, error = '', details = '',
+                message = gen_random_uuid(), version_id = CASE WHEN p.removing THEN NULL ELSE p.version_id END
+         FROM articles a WHERE a.issue_id = p.issue_id AND p.issue_id = $1 AND a.publish_at IS NOT NULL
+           AND p.removing = (p.language = $2 OR p.language = ANY($3))",
+    )
+    .bind(id)
+    .bind(&language)
+    .bind(&others)
+    .execute(&mut *tx)
+    .await?;
     touch(&mut tx, id).await?;
+    let returns: bool = sqlx::query_scalar(&format!(
+        "SELECT EXISTS (SELECT 1 FROM article_publications WHERE issue_id = $1) AND EXISTS (SELECT 1 FROM ({}) d)",
+        wanted("$1")
+    ))
+    .bind(id)
+    .fetch_one(&mut *tx)
+    .await?;
+    let stage = article.stage.as_str();
     // A language added to an accepted article has to be translated first.
-    if ["publication", "published"].contains(&article.stage.as_str())
-        && !untranslated(&mut tx, id).await?.is_empty()
+    if ["publication", "published"].contains(&stage) && !untranslated(&mut tx, id).await?.is_empty()
     {
         move_to(&mut tx, id, viewer.id, &article, "localization").await?;
+    } else if stage == "published" && returns {
+        move_to(&mut tx, id, viewer.id, &article, "publication").await?;
+    } else if stage == "publication" {
+        // What has been left out may have been the last thing to send.
+        sent(&mut tx, id).await?;
     }
     tx.commit().await?;
+    app.publishing.notify_one();
     answer(&app, &ws, id).await
 }
 
@@ -1622,7 +1655,10 @@ pub async fn publish(
         .execute(&mut *tx)
         .await?;
     sqlx::query(
-        "UPDATE article_publications SET attempts = 0, retry_at = NULL, error = '', details = '', removing = false WHERE issue_id = $1",
+        "UPDATE article_publications p SET attempts = 0, retry_at = NULL, error = '', details = '', message = gen_random_uuid(),
+                version_id = CASE WHEN p.removing THEN NULL ELSE p.version_id END, removing = false
+         FROM articles a WHERE a.issue_id = p.issue_id AND p.issue_id = $1
+           AND (p.language = a.language OR p.language = ANY(a.languages))",
     )
     .bind(id)
     .execute(&mut *tx)
@@ -1649,7 +1685,8 @@ pub async fn unpublish(
         .execute(&mut *tx)
         .await?;
     sqlx::query(
-        "UPDATE article_publications SET removing = version_id IS NOT NULL, attempts = 0, retry_at = NULL, error = '', details = ''
+        "UPDATE article_publications SET removing = version_id IS NOT NULL, attempts = 0, retry_at = NULL, error = '', details = '',
+                message = gen_random_uuid()
          WHERE issue_id = $1",
     )
     .bind(id)
