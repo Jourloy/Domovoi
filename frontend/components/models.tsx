@@ -14,6 +14,7 @@ import {toast} from "@jourloy/00/ui/toast";
 import {Link, useRouter} from "@/components/navigation";
 import {api, errorText, type Model, type TeamRole} from "@/lib/api";
 import {ago, count, formatDateTime} from "@/lib/format";
+import {draftTitle} from "@/lib/issues";
 import {t} from "@/lib/language";
 import {modelList, modelPage, modelStageNames, modelStageOrder} from "@/lib/models";
 import {roleName, teamOf, type ModelKind} from "@/lib/roles";
@@ -238,9 +239,11 @@ export function NewModelDialog({
 	/** A draft stays with its author until they start the first stage. */
 	const create = async (start: boolean) => {
 		let trouble = drafts.trouble;
-		if (!title.trim()) trouble = t("Enter a title.");
+		// Whoever draws a reference gives it a title, so one field is enough.
+		const name = isReference ? draftTitle(description) : title.trim();
+		if (!name) trouble = isReference ? t("Describe what to draw.") : t("Enter a title.");
 		else if (start && !description.trim()) {
-			trouble = isAnimation ? t("Describe which model to find and how it should move.") : isSet ? t("Describe the idea of the set.") : isReference ? t("Describe what to draw.") : t("Describe the model you need.");
+			trouble = isAnimation ? t("Describe which model to find and how it should move.") : isSet ? t("Describe the idea of the set.") : t("Describe the model you need.");
 		} else if (start) trouble ??= orderTrouble(kind, team, order);
 		setError(trouble);
 		if (trouble || drafts.uploading) return;
@@ -249,7 +252,7 @@ export function NewModelDialog({
 			// A draft keeps what was chosen, but a list of assets with a mistake in it is no reason not to save the text.
 			const {performerId, ...assets} = orderInput(kind, team, order);
 			const {model} = await api.createModel(ws.slug, {
-				projectId, title: title.trim(), description: drafts.finalText(), isAnimation, isSet, isReference,
+				projectId, title: name, description: drafts.finalText(), isAnimation, isSet, isReference,
 				...(performerId && {performerId}),
 				...(orderTrouble(kind, team, {...order, performerId: performerId ?? ws.viewer.id}) ? null : assets),
 			});
@@ -288,18 +291,21 @@ export function NewModelDialog({
 								: t("A few sentences are enough. The team does the rest and comes to you with what has to be decided.")}
 						</DialogDescription>
 					</DialogHeader>
+					{isReference ? null : (
+						<Field>
+							<FieldLabel htmlFor={`${id}-title`}>{t("Title")}</FieldLabel>
+							<Input id={`${id}-title`} value={title} maxLength={255} autoFocus onChange={event => setTitle(event.target.value)} />
+						</Field>
+					)}
 					<Field>
-						<FieldLabel htmlFor={`${id}-title`}>{t("Title")}</FieldLabel>
-						<Input id={`${id}-title`} value={title} maxLength={255} autoFocus onChange={event => setTitle(event.target.value)} />
-					</Field>
-					<Field>
-						<FieldLabel htmlFor={`${id}-description`}>{isSet ? t("Idea of the set") : isAnimation ? t("Model and motion") : t("Description")}</FieldLabel>
+						<FieldLabel htmlFor={`${id}-description`}>{isSet ? t("Idea of the set") : isAnimation ? t("Model and motion") : isReference ? t("What to draw") : t("Description")}</FieldLabel>
 						<Textarea
 							ref={drafts.field}
 							id={`${id}-description`}
 							className={drafts.dropping ? draft.dropping : undefined}
 							value={description}
 							rows={8}
+							autoFocus={isReference}
 							placeholder={isAnimation
 								? t("For example, the fox cub from the main menu sits down and wags its tail. The motion lasts two seconds and loops.")
 								: isSet ? t("For example, kitchenware for an old lighthouse. Simple shapes, worn copper, and blue enamel. You can attach pictures.")

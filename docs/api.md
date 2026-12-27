@@ -1764,7 +1764,8 @@ type Model = {
 
 With `isReference: true` the work ends with drawings: `idea` → `brief` → `references` → `references_review` → `saved`. A
 person accepts them, and the artist of the team draws them, or the agent chosen in `performerId`. On the site references
-have their own section, `/w/{slug}/references`.
+have their own section, `/w/{slug}/references`. The site asks for one text instead of a title and a description: its
+first words become the title until the agent that takes the reference gives it a proper one.
 
 `isReference` cannot be chosen together with `isSet` or `isAnimation` (400). The kind of such an issue (`kind`) is
 `reference`. An accepted reference, like a saved model, goes to the archive after a while.

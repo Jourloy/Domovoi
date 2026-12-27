@@ -54,7 +54,7 @@ const draftKinds: Record<DraftKind, {title: string; placeholder: string; label?:
 	video: {get title() { return t("New video"); }, get label() { return t("Idea"); }, get placeholder() { return t("What should the video show, and who is it for?"); }},
 	model: {get title() { return t("New 3D model"); }, get placeholder() { return t("Describe the shape, size and style of the model. You can attach references."); }},
 	animation: {get title() { return t("New animation"); }, get placeholder() { return t("Which model in the project should move, and how?"); }},
-	reference: {get title() { return t("New reference"); }, get placeholder() { return t("What to draw and in what style. You can attach images."); }},
+	reference: {get title() { return t("New reference"); }, get label() { return t("What to draw"); }, get placeholder() { return t("What to draw and in what style. You can attach images."); }},
 	set: {get title() { return t("New asset set"); }, get placeholder() { return t("Which assets are in the set, and what do they have in common?"); }},
 	post: {get title() { return t("New post"); }, get label() { return t("What to write about"); }, get placeholder() { return t("The topic, who the post is for, which images it needs. Markdown works."); }},
 };
@@ -245,7 +245,9 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 	const automation = settings?.automation;
 	/** The agent writes the title and the description itself, so one field is enough. A title that came with the draft stays. */
 	const writer = kind === "task" && !schedule && !defaults.title ? writerOf(team, automation, projectId, status?.id) : null;
-	if (writer && title) {
+	/** The same goes for a reference: whoever draws it gives it a title. */
+	const untitled = Boolean(writer) || (kind === "reference" && !defaults.title);
+	if (untitled && title) {
 		setDescription([title, description].filter(part => part.trim()).join("\n\n"));
 		setTitle("");
 	}
@@ -264,10 +266,10 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 	const {field} = drafts;
 	// The settings may come when a person is already typing the title: they go on in the field that has taken its place.
 	useLayoutEffect(() => {
-		if (!writer || document.activeElement !== document.body) return;
+		if (!untitled || document.activeElement !== document.body) return;
 		field.current?.focus();
 		field.current?.setSelectionRange(field.current.value.length, field.current.value.length);
-	}, [writer, field]);
+	}, [untitled, field]);
 
 	const blocked = busy || drafts.uploading || (byAgent && !agentReady) || (staged && !project) || (post && !channels.length);
 	/** The next issue keeps the project and the other properties, but not what describes this one. */
@@ -276,14 +278,14 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 		setTitle("");
 		setDescription("");
 		setBlockedBy([]);
-		(writer ? field : titleField).current?.focus();
+		(untitled ? field : titleField).current?.focus();
 	};
 	const submit = async (event?: Pick<FormEvent, "preventDefault">) => {
 		event?.preventDefault();
 		if (blocked) return;
-		const name = title.trim() || (writer ? draftTitle(description) : defaultTitle);
+		const name = title.trim() || (untitled ? draftTitle(description) : defaultTitle);
 		if (!name) {
-			setError(writer ? t("Describe the issue.") : "Enter a title.");
+			setError(writer ? t("Describe the issue.") : untitled ? t("Describe what to draw.") : t("Enter a title."));
 			return;
 		}
 		if (schedule && !schedule.startsOn) {
@@ -431,7 +433,7 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 					</NativeSelect>
 				</Field>
 			)}
-			{writer ? null : (
+			{untitled ? null : (
 				<Field>
 					<FieldLabel htmlFor={titleId}>{t("Title")}</FieldLabel>
 					<Input
@@ -440,7 +442,8 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 						value={title}
 						placeholder={goal ? t("Release a demo") : defaultTitle}
 						maxLength={255}
-						autoFocus
+						// It comes back when the type changes, and the list of types is still in use then.
+						autoFocus={document.activeElement?.id !== kindId}
 						aria-invalid={error && !title.trim() && !defaultTitle ? true : undefined}
 						onChange={event => setTitle(event.target.value)}
 					/>
@@ -454,7 +457,7 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 					className={drafts.dropping ? draft.dropping : undefined}
 					value={description}
 					rows={byAgent || goal ? 3 : 5}
-					aria-invalid={error && writer && !description.trim() ? true : undefined}
+					aria-invalid={error && untitled && !description.trim() ? true : undefined}
 					placeholder={writer ? t("Describe the issue in your own words. {agent} will write the title and the description. You can paste or drop files.", {agent: ws.member(writer)?.name}) : schedule && !measure ? t("What needs to be done and how to check it. Markdown works.") : draftKinds[kind].placeholder}
 					onChange={event => setDescription(event.target.value)}
 					onKeyDown={event => {

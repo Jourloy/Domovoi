@@ -13,6 +13,8 @@ Your brief goes to the artist first if the team has one, and then to whoever bui
 
 Keep every wish of the owner in it, and add none of your own that makes the work bigger. The simpler the thing, the shorter the brief: ten lines are enough for a crate. Write it in the language of the description.
 
+If `isReference` is true and the title only repeats the beginning of the description, the owner wrote no title: give it a short one that names what is drawn, in the language of the description, with `domovoi update {{id}} --title "TEXT"`. Leave any other title as it is.
+
 Hand it in with `domovoi model-version {{id}} --file -`, then `domovoi model-submit {{id}}`. Pictures of the project that show what you mean can go with it: `--attach PATH`, and `![what it shows](PATH)` in the text.
 
 Ask only when two readings of the description would make two different models: all the questions in one `domovoi comment {{id}} --question --file -`, each with your own proposal, then finish without handing on.
