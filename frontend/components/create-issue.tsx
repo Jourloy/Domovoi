@@ -2,11 +2,11 @@
 
 import {ChevronDownIcon} from "lucide-react";
 import {createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode} from "react";
-import {Button} from "@/components/cast/button";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
+import {Button} from "@jourloy/00/cast/button";
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/cast/dialog";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {SelectBox} from "@/components/cast/select";
+import {SelectBox} from "@jourloy/00/cast/select";
 import {Switch} from "@jourloy/00/ui/switch";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";

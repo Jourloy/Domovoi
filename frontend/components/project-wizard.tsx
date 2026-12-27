@@ -8,15 +8,15 @@ import {ArrowLeftIcon, ArrowRightIcon} from "lucide-react";
 import {useEffect, useId, useRef, useState, type FormEvent, type ReactNode} from "react";
 import {AtmosphereIcon} from "@jourloy/00/components/AtmosphereIcon";
 import {AtmosphereNumeral} from "@jourloy/00/components/AtmosphereNumeral";
-import {AtmosphereWindow} from "@/components/cast/window";
+import {AtmosphereWindow} from "@jourloy/00/cast/window";
 import {Badge} from "@jourloy/00/ui/badge";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {Switch} from "@jourloy/00/ui/switch";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {AtmosphereCast, atmosphereCastProps} from "@jourloy/00/components/AtmosphereCast";
-import {picked, sheet} from "@/components/cast/figures";
+import {picked, sheet} from "@jourloy/00/cast/figures";
 import {Link, useRouter} from "@/components/navigation";
 import type {ProjectDraft} from "@/lib/analyses";
 import {

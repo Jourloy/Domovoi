@@ -4,7 +4,6 @@ import type {ReactNode} from "react";
 import {AtmosphereTheme} from "@jourloy/00/components/AtmosphereTheme";
 import {Toaster} from "@jourloy/00/ui/toast";
 import {Cursor} from "@/components/cursor";
-import {Document} from "@/components/document";
 import {Speaker} from "@/components/languages";
 import {ThemeProvider} from "@/components/theme-provider";
 import {PRODUCT_NAME} from "@/lib/format";
@@ -34,7 +33,7 @@ export default async function RootLayout({children, params}: Props & {children: 
 	if (!isLanguage(lang)) notFound();
 	speakOnServer(lang);
 	return (
-		<Document language={lang}>
+		<html lang={lang} data-a00-card-material="paper" suppressHydrationWarning>
 			<body>
 				<Speaker language={lang}>
 					<ThemeProvider>
@@ -45,6 +44,6 @@ export default async function RootLayout({children, params}: Props & {children: 
 					</ThemeProvider>
 				</Speaker>
 			</body>
-		</Document>
+		</html>
 	);
 }

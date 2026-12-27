@@ -1,16 +1,18 @@
 "use client";
-import {useEffect, useRef, type ComponentProps, type Ref} from "react";
+import {useEffect, useRef, type ChangeEvent, type ComponentProps, type Ref} from "react";
 import {
 	DayPicker,
 	formatCaption,
 	getDefaultClassNames,
 	useDayPicker,
 	type DayButton,
+	type DropdownProps,
 	type Locale,
 } from "react-day-picker";
 import {ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon} from "lucide-react";
 import {cn} from "../../utils";
 import {Button, buttonVariants, type ButtonVariant} from "../button";
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "../select";
 import styles from "./calendar.module.css";
 import {calendarLocale} from "../../locale";
 
@@ -53,6 +55,30 @@ function CalendarChevron({
 		return <ChevronRightIcon size={20} strokeWidth={1.5} aria-hidden="true" className={className} />;
 	}
 	return <ChevronDownIcon size={16} strokeWidth={1.5} aria-hidden="true" className={className} />;
+}
+
+/** The month and the year are chosen from the list of 00, not from the browser's own one (00.md section 10.3). */
+function CalendarDropdown({options = [], value, onChange, disabled, className, style, "aria-label": label}: DropdownProps) {
+	return (
+		<Select
+			items={options}
+			value={Number(value)}
+			disabled={disabled}
+			// DayPicker waits for the event of a native select and reads only its value.
+			onValueChange={next => onChange?.({target: {value: String(next)}} as ChangeEvent<HTMLSelectElement>)}
+		>
+			<SelectTrigger size="sm" aria-label={label} className={cn(styles.dropdown, className)} style={style}>
+				<SelectValue />
+			</SelectTrigger>
+			<SelectContent alignItemWithTrigger={false} className={styles.dropdownList}>
+				{options.map(option => (
+					<SelectItem key={option.value} value={option.value} disabled={option.disabled}>
+						{option.label}
+					</SelectItem>
+				))}
+			</SelectContent>
+		</Select>
+	);
 }
 
 function CalendarWeekNumber({
@@ -104,13 +130,7 @@ function Calendar({
 				button_next: cn(navButton, defaultClassNames.button_next),
 				month_caption: cn(styles.monthCaption, defaultClassNames.month_caption),
 				dropdowns: cn(styles.dropdowns, defaultClassNames.dropdowns),
-				dropdown_root: cn(styles.dropdownRoot, defaultClassNames.dropdown_root),
-				dropdown: cn(styles.dropdown, defaultClassNames.dropdown),
-				caption_label: cn(
-					styles.captionLabel,
-					captionLayout !== "label" && styles.captionLabelDropdown,
-					defaultClassNames.caption_label
-				),
+				caption_label: cn(styles.captionLabel, defaultClassNames.caption_label),
 				month_grid: cn(styles.monthGrid, defaultClassNames.month_grid),
 				weekdays: cn(styles.weekdays, defaultClassNames.weekdays),
 				weekday: cn(styles.weekday, defaultClassNames.weekday),
@@ -131,6 +151,7 @@ function Calendar({
 				Root: CalendarRoot,
 				Chevron: CalendarChevron,
 				DayButton: CalendarDayButton,
+				Dropdown: CalendarDropdown,
 				WeekNumber: CalendarWeekNumber,
 				...components,
 			}}

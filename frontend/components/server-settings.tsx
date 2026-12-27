@@ -1,7 +1,7 @@
 "use client";
 
 import {useCallback, useEffect, useId, useState} from "react";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {Spinner} from "@jourloy/00/ui/spinner";
 import {Switch} from "@jourloy/00/ui/switch";
 import {toast} from "@jourloy/00/ui/toast";

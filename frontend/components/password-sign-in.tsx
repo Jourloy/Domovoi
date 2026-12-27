@@ -2,7 +2,7 @@
 
 import {useId, useState, type FormEvent} from "react";
 import {Alert, AlertDescription, AlertTitle} from "@jourloy/00/ui/alert";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {Field, FieldDescription, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {ApiError, api, errorText} from "@/lib/api";

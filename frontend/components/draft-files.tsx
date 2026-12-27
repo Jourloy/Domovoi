@@ -3,7 +3,7 @@
 import {FileIcon, PaperclipIcon, RotateCwIcon, XIcon} from "lucide-react";
 import {useEffect, useEffectEvent, useRef, useState, type ClipboardEvent} from "react";
 import {flushSync} from "react-dom";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {api, errorText} from "@/lib/api";
 import {fileMarkdown, insertBlocks, namesFile, withIds, withoutFile} from "@/lib/files";
 import {fileSize} from "@/lib/format";

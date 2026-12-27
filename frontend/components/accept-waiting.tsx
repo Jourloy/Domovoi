@@ -1,7 +1,7 @@
 "use client";
 
 import {useState} from "react";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {toast} from "@jourloy/00/ui/toast";
 import {api, errorText, type Model, type TeamRole} from "@/lib/api";
 import {t} from "@/lib/language";

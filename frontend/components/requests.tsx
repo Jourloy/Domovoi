@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {Badge} from "@jourloy/00/ui/badge";
-import {Button, OnFoil} from "@/components/cast/button";
-import {main} from "@/components/cast/figures";
+import {Button, OnFoil} from "@jourloy/00/cast/button";
+import {main} from "@jourloy/00/cast/figures";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {api, errorText, type Comment, type RoleRequest} from "@/lib/api";

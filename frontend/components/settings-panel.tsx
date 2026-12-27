@@ -1,5 +1,5 @@
 import type {ReactNode} from "react";
-import {sheet} from "@/components/cast/figures";
+import {sheet} from "@jourloy/00/cast/figures";
 import app from "./app.module.css";
 import own from "./settings.module.css";
 

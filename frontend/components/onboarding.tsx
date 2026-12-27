@@ -3,12 +3,12 @@
 import {useSearchParams} from "next/navigation";
 import {useEffect, useId, useState, type FormEvent} from "react";
 import {Alert, AlertDescription, AlertTitle} from "@jourloy/00/ui/alert";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {Field, FieldDescription, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {Spinner} from "@jourloy/00/ui/spinner";
 import {AtmosphereCast} from "@jourloy/00/components/AtmosphereCast";
-import {sheet} from "@/components/cast/figures";
+import {sheet} from "@jourloy/00/cast/figures";
 import {Link, useRouter} from "@/components/navigation";
 import {ApiError, api, errorText} from "@/lib/api";
 import {ISSUE_KEY_PATTERN, SLUG_PATTERN, formatDateTime, issueKeyFrom, slugify} from "@/lib/format";

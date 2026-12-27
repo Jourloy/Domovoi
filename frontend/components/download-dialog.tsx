@@ -8,7 +8,7 @@ import {
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-} from "@/components/cast/dialog";
+} from "@jourloy/00/cast/dialog";
 import {t} from "@/lib/language";
 import {loadRelease} from "@/lib/release-action";
 import type {Release} from "@/lib/releases";

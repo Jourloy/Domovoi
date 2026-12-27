@@ -1,5 +1,5 @@
 import type {ReactNode} from "react";
-import {picked} from "@/components/cast/figures";
+import {picked} from "@jourloy/00/cast/figures";
 import type {Appearance} from "@/lib/appearance";
 import styles from "./comment-surface.module.css";
 import issue from "./issue.module.css";

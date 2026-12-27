@@ -16,9 +16,9 @@ import {
 	XIcon,
 } from "lucide-react";
 import {memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode} from "react";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {AtmosphereCast, atmosphereCastProps} from "@jourloy/00/components/AtmosphereCast";
-import {picked, sheet} from "@/components/cast/figures";
+import {picked, sheet} from "@jourloy/00/cast/figures";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {
 	ContextMenu,
@@ -26,7 +26,7 @@ import {
 	ContextMenuItem,
 	ContextMenuSeparator,
 	ContextMenuTrigger,
-} from "@/components/cast/context-menu";
+} from "@jourloy/00/cast/context-menu";
 import {
 	DropdownMenu,
 	DropdownMenuCheckboxItem,
@@ -36,8 +36,8 @@ import {
 	DropdownMenuSubContent,
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
-} from "@/components/cast/dropdown-menu";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
+} from "@jourloy/00/cast/dropdown-menu";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/cast/empty";
 import {Input} from "@jourloy/00/ui/input";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {toast} from "@jourloy/00/ui/toast";

@@ -1,7 +1,7 @@
-import * as menu from "@jourloy/00/ui/context-menu";
-import {castItem, castLayer} from "./menu-layer";
+import * as menu from "../ui/context-menu";
+import {castItem, castLayer} from "./_internal/menu-layer";
 
-export * from "@jourloy/00/ui/context-menu";
+export * from "../ui/context-menu";
 
 export const ContextMenuContent = castLayer(menu.ContextMenuContent);
 export const ContextMenuSubContent = castLayer(menu.ContextMenuSubContent);

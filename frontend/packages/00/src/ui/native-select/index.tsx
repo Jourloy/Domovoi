@@ -14,6 +14,8 @@ export type NativeSelectOptionProps = ComponentProps<"option">;
 export type NativeSelectOptGroupProps = ComponentProps<"optgroup">;
 
 /**
+ * @deprecated Interfaces of 00 have no native lists (00.md section 10.3): take `Select`, or `Combobox` for a long list with search.
+ *
  * The browser's own `<select>` in the control box of 00. As in shadcn, `className` goes on the wrapper `<div>`;
  * every other prop (and `ref`) goes on the `<select>`.
  */

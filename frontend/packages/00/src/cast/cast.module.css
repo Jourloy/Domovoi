@@ -1,0 +1,109 @@
+@layer theme, base, components, utilities;
+@layer components {
+	/* The doubled classes win over the parts these ones lie on, in whatever order the files load. */
+	/* Layers with a cast of their own: the window gives its padding to the cast, which paints up to its edges. */
+	.layer.layer {
+		padding: 0;
+	}
+	.dialog.dialog {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		gap: 16px;
+		min-width: 0;
+		padding: 24px;
+		background: transparent;
+	}
+	/* The lines are holes in the menu, so it has the colour that shows through them. */
+	.layer.layer:has(.menu),
+	.layer.layer [data-slot^="select-scroll"] {
+		background: var(--a00-ground);
+	}
+	.menu.menu {
+		display: grid;
+		padding: 6px;
+		background: transparent;
+	}
+	.menu.menu [data-a00-cast]:is([role^="menuitem"], [role="option"], a) {
+		justify-content: flex-start;
+		min-height: 40px;
+		padding: 8px 12px;
+		font: 400 14px/1.4 var(--a00-font-ui);
+	}
+	/* The check of the chosen one stands at the end of the line. */
+	.menu.menu [data-a00-cast][role="option"] {
+		padding-inline-end: 40px;
+	}
+	.select.select {
+		width: fit-content;
+		max-width: 100%;
+	}
+	:global([data-slot="field"]) > .select.select {
+		width: 100%;
+	}
+	.value {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+	/* An option without a value ("All projects") is a choice too, not a hint. */
+	.value.value > [data-placeholder] {
+		color: inherit;
+	}
+	/* Keeps the width of the longest option, so nothing around moves after a choice. */
+	.sizer {
+		display: grid;
+		height: 0;
+		overflow: hidden;
+		visibility: hidden;
+		white-space: nowrap;
+	}
+	/* The window does not grow over the whole screen: the list in it scrolls. */
+	.options.options {
+		display: flex;
+		flex-direction: column;
+		width: max-content;
+		max-width: min(480px, calc(100vw - 16px));
+		max-height: min(360px, var(--available-height));
+	}
+	/* A track of its own would cover what the cast paints under the tabs. */
+	.strip.strip.strip {
+		background: transparent;
+	}
+	/* The chosen one lies on the colour, not on the accent of the core. */
+	.tab.tab.tab.tab[data-a00-cast="foil"],
+	.choices.choices [data-slot="toggle-group-item"][data-a00-cast="foil"] {
+		color: var(--a00-ink);
+	}
+	/* The open tab is a figure and the others are not: they keep one size. */
+	.tab.tab.tab {
+		min-height: 44px;
+		padding: 8px 16px;
+		font: 500 14px/1.4 var(--a00-font-ui);
+	}
+	.table {
+		min-width: 0;
+		padding: 6px 8px;
+	}
+	.scroll.scroll {
+		background: transparent;
+	}
+	.choices.choices {
+		padding: 4px;
+	}
+	.choices.choices [data-slot="toggle-group-item"] {
+		min-height: 36px;
+		padding: 6px 14px;
+		font: 500 14px/1.4 var(--a00-font-ui);
+	}
+	@media (max-width: 639px) {
+		.dialog.dialog {
+			padding: 16px;
+		}
+	}
+	@media (pointer: coarse) {
+		.menu.menu [data-a00-cast]:is([role^="menuitem"], [role="option"], a),
+		.choices.choices [data-slot="toggle-group-item"] {
+			min-height: 44px;
+		}
+	}
+}

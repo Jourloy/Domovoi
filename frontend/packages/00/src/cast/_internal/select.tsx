@@ -1,11 +1,9 @@
 "use client";
 
 import type {ComponentProps} from "react";
-import * as select from "@jourloy/00/ui/select";
+import * as select from "../../ui/select";
+import styles from "../cast.module.css";
 import {castItem, castLayer} from "./menu-layer";
-import styles from "./cast.module.css";
-
-export * from "@jourloy/00/ui/select";
 
 export const SelectContent = castLayer(select.SelectContent);
 export const SelectItem = castItem(select.SelectItem);

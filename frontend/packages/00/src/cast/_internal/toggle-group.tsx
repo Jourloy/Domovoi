@@ -1,14 +1,14 @@
 "use client";
 
 import {createContext, useContext, useId} from "react";
-import {atmosphereCastProps} from "@jourloy/00/components/AtmosphereCast";
+import {atmosphereCastProps} from "../../components/AtmosphereCast";
 import {
 	ToggleGroup as PlainGroup,
 	ToggleGroupItem as PlainItem,
 	type ToggleGroupItemProps,
 	type ToggleGroupProps,
-} from "@jourloy/00/ui/toggle-group";
-import styles from "./cast.module.css";
+} from "../../ui/toggle-group";
+import styles from "../cast.module.css";
 
 /** The name of the colour that glides between the choices. With several on at once each has its own. */
 const Choice = createContext<string | undefined>(undefined);

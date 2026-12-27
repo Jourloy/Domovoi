@@ -3,13 +3,13 @@
 import dynamic from "next/dynamic";
 import {CopyIcon, DownloadIcon, PencilIcon, Trash2Icon, UploadIcon} from "lucide-react";
 import {useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject} from "react";
-import {Button, OnFoil} from "@/components/cast/button";
-import {main, sheet} from "@/components/cast/figures";
+import {Button, OnFoil} from "@jourloy/00/cast/button";
+import {main, sheet} from "@jourloy/00/cast/figures";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/cast/empty";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {SelectBox} from "@/components/cast/select";
+import {SelectBox} from "@jourloy/00/cast/select";
 import {Progress} from "@jourloy/00/ui/progress";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Textarea} from "@jourloy/00/ui/textarea";

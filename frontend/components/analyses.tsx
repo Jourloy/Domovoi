@@ -4,18 +4,18 @@ import dynamic from "next/dynamic";
 import {ArrowLeftIcon, ArrowRightIcon, ChevronDownIcon, PlusIcon, Trash2Icon} from "lucide-react";
 import {useCallback, useEffect, useId, useState, type ReactNode} from "react";
 import {AtmosphereIcon} from "@jourloy/00/components/AtmosphereIcon";
-import {AtmosphereWindow} from "@/components/cast/window";
-import {Button} from "@/components/cast/button";
+import {AtmosphereWindow} from "@jourloy/00/cast/window";
+import {Button} from "@jourloy/00/cast/button";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
 	DropdownMenuTrigger,
-} from "@/components/cast/dropdown-menu";
-import {Empty, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
+} from "@jourloy/00/cast/dropdown-menu";
+import {Empty, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/cast/empty";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
-import {SelectBox} from "@/components/cast/select";
-import {sheet} from "@/components/cast/figures";
+import {SelectBox} from "@jourloy/00/cast/select";
+import {sheet} from "@jourloy/00/cast/figures";
 import {Link, useRouter} from "@/components/navigation";
 import {ApiError, api, errorText} from "@/lib/api";
 import {

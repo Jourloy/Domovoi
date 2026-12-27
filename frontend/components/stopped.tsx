@@ -3,8 +3,8 @@
 import {RotateCcwIcon} from "lucide-react";
 import {useCallback, useEffect, useState} from "react";
 import {AtmosphereCast} from "@jourloy/00/components/AtmosphereCast";
-import {AtmosphereWindow} from "@/components/cast/window";
-import {Button} from "@/components/cast/button";
+import {AtmosphereWindow} from "@jourloy/00/cast/window";
+import {Button} from "@jourloy/00/cast/button";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {api, errorText, type StoppedIssue} from "@/lib/api";

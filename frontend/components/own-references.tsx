@@ -1,7 +1,7 @@
 "use client";
 
 import {useState, type ReactNode} from "react";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {
 	Dialog,
 	DialogContent,
@@ -9,7 +9,7 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-} from "@/components/cast/dialog";
+} from "@jourloy/00/cast/dialog";
 import {FieldError} from "@jourloy/00/ui/field";
 import {Link} from "@/components/navigation";
 import type {Member} from "@/lib/api";

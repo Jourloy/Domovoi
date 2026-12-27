@@ -19,13 +19,16 @@
 	   xl radius (contract section 8.2). The sheet itself carries no padding: header, footer and your own body blocks
 	   use the 24px side gap. */
 	.content {
-		--ui-shift: 48px;
 		position: fixed;
 		display: flex;
 		flex-direction: column;
 		gap: 16px;
 		overflow-y: auto;
 		overscroll-behavior: contain;
+	}
+	/* The doubled class beats the shift of the shared .modalMotion whatever the CSS order. */
+	.content.content {
+		--ui-shift: 48px;
 	}
 	.content.content:focus-visible {
 		outline: none;
@@ -146,7 +149,7 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.content {
+		.content.content {
 			--ui-shift: 0px;
 		}
 	}

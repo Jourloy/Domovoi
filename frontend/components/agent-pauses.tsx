@@ -3,7 +3,7 @@
 import {PauseIcon, PlayIcon} from "lucide-react";
 import {useId, useState, type FormEvent} from "react";
 import {Badge} from "@jourloy/00/ui/badge";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {
 	Dialog,
@@ -12,10 +12,10 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-} from "@/components/cast/dialog";
+} from "@jourloy/00/cast/dialog";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/cast/select";
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@jourloy/00/cast/select";
 import {toast} from "@jourloy/00/ui/toast";
 import {api, errorText, type Pause, type PauseInput, type PauseWork} from "@/lib/api";
 import {perLanguage, rich, t} from "@/lib/language";

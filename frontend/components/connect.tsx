@@ -3,11 +3,11 @@
 import {useSearchParams} from "next/navigation";
 import {useId, useState} from "react";
 import {Alert, AlertDescription, AlertTitle} from "@jourloy/00/ui/alert";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
-import {SelectBox} from "@/components/cast/select";
+import {SelectBox} from "@jourloy/00/cast/select";
 import {AtmosphereCast} from "@jourloy/00/components/AtmosphereCast";
-import {sheet} from "@/components/cast/figures";
+import {sheet} from "@jourloy/00/cast/figures";
 import {api, errorText} from "@/lib/api";
 import {perLanguage, t} from "@/lib/language";
 import {connectRequest} from "@/lib/routes";

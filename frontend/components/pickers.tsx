@@ -2,7 +2,7 @@
 
 import {CalendarIcon, FolderIcon, RepeatIcon, TagIcon} from "lucide-react";
 import {Fragment, useId, useState, type ReactNode} from "react";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {Calendar} from "@jourloy/00/ui/calendar";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {parsePickerDate, toIsoDate} from "@jourloy/00/ui/date-picker";
@@ -13,7 +13,7 @@ import {
 	DropdownMenuRadioItem,
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
-} from "@/components/cast/dropdown-menu";
+} from "@jourloy/00/cast/dropdown-menu";
 import {Input} from "@jourloy/00/ui/input";
 import {Popover, PopoverContent, PopoverTrigger} from "@jourloy/00/ui/popover";
 import type {Label, Member, Priority, Project, Status, User} from "@/lib/api";

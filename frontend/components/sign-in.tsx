@@ -3,7 +3,7 @@
 import {useSearchParams} from "next/navigation";
 import {useEffect, useRef, useState} from "react";
 import {Alert, AlertDescription, AlertTitle} from "@jourloy/00/ui/alert";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {Spinner} from "@jourloy/00/ui/spinner";
 import {AtmosphereCast} from "@jourloy/00/components/AtmosphereCast";
 import {Link, useRouter} from "@/components/navigation";

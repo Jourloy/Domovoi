@@ -1,7 +1,7 @@
 "use client";
 
 import {useId, useState, type FormEvent} from "react";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {
 	Dialog,
 	DialogContent,
@@ -9,9 +9,9 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-} from "@/components/cast/dialog";
+} from "@jourloy/00/cast/dialog";
 import {Field, FieldDescription, FieldError, FieldLabel} from "@jourloy/00/ui/field";
-import {SelectBox} from "@/components/cast/select";
+import {SelectBox} from "@jourloy/00/cast/select";
 import {api, errorText, type Build} from "@/lib/api";
 import {buildAgents, buildRoles, type BuildRole} from "@/lib/builds";
 import {t} from "@/lib/language";

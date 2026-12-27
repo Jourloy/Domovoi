@@ -350,8 +350,8 @@ The formats of the report and of the API responses are described in "YouTube cha
   `/admin` by a direct link.
 - The site is drawn in the "Cast" edition of 00 (§20.17 of the design system): `AtmosphereCast` paints the figures of the elements
   marked with `atmosphereCastProps` on a canvas under the content. Paper is a calm surface, foil what is chosen or the main action,
-  ink a destructive action. `components/cast/` has the buttons, dialogs, menus, tabs, tables and windows of 00 made into figures, and
-  `components/cast/figures.ts` the figures the pages use. A background inside a figure covers it, so a figure with rows has a padding
+  ink a destructive action. `@jourloy/00/cast/*` has the buttons, lists, dialogs, menus, tabs, tables and windows of 00 made into
+  figures, and `@jourloy/00/cast/figures` the figures the pages use. A background inside a figure covers it, so a figure with rows has a padding
   of 6 px. A box that scrolls by itself or floats over the page has its own `AtmosphereCast`.
 - On the first screen of the landing page (`components/landing-hero.tsx`) an agent is given an issue by dragging, a press or the
   Enter key.

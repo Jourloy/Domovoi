@@ -18,6 +18,7 @@ export * from "./AtmosphereSection";
 export * from "./AtmosphereShift";
 export * from "./AtmosphereMerge";
 export * from "./AtmosphereCast";
+export * from "./AtmosphereCursor";
 export * from "./AtmosphereButton";
 export * from "./AtmosphereCard";
 export * from "./AtmosphereHighlight";

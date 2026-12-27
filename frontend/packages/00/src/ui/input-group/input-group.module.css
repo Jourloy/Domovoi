@@ -85,7 +85,7 @@
 		width: 100%;
 	}
 	/* A textarea in a group is a compact message box (shadcn min-h-16); the standalone Textarea keeps 120. */
-	.input.textarea {
+	.input.input.textarea {
 		min-height: 64px;
 		resize: none;
 	}
@@ -105,6 +105,7 @@
 				var(--font-ui, var(--font-sans, "A00 Geist", "Geist", system-ui, sans-serif))
 			);
 		cursor: text;
+		--cursor: text;
 		user-select: none;
 	}
 	.addon svg {

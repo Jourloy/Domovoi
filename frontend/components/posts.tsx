@@ -3,10 +3,10 @@
 import {useSearchParams} from "next/navigation";
 import {PlusIcon} from "lucide-react";
 import {useCallback, useEffect, useState} from "react";
-import {Button} from "@/components/cast/button";
-import {sheet} from "@/components/cast/figures";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
-import {SelectBox} from "@/components/cast/select";
+import {Button} from "@jourloy/00/cast/button";
+import {sheet} from "@jourloy/00/cast/figures";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/cast/empty";
+import {SelectBox} from "@jourloy/00/cast/select";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Link, usePathname, useRouter} from "@/components/navigation";
 import {api, type Post} from "@/lib/api";

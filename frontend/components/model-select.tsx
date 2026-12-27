@@ -1,6 +1,6 @@
 "use client";
 
-import {SelectBox} from "@/components/cast/select";
+import {SelectBox} from "@jourloy/00/cast/select";
 import {t} from "@/lib/language";
 
 /** What an agent runs on here: the models its program on the computer offers, or the one it is set to. */

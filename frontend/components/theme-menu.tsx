@@ -9,7 +9,7 @@ import {
 	DropdownMenuRadioItem,
 	DropdownMenuTrigger,
 	type DropdownMenuTriggerProps,
-} from "@/components/cast/dropdown-menu";
+} from "@jourloy/00/cast/dropdown-menu";
 import {t} from "@/lib/language";
 
 export const modes = [

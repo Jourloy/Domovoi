@@ -2,7 +2,7 @@
 
 import {ImageUpIcon} from "lucide-react";
 import {useRef, useState} from "react";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {FieldError} from "@jourloy/00/ui/field";
 import {ToggleGroup, ToggleGroupItem} from "@jourloy/00/ui/toggle-group";

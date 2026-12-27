@@ -3,9 +3,9 @@
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent} from "react";
 import {Badge} from "@jourloy/00/ui/badge";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
-import {Button} from "@/components/cast/button";
-import {picked, sheet} from "@/components/cast/figures";
-import {ToggleGroup, ToggleGroupItem} from "@/components/cast/toggle-group";
+import {Button} from "@jourloy/00/cast/button";
+import {picked, sheet} from "@jourloy/00/cast/figures";
+import {ToggleGroup, ToggleGroupItem} from "@jourloy/00/cast/toggle-group";
 import {Link} from "@/components/navigation";
 import {api, type Branch, type MainCommit, type Project, type ProjectBranches} from "@/lib/api";
 import {MAIN_Y, branchMap, branchOrder, stateText, titleOf, toneOf, type BranchMap, type Line, type Scale, type Tone} from "@/lib/branches";

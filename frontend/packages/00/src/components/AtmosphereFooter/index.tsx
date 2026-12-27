@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type {ComponentPropsWithoutRef, ReactNode} from "react";
+import {atmosphereInkSurfaceProps} from "../../ink-scope";
 import {cn} from "../../utils";
 import type {AtmosphereLinkComponent, AtmosphereLinkProps} from "../AtmosphereButton";
 import {AtmosphereShell} from "../AtmosphereSection";
@@ -62,6 +63,13 @@ export type AtmosphereFooterClassNames = Partial<
 >;
 
 export type AtmosphereFooterProps = ComponentPropsWithoutRef<"footer"> & {
+	/**
+	 * `cast`: the end of a page of the "Cast" edition, inside its `AtmosphereCast` (00.md section 20.19). An ink surface with larger
+	 * text and all the groups in one row; `bottomContent` stands in a row of controls on the right.
+	 */
+	variant?: "paper" | "cast";
+	/** What stands above the columns from edge to edge: `AtmosphereCastWord`. Only with `variant="cast"`. */
+	word?: ReactNode;
 	brand: AtmosphereFooterBrand;
 	description?: ReactNode;
 	legalDetails?: ReactNode;
@@ -139,6 +147,8 @@ function FooterLinks({
 
 /** Shared marketing footer; all product content and destinations belong to the host. */
 export function AtmosphereFooter({
+	variant = "paper",
+	word,
 	brand,
 	description,
 	legalDetails,
@@ -174,10 +184,13 @@ export function AtmosphereFooter({
 			: wordmark
 		: null;
 
+	const cast = variant === "cast";
+	const rootClass = cn(styles.root, cast && styles.cast, classNames.root, className);
+
 	return (
 		<footer
 			{...props}
-			className={cn(styles.root, classNames.root, className)}
+			{...(cast ? atmosphereInkSurfaceProps(rootClass) : {className: rootClass})}
 			data-has-wordmark={wordmarkProps ? "" : undefined}
 		>
 			{watermark ? (
@@ -185,6 +198,7 @@ export function AtmosphereFooter({
 					<span>{watermark}</span>
 				</div>
 			) : null}
+			{cast && word != null ? <div className={styles.word}>{word}</div> : null}
 			<AtmosphereShell
 				className={cn(styles.shellFull, wordmarkProps && styles.shellWord, classNames.shell)}
 			>
@@ -261,7 +275,7 @@ export function AtmosphereFooter({
 							linkClassName={cn(styles.bottomLink, classNames.link)}
 							linkComponent={linkComponent}
 						/>
-						{bottomContent}
+						{cast && bottomContent != null ? <div className={styles.controls}>{bottomContent}</div> : bottomContent}
 					</div>
 				) : null}
 				{wordmarkProps ? (

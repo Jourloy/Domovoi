@@ -1,0 +1,44 @@
+@layer theme, base, components, utilities;
+/*
+ * The shape over an element, inherited by what is inside it. The layer `base`, so that a component and a product win with a plain
+ * `--cursor` next to their `cursor`: the hidden native cursor can no longer be read.
+ */
+@layer base {
+	.hidden :where(a[href], button, summary, select, label:has(input, button), [role="button"], [role="option"], [role^="menuitem"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"]) {
+		--cursor: hand;
+	}
+	.hidden :where(input, textarea, [contenteditable="true"]) {
+		--cursor: text;
+	}
+	.hidden :where(input:is([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="button"], [type="submit"])) {
+		--cursor: hand;
+	}
+	.hidden :where(:disabled, [aria-disabled="true"], [data-disabled]:not([data-disabled="false"])) {
+		--cursor: arrow;
+	}
+}
+@layer components {
+	/*
+	 * On <html> only while the canvas follows a mouse, so without scripts, under the pause and with a finger everything stays as it
+	 * was.
+	 */
+	.hidden,
+	.hidden *,
+	.hidden *::before,
+	.hidden *::after,
+	.hidden *::file-selector-button {
+		cursor: none !important;
+	}
+	.cursor {
+		position: fixed;
+		inset: 0 auto auto 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		overflow: visible;
+		pointer-events: none;
+		image-rendering: pixelated;
+		will-change: transform;
+	}
+}

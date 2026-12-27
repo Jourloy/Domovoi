@@ -3,10 +3,10 @@
 import {RefreshCwIcon, Trash2Icon} from "lucide-react";
 import {useCallback, useEffect, useId, useState, type FormEvent} from "react";
 import {Badge, type BadgeProps} from "@jourloy/00/ui/badge";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {SelectBox} from "@/components/cast/select";
+import {SelectBox} from "@jourloy/00/cast/select";
 import {Spinner} from "@jourloy/00/ui/spinner";
 import {Switch} from "@jourloy/00/ui/switch";
 import {toast} from "@jourloy/00/ui/toast";

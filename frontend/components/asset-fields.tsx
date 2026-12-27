@@ -1,6 +1,6 @@
 import {useId} from "react";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
-import {SelectBox} from "@/components/cast/select";
+import {SelectBox} from "@jourloy/00/cast/select";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {t} from "@/lib/language";
 import {assetList} from "@/lib/models";

@@ -3,11 +3,11 @@
 import {PencilIcon, XIcon} from "lucide-react";
 import {useId, useState, type FormEvent} from "react";
 import {Badge} from "@jourloy/00/ui/badge";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {toast} from "@jourloy/00/ui/toast";
-import {sheet} from "@/components/cast/figures";
+import {sheet} from "@jourloy/00/cast/figures";
 import {api, errorText, type Computer} from "@/lib/api";
 import {osNames, specsText} from "@/lib/automation";
 import {ago} from "@/lib/format";

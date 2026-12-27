@@ -1,9 +1,9 @@
 "use client";
 
 import {useEffect, useRef, useState, type ReactNode} from "react";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {AtmosphereCast} from "@jourloy/00/components/AtmosphereCast";
-import {sheet} from "@/components/cast/figures";
+import {sheet} from "@jourloy/00/cast/figures";
 import {Link, useRouter} from "@/components/navigation";
 import {api, errorText, refreshSession, type LoginService, type ServiceInvite} from "@/lib/api";
 import styles from "@/components/app.module.css";

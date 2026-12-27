@@ -2,16 +2,16 @@
 
 import {useSearchParams} from "next/navigation";
 import {useCallback, useEffect, useId, useState, type FormEvent} from "react";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/cast/dialog";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {Progress, ProgressLabel, ProgressValue} from "@jourloy/00/ui/progress";
 import {Spinner} from "@jourloy/00/ui/spinner";
 import {toast} from "@jourloy/00/ui/toast";
-import {ToggleGroup, ToggleGroupItem} from "@/components/cast/toggle-group";
-import {main, sheet} from "@/components/cast/figures";
+import {ToggleGroup, ToggleGroupItem} from "@jourloy/00/cast/toggle-group";
+import {main, sheet} from "@jourloy/00/cast/figures";
 import {useRouter} from "@/components/navigation";
 import {api, errorText} from "@/lib/api";
 import {billingPeriods, gigabytes, largerPlans, planPrice, type Billing, type BillingInterval, type Plan} from "@/lib/billing";

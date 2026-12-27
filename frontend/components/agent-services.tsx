@@ -2,13 +2,13 @@
 
 import {useCallback, useEffect, useId, useRef, useState, type FormEvent} from "react";
 import {CheckIcon} from "lucide-react";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
-import {Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
+import {Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/cast/dialog";
 import {Field, FieldDescription, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {toast} from "@jourloy/00/ui/toast";
-import {sheet} from "@/components/cast/figures";
+import {sheet} from "@jourloy/00/cast/figures";
 import {
 	api,
 	errorText,

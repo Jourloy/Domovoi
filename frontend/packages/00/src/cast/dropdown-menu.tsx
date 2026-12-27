@@ -1,7 +1,7 @@
-import * as menu from "@jourloy/00/ui/dropdown-menu";
-import {castItem, castLayer} from "./menu-layer";
+import * as menu from "../ui/dropdown-menu";
+import {castItem, castLayer} from "./_internal/menu-layer";
 
-export * from "@jourloy/00/ui/dropdown-menu";
+export * from "../ui/dropdown-menu";
 
 export const DropdownMenuContent = castLayer(menu.DropdownMenuContent);
 export const DropdownMenuSubContent = castLayer(menu.DropdownMenuSubContent);

@@ -11,6 +11,15 @@
 		color: var(--a00-ink, #181918);
 		background: var(--a00-ground, #f7f4e9);
 	}
+	/* The black ground of a page is not left empty: a sparse grid of the cells. Menus, dialogs and figures stay plain. */
+	:global([data-a00-theme="dark"]) .cast:has(> main) {
+		background: conic-gradient(
+				from 270deg at 4px 4px,
+				color-mix(in srgb, var(--a00-ink, #f2f1ec) 13%, var(--a00-ground, #000000)) 90deg,
+				transparent 0
+			)
+			0 0 / 32px 32px var(--a00-ground, #000000);
+	}
 	.layer {
 		position: absolute;
 		inset: 0;
@@ -90,6 +99,9 @@
 		/* The colours a product gives its pixel icons are chosen for its ground, not for the foil. */
 		--a00-pixel-bright: var(--a00-ink);
 		--a00-pixel-muted: var(--a00-muted);
+		--a00-signature: var(--a00-foil-ink, #000000);
+		--a00-on-signature: var(--a00-night-ink, #f2f1ec);
+		--a00-signature-soft: var(--a00-soft);
 	}
 	.cast [data-a00-cast="ink"]:not([data-a00-cast-now]),
 	.cast [data-a00-cast][data-a00-cast-now="ink"] {
@@ -156,6 +168,17 @@
 		font: 600 16px/1.2 var(--a00-font-ui, system-ui, sans-serif);
 		text-decoration: none;
 		cursor: pointer;
+	}
+	/* The buttons of `@jourloy/00/cast`: a working screen is denser than a public page. */
+	.cast :is(a, button)[data-a00-cast][data-a00-cast-button] {
+		min-height: 44px;
+		padding: 8px 18px;
+		font: 600 15px/1.2 var(--a00-font-ui, system-ui, sans-serif);
+	}
+	.cast :is(a, button)[data-a00-cast][data-a00-cast-button="sm"] {
+		min-height: 40px;
+		padding: 6px 14px;
+		font-size: 14px;
 	}
 	/* Pressed, it goes down to the place of its shadow. */
 	.cast :is(a, button)[data-a00-cast]:not([data-a00-cast-mode~="plain"], [data-a00-cast-group], :disabled):active {

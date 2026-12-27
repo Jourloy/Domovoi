@@ -4,15 +4,15 @@ import {CalendarClockIcon, ChevronDownIcon, GaugeIcon, PinIcon, PinOffIcon, Plus
 import {useCallback, useEffect, useId, useState} from "react";
 import {CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis} from "recharts";
 import {Badge} from "@jourloy/00/ui/badge";
-import {Button} from "@/components/cast/button";
-import {sheet} from "@/components/cast/figures";
+import {Button} from "@jourloy/00/cast/button";
+import {sheet} from "@jourloy/00/cast/figures";
 import {ChartContainer, ChartTooltip, ChartTooltipContent} from "@jourloy/00/ui/chart";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/ui/collapsible";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/cast/empty";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
-import {SelectBox} from "@/components/cast/select";
+import {SelectBox} from "@jourloy/00/cast/select";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/cast/table";
+import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@jourloy/00/cast/table";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {

@@ -38,7 +38,7 @@ import {
 	DropdownMenuLinkItem,
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
-} from "@/components/cast/dropdown-menu";
+} from "@jourloy/00/cast/dropdown-menu";
 import {
 	Sidebar,
 	SidebarContent,

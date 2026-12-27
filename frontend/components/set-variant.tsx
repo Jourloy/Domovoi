@@ -1,8 +1,8 @@
 "use client";
 
 import {useId, useState, type FormEvent} from "react";
-import {Button} from "@/components/cast/button";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger} from "@/components/cast/dialog";
+import {Button} from "@jourloy/00/cast/button";
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger} from "@jourloy/00/cast/dialog";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {Textarea} from "@jourloy/00/ui/textarea";

@@ -9,11 +9,14 @@
 	.root {
 		display: block;
 		min-width: 0;
-		min-height: 120px;
 		margin: 0;
 		resize: vertical;
 		/* shadcn: field-sizing-content. The box grows with the text where the browser supports it. */
 		field-sizing: content;
+	}
+	/* The doubled class beats the height of the shared .control whatever the CSS order. */
+	.root.root {
+		min-height: 120px;
 	}
 	.root[readonly] {
 		background: var(--a00-soft, #eaece6);

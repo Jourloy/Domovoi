@@ -2,7 +2,7 @@
 
 import {AtmosphereIcon} from "@jourloy/00/components/AtmosphereIcon";
 import {Badge} from "@jourloy/00/ui/badge";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {Popover, PopoverContent, PopoverTrigger} from "@jourloy/00/ui/popover";
 import {ToggleGroup, ToggleGroupItem} from "@jourloy/00/ui/toggle-group";
 import type {Label} from "@/lib/api";

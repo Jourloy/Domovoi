@@ -2,11 +2,11 @@
 
 import {ChevronDownIcon, ChevronUpIcon} from "lucide-react";
 import {useEffect, useState, type FormEvent} from "react";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {SelectBox} from "@/components/cast/select";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/cast/table";
+import {SelectBox} from "@jourloy/00/cast/select";
+import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@jourloy/00/cast/table";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {api, errorText, type Analytics, type StatSource, type YoutubeChannel} from "@/lib/api";

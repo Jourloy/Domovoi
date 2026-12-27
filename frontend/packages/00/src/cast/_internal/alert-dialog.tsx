@@ -1,15 +1,16 @@
+"use client";
+
 import type {ComponentProps} from "react";
-import {AtmosphereCast} from "@jourloy/00/components/AtmosphereCast";
+import {AtmosphereCast} from "../../components/AtmosphereCast";
 import {
 	AlertDialogAction as PlainAction,
 	AlertDialogCancel as PlainCancel,
 	AlertDialogContent as Plain,
 	type AlertDialogContentProps,
-} from "@jourloy/00/ui/alert-dialog";
-import {buttonCast, OnFoil} from "./button";
-import styles from "./cast.module.css";
-
-export * from "@jourloy/00/ui/alert-dialog";
+} from "../../ui/alert-dialog";
+import {OnFoil} from "./button";
+import {buttonCast} from "./button-cast";
+import styles from "../cast.module.css";
 
 /** Like the content of a dialog: figures of its own in a square window. */
 export function AlertDialogContent({children, ...props}: Omit<AlertDialogContentProps, "className">) {

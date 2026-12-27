@@ -1,6 +1,6 @@
 import {useLayoutEffect, useRef, useState} from "react";
-import {SelectBox} from "@/components/cast/select";
-import {ToggleGroup, ToggleGroupItem} from "@/components/cast/toggle-group";
+import {SelectBox} from "@jourloy/00/cast/select";
+import {ToggleGroup, ToggleGroupItem} from "@jourloy/00/cast/toggle-group";
 import {toast} from "@jourloy/00/ui/toast";
 import {api, errorText, type AskRule, type Roles, type TeamRole} from "@/lib/api";
 import {t} from "@/lib/language";

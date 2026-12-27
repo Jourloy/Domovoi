@@ -8,11 +8,12 @@ html[data-a00-theme="dark"] {
 body {
 	margin: 0;
 }
-button,
+/* The buttons and toggles of `@jourloy/00/cast` keep the font of 00: it lies in a layer and would lose to this rule. */
+button:where(:not([data-a00-cast-button], [data-a00-cast] > [data-slot="toggle-group-item"])),
 input,
 textarea,
 select,
-a[data-slot="button"] {
+a[data-slot="button"]:where(:not([data-a00-cast-button])) {
 	font: inherit;
 }
 /* In a layer, so the components of 00 keep their own link colours. */
@@ -26,11 +27,6 @@ button:not(:disabled) {
 }
 svg {
 	flex-shrink: 0;
-}
-
-/* Black ground is not left empty: a sparse grid of the 4px cells of the cast. Menus, dialogs and figures stay plain. */
-[data-a00-theme="dark"] [data-slot="cast"]:has(> main) {
-	background: conic-gradient(from 270deg at 4px 4px, #1f201d 90deg, transparent 0) 0 0 / 32px 32px var(--a00-ground);
 }
 
 /* Product signature (00.md §12): the indigo of the Domovoi mark. 5.5:1 to ground, white on it 5.7:1. */
@@ -49,21 +45,4 @@ svg {
 	--a00-signature-soft: #34375e;
 	--a00-pixel-bright: var(--a00-signature);
 	--a00-pixel-muted: #7488d6;
-}
-
-/* Working screens are denser than the pages 00 draws its figures for: the buttons are lower. */
-[data-domovoi-app] :is(a, button)[data-cast-button] {
-	min-height: 44px;
-	padding: 8px 18px;
-	font: 600 15px/1.2 var(--a00-font-ui);
-}
-[data-domovoi-app] :is(a, button)[data-cast-button="sm"] {
-	min-height: 40px;
-	padding: 6px 14px;
-	font-size: 14px;
-}
-/* The indigo of the mark is chosen for paper and night; on the light foil it gives way to ink. */
-[data-domovoi-app] [data-a00-cast="foil"] {
-	--a00-signature: var(--a00-foil-ink);
-	--a00-signature-soft: var(--a00-soft);
 }

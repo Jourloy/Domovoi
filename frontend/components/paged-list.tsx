@@ -2,8 +2,8 @@
 
 import {SearchIcon} from "lucide-react";
 import {useCallback, useEffect, useState, type ReactNode} from "react";
-import {Button} from "@/components/cast/button";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
+import {Button} from "@jourloy/00/cast/button";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/cast/empty";
 import {Input} from "@jourloy/00/ui/input";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {t} from "@/lib/language";

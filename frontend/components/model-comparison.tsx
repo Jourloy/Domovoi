@@ -1,8 +1,8 @@
 "use client";
 
 import {useCallback, useState} from "react";
-import {SelectBox} from "@/components/cast/select";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/cast/table";
+import {SelectBox} from "@jourloy/00/cast/select";
+import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@jourloy/00/cast/table";
 import {api, type RunStats} from "@/lib/api";
 import {effortName} from "@/lib/automation";
 import {count} from "@/lib/format";

@@ -1,6 +1,6 @@
-import {atmosphereCastProps} from "@jourloy/00/components/AtmosphereCast";
+import {atmosphereCastProps} from "../components/AtmosphereCast";
 
-/* The figures the pages are made of (00.md §20.17). */
+/* The figures the pages are made of (00.md section 20.17). */
 
 /** A calm window: a list, a panel, a card. */
 export const sheet = atmosphereCastProps("paper", {radius: 12});

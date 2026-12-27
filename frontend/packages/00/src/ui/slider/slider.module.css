@@ -21,6 +21,7 @@
 		width: 100%;
 		min-height: 44px;
 		cursor: pointer;
+		--cursor: hand;
 		touch-action: none;
 		user-select: none;
 		-webkit-tap-highlight-color: transparent;
@@ -74,6 +75,7 @@
 		border-radius: 0;
 		background: var(--a00-surface, #fafaf7);
 		cursor: grab;
+		--cursor: grab;
 		user-select: none;
 		transition: box-shadow var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
 	}
@@ -110,6 +112,7 @@
 	.root[data-disabled] .control,
 	.root[data-disabled] .thumb {
 		cursor: not-allowed;
+		--cursor: arrow;
 	}
 
 	@media (forced-colors: active) {

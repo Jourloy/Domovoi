@@ -2,9 +2,9 @@
 
 import {PauseIcon, PlayIcon, PlusIcon, Trash2Icon} from "lucide-react";
 import {useCallback, useState} from "react";
-import {Button} from "@/components/cast/button";
-import {sheet} from "@/components/cast/figures";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
+import {Button} from "@jourloy/00/cast/button";
+import {sheet} from "@jourloy/00/cast/figures";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/cast/empty";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {api, errorText, type Recurrence, type TeamRole} from "@/lib/api";

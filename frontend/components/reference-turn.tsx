@@ -1,10 +1,10 @@
 "use client";
 
 import {useId, useState, type FormEvent} from "react";
-import {Button} from "@/components/cast/button";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger} from "@/components/cast/dialog";
+import {Button} from "@jourloy/00/cast/button";
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger} from "@jourloy/00/cast/dialog";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
-import {SelectBox} from "@/components/cast/select";
+import {SelectBox} from "@jourloy/00/cast/select";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {api, errorText, type Model, type ReferenceTarget, type TeamRole} from "@/lib/api";
 import {statusesFor} from "@/lib/format";

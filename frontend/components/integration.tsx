@@ -1,11 +1,11 @@
 "use client";
 
 import {useEffect, useId, useState} from "react";
-import {Button} from "@/components/cast/button";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
+import {Button} from "@jourloy/00/cast/button";
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/cast/dialog";
 import {Field, FieldDescription, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {SelectBox} from "@/components/cast/select";
+import {SelectBox} from "@jourloy/00/cast/select";
 import {Spinner} from "@jourloy/00/ui/spinner";
 import {api, errorText, type Integration, type Project} from "@/lib/api";
 import {rich, t} from "@/lib/language";

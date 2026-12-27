@@ -1,7 +1,7 @@
 "use client";
 
 import {useCallback, useEffect, useState} from "react";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {FieldError} from "@jourloy/00/ui/field";
 import {Link} from "@/components/navigation";
 import {api, errorText, type Build, type Comment} from "@/lib/api";

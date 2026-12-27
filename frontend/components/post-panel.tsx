@@ -3,17 +3,17 @@
 import {ArrowDownIcon, ArrowUpIcon, FileIcon, PencilIcon, PlusIcon, SendIcon, UploadIcon, XIcon} from "lucide-react";
 import {Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode} from "react";
 import {Badge, type BadgeProps} from "@jourloy/00/ui/badge";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/cast/dialog";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {SelectBox} from "@/components/cast/select";
+import {SelectBox} from "@jourloy/00/cast/select";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Switch} from "@jourloy/00/ui/switch";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
-import {sheet} from "@/components/cast/figures";
+import {sheet} from "@jourloy/00/cast/figures";
 import {Link, useRouter} from "@/components/navigation";
 import {
 	api,

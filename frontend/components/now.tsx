@@ -2,13 +2,13 @@
 
 import {FlagIcon, PlayIcon, SquareIcon} from "lucide-react";
 import {useCallback, useEffect, useId, useMemo, useState, type ReactNode} from "react";
-import {picked as working} from "@/components/cast/figures";
-import {AtmosphereWindow} from "@/components/cast/window";
+import {picked as working} from "@jourloy/00/cast/figures";
+import {AtmosphereWindow} from "@jourloy/00/cast/window";
 import {Badge} from "@jourloy/00/ui/badge";
-import {Button} from "@/components/cast/button";
-import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@/components/cast/dropdown-menu";
+import {Button} from "@jourloy/00/cast/button";
+import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@jourloy/00/cast/dropdown-menu";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
-import {SelectBox} from "@/components/cast/select";
+import {SelectBox} from "@jourloy/00/cast/select";
 import {Progress} from "@jourloy/00/ui/progress";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {toast} from "@jourloy/00/ui/toast";

@@ -260,6 +260,7 @@
 		border: 0;
 		background: transparent;
 		cursor: w-resize;
+		--cursor: resize;
 		visibility: visible;
 		-webkit-tap-highlight-color: transparent;
 		transition: background-color var(--sb-duration) var(--sb-ease);

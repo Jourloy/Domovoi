@@ -3,7 +3,7 @@
 import {PlayIcon} from "lucide-react";
 import {useCallback, useEffect, useState} from "react";
 import {Badge} from "@jourloy/00/ui/badge";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {toast} from "@jourloy/00/ui/toast";
 import {api, errorText, type Automation, type AutomationInput, type Computer} from "@/lib/api";
 import {inputOf, type AutomationState} from "@/lib/automation";

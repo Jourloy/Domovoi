@@ -1,8 +1,8 @@
 import type {ComponentType, ReactNode} from "react";
-import {AtmosphereCast, atmosphereCastProps} from "@jourloy/00/components/AtmosphereCast";
-import styles from "./cast.module.css";
+import {AtmosphereCast, atmosphereCastProps} from "../../components/AtmosphereCast";
+import styles from "../cast.module.css";
 
-/** A menu lies outside the page, so it has a cast of its own (00.md §20.17). */
+/** A menu lies outside the page, so it has a cast of its own (00.md section 20.17). */
 export function castLayer<P extends {children?: ReactNode; className?: unknown}>(Content: ComponentType<P>) {
 	return function MenuLayer({children, ...props}: P) {
 		return (

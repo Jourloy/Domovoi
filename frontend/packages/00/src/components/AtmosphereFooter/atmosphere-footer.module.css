@@ -287,4 +287,89 @@
 			margin-top: 32px;
 		}
 	}
+
+	/* ---------- The end of a page of the "Cast" edition (00.md 20.19) ----------
+	   The ground of the ink surface is painted by the cast of the page, below its canvas: a stacking context of the footer would lift
+	   that ground over the figures of the word. */
+	.cast.cast {
+		isolation: auto;
+		--af-gutter: max(clamp(16px, 5vw, 72px), (100% - 1296px) / 2);
+		border-top: 0;
+		font-size: 15px;
+	}
+	.word {
+		margin-bottom: calc(var(--af-pt) + 16px);
+		padding: calc(96px - var(--af-pt)) var(--af-gutter) 0;
+	}
+	.cast .grid.grid {
+		grid-template-columns: 1.5fr 1.15fr;
+		grid-auto-columns: 1fr;
+		grid-auto-flow: column;
+		gap: 44px 28px;
+	}
+	.cast :is(.description, .legalDetails, .supportDescription, .heading, .link, .bottom) {
+		font-size: 14px;
+	}
+	.cast .heading {
+		margin-bottom: var(--af-heading-gap, 12px);
+	}
+	.cast .brandLink {
+		font-size: 25px;
+	}
+	/* The mark of the product is a drawing of its own here, not a letter on a plate. */
+	.cast .brandMark {
+		padding: 0;
+		background: none;
+		color: var(--a00-ink, #f2f1ec);
+	}
+	.cast .content {
+		margin-top: 56px;
+	}
+	.controls {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 14px;
+		margin-left: auto;
+	}
+	/* A link among the controls is a target of its own, not a word in a line. Buttons and figures keep their look. */
+	.controls > a:not([data-a00-cast]) {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		min-height: 44px;
+		margin-right: 8px;
+		color: var(--a00-ink, #f2f1ec);
+		text-decoration-color: transparent;
+		text-underline-offset: 4px;
+	}
+	.controls > a:not([data-a00-cast]):hover {
+		text-decoration-color: currentColor;
+	}
+	@media (max-width: 1120px) {
+		.cast .grid.grid {
+			grid-template-columns: repeat(6, minmax(0, 1fr));
+			grid-auto-flow: row;
+		}
+		.cast .group {
+			grid-column: span 2;
+		}
+		.cast :is(.brand, .support) {
+			grid-column: span 3;
+		}
+		.cast .brand:not(:has(+ .support)) {
+			grid-column: 1 / -1;
+		}
+	}
+	@media (max-width: 640px) {
+		.cast .group {
+			grid-column: span 3;
+		}
+		.cast :is(.brand, .support) {
+			grid-column: 1 / -1;
+		}
+		.controls {
+			margin-left: 0;
+		}
+	}
 }

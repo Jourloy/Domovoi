@@ -49,9 +49,11 @@
 		transition: background-color var(--a00-duration-ui, 320ms) var(--a00-ease, ease-out);
 	}
 	.handle[aria-orientation="vertical"] {
+		--cursor: resize;
 		width: 1px;
 	}
 	.handle[aria-orientation="horizontal"] {
+		--cursor: resize-y;
 		width: 100%;
 		height: 1px;
 	}
@@ -96,6 +98,7 @@
 		outline-offset: 0;
 	}
 	.handle[data-separator="disabled"] {
+		--cursor: arrow;
 		cursor: not-allowed;
 		opacity: 0.5;
 	}

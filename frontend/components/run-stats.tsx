@@ -1,11 +1,11 @@
 "use client";
 
 import {useEffect, useState, type ReactNode} from "react";
-import {Button} from "@/components/cast/button";
-import {Empty, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
+import {Button} from "@jourloy/00/cast/button";
+import {Empty, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/cast/empty";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/cast/table";
-import {ToggleGroup, ToggleGroupItem} from "@/components/cast/toggle-group";
+import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@jourloy/00/cast/table";
+import {ToggleGroup, ToggleGroupItem} from "@jourloy/00/cast/toggle-group";
 import type {RunGroup} from "@/lib/api";
 import {perLanguage, rich, t} from "@/lib/language";
 import {formatDuration, formatTokens, periods, successShare, type Period} from "@/lib/runs";

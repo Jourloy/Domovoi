@@ -1,0 +1,38 @@
+@layer theme, base, components, utilities;
+@layer components {
+	.box {
+		container-type: inline-size;
+		user-select: none;
+	}
+	/* The measures follow the number of letters, so that a word of any length stands from edge to edge. */
+	.word {
+		display: flex;
+		align-items: end;
+		justify-content: space-between;
+		height: clamp(110px, 186cqw / var(--letters), 330px);
+	}
+	.letter {
+		--cast-reach: 0 10px 0 10px;
+		display: grid;
+		flex: 1 1 0;
+		place-items: center;
+		min-width: 0;
+		height: 62%;
+		font: 700 clamp(16px, 105cqw / var(--letters), 190px) / 1 var(--a00-font-display, Georgia, serif);
+	}
+	.letter[data-tall] {
+		height: 92%;
+	}
+	.letter[data-wide] {
+		flex-grow: 1.5;
+	}
+	.letter :is(svg, img) {
+		width: min(128px, 66cqw / var(--letters));
+		height: min(128px, 66cqw / var(--letters));
+	}
+	@container (max-width: 760px) {
+		.letter {
+			--cast-reach: 0 2px 0 2px;
+		}
+	}
+}

@@ -2,13 +2,13 @@
 
 import {ChartColumnIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, ListIcon, PlusIcon, SlidersHorizontalIcon} from "lucide-react";
 import {useCallback, useEffect, useId, useState, type DragEvent, type FormEvent} from "react";
-import {Button} from "@/components/cast/button";
-import {picked, sheet} from "@/components/cast/figures";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
+import {Button} from "@jourloy/00/cast/button";
+import {picked, sheet} from "@jourloy/00/cast/figures";
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/cast/dialog";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/cast/empty";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {SelectBox} from "@/components/cast/select";
+import {SelectBox} from "@jourloy/00/cast/select";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";

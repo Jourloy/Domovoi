@@ -13,11 +13,11 @@ import {
 	XAxis,
 	YAxis,
 } from "recharts";
-import {Button} from "@/components/cast/button";
+import {Button} from "@jourloy/00/cast/button";
 import {ChartContainer, ChartTooltip, ChartTooltipContent} from "@jourloy/00/ui/chart";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/ui/collapsible";
-import {SelectBox} from "@/components/cast/select";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/cast/table";
+import {SelectBox} from "@jourloy/00/cast/select";
+import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@jourloy/00/cast/table";
 import {Link} from "@/components/navigation";
 import {api, type Analytics, type StatSource, type YoutubeChannel} from "@/lib/api";
 import {

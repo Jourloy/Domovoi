@@ -8,7 +8,7 @@ import {
 	DropdownMenuSub,
 	DropdownMenuSubContent,
 	DropdownMenuSubTrigger,
-} from "@/components/cast/dropdown-menu";
+} from "@jourloy/00/cast/dropdown-menu";
 import type {Issue} from "@/lib/api";
 import {priorityNames, priorityOrder, startsBlock, statusesFor} from "@/lib/format";
 import type {BulkChange} from "@/lib/issues";

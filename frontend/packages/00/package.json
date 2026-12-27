@@ -5,6 +5,7 @@
 	"exports": {
 		"./components": "./src/components/index.ts",
 		"./components/*": "./src/components/*/index.tsx",
+		"./cast/*": "./src/cast/*.tsx",
 		"./ui": "./src/ui/index.ts",
 		"./ui/*": "./src/ui/*/index.tsx",
 		"./locale": "./src/locale.ts",
@@ -17,6 +18,9 @@
 			],
 			"components/*": [
 				"src/components/*/index.tsx"
+			],
+			"cast/*": [
+				"src/cast/*.tsx"
 			],
 			"ui": [
 				"src/ui/index.ts"

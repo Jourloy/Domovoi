@@ -8,13 +8,13 @@ import {
 	setAtmosphereMotionPaused,
 	useAtmosphereMotion,
 } from "@jourloy/00/components";
-import {Button, buttonCast, buttonVariants} from "@/components/cast/button";
+import {Button, buttonCast, buttonVariants} from "@jourloy/00/cast/button";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {Select, SelectBox, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/cast/select";
+import {Select, SelectBox, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@jourloy/00/cast/select";
 import {Spinner} from "@jourloy/00/ui/spinner";
 import {toast} from "@jourloy/00/ui/toast";
-import {picked} from "@/components/cast/figures";
+import {picked} from "@jourloy/00/cast/figures";
 import {Link, useRouter} from "@/components/navigation";
 import {api, type Invite} from "@/lib/api";
 import {archiveLimits, type ArchiveTerms} from "@/lib/archive";

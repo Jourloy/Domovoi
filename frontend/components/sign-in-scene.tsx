@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {AtmosphereGlyphField} from "@jourloy/00/components/AtmosphereGlyphField";
-import {AtmosphereWindow} from "@/components/cast/window";
-import {picked} from "@/components/cast/figures";
+import {AtmosphereWindow} from "@jourloy/00/cast/window";
+import {picked} from "@jourloy/00/cast/figures";
 import type {Priority, StatusType, User} from "@/lib/api";
 import {t} from "@/lib/language";
 import {PriorityIcon, StatusIcon, UserAvatar} from "./icons";

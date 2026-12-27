@@ -1,7 +1,7 @@
 "use client";
 
 import {useCallback, useEffect, useId, useState} from "react";
-import {Button, buttonCast, buttonVariants} from "@/components/cast/button";
+import {Button, buttonCast, buttonVariants} from "@jourloy/00/cast/button";
 import {Switch} from "@jourloy/00/ui/switch";
 import {toast} from "@jourloy/00/ui/toast";
 import {ApiError, api, errorText, type TelegramSettings as Settings} from "@/lib/api";

@@ -3,7 +3,7 @@
 import {useId, useState} from "react";
 import {FieldDescription, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {SelectBox} from "@/components/cast/select";
+import {SelectBox} from "@jourloy/00/cast/select";
 import type {AutoAccept, Skill} from "@/lib/api";
 import {t} from "@/lib/language";
 import videos from "./videos.module.css";
