@@ -165,6 +165,7 @@
 	touch-action: pan-y;
 	user-select: none;
 	cursor: grab;
+	--cursor: grab;
 }
 .scene[data-held] {
 	cursor: grabbing;

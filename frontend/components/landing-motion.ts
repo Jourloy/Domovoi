@@ -1,7 +1,9 @@
 "use client";
 
 import {useEffect, useEffectEvent, type RefObject} from "react";
-import {useAtmosphereMotion} from "@jourloy/00/components";
+import {PauseIcon, PlayIcon} from "lucide-react";
+import {setAtmosphereMotionPaused, useAtmosphereMotion} from "@jourloy/00/components";
+import {t} from "@/lib/language";
 
 export const clamp = (value: number, from = 0, to = 1) => Math.min(to, Math.max(from, value));
 export const mix = (a: number, b: number, share: number) => a + (b - a) * share;
@@ -87,4 +89,18 @@ export function hop(element: Element | null | undefined) {
 		],
 		{duration: 620, easing: "cubic-bezier(0.22, 0.61, 0.36, 1)"}
 	);
+}
+
+/** The pause button of a public page. The next page may have none, so everything moves again when the reader leaves. */
+export function usePause() {
+	const motion = useAtmosphereMotion();
+	useEffect(
+		() => () => {
+			setAtmosphereMotionPaused(false);
+		},
+		[]
+	);
+	const paused = motion === "paused";
+	const label = paused ? t("Resume animations") : t("Pause animations");
+	return {off: motion === "off", Icon: paused ? PlayIcon : PauseIcon, props: {"aria-label": label, title: label, onClick: () => setAtmosphereMotionPaused(!paused)}};
 }

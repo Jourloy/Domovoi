@@ -2,12 +2,12 @@
 
 import Image from "next/image";
 import {useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode} from "react";
-import {ExpandIcon, MoonIcon, PauseIcon, PlayIcon, SunIcon} from "lucide-react";
+import {ExpandIcon, MoonIcon, SunIcon} from "lucide-react";
 import {useTheme} from "next-themes";
-import {AtmosphereIcon, setAtmosphereMotionPaused, useAtmosphereMotion} from "@jourloy/00/components";
+import {AtmosphereIcon, useAtmosphereMotion} from "@jourloy/00/components";
 import {atmosphereCastProps} from "@jourloy/00/components/AtmosphereCast";
 import {t} from "@/lib/language";
-import {clamp, dither, hop, mix, useLoop, useStill} from "./landing-motion";
+import {clamp, dither, hop, mix, useLoop, usePause, useStill} from "./landing-motion";
 import {Choice} from "./landing-sections";
 import {Soul, type Agent} from "./landing-soul";
 import {Link} from "./navigation";
@@ -53,25 +53,14 @@ export function ThemeToggle() {
 }
 
 export function MotionToggle() {
-	const motion = useAtmosphereMotion();
-	useEffect(
-		() => () => {
-			setAtmosphereMotionPaused(false);
-		},
-		[]
-	);
-	if (motion === "off") return null;
-	const paused = motion === "paused";
-	const label = paused ? t("Resume animations") : t("Pause animations");
-	const Icon = paused ? PlayIcon : PauseIcon;
+	const {off, Icon, props} = usePause();
+	if (off) return null;
 	return (
 		<button
 			type="button"
 			{...atmosphereCastProps("paper", {radius: 12})}
 			className={`${styles.round} ${styles.motion}`}
-			aria-label={label}
-			title={label}
-			onClick={() => setAtmosphereMotionPaused(!paused)}
+			{...props}
 		>
 			<Icon size={18} aria-hidden="true" />
 		</button>

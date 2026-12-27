@@ -11,6 +11,7 @@ import {api, refreshSession} from "@/lib/api";
 import {t} from "@/lib/language";
 import {homePath, inviteOf, safeNext} from "@/lib/routes";
 import {ProductMark} from "./icons";
+import {usePause} from "./landing-motion";
 import {LanguageMenu} from "./language-menu";
 import {PasswordSignIn} from "./password-sign-in";
 import {SignInScene} from "./sign-in-scene";
@@ -40,6 +41,7 @@ const fallbackError = () => t("Could not sign in. Try again.");
  * to the tracker.
  */
 export function SignIn({projectCode, own}: {projectCode: string; own: boolean}) {
+	const pause = usePause();
 	const router = useRouter();
 	const params = useSearchParams();
 	const code = params.get("authCode");
@@ -112,6 +114,11 @@ export function SignIn({projectCode, own}: {projectCode: string; own: boolean}) 
 					<div className={styles.menus}>
 						<LanguageMenu render={<Button variant="outline" size="icon" />} />
 						<ThemeMenu render={<Button variant="outline" size="icon" />} />
+						{pause.off ? null : (
+							<Button variant="outline" size="icon" {...pause.props}>
+								<pause.Icon size={18} aria-hidden="true" />
+							</Button>
+						)}
 					</div>
 				</header>
 				<main className={styles.form}>

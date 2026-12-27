@@ -1,7 +1,7 @@
 "use client";
 
 import {useSearchParams} from "next/navigation";
-import {ChartColumnIcon, CopyIcon, PauseIcon, PlayIcon, PlusIcon} from "lucide-react";
+import {ChartColumnIcon, CopyIcon, MousePointer2Icon, PauseIcon, PlayIcon, PlusIcon} from "lucide-react";
 import {useTheme} from "next-themes";
 import {useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode} from "react";
 import {
@@ -28,6 +28,7 @@ import {RulesSettings} from "./agent-rules";
 import {AgentServices} from "./agent-services";
 import {AppearanceSettings} from "./appearance-settings";
 import {Confirm} from "./confirm";
+import {setSystemCursor, useSystemCursor} from "./cursor";
 import {copy, failed} from "./feedback";
 import {UserAvatar} from "./icons";
 import {read} from "./language-menu";
@@ -89,6 +90,7 @@ function ProfilePage() {
 function LookPage() {
 	const motion = useAtmosphereMotion();
 	const MotionIcon = motion === "paused" ? PlayIcon : PauseIcon;
+	const systemCursor = useSystemCursor();
 	const {theme, setTheme} = useTheme();
 	return (
 		<>
@@ -118,10 +120,15 @@ function LookPage() {
 					))}
 				</div>
 				{motion !== "off" ? (
-					<div>
+					<div className={styles.chips}>
 						<Button variant="outline" onClick={() => setAtmosphereMotionPaused(motion !== "paused")}>
 							<MotionIcon aria-hidden="true" strokeWidth={1.5} data-icon="inline-start" />
 							{motion === "paused" ? t("Turn on animation") : t("Stop animation")}
+						</Button>
+						{/* The pause turns the cursor off as well. */}
+						<Button variant="outline" disabled={motion === "paused"} onClick={() => setSystemCursor(!systemCursor)}>
+							<MousePointer2Icon aria-hidden="true" strokeWidth={1.5} data-icon="inline-start" />
+							{systemCursor ? t("Use the Domovoi cursor") : t("Use the system cursor")}
 						</Button>
 					</div>
 				) : null}

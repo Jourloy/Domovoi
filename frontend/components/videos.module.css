@@ -566,6 +566,7 @@ label.stageName {
 }
 .event[draggable="true"] {
 	cursor: grab;
+	--cursor: grab;
 }
 .event:hover .eventTitle {
 	text-decoration: underline;

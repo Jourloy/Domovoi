@@ -241,6 +241,10 @@ The site is drawn in the "Cast" edition of 00 (§20.17 of the design system). Ta
 `picked`) instead of a border, a background or a shadow. What scrolls by itself, floats over the page or opens above it needs an
 `AtmosphereCast` of its own.
 
+The site draws its own cursor (`frontend/components/cursor.tsx`) and hides the browser's. Its shape over an element is `--cursor`,
+the common ones are in `cursor.css`: where a style sets `cursor: grab`, set `--cursor: grab` next to it. The pause turns the cursor off
+everywhere, the setting in "Language and look" only in the tracker: a public page needs a pause button (`usePause`) and a place in `PUBLIC`.
+
 The settings of the site (`frontend/components/settings.tsx`) are pages in groups: You, Workspace, Agents, Connections. A page has
 one subject and a sentence about it; a new setting goes to the page of its subject, what is changed rarely into a dialog. They are
 sheets of the "Cast" edition of 00: a subject is a sheet (`Panel`, `Shelf` in `settings-panel.tsx`), a card or a frame inside a sheet is

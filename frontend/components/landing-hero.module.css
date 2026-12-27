@@ -50,6 +50,7 @@
 	padding: 6px;
 	touch-action: none;
 	cursor: grab;
+	--cursor: grab;
 }
 .nest .agent:active {
 	cursor: grabbing;

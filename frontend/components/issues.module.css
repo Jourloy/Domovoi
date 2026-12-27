@@ -187,6 +187,7 @@
 }
 .row[draggable="true"] .title {
 	cursor: grab;
+	--cursor: grab;
 }
 .title:focus-visible {
 	outline: 0;
