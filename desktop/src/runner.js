@@ -25,6 +25,7 @@ const evaluations = require('./evaluations');
 const analyses = require('./analyses');
 const steam = require('./analysis-steam');
 const { Heavy } = require('./heavy');
+const { Branches } = require('./branches');
 const { Copies } = require('./copies');
 const { Shipping } = require('./shipping');
 const { TestBuilds } = require('./test-builds');
@@ -112,6 +113,7 @@ class Runner extends EventEmitter {
     this.memory = null; // { total, used } as last read, while the owner keeps some of it free, and
     this.short = false; // there was not enough of it for one more run
     this.copies = new Copies(this); // the projects of other computers kept up to date here
+    this.branches = new Branches(this); // what the site shows of the branches of projects
     this.shipping = new Shipping(this); // releases of projects, built here
     this.tests = new TestBuilds(this); // builds for a person to try, made here, and
     this.parcels = new Parcels(this); // on their way to the computers that want them
@@ -500,6 +502,7 @@ class Runner extends EventEmitter {
     const s = this.settings();
     await this.shipping.sync(s, site).catch(() => {}); // the site is away: the next check asks again
     await this.syncTests(s, site).catch(() => {});
+    this.branches.sync(s, site);
     for (const live of this.running.values()) {
       if (live.kind === 'analysis') {
         if (!this.ready(s, live.agent)) this.stop(live.id, 'agent disabled');

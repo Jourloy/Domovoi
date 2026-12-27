@@ -107,6 +107,8 @@ export type Project = {
 	ships?: boolean;
 	/** It has a file that says how to build it for tests, or was built before. Not in older APIs. */
 	testBuilds?: boolean;
+	/** A computer has told of its branches. Not in older APIs. */
+	branches?: boolean;
 	/** The agents that take issues of the project: only their statuses are shown for it. Not in older APIs. */
 	agentIds?: string[];
 } & LabelLook;
@@ -1251,6 +1253,38 @@ export type Shipment = {
 };
 export type ProjectShipments = {plan: ShipmentPlan | null; shipments: Shipment[]};
 /** What the project's file `.domovoi/build.json` says at the last pushed commit. */
+export type BranchCommit = {sha: string; at: string; subject: string};
+/** A line beside the main branch: a branch, or the work on an issue that has left none. */
+export type Branch = {
+	id: string;
+	name: string | null;
+	issue: {identifier: string; title: string} | null;
+	state: "working" | "waiting" | "open" | "merged";
+	/** Who works on the issue now, or did last. */
+	agent: User | null;
+	/** The only computer that has it; null: it is on the server. */
+	computer: ShipmentComputer | null;
+	/** Where it left the main branch; null: before what is shown. */
+	from: string | null;
+	mergedAt: string | null;
+	ahead: number;
+	behind: number;
+	/** Files that cannot be merged without a person; null: not known. */
+	conflicts: string[] | null;
+	total: number;
+	/** The last ones, from new to old. */
+	commits: BranchCommit[];
+};
+/** `branch`: the id of the line that brought it. */
+export type MainCommit = BranchCommit & {landedAt: string; tag: string | null; branch: string | null};
+export type ProjectBranches = {
+	/** `reached`: the git server answered. null: no computer has told of the branches. */
+	read: {at: string; reached: boolean; computer: ShipmentComputer} | null;
+	main: string;
+	commits: MainCommit[];
+	branches: Branch[];
+};
+
 export type TestBuildPlan = {
 	commit: Commit & {at: string};
 	/** `computers`: those that can make the build. */
@@ -1832,6 +1866,8 @@ export const api = {
 		request<ProjectShipments>(`/workspaces/${enc(ws)}/shipments/${enc(id)}/retry`, send("POST")),
 	shipmentLog: (ws: string, id: string, target: string) =>
 		request<{log: string}>(`/workspaces/${enc(ws)}/shipments/${enc(id)}/targets/${enc(target)}/log`),
+	branches: (ws: string, project: string) =>
+		request<ProjectBranches>(`/workspaces/${enc(ws)}/projects/${enc(project)}/branches`),
 	testBuilds: (ws: string, project: string) =>
 		request<ProjectTestBuilds>(`/workspaces/${enc(ws)}/projects/${enc(project)}/test-builds`),
 	issueTestBuilds: (ws: string, identifier: string) =>

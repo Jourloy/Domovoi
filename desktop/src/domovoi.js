@@ -200,6 +200,15 @@ class DomovoiApp {
     await this.request('PUT', await this.ws(`/test-builds/${id}/copies/${computer}`), { note });
   }
 
+  // The branches of a project as its folder here has them (branches.js).
+  async branches(project, report) {
+    try {
+      await this.request('PUT', await this.ws(`/projects/${project}/branches`), report);
+    } catch (error) {
+      if (error.status !== 404 && error.status !== 405) throw error; // older API
+    }
+  }
+
   // What this computer is doing now, for an open page "Now": whether to go on, and the owner's commands.
   async live(state) {
     return this.request('PUT', await this.ws('/computer/live'), state);

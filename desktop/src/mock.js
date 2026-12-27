@@ -81,6 +81,8 @@ class MockDomovoiApp {
     return { builds: [], sends: [], receives: [] };
   }
 
+  async branches() {}
+
   async rules() {
     return '';
   }
