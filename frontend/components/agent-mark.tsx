@@ -111,10 +111,10 @@ export function Cells({rows, colors, x = 0, y = 0}: {rows: string[]; colors: Rec
 	);
 }
 
-/** The still ghost with a see-through body and solid eyes: the status of the agent, not the agent itself. */
+/** The still ghost with a pale body: the status of the agent, not the agent itself. Mixed, not see-through: that is dark on the dark theme. */
 export function FaintMark({mark}: {mark: Mark}) {
 	const {k, ...body} = marks[mark];
-	const colors = {k, ...Object.fromEntries(Object.entries(body).map(([cell, color]) => [cell, `${color}73`]))};
+	const colors = {k, ...Object.fromEntries(Object.entries(body).map(([cell, color]) => [cell, `color-mix(in srgb, ${color} 45%, #ffffff)`]))};
 	return <Cells rows={small} colors={colors} />;
 }
 
