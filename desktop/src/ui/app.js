@@ -138,6 +138,8 @@ function renderStatus() {
   $('#sidebar-status').dataset.tone = tone;
   // An agent whose subscription limit is used up; when nobody says when it resets, the agent only tries again then.
   const away = Object.entries(r.limits).map(([id, { until, known }]) => known ? t('{agent} is back at {time}', { agent: snap.agents[id].name, time: soon(until) }) : t('{agent} tries again at {time}', { agent: snap.agents[id].name, time: soon(until) }));
+  // The same for its image tool: only what draws waits.
+  for (const [id, { until, known }] of Object.entries(r.pictures)) away.push(known ? t('{agent} draws again at {time}', { agent: snap.agents[id].name, time: soon(until) }) : t('{agent} tries to draw again at {time}', { agent: snap.agents[id].name, time: soon(until) }));
   $('#sidebar-detail').textContent = t(r.error) || [s.limitRunsPerDay ? t('Runs today: {runs} of {limit}', { runs: r.runsToday, limit: s.maxRunsPerDay }) : t('Runs today: {runs}', { runs: r.runsToday }), ...away].join(' · ');
   $('#version').textContent = [`Domovoi ${snap.version}`, snap.mock && t('mock data'), snap.updateReady && t('update ready')].filter(Boolean).join(' · ');
   $('#dev-card').hidden = $('#setup-mock').hidden = !snap.dev;

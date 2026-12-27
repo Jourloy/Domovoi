@@ -411,3 +411,12 @@ test('an agent sees what the computers have and asks for it in an issue', async 
   await run('update', 'DOM-1', '--role', 'none');
   assert.deepEqual(sent, [{ requires: ['macOS', 'Unreal 5.9'] }, { requires: [] }, { role: 'Artist' }, { role: null }]);
 });
+
+test('only a run can say that its image tool is out of its limit', async () => {
+  const told = [];
+  const app = { outOfPictures: (minutes) => told.push(minutes) };
+  assert.match(await runCommand(app, ['pictures-limit', '--minutes', '212'], undefined, []), /starts you again/);
+  await runCommand(app, ['pictures-limit'], undefined, []);
+  for (const wrong of ['0', '3h', '-5', '99999']) await assert.rejects(runCommand(app, ['pictures-limit', `--minutes=${wrong}`], undefined, []), /whole number/);
+  assert.deepEqual(told, [212, 0]);
+});

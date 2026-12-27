@@ -48,6 +48,7 @@ const DELETED = 'analysis deleted';
 const REPLACED = 'given to another agent';
 const LOST = 'the site no longer keeps the issue for this computer';
 const LIMITED = 'its subscription limit is used up';
+const NO_PICTURES = 'the limit of its image tool is used up';
 const LIVE_LINES = 300;
 const SETTLE_MS = 2000; // a burst of changes on the site is read once, this long after the last one
 const CHECK_MS = 5 * 60_000; // the site is read this often even if it tells of no changes
@@ -77,6 +78,9 @@ const RUN_KINDS = ['check', 'work', 'groom', 'comment', 'council', 'summary', 'v
 // The stages that only read, search the web and write or draw. Like analyses, they load neither the computer nor the project,
 // so they run next to the others instead of in their places.
 const ASIDE = { build: ['analysis', 'references'], model: ['brief', 'references', 'motion_references', 'asset_plan'] };
+
+// The stages whose work is pictures: they wait while the agent's image tool is out of its limit.
+const DRAWS = { build: ['references'], model: ['references', 'motion_references'] };
 
 // The stages that put an accepted 3D model or animation into the project's repository.
 const savesModel = (v) => v?.kind === 'model' && ['saving', 'saving_animation'].includes(v.stage);
@@ -311,6 +315,17 @@ class Runner extends EventEmitter {
     if (!until && AGENTS[id].resetsAt) set(await AGENTS[id].resetsAt(this.bin(s, id)));
   }
 
+  // Its image tool has a limit apart from the subscription's, and only the agent sees it (`domovoi pictures-limit`). The run
+  // ends here and goes on in the same session after the reset; until then the agent starts nothing that draws. Its other runs
+  // go on: one that has all its pictures already can finish.
+  outOfPictures(live, minutes) {
+    const out = this.state.pictures[live.agent];
+    const { until, known } = minutes ? { until: Date.now() + minutes * 60_000, known: true } : out?.until > Date.now() ? out : { until: Date.now() + LIMIT_MS, known: false };
+    this.state.pictures[live.agent] = { until, known, jobs: [...new Set([...(out?.jobs ?? []), live.id])] };
+    this.save();
+    this.stop(live.id, NO_PICTURES);
+  }
+
   bin(s, id) {
     return s.agents[id].bin || AGENTS[id].defaultBin;
   }
@@ -467,7 +482,8 @@ class Runner extends EventEmitter {
       this.parcels.stop();
     }
     if (home && this.state.site !== home) {
-      this.state = { ...store.freshState(), site: home, day: this.state.day, runs: this.state.runs, limits: this.state.limits, sentRuns: this.state.sentRuns };
+      this.state = { ...store.freshState(), site: home, day: this.state.day, runs: this.state.runs, limits: this.state.limits, pictures: this.state.pictures, sentRuns: this.state.sentRuns };
+      for (const out of Object.values(this.state.pictures)) out.jobs = [];
       this.queue = [];
       this.save();
     }
@@ -525,6 +541,7 @@ class Runner extends EventEmitter {
     const reports = await site.analysisQueue();
     this.stopReplaced(staged, reports);
     for (const id of Object.keys(this.state.limits)) if (!this.limited(id)) delete this.state.limits[id];
+    for (const [id, out] of Object.entries(this.state.pictures)) if (out.until <= Date.now()) delete this.state.pictures[id];
     const free = agents.filter((id) => !this.limited(id));
     const research = analyses.jobs(reports, site, free.length ? free : agents, this.running, ours);
     this.queue = this.ordered([...research, ...this.candidates(s, agents, projects, issues, staged)]).map((job) => {
@@ -540,7 +557,8 @@ class Runner extends EventEmitter {
       // An issue in a status that is not read (a reply, a retry) has the mark it came to the queue with.
       job.light = job.kind === 'check' || (['work', 'comment'].includes(job.kind) && Boolean(light.get(issueOf(job.id)) ?? job.light));
       job.paused = Boolean(pauses.covering(paused, job, this.assets));
-      job.limitedUntil = this.state.limits[job.agent]?.until ?? null;
+      const out = this.state.pictures[job.agent];
+      job.limitedUntil = this.state.limits[job.agent]?.until ?? (job.draws || out?.jobs.includes(job.id) ? out?.until : null) ?? null;
       job.noFolder = needsFolder(s.projects[job.project], job, this.assets);
       job.elsewhere = this.leases.elsewhere(job.id); // the computer that works on it
       job.home = this.waitsFor(job); // the one that has work on it nobody else can go on from
@@ -554,7 +572,7 @@ class Runner extends EventEmitter {
       if (pauses.covering(stops, live, this.assets)) this.stop(live.id, PAUSED);
     }
     clearTimeout(this.pauseEnds);
-    const end = pauses.untilNextEnd([...paused, ...Object.values(this.state.limits)]);
+    const end = pauses.untilNextEnd([...paused, ...Object.values(this.state.limits), ...Object.values(this.state.pictures)]);
     if (end !== null) this.pauseEnds = setTimeout(() => this.start(), end + 1000);
     // Publish on a fresh read, including after a restart or a lost network response.
     const drop = (id) => {
@@ -810,7 +828,7 @@ class Runner extends EventEmitter {
       add('comment', agent, { identifier: id, ...p }, kind ? `${kind}-comment` : 'comment', { id, title: p.title, project, status: p.status, comments, to: workOf(agent)?.to || s.afterTesting || 'the status for review' });
       const now = staged.find((v) => v.identifier === id && v.agent === agent); // the stage may have changed since the comment
       const taskIndex = kind === 'build' ? staged.find((v) => v.identifier === id)?.taskIndex : undefined;
-      Object.assign(jobs.at(-1), { comments: mine, staged: kind, saves: savesModel(now), stageAt: p[kind]?.stageAt, ...(agent === p[kind]?.agent && { apart: apart(kind, p[kind].stage, taskIndex), place: placeOf({ stage: p[kind].stage, taskIndex }) }) });
+      Object.assign(jobs.at(-1), { comments: mine, staged: kind, saves: savesModel(now), draws: agent === p[kind]?.agent && Boolean(DRAWS[kind]?.includes(p[kind]?.stage)), stageAt: p[kind]?.stageAt, ...(agent === p[kind]?.agent && { apart: apart(kind, p[kind].stage, taskIndex), place: placeOf({ stage: p[kind].stage, taskIndex }) }) });
     }
     // A question waits for an answer. After two failures, editing the issue also requests a retry.
     const open = (i) => {
@@ -856,7 +874,7 @@ class Runner extends EventEmitter {
       const template = v.isSet ? 'model-set' : v.automatic ? 'asset' : v.kind;
       add(v.kind, v.agent, v, `${template}-${v.stage}`, { id: v.identifier, title: v.title, project, part: v.part });
       // A part must not go on in the conversation where the model was built.
-      Object.assign(jobs.at(-1), { staged: v.kind, saves: savesModel(v), stageAt: v.stageAt, place: placeOf(v), part: v.part, runsOn: v.runsOn, role: v.role, aside: Boolean(ASIDE[v.kind]?.includes(v.stage)), apart: v.part ? v.stageAt : apart(v.kind, v.stage, v.taskIndex) });
+      Object.assign(jobs.at(-1), { staged: v.kind, saves: savesModel(v), draws: Boolean(DRAWS[v.kind]?.includes(v.stage)), stageAt: v.stageAt, place: placeOf(v), part: v.part, runsOn: v.runsOn, role: v.role, aside: Boolean(ASIDE[v.kind]?.includes(v.stage)), apart: v.part ? v.stageAt : apart(v.kind, v.stage, v.taskIndex) });
     }
     for (const a of agents) {
       for (const step of steps('work').filter((x) => anyone(x) || x.agent === a)) {
@@ -1142,6 +1160,7 @@ class Runner extends EventEmitter {
         runApp = Object.assign(Object.create(app), {
           serviceIssue: issue,
           grooms: job.kind === 'groom',
+          outOfPictures: (minutes) => this.outOfPictures(live, minutes),
           heavy: {
             ...heavy,
             take: (request) => {
@@ -1365,8 +1384,8 @@ class Runner extends EventEmitter {
     const failedRun = !result.ok && !live.stopped && job.kind !== 'check';
     if (failedRun && !retried && job.kind === 'work') this.state.retry[job.id] = job;
     // The issue may have moved on to the status for work: after the pause it is taken again whatever its status is.
-    if (([PAUSED, LIMITED, LOST].includes(live.stopped) || (live.returned && result.ok && !live.stopped)) && job.kind === 'work') this.state.retry[job.id] = job;
-    if (live.stopped === LIMITED && job.kind !== 'check' && this.state.runs) this.state.runs--; // a refused run is not one of the day's
+    if (([PAUSED, LIMITED, NO_PICTURES, LOST].includes(live.stopped) || (live.returned && result.ok && !live.stopped)) && job.kind === 'work') this.state.retry[job.id] = job;
+    if ([LIMITED, NO_PICTURES].includes(live.stopped) && job.kind !== 'check' && this.state.runs) this.state.runs--; // a refused run is not one of the day's
     this.save();
     if (!analysis && failedRun && retried && (!evaluating || this.state.evaluations[issue]?.key === job.apart)) {
       const status = job.from;
@@ -1535,6 +1554,7 @@ class Runner extends EventEmitter {
       error: this.lastError || this.orderError,
       runsToday: this.state.runs,
       limits: Object.fromEntries(Object.entries(this.state.limits).filter(([id]) => this.limited(id))),
+      pictures: Object.fromEntries(Object.entries(this.state.pictures).filter(([, out]) => out.until > Date.now())),
       running: [...this.running.values()].map(({ child, download, ...job }) => ({ ...job, heavy: place(job.id) })),
       queue: this.queued(),
       copies: this.copies.status,

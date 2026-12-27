@@ -2037,6 +2037,63 @@ test('an agent out of its limit waits for the reset: no comment, no used run, no
   assert.equal(r.state.runs, 1);
 });
 
+// An agent whose image tool refuses: it tells the app with the command and would go on for long if the app did not end it.
+const outOfPictures = (...args) => ({ bin: process.execPath, args: ['-e', `
+  console.log(JSON.stringify({ type: 'system', subtype: 'init', session_id: 's' }));
+  const { spawnSync } = require('child_process');
+  spawnSync(process.execPath, [${JSON.stringify(path.join(__dirname, '../src/cli.js'))}, 'pictures-limit', ...${JSON.stringify(args)}], { stdio: 'ignore' });
+  setTimeout(() => {}, 60000);
+`] });
+
+test('an agent out of pictures is ended, and nothing of its that draws starts until the reset', async (t) => {
+  const { r, site, told, calls, answers, round } = limitedRunner(t, { claude: {}, codex: {} });
+  const stage = (n, name, assignee = 'c') => ({ ...model, identifier: `DOM-${n}`, kind: 'model', stage: name, assignee });
+  let stages = [stage(3, 'references'), stage(4, 'motion_references')];
+  Object.assign(site, { issues: async () => [], staged: async (kind) => (kind === 'model' ? stages : []), stageOf: async (_, id) => ({ stageAt: 'moved on', id }) });
+  const conf = r.settings();
+  conf.maxRunsPerDay = 1; // the second one cannot start next to the first
+  answers.claude = outOfPictures('--minutes', '212');
+  const before = Date.now();
+  await round();
+  const { until, known, jobs } = r.state.pictures.claude;
+  assert.ok(known && until - before >= 212 * 60_000 && until - before < 213 * 60_000);
+  assert.deepEqual(jobs, ['DOM-3']);
+  assert.deepEqual([r.state.runs, r.state.failed, r.state.videos, r.state.limits, told], [0, {}, {}, {}, []], 'neither done nor failed, and nobody is asked');
+
+  conf.maxRunsPerDay = 50;
+  answers.claude = done();
+  stages = [...stages, stage(5, 'references'), stage(6, 'brief'), stage(7, 'references', 'x')];
+  await round();
+  await round();
+  assert.deepEqual(calls.slice(1).map(([agent, o]) => [agent, o.prompt.match(/DOM-\d/)[0]]).sort(), [['claude', 'DOM-6'], ['codex', 'DOM-7']], 'the rest of its work and the drawing of others go on');
+  assert.deepEqual(r.queued().map((j) => [j.id, j.state, j.limitedUntil]), ['DOM-3', 'DOM-4', 'DOM-5'].map((id) => [id, 'agent_limit', until]));
+  assert.equal(r.snapshot().pictures.claude.until, until);
+
+  r.state.pictures.claude.until = Date.now() - 1;
+  await round();
+  assert.deepEqual(r.state.pictures, {});
+  const again = calls.slice(3).find(([, o]) => /DOM-3/.test(o.prompt))[1];
+  assert.equal(again.session, calls[0][1].session);
+  assert.ok(again.resume);
+  assert.equal(calls.length, 6);
+});
+
+test('an issue that ran out of pictures waits with the drawing stages, and a later run without the time keeps the known one', async (t) => {
+  const { r, calls, answers, round } = limitedRunner(t, { claude: {}, codex: {} });
+  answers.claude = outOfPictures();
+  await round();
+  assert.equal(r.state.pictures.claude.known, false);
+  assert.ok(Math.abs(r.state.pictures.claude.until - Date.now() - 3_600_000) < 5000);
+  answers.claude = done();
+  await round();
+  assert.match(calls[1][1].prompt, /DOM-2/, 'an issue that has not asked for pictures starts');
+  assert.deepEqual(r.queued().filter((j) => j.id === 'DOM-1').map((j) => j.state), ['agent_limit']);
+  r.outOfPictures({ id: 'DOM-8', agent: 'claude' }, 30);
+  const { until } = r.state.pictures.claude;
+  r.outOfPictures({ id: 'DOM-9', agent: 'claude' }, 0);
+  assert.deepEqual(r.state.pictures.claude, { until, known: true, jobs: ['DOM-1', 'DOM-8', 'DOM-9'] });
+});
+
 test('an unknown reset is tried again in an hour, and a start by hand does not wait', async (t) => {
   const { r, calls, answers, round } = limitedRunner(t, { claude: {}, codex: {} });
   answers.claude = refused(0);

@@ -29,8 +29,8 @@ Draw one after another, each in its own request, and give the key art as a refer
 
 1. `key-art.png`: the whole model in a three-quarter view from slightly above, in its style, materials and light, on a plain light grey background. It settles the look. Go on only when it is right.
 2. `model-sheet.png`: the model card the modeller measures by, in landscape. Front, right side, back and top of the same object in one row or a strict grid: orthographic, with no perspective, all in one scale, standing on one ground line, the same height in each view, not overlapping and not cropped. Neutral even light without cast shadows, plain background. A character stands in an A-pose, with arms away from the body, fingers apart and a calm face; a thing is closed and at rest.
-3. `details.png`: close-ups of what the sheet is too small for: joints, fasteners, edges, the face and hands of a character, the inside of what opens, the underside if it is ever seen. Show each material as a sample next to the part that has it.
-4. `surfaces.png`: what is painted on the model rather than built, drawn flat and from straight ahead for the modeller to take as textures: each material as an even square patch, and each detail that belongs to the surface (the nostrils, the inside of an ear, the eyes, the mouth, a stain, a seam, a label) with a margin of its material around it. No light, no shadows, no highlights, no perspective, the colours of the key art. Leave it out only if every surface is one plain colour.
+3. `details.png`, only if the first two leave something the modeller cannot make out: close-ups of what the sheet is too small for: joints, fasteners, edges, the face and hands of a character, the inside of what opens, the underside if it is ever seen. Show each material as a sample next to the part that has it.
+4. `surfaces.png`: what is painted on the model rather than built, drawn flat and from straight ahead for the modeller to take as textures: each material as an even square patch, and each detail that belongs to the surface (the nostrils, the inside of an ear, the eyes, the mouth, a stain, a seam, a label) with a margin of its material around it. No light, no shadows, no highlights, no perspective, the colours of the key art. Draw it only if there is such a drawn detail or a patterned material: plain colours and simple finishes go into the table of parts in words.
 5. `states.png`, only if something moves or changes: the key poses of each animation or each state (closed and open, whole and broken), with the same camera for all of them.
 6. More pictures only if the model cannot be built without them: the variants the owner asked for, or a part of its own complexity.
 
@@ -58,7 +58,7 @@ Open every picture and compare it with the key art and the description, part by 
 - nothing is cropped, melted together or impossible to build; every part that moves has room to;
 - the style and the colours are those of the description, and nobody's logo or text has got in.
 
-Correct what is wrong with an edit that names only the fault, or draw the picture again. After four tries at one picture take the best and write in the text what in it is not to be copied. A modeller follows the sheet to the millimetre, so never pass over a contradiction in silence: say which picture is right.
+Correct what is wrong with an edit that names only the fault, or draw the picture again. After two tries at one picture take the best and write in the text what in it is not to be copied. A modeller follows the sheet to the millimetre, so never pass over a contradiction in silence: say which picture is right.
 
 ## Show them
 
@@ -77,6 +77,6 @@ Upload it and hand it on:
 
 `domovoi model-version {{id}} --file - --attach key-art.png --attach model-sheet.png …` with the same paths as in the text, then `domovoi model-submit {{id}}`.
 
-If you came back to it after corrections, first say in a comment what has changed and what has not. If your image tool does not work or its limit is used up, do not draw by other means: say so with `--question` and finish without handing on.
+If you came back to it after corrections, first say in a comment what has changed and what has not. If the limit of your image tool is used up, run `domovoi pictures-limit`. If the tool does not work for another reason, do not draw by other means: say so with `--question` and finish without handing on.
 
 Change nothing in the repository.

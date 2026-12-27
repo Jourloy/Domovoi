@@ -2478,6 +2478,13 @@ type ComputerSpecs = { osVersion: string; arch: string; cpu: string; cores: numb
 - Subscription limit: when an agent's program refuses because of it, the app stops the run without a comment, does not
   count it as a failure and does not spend the daily limit on it. The agent takes no work until `limit.until`, then
   continues the same session. Starting a run by hand from the app's queue ends the wait.
+- The agent's own image tool may have a limit apart from the subscription's, which only the agent sees. It runs
+  `domovoi pictures-limit [--minutes N]`, and the app ends the run in the same way: no comment, no failure, nothing spent
+  of the daily limit. Until the reset (an hour when it is not known) that run and all the agent's stages that draw,
+  `references` of building a project, `references` and `motion_references` of 3D models, wait in the queue with
+  `agent_limit`; then they go on, the one that was cut short in the same session. The agent's other work and the drawing
+  of other agents go on. The app keeps this on the computer, so `limit` in its report does not show it. A start by hand
+  starts only the chosen run.
 - While an agent waits for its limit to reset, the issues of its work steps, along with the load check, are taken by
   `fallbackId`, if it is turned on and is not waiting itself. The issue stays in the same path step, and whoever took it
   becomes the assignee. Comments, evaluation, backlog grooming, videos, 3D models and builds wait for their own

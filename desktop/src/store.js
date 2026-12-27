@@ -77,12 +77,13 @@ const home = (s) => s.account && `${s.site}/w/${s.account.workspace.slug}`;
 
 // site: the workspace on the Domovoi site the issue identifiers in here belong to (see Runner.tick); work: how agents
 // work there, as it was last read; sentRuns: how many lines of runs.jsonl have gone to the site's statistics; limits: agent →
-// { until, known }, when an agent whose subscription limit is used up takes work again (see Runner.limit); totals: Codex thread →
+// { until, known }, when an agent whose subscription limit is used up takes work again (see Runner.limit); pictures:
+// the same for its image tool, with the jobs that ran into it (see Runner.outOfPictures); totals: Codex thread →
 // the tokens it had used by the end of its last run (see agents.js); copies: project id → { built, failed }, the commits its
 // folder was last built from and last failed to (see copies.js); unlanded: issue → its commits that are not on the server's main
 // branch yet (see mainline.js); saves: issue → { own, refs, failed }, those kept on the server for other computers (see saves.js);
 // begun: runs of shared projects that go on now, which start again if the app dies.
-const STATE_DEFAULT = () => ({ site: '', work: null, sessions: {}, groomed: [], council: {}, pending: {}, failed: {}, retry: {}, givenUp: {}, videos: {}, evaluations: {}, queueOrder: [], limits: {}, totals: {}, copies: {}, unlanded: {}, saves: {}, begun: {}, marks: {}, given: {}, left: {}, commentsSince: new Date().toISOString(), day: '', runs: 0, sentRuns: 0 });
+const STATE_DEFAULT = () => ({ site: '', work: null, sessions: {}, groomed: [], council: {}, pending: {}, failed: {}, retry: {}, givenUp: {}, videos: {}, evaluations: {}, queueOrder: [], limits: {}, pictures: {}, totals: {}, copies: {}, unlanded: {}, saves: {}, begun: {}, marks: {}, given: {}, left: {}, commentsSince: new Date().toISOString(), day: '', runs: 0, sentRuns: 0 });
 
 module.exports = {
   DIR,

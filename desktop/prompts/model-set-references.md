@@ -8,4 +8,4 @@ Use your image generation tool to make a coherent concept sheet. Show a few repr
 
 Write a short Markdown style guide in the owner's language. Include `![Style reference](style.png)` with a localized caption. Specify a shared scale in metres, shape and silhouette rules, edge bevels, palette with hex values, material finish and wear, texture density, polygon limits and export conventions. Each modeller will get the exact same image and guide.
 
-From a temporary directory run `domovoi model-version {{id}} --file - --attach style.png` with the guide on stdin, then `domovoi model-submit {{id}}`. Stop for the owner's decision. If drawing is unavailable or a decision blocks you, ask via `domovoi comment {{id}} --question --file -` and stop.
+From a temporary directory run `domovoi model-version {{id}} --file - --attach style.png` with the guide on stdin, then `domovoi model-submit {{id}}`. Stop for the owner's decision. If the limit of your image tool is used up, run `domovoi pictures-limit`. If drawing is unavailable for another reason or a decision blocks you, ask via `domovoi comment {{id}} --question --file -` and stop.
