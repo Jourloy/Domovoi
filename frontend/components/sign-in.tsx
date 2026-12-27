@@ -102,7 +102,7 @@ export function SignIn({projectCode, own}: {projectCode: string; own: boolean}) 
 		`/auth/start/${provider}${next ? `?next=${encodeURIComponent(next)}` : ""}`;
 
 	return (
-		<AtmosphereCast className={styles.page}>
+		<AtmosphereCast ripple className={styles.page}>
 			<div className={styles.side}>
 				<header className={styles.header}>
 					<Link href="/" className={styles.brand} aria-label={t("Domovoi, home page")}>

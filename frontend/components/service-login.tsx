@@ -125,7 +125,7 @@ export function LoginInvite({service}: {service: "tripo"}) {
 	};
 
 	return (
-		<AtmosphereCast><main className={styles.center}>
+		<AtmosphereCast ripple><main className={styles.center}>
 			<title>{t("{name} invite · Domovoi", {name})}</title>
 			<section {...sheet} className={styles.form}>
 				<h1 className={styles.h2}>{t("Connect your {name} account", {name})}</h1>

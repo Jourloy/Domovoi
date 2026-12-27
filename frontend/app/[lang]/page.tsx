@@ -188,7 +188,7 @@ export default async function LandingPage({params}: Props) {
 		</article>
 	);
 	return (
-		<AtmosphereCast className={styles.landing} id="top">
+		<AtmosphereCast ripple className={styles.landing} id="top">
 			<LandingLife />
 			<header className={styles.bar}>
 				<Link className={styles.brand} href="/#top">

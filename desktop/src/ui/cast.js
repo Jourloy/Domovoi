@@ -1,6 +1,7 @@
 // The engine of the cast of 00 (design-system/docs/design/00.md §20.17), without React and types. It is a port of
 // frontend/packages/00/src/components/AtmosphereCast/engine.ts: change it there first. The attributes are those of props.ts, the
-// colours and the look without WebGL are in cast.css. Only the pause and the theme are read the way this window keeps them.
+// colours and the look without WebGL are in cast.css. Only the pause and the theme are read the way this window keeps them, and
+// `ripple` is left out: a press here never sends a ring.
 const startCast = (() => {
   /** Side of a cell in px: the step of an edge, of the shadow and of a meeting of two colours. One canvas pixel is one cell. */
   const CELL = 4;
@@ -8,8 +9,6 @@ const startCast = (() => {
   const MAX = 64;
   /** How far beyond the window the canvas reaches, so that a fast scroll does not show its edge. */
   const MARGIN = 280;
-  const RINGS = 4;
-  const NIGHTS = 4;
   const KINDS = ['paper', 'foil', 'ink', 'hole'];
   const COLORS = ['pink', 'yellow', 'green', 'blue', 'lilac'];
   const VERTEX = `#version 300 es
@@ -18,13 +17,11 @@ in vec2 a; void main() { gl_Position = vec4(a, 0., 1.); }`;
 precision highp float;
 uniform vec2 uOrigin, uMouse;
 uniform float uHeight, uDrift;
-uniform int uCount, uDark;
+uniform int uCount;
 // The place on paper and the place on ink: the line and the ink, the paper, the ground.
 uniform vec3 uInk[2], uPaper[2], uGround[2], uFoil[5];
 // uBox: x y w h. uKind: radius, group, material (from + 4 to + 16 on ink), flags (1 sticky, 2 plain, 4 straight). uPour: x y of the source, share, reach.
-uniform vec4 uBox[${MAX}], uKind[${MAX}], uPour[${MAX}], uRing[${RINGS}];
-// Ink sections on screen: left, top, right, bottom.
-uniform vec4 uNight[${NIGHTS}];
+uniform vec4 uBox[${MAX}], uKind[${MAX}], uPour[${MAX}];
 out vec4 o;
 float bayer(vec2 c) {
 	ivec2 i = ivec2(mod(c, 4.));
@@ -51,10 +48,6 @@ vec3 foil(vec2 q) {
 	vec2 to = uMouse - q;
 	vec2 s = q + to * exp(-dot(to, to) / 70000.) * .8;
 	float t = s.y / 760. + uDrift + .62 * sin(s.x / 290. + 1.2 * sin(s.y / 210.) + uDrift * .7) + .3 * sin((s.x - s.y) / 340. - uDrift);
-	for (int i = 0; i < ${RINGS}; i++) {
-		float u = (length(q - uRing[i].xy) - uRing[i].z) / 46.;
-		t += uRing[i].w * exp(-u * u);
-	}
 	t = mod(t, 5.);
 	int i = int(t);
 	return fract(t) > bayer(q / ${CELL}.) ? uFoil[(i + 1) % 5] : uFoil[i % 5];
@@ -66,15 +59,6 @@ void main() {
 	vec2 cell = vec2(gl_FragCoord.x, uHeight - gl_FragCoord.y), q = cell * ${CELL}. + uOrigin;
 	float dither = bayer(q / ${CELL}.), checker = mod(floor(q.x / ${CELL}.) + floor(q.y / ${CELL}.), 2.);
 	vec4 c = vec4(0.);
-	// The field shows through the bare ground only along the rings of a press: under a resting pointer it would hide the text.
-	float glow = 0.;
-	for (int i = 0; i < ${RINGS}; i++) {
-		float u = (length(q - uRing[i].xy) - uRing[i].z) / 26.;
-		glow = max(glow, .5 * uRing[i].w * exp(-u * u));
-	}
-	bool night = uDark == 1;
-	for (int i = 0; i < ${NIGHTS}; i++) night = night || (all(greaterThan(q, uNight[i].xy)) && all(lessThan(q, uNight[i].zw)));
-	if (glow > dither) c = vec4(foil(q) * (night ? .5 : 1.), 1.);
 	vec3 d = vec3(1e4, 0., 1.), s = d;
 	int pick = 0;
 	for (int i = 0; i < uCount; i++) {
@@ -102,7 +86,7 @@ void main() {
 	}
 	o = c;
 }`;
-  const UNIFORMS = ['Origin', 'Mouse', 'Height', 'Drift', 'Dark', 'Count', 'Box', 'Kind', 'Pour', 'Ring', 'Night', 'Ink', 'Paper', 'Ground', 'Foil'];
+  const UNIFORMS = ['Origin', 'Mouse', 'Height', 'Drift', 'Count', 'Box', 'Kind', 'Pour', 'Ink', 'Paper', 'Ground', 'Foil'];
   function prepare(gl) {
     const program = gl.createProgram();
     for (const [type, source] of [
@@ -164,7 +148,6 @@ void main() {
     const readColor = colorReader();
     const figures = new Map();
     const mouse = { x: -9999, y: -9999, toX: -9999, toY: -9999 };
-    const rings = [];
     const lost = new AbortController();
     let press;
     let frame = 0;
@@ -291,9 +274,6 @@ void main() {
       mouse.x = reach(mouse.x, mouse.toX);
       mouse.y = reach(mouse.y, mouse.toY);
       if (mouse.x !== mouse.toX || mouse.y !== mouse.toY) moving = true;
-      for (const ring of rings) ring.age += dt;
-      while (rings[0] && (still || rings[0].age > 1.6)) rings.shift();
-      if (rings.length) moving = true;
       if (canvas.width !== cols || canvas.height !== rows) {
         Object.assign(canvas, { width: cols, height: rows });
         Object.assign(canvas.style, { width: `${cols * CELL}px`, height: `${height}px` });
@@ -301,7 +281,6 @@ void main() {
       canvas.style.top = `${top}px`;
       // The place on paper and the place on ink. A dark page has only the second one.
       const inked = night ? [] : [...root.querySelectorAll('[data-a00-surface="ink"]')];
-      const nights = inked.map((el) => el.getBoundingClientRect()).filter((rect) => rect.bottom > 0 && rect.top < innerHeight);
       const places = [style, inked[0] ? getComputedStyle(inked[0]) : style];
       const both = (name) => places.flatMap((place) => readColor(place, name));
       gl.viewport(0, 0, cols, rows);
@@ -319,20 +298,7 @@ void main() {
       gl.uniform2f(at.Mouse, mouse.x - area.left, mouse.y - area.top);
       gl.uniform1f(at.Height, rows);
       gl.uniform1f(at.Drift, drift - (still ? 0 : area.top / 1500));
-      gl.uniform1i(at.Dark, night ? 1 : 0);
       gl.uniform1i(at.Count, shown.length);
-      gl.uniform4fv(
-        at.Ring,
-        Array.from({ length: RINGS }, (_, i) => rings[i]).flatMap((ring) =>
-          ring ? [ring.x, ring.y, 620 * (1 - Math.exp(-ring.age * 1.7)), Math.exp(-ring.age * 2.4)] : [0, 0, -9999, 0],
-        ),
-      );
-      gl.uniform4fv(
-        at.Night,
-        Array.from({ length: NIGHTS }, (_, i) => nights[i]).flatMap((rect) =>
-          rect ? [rect.left - area.left, rect.top - area.top, rect.right - area.left, rect.bottom - area.top] : [0, 0, 0, 0],
-        ),
-      );
       if (shown.length) {
         gl.uniform4fv(
           at.Box,
@@ -387,11 +353,6 @@ void main() {
       'pointerdown',
       (event) => {
         press = { x: event.clientX, y: event.clientY, time: performance.now() };
-        if (!running() || !root.contains(event.target)) return;
-        const area = root.getBoundingClientRect();
-        if (rings.length === RINGS) rings.shift();
-        rings.push({ x: event.clientX - area.left, y: event.clientY - area.top, age: 0 });
-        wake();
       },
       true,
     );

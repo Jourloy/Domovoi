@@ -169,8 +169,11 @@ function colorReader() {
 
 const numbers = (text: string | undefined) => (text ?? "").trim().split(/\s+/).map(v => parseFloat(v) || 0);
 
-/** Paints the figures under the content of `root` until the returned function is called. Without WebGL 2 it changes nothing. */
-export function startCast(root: HTMLElement): (() => void) | undefined {
+/**
+ * Paints the figures under the content of `root` until the returned function is called. Without WebGL 2 it changes nothing.
+ * With `ripple` a press sends a ring over the page.
+ */
+export function startCast(root: HTMLElement, ripple: boolean): (() => void) | undefined {
 	const layer = document.createElement("div");
 	layer.className = styles.layer!;
 	layer.setAttribute("aria-hidden", "true");
@@ -399,7 +402,7 @@ export function startCast(root: HTMLElement): (() => void) | undefined {
 		"pointerdown",
 		(event: PointerEvent) => {
 			press = {x: event.clientX, y: event.clientY, time: performance.now()};
-			if (!running() || !root.contains(event.target as Node)) return;
+			if (!ripple || !running() || !root.contains(event.target as Node)) return;
 			const area = root.getBoundingClientRect();
 			if (rings.length === RINGS) rings.shift();
 			rings.push({x: event.clientX - area.left, y: event.clientY - area.top, age: 0});
