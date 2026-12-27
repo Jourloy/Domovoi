@@ -5,7 +5,7 @@ import {DatePickerInput, parsePickerDate, toIsoDate} from "@jourloy/00/ui/date-p
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {ToggleGroup, ToggleGroupItem} from "@jourloy/00/cast/toggle-group";
-import {locale, t} from "@/lib/language";
+import {t} from "@/lib/language";
 import {missesMonths, weekdayNames, type RepeatUnit, type Schedule} from "@/lib/recurrences";
 import {parseTypedDate} from "./pickers";
 import styles from "./recurrences.module.css";
@@ -38,7 +38,6 @@ export function RepeatFields({value, onChange}: {value: Schedule; onChange: (sch
 				<Field>
 					<FieldLabel htmlFor={`${id}-start`}>{t("Starting on")}</FieldLabel>
 					<DatePickerInput
-						locale={{code: locale()}}
 						formatDate={toIsoDate}
 						parseDate={parseTypedDate}
 						placeholder={t("YYYY-MM-DD")}

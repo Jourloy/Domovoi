@@ -18,7 +18,7 @@ import {Input} from "@jourloy/00/ui/input";
 import {Popover, PopoverContent, PopoverTrigger} from "@jourloy/00/ui/popover";
 import type {Label, Member, Priority, Project, Status, User} from "@/lib/api";
 import {formatDay, priorityNames, priorityOrder, startsBlock} from "@/lib/format";
-import {locale, t} from "@/lib/language";
+import {t} from "@/lib/language";
 import type {RepeatUnit} from "@/lib/recurrences";
 import {LabelMark, ProjectMark} from "./label";
 import {PriorityIcon, StatusMark, UserAvatar} from "./icons";
@@ -443,7 +443,6 @@ export function DueDatePicker({
 					</div>
 				) : null}
 				<Calendar
-					locale={{code: locale()}}
 					mode="single"
 					required
 					autoFocus

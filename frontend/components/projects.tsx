@@ -38,7 +38,7 @@ import {brief} from "@/lib/brief";
 import {buildStageNames} from "@/lib/builds";
 import type {ProjectDraft} from "@/lib/analyses";
 import {defaultProjectLook, type LabelLook} from "@/lib/labels";
-import {locale, t} from "@/lib/language";
+import {t} from "@/lib/language";
 import {isMeasured} from "@/lib/measurements";
 import {showProjectSections} from "@/lib/routes";
 import {engineNames, frameworkNames, languageNames, type Framework, type GameEngine, type Language} from "@/lib/stack";
@@ -282,7 +282,6 @@ export function ProjectDialog({
 						<Field>
 							<FieldLabel htmlFor={dateId}>{t("Target date")}</FieldLabel>
 							<DatePickerInput
-								locale={{code: locale()}}
 								formatDate={toIsoDate}
 								parseDate={parseTypedDate}
 								placeholder={t("YYYY-MM-DD")}
