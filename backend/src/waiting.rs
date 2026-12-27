@@ -53,10 +53,7 @@ pub(crate) fn asks() -> String {
 pub(crate) fn unseen(person: &str) -> String {
     format!(
         "(i.question_id IS NULL
-          AND (s.type = 'completed' OR s.type = 'started' AND (
-               SELECT bool_or(w.to_id = s.id) AND NOT bool_or(w.status_id = s.id
-                          AND step_agent(w.kind, i.workspace_id, i.project_id) IS NOT NULL) FROM workflow_steps w
-               WHERE w.workspace_id = i.workspace_id) IS TRUE)
+          AND (s.type = 'completed' OR {})
           AND NOT EXISTS (SELECT 1 FROM videos x WHERE x.issue_id = i.id)
           AND NOT EXISTS (SELECT 1 FROM models x WHERE x.issue_id = i.id)
           AND NOT EXISTS (SELECT 1 FROM project_builds x WHERE x.issue_id = i.id)
@@ -67,8 +64,17 @@ pub(crate) fn unseen(person: &str) -> String {
                                   ORDER BY v.created_at DESC, v.seq DESC LIMIT 1) v
               LEFT JOIN issue_views w ON w.issue_id = i.id AND w.user_id = m.user_id
               WHERE m.workspace_id = i.workspace_id AND m.user_id = {person} AND v.actor_id <> m.user_id
-                AND v.created_at > GREATEST(m.joined_at, w.seen_at)))"
+                AND v.created_at > GREATEST(m.joined_at, w.seen_at)))",
+        handed()
     )
+}
+
+/// Whether the path has brought the issue `i` with the status `s` to people: it leads there, and no agent takes it from there.
+pub(crate) fn handed() -> &'static str {
+    "(s.type = 'started' AND (
+          SELECT bool_or(w.to_id = s.id) AND NOT bool_or(w.status_id = s.id
+                     AND step_agent(w.kind, i.workspace_id, i.project_id) IS NOT NULL) FROM workflow_steps w
+          WHERE w.workspace_id = i.workspace_id) IS TRUE)"
 }
 
 /// The person has opened the issue. It changes something only for a finished one they have not seen.

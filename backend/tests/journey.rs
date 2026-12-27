@@ -14746,3 +14746,165 @@ async fn a_role_asks_another_for_a_part_of_the_work() {
     assert_eq!(yard["questionId"], Value::Null);
     assert_eq!(names(&yard["blockedBy"], "title"), ["A fence"]);
 }
+
+#[tokio::test]
+async fn branches_of_a_project_find_their_issues() {
+    let Some(api) = start(None).await else { return };
+    use Method as M;
+    let run = Uuid::new_v4().simple().to_string();
+    let (owner, stranger) = (format!("human-o{run}"), format!("human-s{run}"));
+    let slug = format!("t{}", &run[..12]);
+    let made = json!({"name": "Branches", "slug": slug, "key": "BR"});
+    api.ok(M::POST, "/api/v1/workspaces", &owner, Some(made))
+        .await;
+    let ws = format!("/api/v1/workspaces/{slug}");
+    let made = Some(json!({"name": "Game"}));
+    let made = api
+        .ok(M::POST, &format!("{ws}/projects"), &owner, made)
+        .await;
+    assert_eq!(made["project"]["branches"], false);
+    let game = made["project"]["id"].as_str().unwrap().to_owned();
+    let ask = json!({"agents": ["Claude"], "challenge": domovoi::auth::sha256_hex("verifier")});
+    let code = api
+        .ok(M::POST, &format!("{ws}/connections"), &owner, Some(ask))
+        .await;
+    let computer = json!({"installation": Uuid::new_v4(), "os": "macos", "name": "MacBook"});
+    let input = json!({"verifier": "verifier", "computer": computer});
+    let code = code["code"].as_str().unwrap();
+    let exchange = "/api/v1/connections/exchange";
+    let signed = api.ok(M::POST, exchange, code, Some(input)).await;
+    let key = signed["agents"][0]["key"].as_str().unwrap().to_owned();
+    let me = api.ok(M::GET, "/api/v1/me", &key, None).await;
+    let claude = me["user"]["id"].as_str().unwrap().to_owned();
+    let mut ids = Vec::new();
+    for title in ["Rain", "Snow", "Old"] {
+        let input = Some(json!({"title": title, "projectId": game}));
+        let made = api
+            .ok(M::POST, &format!("{ws}/issues"), &owner, input)
+            .await;
+        ids.push(made["issue"]["identifier"].as_str().unwrap().to_owned());
+    }
+    let report = async |projects: Value, running: Value| {
+        let agent = json!({"id": claude, "installed": true, "modes": [], "efforts": [], "models": [],
+            "defaultModel": "", "defaultEffort": "", "running": running, "limit": null});
+        let report = json!({"version": "1.0.0", "agents": [agent], "projects": projects});
+        api.ok(M::PUT, &format!("{ws}/computer"), &key, Some(report))
+            .await
+    };
+    report(json!([game]), json!([ids[0]])).await;
+
+    let path = format!("{ws}/projects/{game}/branches");
+    let empty = api.ok(M::GET, &path, &owner, None).await;
+    assert_eq!(
+        (&empty["read"], &empty["branches"]),
+        (&Value::Null, &json!([]))
+    );
+    let commit = |c: &str, hour: u32| json!({"sha": c.repeat(40), "at": format!("2026-12-21T{hour:02}:00:00Z"), "subject": c});
+    let landed = |c: &str, hour: u32, tag: Value| {
+        let mut commit = commit(c, hour);
+        commit["landedAt"] = commit["at"].clone();
+        commit["tag"] = tag;
+        commit
+    };
+    let open = |name: &str, server: bool, issue: Value, c: Value| {
+        json!({"name": name, "server": server, "issue": issue, "from": null, "ahead": 1, "behind": 2,
+            "conflicts": ["game.txt"], "commits": [c]})
+    };
+    let mut told = json!({
+        "main": "main", "reached": true,
+        "commits": [landed("c", 12, json!("v1")), landed("b", 11, Value::Null), landed("a", 10, Value::Null)],
+        "branches": [open("rain", false, json!(ids[0]), commit("d", 13)), open("side", true, Value::Null, commit("e", 9)),
+            open("gone", false, json!("BR-99"), commit("f", 9))],
+        "merged": [{"name": format!("{}-old", ids[2].to_lowercase()), "sha": "c".repeat(40), "at": "2026-12-21T12:00:00Z",
+            "from": null, "total": 1, "commits": [commit("9", 8)]}],
+    });
+    assert_eq!(
+        api.status(M::PUT, &path, &owner, Some(told.clone())).await,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        api.status(M::PUT, &path, &key, Some(told.clone())).await,
+        StatusCode::NO_CONTENT
+    );
+    // An agent has made the commit for the issue; no branch of it is left.
+    let work = json!({"issue": ids[1], "kind": "work", "project": game, "startedAt": "2026-12-21T10:30:00Z",
+        "endedAt": "2026-12-21T11:10:00Z", "ok": true, "tokens": 5, "commits": [{"repo": "game", "sha": "b".repeat(40),
+        "subject": "b", "url": null, "fileCount": 0, "added": 0, "deleted": 0, "files": []}]});
+    api.ok(
+        M::POST,
+        &format!("{ws}/runs"),
+        &key,
+        Some(json!({"runs": [work]})),
+    )
+    .await;
+
+    let seen = api.ok(M::GET, &path, &owner, None).await;
+    assert_eq!(seen["read"]["computer"]["name"], "MacBook");
+    let brief: Vec<Value> = seen["branches"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| {
+            json!([
+                b["name"],
+                b["state"],
+                b["issue"]["title"],
+                b["agent"]["name"],
+                b["computer"]["name"]
+            ])
+        })
+        .collect();
+    assert_eq!(
+        json!(brief),
+        json!([
+            ["rain", "working", "Rain", "Claude", "MacBook"],
+            ["side", "open", null, null, null],
+            [
+                format!("{}-old", ids[2].to_lowercase()),
+                "merged",
+                "Old",
+                null,
+                null
+            ],
+            [null, "merged", "Snow", "Claude", null],
+        ])
+    );
+    assert_eq!(seen["branches"][0]["conflicts"], json!(["game.txt"]));
+    let main = &seen["commits"];
+    assert_eq!(
+        (&main[0]["tag"], &main[0]["branch"]),
+        (&json!("v1"), &json!("c".repeat(40)))
+    );
+    assert_eq!(main[1]["branch"], seen["branches"][3]["id"]);
+    assert_eq!(main[2]["branch"], Value::Null);
+    let project = api
+        .ok(M::GET, &format!("{ws}/projects/{game}"), &owner, None)
+        .await;
+    assert_eq!(project["project"]["branches"], true);
+
+    // The agent has asked and waits; the work on a deleted issue is not shown.
+    report(json!([game]), json!([])).await;
+    let question = Some(json!({"body": "How strong?", "question": true}));
+    let ask = format!("{ws}/issues/{}/comments", ids[0]);
+    api.ok(M::POST, &ask, &key, question).await;
+    let gone = format!("{ws}/issues/{}", ids[1]);
+    api.ok(M::DELETE, &gone, &owner, None).await;
+    let seen = api.ok(M::GET, &path, &owner, None).await;
+    assert_eq!(seen["branches"][0]["state"], "waiting");
+    assert_eq!(seen["branches"].as_array().unwrap().len(), 3);
+
+    told["commits"][0]["sha"] = json!("nothing");
+    assert_eq!(
+        api.status(M::PUT, &path, &key, Some(told)).await,
+        StatusCode::BAD_REQUEST
+    );
+    assert!(
+        !api.status(M::GET, &path, &stranger, None)
+            .await
+            .is_success()
+    );
+    // The folder is not on the computer any more.
+    report(json!([]), json!([])).await;
+    let seen = api.ok(M::GET, &path, &owner, None).await;
+    assert_eq!(seen["read"], Value::Null);
+}

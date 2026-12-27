@@ -101,6 +101,10 @@ listens, only while there is something to get, and both check each other's certi
 and the commands never go through the API. The approval of commands and the folder `<repository>-release` are shared with releases, so
 a release and a test build do not run at once on a computer.
 
+Branches of projects are `desktop/src/branches.js` and `backend/src/branches.rs` ("Branches" in `docs/api.md`). The app only reads the
+owner's folder and fetches; a branch that is neither on the server nor of an issue is the owner's own and must not leave the computer.
+The API puts the reports of computers together and decides the state of a branch; where lines go on the map is `frontend/lib/branches.ts`.
+
 Where an issue goes from status to status is the path (`workflow_steps`, "How agents work" in `docs/api.md`): one for the workspace,
 laid by the API itself (`usual` in `backend/src/automation.rs`). It is not a setting: do not bring back paths of projects. Every
 agent has a status of its own (`statuses.agent_id`, `add_agent` in `backend/src/statuses.rs`, "Statuses" in `docs/api.md`), and work

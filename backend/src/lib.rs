@@ -12,6 +12,7 @@ pub mod auth;
 pub mod automation;
 pub mod billing;
 pub mod bots;
+pub mod branches;
 pub mod builds;
 pub mod comments;
 pub mod computers;
@@ -627,6 +628,10 @@ pub fn build_router(app: App) -> Router {
         .route(
             &format!("{ws}/video-workflows/{{project_id}}"),
             put(v::workflow_put),
+        )
+        .route(
+            &format!("{ws}/projects/{{project_id}}/branches"),
+            get(branches::get).put(branches::put),
         )
         .route(
             &format!("{ws}/projects/{{project_id}}/shipments"),

@@ -11,6 +11,7 @@ import {
 	ContactRoundIcon,
 	FolderKanbanIcon,
 	GaugeIcon,
+	GitBranchIcon,
 	HammerIcon,
 	ImageIcon,
 	InboxIcon,
@@ -148,6 +149,7 @@ function Menu() {
 		{path: "posts", label: t("Posts"), icon: SendIcon, telegram: true},
 		{path: "references", label: t("References"), icon: ImageIcon, detail: "reference"},
 		{path: "models", label: t("3D models"), icon: BoxIcon, detail: "model"},
+		{path: "branches", label: t("Branches"), icon: GitBranchIcon, branches: true},
 		{path: "test-builds", label: t("Test builds"), icon: HammerIcon, builds: true},
 		{path: "shipments", label: t("Releases"), icon: RocketIcon, ships: true},
 		{path: "contacts", label: t("Contacts"), icon: ContactRoundIcon},
@@ -206,6 +208,7 @@ function Menu() {
 								if (item.telegram && !projectChannels(telegram, project.id).length) return null;
 								if (item.ships && !project.ships && !active(`${base}/${item.path}`)) return null;
 								if (item.builds && !project.testBuilds && !active(`${base}/${item.path}`)) return null;
+								if (item.branches && !project.branches && !active(`${base}/${item.path}`)) return null;
 								const path = `${base}/${item.path}`;
 								const isActive = active(path) || Boolean(item.detail && active(`${base}/${item.detail}`));
 								const waits = waiting.sections?.[project.id]?.[item.path] ?? 0;
