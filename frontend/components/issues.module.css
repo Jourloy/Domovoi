@@ -67,11 +67,13 @@
 	padding: 6px;
 	min-width: 0;
 }
-.detailCast {
+.detailScroll {
 	flex: 1;
 	min-width: 0;
-	padding: 16px;
 	overflow-y: auto;
+}
+.detailCast {
+	padding: 16px;
 	background: transparent;
 }
 .list {

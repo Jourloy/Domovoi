@@ -590,12 +590,14 @@ export function IssuesView({
 					</div>
 					{opened ? (
 						<section {...sheet} className={styles.detail}>
-							{/* It scrolls by itself, so its figures need a cast of their own. */}
-							<AtmosphereCast className={styles.detailCast}>
-								<Attachments key={opened} identifier={opened}>
-									<IssueView identifier={opened} onClose={() => openIssue(null)} />
-								</Attachments>
-							</AtmosphereCast>
+							{/* It scrolls by itself, so its figures need a cast of their own. The cast lies inside what scrolls: Safari hides the text of a cast that scrolls itself. */}
+							<div className={styles.detailScroll}>
+								<AtmosphereCast className={styles.detailCast}>
+									<Attachments key={opened} identifier={opened}>
+										<IssueView identifier={opened} onClose={() => openIssue(null)} />
+									</Attachments>
+								</AtmosphereCast>
+							</div>
 						</section>
 					) : null}
 				</div>
