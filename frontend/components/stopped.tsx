@@ -50,15 +50,19 @@ export function StoppedAgents() {
 			footer={<p>{t("Fix the cause first, then retry: each agent goes on from where it stopped.")}</p>}
 			actions={
 				issues.length > 1 ? (
-					<Button
-						size="sm"
-						disabled={!left.length}
-						aria-busy={!left.length || undefined}
-						onClick={() => void retry(left)}
-					>
-						<RotateCcwIcon aria-hidden="true" strokeWidth={1.5} />
-						{left.length ? t("Retry all") : t("Retrying")}
-					</Button>
+					/* The bar of the window hides what the page paints under it, so its button needs a cast of its own. */
+					<AtmosphereCast className={styles.stoppedCast}>
+						<Button
+							size="sm"
+							data-a00-cast-mode="plain"
+							disabled={!left.length}
+							aria-busy={!left.length || undefined}
+							onClick={() => void retry(left)}
+						>
+							<RotateCcwIcon aria-hidden="true" strokeWidth={1.5} />
+							{left.length ? t("Retry all") : t("Retrying")}
+						</Button>
+					</AtmosphereCast>
 				) : null
 			}
 		>
