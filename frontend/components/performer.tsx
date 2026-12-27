@@ -4,7 +4,7 @@ import {useId, useState, type FormEvent} from "react";
 import {Button} from "@/components/cast/button";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Link} from "@/components/navigation";
 import {api, errorText, type Model, type TeamRole} from "@/lib/api";
 import {t} from "@/lib/language";
@@ -41,12 +41,16 @@ export function PerformerField({
 	return (
 		<Field>
 			<FieldLabel htmlFor={id}>{kind === "reference" ? t("Who draws") : kind === "animation" ? t("Who animates") : t("Who builds")}</FieldLabel>
-			<NativeSelect id={id} value={value} disabled={disabled} onChange={event => onChange(event.target.value)}>
-				<NativeSelectOption value="">{maker ? t("The team: {name}", {name: roleName(maker)}) : t("Choose an agent")}</NativeSelectOption>
-				{agents.map(agent => (
-					<NativeSelectOption key={agent.id} value={agent.id}>{agent.name}</NativeSelectOption>
-				))}
-			</NativeSelect>
+			<SelectBox
+				id={id}
+				value={value}
+				disabled={disabled}
+				onChange={onChange}
+				options={[
+					{value: "", label: maker ? t("The team: {name}", {name: roleName(maker)}) : t("Choose an agent")},
+					...agents.map(agent => ({value: agent.id, label: agent.name})),
+				]}
+			/>
 			{kind === "reference" && !agents.length ? (
 				<p className={app.muted}>{t("Only Codex and Antigravity (Gemini) can draw. Connect one of them in the settings.")}</p>
 			) : null}

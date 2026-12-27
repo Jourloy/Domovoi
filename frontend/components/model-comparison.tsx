@@ -1,7 +1,7 @@
 "use client";
 
 import {useCallback, useState} from "react";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/cast/table";
 import {api, type RunStats} from "@/lib/api";
 import {effortName} from "@/lib/automation";
@@ -47,32 +47,28 @@ export function ModelComparison({stats, period}: {stats: RunStats; period: Perio
 					{t("Model comparison")}
 				</h2>
 				<div className={own.filters}>
-					<NativeSelect aria-label={t("Type of work")} value={kind} onChange={event => setPicked(event.target.value)}>
-						{kinds.map(id => (
-							<NativeSelectOption key={id} value={id}>
-								{runKindNames[id] ?? id}
-							</NativeSelectOption>
-						))}
-					</NativeSelect>
+					<SelectBox aria-label={t("Type of work")} value={kind} onChange={setPicked} options={kinds.map(id => ({value: id, label: runKindNames[id] ?? id}))} />
 					{projects.length ? (
-						<NativeSelect aria-label={t("Project")} value={project} onChange={event => setProject(event.target.value)}>
-							<NativeSelectOption value="">{t("All projects")}</NativeSelectOption>
-							{projects.map(item => (
-								<NativeSelectOption key={item.id} value={item.id ?? ""}>
-									{item.name}
-								</NativeSelectOption>
-							))}
-						</NativeSelect>
+						<SelectBox
+							aria-label={t("Project")}
+							value={project}
+							onChange={setProject}
+							options={[
+								{value: "", label: t("All projects")},
+								...projects.map(item => ({value: item.id ?? "", label: item.name ?? ""})),
+							]}
+						/>
 					) : null}
 					{ws.labels.length ? (
-						<NativeSelect aria-label={t("Label")} value={label} onChange={event => setLabel(event.target.value)}>
-							<NativeSelectOption value="">{t("All labels")}</NativeSelectOption>
-							{ws.labels.map(item => (
-								<NativeSelectOption key={item.id} value={item.id}>
-									{item.name}
-								</NativeSelectOption>
-							))}
-						</NativeSelect>
+						<SelectBox
+							aria-label={t("Label")}
+							value={label}
+							onChange={setLabel}
+							options={[
+								{value: "", label: t("All labels")},
+								...ws.labels.map(item => ({value: item.id, label: item.name})),
+							]}
+						/>
 					) : null}
 				</div>
 			</div>

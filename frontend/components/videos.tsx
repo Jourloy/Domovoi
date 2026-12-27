@@ -8,7 +8,7 @@ import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, Di
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
@@ -201,14 +201,15 @@ export function VideosPage({projectId}: {projectId: string}) {
 								{t("Analytics")}
 							</Button>
 						</div>
-						<NativeSelect aria-label={t("Video format")} value={format} onChange={event => setFormat(event.target.value as VideoFormat | "")}>
-							<NativeSelectOption value="">{t("All formats · {length}", {length: visible.length})}</NativeSelectOption>
-							{Object.entries(videoFormats).map(([key, name]) => (
-								<NativeSelectOption key={key} value={key}>
-									{name} · {visible.filter(video => video.format === key).length}
-								</NativeSelectOption>
-							))}
-						</NativeSelect>
+						<SelectBox
+							aria-label={t("Video format")}
+							value={format}
+							onChange={next => setFormat(next as VideoFormat | "")}
+							options={[
+								{value: "", label: t("All formats · {length}", {length: visible.length})},
+								...Object.entries(videoFormats).map(([key, name]) => ({value: key, label: `${name} · ${visible.filter(video => video.format === key).length}`})),
+							]}
+						/>
 					</div>
 					{view !== "analytics" && visible.length < all.length ? (
 						<p className={app.muted}>
@@ -533,11 +534,12 @@ function NewVideoDialog({
 					</Field>
 					<Field>
 						<FieldLabel htmlFor={`${id}-format`}>{t("Format")}</FieldLabel>
-						<NativeSelect id={`${id}-format`} value={format ?? "video"} onChange={event => setFormat(event.target.value as VideoFormat)}>
-							{Object.entries(videoFormats).map(([key, name]) => (
-								<NativeSelectOption key={key} value={key}>{name}</NativeSelectOption>
-							))}
-						</NativeSelect>
+						<SelectBox
+							id={`${id}-format`}
+							value={format ?? "video"}
+							onChange={next => setFormat(next as VideoFormat)}
+							options={Object.entries(videoFormats).map(([key, name]) => ({value: key, label: name}))}
+						/>
 					</Field>
 					<Field>
 						<FieldLabel htmlFor={`${id}-idea`}>{t("Idea")}</FieldLabel>

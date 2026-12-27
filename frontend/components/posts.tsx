@@ -6,7 +6,7 @@ import {useCallback, useEffect, useState} from "react";
 import {Button} from "@/components/cast/button";
 import {sheet} from "@/components/cast/figures";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Link, usePathname, useRouter} from "@/components/navigation";
 import {api, type Post} from "@/lib/api";
@@ -79,14 +79,15 @@ export function PostsPage() {
 			/>
 			<section className={issues.view} aria-label={t("Posts")}>
 				<div className={issues.toolbar}>
-					<NativeSelect aria-label={t("Project")} value={project?.id ?? ""} onChange={event => choose(event.target.value)}>
-						<NativeSelectOption value="">{t("All projects")}</NativeSelectOption>
-						{ws.projects.map(item => (
-							<NativeSelectOption key={item.id} value={item.id}>
-								{item.name}
-							</NativeSelectOption>
-						))}
-					</NativeSelect>
+					<SelectBox
+						aria-label={t("Project")}
+						value={project?.id ?? ""}
+						onChange={choose}
+						options={[
+							{value: "", label: t("All projects")},
+							...ws.projects.map(item => ({value: item.id, label: item.name})),
+						]}
+					/>
 				</div>
 				{setup && !setup.channels.length ? (
 					<p className={app.muted}>

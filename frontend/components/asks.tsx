@@ -1,5 +1,5 @@
 import {useLayoutEffect, useRef, useState} from "react";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {ToggleGroup, ToggleGroupItem} from "@/components/cast/toggle-group";
 import {toast} from "@jourloy/00/ui/toast";
 import {api, errorText, type AskRule, type Roles, type TeamRole} from "@/lib/api";
@@ -118,16 +118,13 @@ export function Asks({
 										{name}
 									</span>
 									{mode === "free" ? (
-										<NativeSelect
+										<SelectBox
 											size="sm"
 											aria-label={t("{role}: how much for one issue", {role: name})}
 											value={max}
-											onChange={event => void set(role, {mode, max: Number(event.target.value)})}
-										>
-											{Array.from({length: MOST}, (_, i) => i + 1).map(n => (
-												<NativeSelectOption key={n} value={n}>{t("up to {n} per issue", {n})}</NativeSelectOption>
-											))}
-										</NativeSelect>
+											onChange={next => void set(role, {mode, max: next})}
+											options={Array.from({length: MOST}, (_, i) => i + 1).map(n => ({value: n, label: t("up to {n} per issue", {n})}))}
+										/>
 									) : null}
 									<ToggleGroup
 										aria-label={t("{role}: may {asker} ask it", {role: name, asker: roleName(from)})}

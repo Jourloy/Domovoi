@@ -6,7 +6,7 @@ import {Button} from "@/components/cast/button";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Switch} from "@jourloy/00/ui/switch";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
@@ -419,18 +419,21 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 			{saved ? null : (
 				<Field>
 					<FieldLabel htmlFor={kindId}>{t("Type")}</FieldLabel>
-					<NativeSelect id={kindId} value={kind} onChange={event => {
-						setKind(event.target.value as DraftKind);
-						setError(null);
-					}}>
-						{(Object.keys(draftKinds) as DraftKind[]).map(key =>
-							(defaults.parent && key !== "task" && key !== "evaluation") ||
-							(recurring && !repeatableKinds.includes(key)) ||
-							(key === "post" && !channels.length && kind !== "post") ? null : (
-								<NativeSelectOption key={key} value={key}>{issueNames[key]}</NativeSelectOption>
-							)
-						)}
-					</NativeSelect>
+					<SelectBox
+						id={kindId}
+						value={kind}
+						onChange={next => {
+							setKind(next);
+							setError(null);
+						}}
+						options={(Object.keys(draftKinds) as DraftKind[])
+							.filter(key => !(
+								(defaults.parent && key !== "task" && key !== "evaluation") ||
+								(recurring && !repeatableKinds.includes(key)) ||
+								(key === "post" && !channels.length && kind !== "post")
+							))
+							.map(key => ({value: key, label: issueNames[key]}))}
+					/>
 				</Field>
 			)}
 			{untitled ? null : (
@@ -482,11 +485,12 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 				<Field>
 					<FieldLabel htmlFor={agentFieldId}>{measure ? t("Who measures") : t("Evaluator")}</FieldLabel>
 					{selected ? (
-						<NativeSelect id={agentFieldId} value={selected.id} onChange={event => setChosenAgent(event.target.value)}>
-							{agents.map(agent => (
-								<NativeSelectOption key={agent.id} value={agent.id}>{ws.member(agent.id)?.name}</NativeSelectOption>
-							))}
-						</NativeSelect>
+						<SelectBox
+							id={agentFieldId}
+							value={selected.id}
+							onChange={setChosenAgent}
+							options={agents.map(agent => ({value: agent.id, label: ws.member(agent.id)?.name ?? t("Agent")}))}
+						/>
 					) : null}
 					{!project ? <p className={styles.muted}>{t("Choose a project in the issue properties.")}</p> : !settings ? (
 						<p className={styles.muted}>{t("Loading agent settings…")}</p>

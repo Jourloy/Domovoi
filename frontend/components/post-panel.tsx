@@ -8,7 +8,7 @@ import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Switch} from "@jourloy/00/ui/switch";
 import {Textarea} from "@jourloy/00/ui/textarea";
@@ -526,31 +526,23 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 								return (
 									<li key={`${item.attachmentId}-${index}`} className={styles.item}>
 										<Thumb file={file} />
-										<NativeSelect
+										<SelectBox
 											className={styles.itemMain}
 											aria-label={t("File {index}", {index: index + 1})}
 											value={item.attachmentId}
-											onChange={event => media(index, {attachmentId: event.target.value})}
-										>
-											{file ? null : <NativeSelectOption value={item.attachmentId}>{t("File unavailable")}</NativeSelectOption>}
-											{files.map(option => (
-												<NativeSelectOption key={option.id} value={option.id}>
-													{option.fileName}, {fileSize(option.size)}
-												</NativeSelectOption>
-											))}
-										</NativeSelect>
-										<NativeSelect
+											onChange={next => media(index, {attachmentId: next})}
+											options={[
+												...(file ? [] : [{value: item.attachmentId, label: t("File unavailable")}]),
+												...files.map(option => ({value: option.id, label: `${option.fileName}, ${fileSize(option.size)}`})),
+											]}
+										/>
+										<SelectBox
 											aria-label={t("How to send file {index}", {index: index + 1})}
 											value={item.kind}
 											disabled={published}
-											onChange={event => media(index, {kind: event.target.value as MediaKind})}
-										>
-											{Object.entries(mediaKindNames).map(([kind, name]) => (
-												<NativeSelectOption key={kind} value={kind}>
-													{name}
-												</NativeSelectOption>
-											))}
-										</NativeSelect>
+											onChange={next => media(index, {kind: next as MediaKind})}
+											options={Object.entries(mediaKindNames).map(([kind, name]) => ({value: kind, label: name}))}
+										/>
 										{spoilerKinds.includes(item.kind) ? (
 											<label className={styles.check}>
 												<Checkbox checked={item.spoiler} onCheckedChange={spoiler => media(index, {spoiler})} />
@@ -590,21 +582,18 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 					)}
 					<div className={styles.actions}>
 						{!published && unused.length && content.media.length < MEDIA_LIMIT ? (
-							<NativeSelect
+							<SelectBox
 								aria-label={t("Add an issue file")}
 								value=""
-								onChange={event => {
-									const file = fileOf(event.target.value);
+								onChange={next => {
+									const file = fileOf(next);
 									if (file) append(file);
 								}}
-							>
-								<NativeSelectOption value="">{t("Add an issue file")}</NativeSelectOption>
-								{unused.map(file => (
-									<NativeSelectOption key={file.id} value={file.id}>
-										{file.fileName}, {fileSize(file.size)}
-									</NativeSelectOption>
-								))}
-							</NativeSelect>
+								options={[
+									{value: "", label: t("Add an issue file")},
+									...unused.map(file => ({value: file.id, label: `${file.fileName}, ${fileSize(file.size)}`})),
+								]}
+							/>
 						) : null}
 						<input
 							ref={upload}
@@ -746,18 +735,15 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 								) : null}
 								<Field>
 									<FieldLabel htmlFor={`${id}-correct`}>{t("Type")}</FieldLabel>
-									<NativeSelect
+									<SelectBox
 										id={`${id}-correct`}
 										value={poll.correct === null ? "" : String(poll.correct)}
-										onChange={event => setPoll(event.target.value ? {correct: Number(event.target.value), multiple: false} : {correct: null})}
-									>
-										<NativeSelectOption value="">{t("Poll")}</NativeSelectOption>
-										{poll.options.map((option, index) => (
-											<NativeSelectOption key={index} value={String(index)}>
-												{t("Quiz, correct answer: {option}", {option: option || t("option {index}", {index: index + 1})})}
-											</NativeSelectOption>
-										))}
-									</NativeSelect>
+										onChange={next => setPoll(next ? {correct: Number(next), multiple: false} : {correct: null})}
+										options={[
+											{value: "", label: t("Poll")},
+											...poll.options.map((option, index) => ({value: String(index), label: t("Quiz, correct answer: {option}", {option: option || t("option {index}", {index: index + 1})})})),
+										]}
+									/>
 								</Field>
 								{poll.correct === null ? (
 									<label className={styles.check}>
@@ -823,15 +809,16 @@ function PostEditor({post, onSaved, onClose}: {post: Post; onSaved: (post: Post)
 						{content.media.length ? null : (
 							<Field>
 								<FieldLabel htmlFor={`${id}-preview`}>{t("Preview of the first link")}</FieldLabel>
-								<NativeSelect
+								<SelectBox
 									id={`${id}-preview`}
 									value={content.linkPreview}
-									onChange={event => change({linkPreview: event.target.value as PostContent["linkPreview"]})}
-								>
-									<NativeSelectOption value="auto">{t("Below the text")}</NativeSelectOption>
-									<NativeSelectOption value="above">{t("Above the text")}</NativeSelectOption>
-									<NativeSelectOption value="off">{t("No preview")}</NativeSelectOption>
-								</NativeSelect>
+									onChange={next => change({linkPreview: next})}
+									options={[
+										{value: "auto", label: t("Below the text")},
+										{value: "above", label: t("Above the text")},
+										{value: "off", label: t("No preview")},
+									]}
+								/>
 							</Field>
 						)}
 						<div className={styles.channels} role="group" aria-labelledby={`${id}-channels`}>

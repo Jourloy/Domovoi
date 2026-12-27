@@ -11,8 +11,7 @@ import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, Di
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@jourloy/00/ui/select";
+import {Select, SelectBox, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/cast/select";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
@@ -146,22 +145,24 @@ export function ConversationsPage({projectId}: {projectId: string}) {
 			<section className={list.view} aria-label={t("Conversations")}>
 				<div className={list.toolbar}>
 					<SearchField label={t("Contact, subject or text")} value={query} onChange={setQuery} />
-					<NativeSelect aria-label={t("State")} value={state} onChange={event => choose("state", event.target.value)}>
-						<NativeSelectOption value="">{t("Any state")}</NativeSelectOption>
-						{stateOrder.map(item => (
-							<NativeSelectOption key={item} value={item}>
-								{stateNames[item]}
-							</NativeSelectOption>
-						))}
-					</NativeSelect>
-					<NativeSelect aria-label={t("Channel")} value={channel} onChange={event => choose("channel", event.target.value)}>
-						<NativeSelectOption value="">{t("Email and social")}</NativeSelectOption>
-						{channelOrder.map(item => (
-							<NativeSelectOption key={item} value={item}>
-								{channelNames[item]}
-							</NativeSelectOption>
-						))}
-					</NativeSelect>
+					<SelectBox
+						aria-label={t("State")}
+						value={state}
+						onChange={next => choose("state", next)}
+						options={[
+							{value: "", label: t("Any state")},
+							...stateOrder.map(item => ({value: item, label: stateNames[item]})),
+						]}
+					/>
+					<SelectBox
+						aria-label={t("Channel")}
+						value={channel}
+						onChange={next => choose("channel", next)}
+						options={[
+							{value: "", label: t("Email and social")},
+							...channelOrder.map(item => ({value: item, label: channelNames[item]})),
+						]}
+					/>
 				</div>
 				<PagedList
 					load={load}
@@ -259,17 +260,12 @@ function MessageFields({
 				{out ? (
 					<Field>
 						<FieldLabel htmlFor={`${id}-status`}>{t("Status")}</FieldLabel>
-						<NativeSelect
+						<SelectBox
 							id={`${id}-status`}
 							value={value.status}
-							onChange={event => set({status: event.target.value as MessageStatus})}
-						>
-							{statusOrder.map(status => (
-								<NativeSelectOption key={status} value={status}>
-									{statusNames[status]}
-								</NativeSelectOption>
-							))}
-						</NativeSelect>
+							onChange={next => set({status: next})}
+							options={statusOrder.map(status => ({value: status, label: statusNames[status]}))}
+						/>
 					</Field>
 				) : null}
 				{out && value.status === "draft" ? null : (
@@ -431,16 +427,15 @@ function NewConversationForm({contact: fixed, projectId, onClose}: {contact?: Co
 			)}
 			<Field>
 				<FieldLabel htmlFor={`${id}-channel`}>{t("Channel")}</FieldLabel>
-				<NativeSelect id={`${id}-channel`} value={channel} onChange={event => setChannel(event.target.value as Channel)}>
-					{channelOrder.map(item => {
+				<SelectBox
+					id={`${id}-channel`}
+					value={channel}
+					onChange={setChannel}
+					options={channelOrder.map(item => {
 						const address = addressOf(contact, item);
-						return (
-							<NativeSelectOption key={item} value={item}>
-								{address ? `${channelNames[item]}: ${channelText(address)}` : channelNames[item]}
-							</NativeSelectOption>
-						);
+						return {value: item, label: address ? `${channelNames[item]}: ${channelText(address)}` : channelNames[item]};
 					})}
-				</NativeSelect>
+				/>
 			</Field>
 			<Field>
 				<FieldLabel htmlFor={`${id}-subject`}>{t("Subject")}</FieldLabel>

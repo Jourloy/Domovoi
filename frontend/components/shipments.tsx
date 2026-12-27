@@ -7,7 +7,7 @@ import {Button} from "@/components/cast/button";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {toast} from "@jourloy/00/ui/toast";
 import {api, errorText, type Project, type ProjectShipments, type Shipment, type ShipmentPlan, type ShipmentTarget} from "@/lib/api";
@@ -305,13 +305,7 @@ function ShipDialog({
 					{plan.channels.length ? (
 						<Field>
 							<FieldLabel htmlFor={`${id}-channel`}>{t("Where to")}</FieldLabel>
-							<NativeSelect id={`${id}-channel`} value={channel ?? ""} onChange={event => setChannel(event.target.value)}>
-								{plan.channels.map(name => (
-									<NativeSelectOption key={name} value={name}>
-										{name}
-									</NativeSelectOption>
-								))}
-							</NativeSelect>
+							<SelectBox id={`${id}-channel`} value={channel ?? ""} onChange={setChannel} options={plan.channels.map(name => ({value: name, label: name}))} />
 						</Field>
 					) : null}
 					<fieldset className={styles.choices}>

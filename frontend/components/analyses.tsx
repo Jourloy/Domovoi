@@ -14,7 +14,7 @@ import {
 } from "@/components/cast/dropdown-menu";
 import {Empty, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {sheet} from "@/components/cast/figures";
 import {Link, useRouter} from "@/components/navigation";
 import {ApiError, api, errorText} from "@/lib/api";
@@ -251,14 +251,16 @@ function AnalysisAgent({analysis, onSaved}: {analysis: Analysis; onSaved: () => 
 		<Field className={styles.agent}>
 			<FieldLabel htmlFor={id}>{t("Agent")}</FieldLabel>
 			<div className={app.chips}>
-				<NativeSelect id={id} value={value} disabled={busy} onChange={event => setChoice(event.target.value)}>
-					<NativeSelectOption value="">{t("Any available")}</NativeSelectOption>
-					{options.map(agentId => (
-						<NativeSelectOption key={agentId} value={agentId}>
-							{member(agentId)?.name ?? t("Agent")}
-						</NativeSelectOption>
-					))}
-				</NativeSelect>
+				<SelectBox
+					id={id}
+					value={value}
+					disabled={busy}
+					onChange={setChoice}
+					options={[
+						{value: "", label: t("Any available")},
+						...options.map(agentId => ({value: agentId, label: member(agentId)?.name ?? t("Agent")})),
+					]}
+				/>
 				<Button
 					variant={failed ? "default" : "outline"}
 					disabled={busy || (!failed && value === current)}

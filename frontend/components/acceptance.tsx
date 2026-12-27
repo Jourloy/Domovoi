@@ -3,7 +3,7 @@
 import {useId, useState} from "react";
 import {FieldDescription, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import type {AutoAccept, Skill} from "@/lib/api";
 import {t} from "@/lib/language";
 import videos from "./videos.module.css";
@@ -46,22 +46,17 @@ export function Acceptance({
 		<div className={videos.autoAccept}>
 			<FieldLabel htmlFor={id}>{checker ? t("When work goes back") : t("Who accepts its work on 3D models")}</FieldLabel>
 			<div className={videos.autoBar}>
-				<NativeSelect id={id} value={rule} onChange={event => change(event.target.value as typeof rule, text)}>
-					<NativeSelectOption value="me">{checker ? t("Never, it only reports") : t("You")}</NativeSelectOption>
-					{checker ? (
-						<>
-							<NativeSelectOption value="average">{t("By the average score")}</NativeSelectOption>
-							<NativeSelectOption value="minimum">{t("By every score")}</NativeSelectOption>
-						</>
-					) : null}
-					{skill === "modeller" ? (
-						<>
-							<NativeSelectOption value="average" disabled={!checked}>{t("The checker, by the average score")}</NativeSelectOption>
-							<NativeSelectOption value="minimum" disabled={!checked}>{t("The checker, by every score")}</NativeSelectOption>
-						</>
-					) : null}
-					{checker ? null : <NativeSelectOption value="always">{t("Nobody, it goes on at once")}</NativeSelectOption>}
-				</NativeSelect>
+				<SelectBox
+					id={id}
+					value={rule}
+					onChange={next => change(next as typeof rule, text)}
+					options={[
+						{value: "me", label: checker ? t("Never, it only reports") : t("You")},
+						...(checker ? [{value: "average", label: t("By the average score")}, {value: "minimum", label: t("By every score")}] : []),
+						...(skill === "modeller" ? [{value: "average", label: t("The checker, by the average score"), disabled: !checked}, {value: "minimum", label: t("The checker, by every score"), disabled: !checked}] : []),
+						...(checker ? [] : [{value: "always", label: t("Nobody, it goes on at once")}]),
+					]}
+				/>
 				{scored ? (
 					<Input
 						className={videos.threshold}

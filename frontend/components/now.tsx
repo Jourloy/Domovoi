@@ -8,7 +8,7 @@ import {Badge} from "@jourloy/00/ui/badge";
 import {Button} from "@/components/cast/button";
 import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@/components/cast/dropdown-menu";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Progress} from "@jourloy/00/ui/progress";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {toast} from "@jourloy/00/ui/toast";
@@ -129,14 +129,12 @@ export function NowPage() {
 					{computers.length > 1 && computer ? (
 						<Field className={styles.device}>
 							<FieldLabel htmlFor={id}>{t("Load over a day on")}</FieldLabel>
-							<NativeSelect id={id} value={computer.id} onChange={event => setPicked(event.target.value)}>
-								{computers.map(item => (
-									<NativeSelectOption key={item.id} value={item.id}>
-										{item.name}
-										{item.online ? "" : t(" (offline)")}
-									</NativeSelectOption>
-								))}
-							</NativeSelect>
+							<SelectBox
+								id={id}
+								value={computer.id}
+								onChange={setPicked}
+								options={computers.map(item => ({value: item.id, label: `${item.name}${item.online ? "" : t(" (offline)")}`}))}
+							/>
 						</Field>
 					) : null}
 					{computer ? <Pulse key={`pulse ${computer.id}`} computer={computer.id} /> : null}

@@ -11,8 +11,7 @@ import {
 import {Button, buttonCast, buttonVariants} from "@/components/cast/button";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {NativeSelect, NativeSelectOptGroup, NativeSelectOption} from "@jourloy/00/ui/native-select";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@jourloy/00/ui/select";
+import {Select, SelectBox, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/cast/select";
 import {Spinner} from "@jourloy/00/ui/spinner";
 import {toast} from "@jourloy/00/ui/toast";
 import {picked} from "@/components/cast/figures";
@@ -538,15 +537,12 @@ export function SettingsPage() {
 				<div className={own.layout}>
 					<div className={own.phoneMenu}>
 						<label className={styles.srOnly} htmlFor={`${id}-page`}>{t("Settings page")}</label>
-						<NativeSelect id={`${id}-page`} value={current.id} onChange={event => router.push(address(event.target.value))}>
-							{sections.map(section => (
-								<NativeSelectOptGroup key={section.title} label={section.title}>
-									{section.items.map(item => (
-										<NativeSelectOption key={item.id} value={item.id}>{item.name}</NativeSelectOption>
-									))}
-								</NativeSelectOptGroup>
-							))}
-						</NativeSelect>
+						<SelectBox
+							id={`${id}-page`}
+							value={current.id}
+							onChange={next => router.push(address(next))}
+							options={sections.map(section => ({label: section.title, items: section.items.map(item => ({value: item.id, label: item.name}))}))}
+						/>
 					</div>
 					<Menu sections={sections} current={current.id} address={address} />
 					<div ref={page} className={own.page}>

@@ -6,7 +6,7 @@ import {Button} from "@/components/cast/button";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
 import {Field, FieldDescription, FieldLabel} from "@jourloy/00/ui/field";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
@@ -368,16 +368,18 @@ function RuleDialog({
 				<form id={id} className={app.form} onSubmit={event => void submit(event)}>
 					<Field>
 						<FieldLabel htmlFor={`${id}-status`}>{t("Build when an issue comes to")}</FieldLabel>
-						<NativeSelect id={`${id}-status`} value={statusId} disabled={!pushed && !statusId} onChange={event => setStatusId(event.target.value)}>
-							<NativeSelectOption value="">{t("Only when I press “Build now”")}</NativeSelectOption>
-							{listOrder(statusesFor(ws.statuses, project, statusId))
-								.filter(status => status.type !== "canceled")
-								.map(status => (
-									<NativeSelectOption key={status.id} value={status.id}>
-										{status.name}
-									</NativeSelectOption>
-								))}
-						</NativeSelect>
+						<SelectBox
+							id={`${id}-status`}
+							value={statusId}
+							disabled={!pushed && !statusId}
+							onChange={setStatusId}
+							options={[
+								{value: "", label: t("Only when I press “Build now”")},
+								...listOrder(statusesFor(ws.statuses, project, statusId))
+									.filter(status => status.type !== "canceled")
+									.map(status => ({value: status.id, label: status.name})),
+							]}
+						/>
 						{automation && !pushed ? (
 							<FieldDescription>
 								{rich("Builds take the main branch on the server. To build by status, turn on finishing work there for this project in <a>the agent settings</a>.", {a: text => <Link href={`/w/${ws.slug}/settings?tab=projects`}>{text}</Link>})}

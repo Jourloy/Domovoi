@@ -16,7 +16,7 @@ import {
 import {Button} from "@/components/cast/button";
 import {ChartContainer, ChartTooltip, ChartTooltipContent} from "@jourloy/00/ui/chart";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/ui/collapsible";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/cast/table";
 import {Link} from "@/components/navigation";
 import {api, type Analytics, type StatSource, type YoutubeChannel} from "@/lib/api";
@@ -455,17 +455,12 @@ function Days({
 			{total ? (
 				<section className={styles.block} aria-label="YouTube">
 					<div className={styles.blockHead}>
-						<NativeSelect
+						<SelectBox
 							aria-label={t("YouTube metric")}
 							value={index}
-							onChange={event => setIndex(Number(event.target.value))}
-						>
-							{youtubeMetrics.map((metric, i) => (
-								<NativeSelectOption key={metric.id} value={i}>
-									{`YouTube · ${metric.name}`}
-								</NativeSelectOption>
-							))}
-						</NativeSelect>
+							onChange={setIndex}
+							options={youtubeMetrics.map((metric, i) => ({value: i, label: `YouTube · ${metric.name}`}))}
+						/>
 						<p className={styles.figure}>
 							<strong>{format(total.totals[index])}</strong>{" "}
 							{total.known < days
@@ -489,17 +484,12 @@ function Days({
 			{target && change && game ? (
 				<section className={styles.block} aria-label={gamePlatformNames[target.source.platform]}>
 					<div className={styles.blockHead}>
-						<NativeSelect
+						<SelectBox
 							aria-label={t("Game metric")}
 							value={target.id}
-							onChange={event => setChoice(event.target.value)}
-						>
-							{choices.map(item => (
-								<NativeSelectOption key={item.id} value={item.id}>
-									{gamePlatformNames[item.source.platform]} · {item.metric.name}
-								</NativeSelectOption>
-							))}
-						</NativeSelect>
+							onChange={setChoice}
+							options={choices.map(item => ({value: item.id, label: `${gamePlatformNames[item.source.platform]} · ${item.metric.name}`}))}
+						/>
 						<p className={styles.figure}>
 							{byPlayers
 								? t("Players with Steam in {languageName}", {languageName: languageName(language)})

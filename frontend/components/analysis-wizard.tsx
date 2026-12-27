@@ -9,7 +9,7 @@ import {AtmosphereWindow} from "@/components/cast/window";
 import {Button} from "@/components/cast/button";
 import {Field, FieldDescription, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {card} from "@/components/cast/figures";
 import {AtmosphereCast} from "@jourloy/00/components/AtmosphereCast";
@@ -566,21 +566,16 @@ function Wizard({initial, from}: {initial?: AnalysisBrief; from?: string}) {
 								{agents.length ? (
 									<Field>
 										<FieldLabel htmlFor="analysis-agent">{t("Agent")}</FieldLabel>
-										<NativeSelect
+										<SelectBox
 											id="analysis-agent"
 											disabled={busy}
 											value={agentId}
-											onChange={event => setChoice(event.target.value)}
-										>
-											<NativeSelectOption value="">
-												{t("Any available")}
-											</NativeSelectOption>
-											{agents.map(agent => (
-												<NativeSelectOption key={agent.id} value={agent.id}>
-													{member(agent.id)?.name ?? t("Agent")}
-												</NativeSelectOption>
-											))}
-										</NativeSelect>
+											onChange={setChoice}
+											options={[
+												{value: "", label: t("Any available")},
+												...agents.map(agent => ({value: agent.id, label: member(agent.id)?.name ?? t("Agent")})),
+											]}
+										/>
 										<FieldDescription>
 											{t("The chosen agent does every stage. If you do not choose one, the stages are split between the enabled agents.")}
 										</FieldDescription>

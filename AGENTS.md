@@ -245,6 +245,10 @@ The site is drawn in the "Cast" edition of 00 (§20.17 of the design system). Ta
 `picked`) instead of a border, a background or a shadow. What scrolls by itself, floats over the page or opens above it needs an
 `AtmosphereCast` of its own.
 
+Never use a native `<select>` or `NativeSelect`: its open list is drawn by the system, not by 00. One value of a list is chosen with
+`SelectBox` from `frontend/components/cast/select.tsx`, with a picture in the lines or several values with `Select` from there. ESLint
+checks it. In the app the list of a `<select>` is drawn by `desktop/src/ui/app.js`.
+
 The site draws its own cursor (`frontend/components/cursor.tsx`) and hides the browser's. Its shape over an element is `--cursor`,
 the common ones are in `cursor.css`: where a style sets `cursor: grab`, set `--cursor: grab` next to it. The pause turns the cursor off
 everywhere, the setting in "Language and look" only in the tracker: a public page needs a pause button (`usePause`) and a place in `PUBLIC`.

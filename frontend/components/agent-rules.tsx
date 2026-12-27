@@ -17,7 +17,7 @@ import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/u
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
 import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from "@/components/cast/dropdown-menu";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
 import {api, errorText, type AgentRules, type Computer, type Project} from "@/lib/api";
@@ -425,26 +425,21 @@ function RulesPreview({
 							{project ? null : (
 								<Field className={styles.scopeField}>
 									<FieldLabel htmlFor={`${id}-project`}>{t("Project")}</FieldLabel>
-									<NativeSelect id={`${id}-project`} value={picked} onChange={event => setPicked(event.target.value)}>
-										<NativeSelectOption value="">{t("No project")}</NativeSelectOption>
-										{ws.projects.map(item => (
-											<NativeSelectOption key={item.id} value={item.id}>
-												{item.name}
-											</NativeSelectOption>
-										))}
-									</NativeSelect>
+									<SelectBox
+										id={`${id}-project`}
+										value={picked}
+										onChange={setPicked}
+										options={[
+											{value: "", label: t("No project")},
+											...ws.projects.map(item => ({value: item.id, label: item.name})),
+										]}
+									/>
 								</Field>
 							)}
 							{computers.length > 1 ? (
 								<Field className={styles.scopeField}>
 									<FieldLabel htmlFor={`${id}-computer`}>{t("Computer")}</FieldLabel>
-									<NativeSelect id={`${id}-computer`} value={computerId} onChange={event => setPlace(event.target.value)}>
-										{computers.map(item => (
-											<NativeSelectOption key={item.id} value={item.id}>
-												{item.name}
-											</NativeSelectOption>
-										))}
-									</NativeSelect>
+									<SelectBox id={`${id}-computer`} value={computerId} onChange={setPlace} options={computers.map(item => ({value: item.id, label: item.name}))} />
 								</Field>
 							) : null}
 						</div>

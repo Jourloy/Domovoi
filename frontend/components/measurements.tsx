@@ -10,7 +10,7 @@ import {ChartContainer, ChartTooltip, ChartTooltipContent} from "@jourloy/00/ui/
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/ui/collapsible";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/cast/table";
 import {toast} from "@jourloy/00/ui/toast";
@@ -277,13 +277,7 @@ function Lines({
 			{lines.length > 1 ? (
 				<Field className={styles.line}>
 					<FieldLabel htmlFor={`${id}-line`}>{t("Series")}</FieldLabel>
-					<NativeSelect id={`${id}-line`} value={line.id} onChange={event => setChosen(event.target.value)}>
-						{lines.map(item => (
-							<NativeSelectOption key={item.id} value={item.id}>
-								{item.name}
-							</NativeSelectOption>
-						))}
-					</NativeSelect>
+					<SelectBox id={`${id}-line`} value={line.id} onChange={setChosen} options={lines.map(item => ({value: item.id, label: item.name}))} />
 					<p className={app.muted}>{t("Numbers are compared only within a series: one scenario on one computer.")}</p>
 				</Field>
 			) : null}

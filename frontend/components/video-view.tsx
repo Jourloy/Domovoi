@@ -9,7 +9,7 @@ import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Progress} from "@jourloy/00/ui/progress";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Textarea} from "@jourloy/00/ui/textarea";
@@ -300,11 +300,12 @@ export function VideoView({identifier}: {identifier: string}) {
 					<dl className={styles.props}>
 						<dt>{t("Format")}</dt>
 						<dd>
-							<NativeSelect aria-label={t("Video format")} value={video.format} onChange={event => void patch({format: event.target.value as VideoFormat})}>
-								{Object.entries(videoFormats).map(([key, name]) => (
-									<NativeSelectOption key={key} value={key}>{name}</NativeSelectOption>
-								))}
-							</NativeSelect>
+							<SelectBox
+								aria-label={t("Video format")}
+								value={video.format}
+								onChange={next => void patch({format: next as VideoFormat})}
+								options={Object.entries(videoFormats).map(([key, name]) => ({value: key, label: name}))}
+							/>
 						</dd>
 						<dt>{video.imported ? t("Source") : t("Stage")}</dt>
 						<dd>{video.imported ? "YouTube" : awaitingYoutube(video) ? t("Scheduled on YouTube") : stageNames[video.stage]}</dd>
@@ -779,13 +780,12 @@ function Localize({
 		>
 			<Field>
 				<FieldLabel htmlFor={`${id}-language`}>{t("Video language")}</FieldLabel>
-				<NativeSelect id={`${id}-language`} value={language} onChange={event => setLanguage(event.target.value)}>
-					{languageCodes.map(code => (
-						<NativeSelectOption key={code} value={code}>
-							{languageName(code)}
-						</NativeSelectOption>
-					))}
-				</NativeSelect>
+				<SelectBox
+					id={`${id}-language`}
+					value={language}
+					onChange={setLanguage}
+					options={languageCodes.map(code => ({value: code, label: languageName(code)}))}
+				/>
 			</Field>
 			{translatable ? (
 				<fieldset className={`${styles.platforms} ${styles.languages}`}>
@@ -1050,23 +1050,20 @@ function Posts({video, patch, run}: {video: Video; patch: (change: VideoPatch) =
 				);
 			})}
 			{available.length ? (
-				<NativeSelect
+				<SelectBox
 					aria-label={t("Add YouTube channel")}
 					value=""
-					onChange={event => {
-						const channel = available.find(item => item.id === event.target.value);
+					onChange={next => {
+						const channel = available.find(item => item.id === next);
 						if (!channel) return;
 						const language = languageKey(channel.language);
 						void patch({addChannelId: channel.id, channelLanguage: video.languages.includes(language) ? language : undefined});
 					}}
-				>
-					<NativeSelectOption value="">{t("Add YouTube channel")}</NativeSelectOption>
-					{available.map(channel => (
-						<NativeSelectOption key={channel.id} value={channel.id}>
-							{channelLabel(channel)}
-						</NativeSelectOption>
-					))}
-				</NativeSelect>
+					options={[
+						{value: "", label: t("Add YouTube channel")},
+						...available.map(channel => ({value: channel.id, label: channelLabel(channel)})),
+					]}
+				/>
 			) : null}
 		</section>
 	);
@@ -1221,14 +1218,15 @@ function Post({
 			) : publishing && post.platform === "youtube" && !post.youtubeId && channels.some(item => item.mine && !item.projectId) ? (
 				<>
 					{!post.channelId ? (
-						<NativeSelect aria-label={t("YouTube channel")} value={selected} onChange={event => setSelected(event.target.value)}>
-							<NativeSelectOption value="">{t("Link a YouTube video")}</NativeSelectOption>
-							{channels.map(channel => (
-								<NativeSelectOption key={channel.id} value={channel.id}>
-									{channelLabel(channel)}
-								</NativeSelectOption>
-							))}
-						</NativeSelect>
+						<SelectBox
+							aria-label={t("YouTube channel")}
+							value={selected}
+							onChange={setSelected}
+							options={[
+								{value: "", label: t("Link a YouTube video")},
+								...channels.map(channel => ({value: channel.id, label: channelLabel(channel)})),
+							]}
+						/>
 					) : null}
 					{channelId ? (
 						<UploadChoice

@@ -4,7 +4,7 @@ import {useId, useState, type FormEvent} from "react";
 import {Button} from "@/components/cast/button";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger} from "@/components/cast/dialog";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {api, errorText, type Model, type ReferenceTarget, type TeamRole} from "@/lib/api";
 import {statusesFor} from "@/lib/format";
@@ -112,19 +112,16 @@ function TurnForm({model, team, onClose, onTurned}: {model: Model; team: TeamRol
 			</DialogHeader>
 			<Field>
 				<FieldLabel htmlFor={`${id}-into`}>{t("Turn into")}</FieldLabel>
-				<NativeSelect
+				<SelectBox
 					id={`${id}-into`}
 					value={into}
 					disabled={busy}
-					onChange={event => {
-						setInto(event.target.value as ReferenceTarget);
+					onChange={next => {
+						setInto(next);
 						setError(null);
 					}}
-				>
-					{(Object.keys(targets) as ReferenceTarget[]).map(key => (
-						<NativeSelectOption key={key} value={key}>{issueNames[key]}</NativeSelectOption>
-					))}
-				</NativeSelect>
+					options={(Object.keys(targets) as ReferenceTarget[]).map(key => ({value: key, label: issueNames[key]}))}
+				/>
 			</Field>
 			<Field>
 				<FieldLabel htmlFor={id}>{label}</FieldLabel>

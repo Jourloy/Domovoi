@@ -6,7 +6,7 @@ import {Button} from "@/components/cast/button";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {api, errorText, type Label, type PathStep, type Status, type StatusType} from "@/lib/api";
 import {statusTypeNames, statusTypeOrder} from "@/lib/format";
 import {defaultLook} from "@/lib/labels";
@@ -61,13 +61,7 @@ function DeleteStatus({status, task}: {status: Status; task?: string}) {
 					</DialogHeader>
 					<Field>
 						<FieldLabel htmlFor={id}>{t("Move issues to")}</FieldLabel>
-						<NativeSelect id={id} value={moveTo} onChange={event => setMoveTo(event.target.value)}>
-							{others.map(item => (
-								<NativeSelectOption key={item.id} value={item.id}>
-									{item.name}
-								</NativeSelectOption>
-							))}
-						</NativeSelect>
+						<SelectBox id={id} value={moveTo} onChange={setMoveTo} options={others.map(item => ({value: item.id, label: item.name}))} />
 					</Field>
 					{error ? <FieldError>{error}</FieldError> : null}
 					<DialogFooter>
@@ -115,13 +109,7 @@ function NewStatus() {
 			</Field>
 			<Field>
 				<FieldLabel htmlFor={typeId}>{t("Group")}</FieldLabel>
-				<NativeSelect id={typeId} value={type} onChange={event => setType(event.target.value as StatusType)}>
-					{statusTypeOrder.map(item => (
-						<NativeSelectOption key={item} value={item}>
-							{statusTypeNames[item]}
-						</NativeSelectOption>
-					))}
-				</NativeSelect>
+				<SelectBox id={typeId} value={type} onChange={setType} options={statusTypeOrder.map(item => ({value: item, label: statusTypeNames[item]}))} />
 			</Field>
 			<Button type="submit" variant="outline" disabled={busy || !name.trim()} aria-busy={busy || undefined}>
 				{t("Add")}
@@ -181,18 +169,13 @@ export function StatusesSettings() {
 							</span>
 						</span>
 						<span className={styles.rowActions}>
-							<NativeSelect
+							<SelectBox
 								aria-label={t("Group of status {name}", {name: status.name})}
 								value={status.type}
 								disabled={Boolean(status.agentId)}
-								onChange={event => void update(status, {type: event.target.value as StatusType})}
-							>
-								{statusTypeOrder.map(item => (
-									<NativeSelectOption key={item} value={item}>
-										{statusTypeNames[item]}
-									</NativeSelectOption>
-								))}
-							</NativeSelect>
+								onChange={next => void update(status, {type: next})}
+								options={statusTypeOrder.map(item => ({value: item, label: statusTypeNames[item]}))}
+							/>
 							<Button
 								variant="ghost"
 								size="icon"

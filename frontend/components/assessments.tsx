@@ -3,7 +3,7 @@
 import {useCallback, useEffect, useId, useState} from "react";
 import {AtmosphereWindow} from "@/components/cast/window";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/cast/table";
 import {Tooltip, TooltipContent, TooltipTrigger} from "@jourloy/00/ui/tooltip";
 import {Link} from "@/components/navigation";
@@ -136,13 +136,12 @@ function Radar({now, earlier}: {now: Assessment; earlier: Assessment[]}) {
 				{earlier.length > 1 ? (
 					<Field className={styles.pick}>
 						<FieldLabel htmlFor={id}>{t("Compare with")}</FieldLabel>
-						<NativeSelect id={id} value={before.id} onChange={event => setPicked(event.target.value)}>
-							{earlier.map(item => (
-								<NativeSelectOption key={item.id} value={item.id}>
-									{t("{date}, average {average}", {date: formatDate(item.createdAt), average: average(item)})}
-								</NativeSelectOption>
-							))}
-						</NativeSelect>
+						<SelectBox
+							id={id}
+							value={before.id}
+							onChange={setPicked}
+							options={earlier.map(item => ({value: item.id, label: t("{date}, average {average}", {date: formatDate(item.createdAt), average: average(item)})}))}
+						/>
 					</Field>
 				) : null}
 				<Table aria-label={t("Scores by criterion")}>

@@ -10,7 +10,7 @@ import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/u
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
 import {Field, FieldDescription, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
 import {card, main, sheet} from "@/components/cast/figures";
@@ -111,23 +111,19 @@ export function TeamSettings() {
 					? t("Roles of the workspace work here too. Change one, and the project gets a version of its own.")
 					: t("The lead writes issues up and gives them to roles. An agent starts once an issue is moved to its status.")}
 				action={projects.length ? (
-					<NativeSelect
+					<SelectBox
 						size="sm"
 						aria-label={t("Team of")}
 						value={scope}
-						onChange={event => {
-							setScope(event.target.value);
+						onChange={next => {
+							setScope(next);
 							close();
 						}}
-					>
-						<NativeSelectOption value="">{t("The whole workspace")}</NativeSelectOption>
-						{projects.map(project => (
-							<NativeSelectOption key={project.id} value={project.id}>
-								{project.name}
-								{roles.roles.some(role => role.projectId === project.id) ? t(" — has its own roles") : ""}
-							</NativeSelectOption>
-						))}
-					</NativeSelect>
+						options={[
+							{value: "", label: t("The whole workspace")},
+							...projects.map(project => ({value: project.id, label: `${project.name}${roles.roles.some(role => role.projectId === project.id) ? t(" — has its own roles") : ""}`})),
+						]}
+					/>
 				) : null}
 			>
 				<ul className={styles.team} aria-label={t("Roles")}>
@@ -380,18 +376,12 @@ function RoleEditor({
 					{draft.hands.map((hand, index) => (
 						<div key={index} className={styles.hand}>
 							<UserAvatar user={ws.member(hand.agentId) ?? null} size="sm" />
-							<NativeSelect
+							<SelectBox
 								aria-label={t("Agent {n}", {n: index + 1})}
 								value={hand.agentId}
-								onChange={event => setHand(index, {agentId: event.target.value, model: ""})}
-							>
-								{agents.map(agent => (
-									<NativeSelectOption key={agent.id} value={agent.id} disabled={!able(agent.id)}>
-										{agent.name}
-										{able(agent.id) ? "" : t(" (cannot draw)")}
-									</NativeSelectOption>
-								))}
-							</NativeSelect>
+								onChange={next => setHand(index, {agentId: next, model: ""})}
+								options={agents.map(agent => ({value: agent.id, label: `${agent.name}${able(agent.id) ? "" : t(" (cannot draw)")}`, disabled: !able(agent.id)}))}
+							/>
 							<ModelSelect
 								models={modelsOf(hand.agentId)}
 								name={t("Agent {n}", {n: index + 1})}
@@ -551,18 +541,24 @@ function Scheme({
 			title={t("How work goes")}
 			action={
 				<div className={styles.ways}>
-					<NativeSelect size="sm" aria-label={t("What is made")} value={way} onChange={event => setWay(event.target.value as typeof way)}>
-						{ways.map(item => (
-							<NativeSelectOption key={item.value} value={item.value}>{item.name}</NativeSelectOption>
-						))}
-					</NativeSelect>
+					<SelectBox
+						size="sm"
+						aria-label={t("What is made")}
+						value={way}
+						onChange={setWay}
+						options={ways.map(item => ({value: item.value, label: item.name}))}
+					/>
 					{way === "issue" && roles.length ? (
-						<NativeSelect size="sm" aria-label={t("When it is for")} value={chosen ? chosenKey : ""} onChange={event => setChosen(event.target.value)}>
-							<NativeSelectOption value="">{t("for no role")}</NativeSelectOption>
-							{roles.map(role => (
-								<NativeSelectOption key={role.id} value={roleKey(role)}>{roleName(role)}</NativeSelectOption>
-							))}
-						</NativeSelect>
+						<SelectBox
+							size="sm"
+							aria-label={t("When it is for")}
+							value={chosen ? chosenKey : ""}
+							onChange={setChosen}
+							options={[
+								{value: "", label: t("for no role")},
+								...roles.map(role => ({value: roleKey(role), label: roleName(role)})),
+							]}
+						/>
 					) : null}
 				</div>
 			}

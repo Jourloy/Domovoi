@@ -11,7 +11,7 @@ import {
 	DialogTitle,
 } from "@/components/cast/dialog";
 import {Field, FieldDescription, FieldError, FieldLabel} from "@jourloy/00/ui/field";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {api, errorText, type Build} from "@/lib/api";
 import {buildAgents, buildRoles, type BuildRole} from "@/lib/builds";
 import {t} from "@/lib/language";
@@ -80,23 +80,15 @@ export function BuildAgentsDialog({
 							return (
 								<Field key={key}>
 									<FieldLabel htmlFor={`${id}-${key}`}>{name}</FieldLabel>
-									<NativeSelect
+									<SelectBox
 										id={`${id}-${key}`}
 										value={chosen[key] ?? agentId ?? ""}
-										onChange={event => setChosen(value => ({...value, [key]: event.target.value}))}
-									>
-										{current ? (
-											<NativeSelectOption value={current}>
-												{ws.member(current)?.name ?? t("Agent")}
-												{automation ? t(" (off)") : ""}
-											</NativeSelectOption>
-										) : null}
-										{fits.map(agent => (
-											<NativeSelectOption key={agent.id} value={agent.id}>
-												{agent.name}
-											</NativeSelectOption>
-										))}
-									</NativeSelect>
+										onChange={next => setChosen(value => ({...value, [key]: next}))}
+										options={[
+											...(current ? [{value: current, label: `${ws.member(current)?.name ?? t("Agent")}${automation ? t(" (off)") : ""}`}] : []),
+											...fits.map(agent => ({value: agent.id, label: agent.name})),
+										]}
+									/>
 									{active ? <FieldDescription>{t("This agent's stage is running now")}</FieldDescription> : null}
 									{draws && automation && fits.length < 2 ? (
 										<FieldDescription>

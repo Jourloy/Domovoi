@@ -5,7 +5,7 @@ import {useId, useState} from "react";
 import {Alert, AlertDescription, AlertTitle} from "@jourloy/00/ui/alert";
 import {Button} from "@/components/cast/button";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {AtmosphereCast} from "@jourloy/00/components/AtmosphereCast";
 import {sheet} from "@/components/cast/figures";
 import {api, errorText} from "@/lib/api";
@@ -94,13 +94,13 @@ export function ConnectPage() {
 						</p>
 						<Field>
 							<FieldLabel htmlFor={id}>{t("Workspace")}</FieldLabel>
-							<NativeSelect id={id} value={slug} disabled={busy} onChange={event => setPicked(event.target.value)}>
-								{owned.map(workspace => (
-									<NativeSelectOption key={workspace.id} value={workspace.slug}>
-										{workspace.name}
-									</NativeSelectOption>
-								))}
-							</NativeSelect>
+							<SelectBox
+								id={id}
+								value={slug}
+								disabled={busy}
+								onChange={setPicked}
+								options={owned.map(workspace => ({value: workspace.slug, label: workspace.name}))}
+							/>
 						</Field>
 						{error ? (
 							<Alert variant="destructive">

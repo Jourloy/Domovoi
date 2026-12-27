@@ -1,6 +1,6 @@
 import {useId} from "react";
 import {Field, FieldError, FieldLabel} from "@jourloy/00/ui/field";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {t} from "@/lib/language";
 import {assetList} from "@/lib/models";
@@ -17,16 +17,13 @@ export function AssetFields({value, disabled, onChange}: {value: AssetDraft; dis
 		<>
 			<Field>
 				<FieldLabel htmlFor={`${id}-count`}>{t("Number of assets")}</FieldLabel>
-				<NativeSelect
+				<SelectBox
 					id={`${id}-count`}
 					value={value.assetCount}
 					disabled={disabled}
-					onChange={event => onChange({...value, assetCount: Number(event.target.value)})}
-				>
-					{Array.from({length: 12}, (_, index) => (
-						<NativeSelectOption key={index} value={index + 1}>{index + 1}</NativeSelectOption>
-					))}
-				</NativeSelect>
+					onChange={next => onChange({...value, assetCount: next})}
+					options={Array.from({length: 12}, (_, index) => ({value: index + 1, label: String(index + 1)}))}
+				/>
 			</Field>
 			<Field>
 				<FieldLabel htmlFor={id}>{t("Which assets you need")}</FieldLabel>

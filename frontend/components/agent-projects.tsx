@@ -5,7 +5,7 @@ import {Button} from "@/components/cast/button";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
 import {Field, FieldDescription, FieldLabel} from "@jourloy/00/ui/field";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Switch} from "@jourloy/00/ui/switch";
 import {Link} from "@/components/navigation";
 import type {AutomationInput, Computer, Project} from "@/lib/api";
@@ -110,11 +110,13 @@ export function ProjectsSettings() {
 			{computers.length > 1 ? (
 				<Panel title={t("Main computer")} note={t("Takes new projects, projects with no computer chosen, and analyses of markets and ideas.")}>
 					<div className={app.form}>
-						<NativeSelect aria-label={t("Main computer")} value={main.id} disabled={busy} onChange={event => void lead(event.target.value)}>
-							{computers.map(item => (
-								<NativeSelectOption key={item.id} value={item.id}>{item.name}</NativeSelectOption>
-							))}
-						</NativeSelect>
+						<SelectBox
+							aria-label={t("Main computer")}
+							value={main.id}
+							disabled={busy}
+							onChange={next => void lead(next)}
+							options={computers.map(item => ({value: item.id, label: item.name}))}
+						/>
 					</div>
 				</Panel>
 			) : null}
@@ -181,12 +183,15 @@ function ProjectDialog({
 						<>
 							<Field>
 								<FieldLabel htmlFor={`${id}-computer`}>{t("Computer")}</FieldLabel>
-								<NativeSelect id={`${id}-computer`} value={chosen} onChange={event => setChosen(event.target.value)}>
-									<NativeSelectOption value="">{t("Main: {name}", {name: main.name})}</NativeSelectOption>
-									{computers.map(item => (
-										<NativeSelectOption key={item.id} value={item.id}>{item.name}</NativeSelectOption>
-									))}
-								</NativeSelect>
+								<SelectBox
+									id={`${id}-computer`}
+									value={chosen}
+									onChange={setChosen}
+									options={[
+										{value: "", label: t("Main: {name}", {name: main.name})},
+										...computers.map(item => ({value: item.id, label: item.name})),
+									]}
+								/>
 								<FieldDescription>
 									{t("If you hand the project to another computer, its runs in progress stop. While its computers are offline, its issues wait for them.")}
 								</FieldDescription>

@@ -5,7 +5,7 @@ import {useEffect, useState, type FormEvent} from "react";
 import {Button} from "@/components/cast/button";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/cast/table";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
@@ -105,30 +105,22 @@ export function VideoAnalytics({projectId, identifier, identifiers}: {projectId:
 	const filters = (
 		<>
 			{!identifier && languages.length > 1 ? (
-				<NativeSelect
+				<SelectBox
 					aria-label={t("Language")}
 					value={shownLanguage}
-					onChange={event => setLanguage(event.target.value)}
-				>
-					<NativeSelectOption value="">{t("All languages")}</NativeSelectOption>
-					{languages.map(key => (
-						<NativeSelectOption key={key} value={key}>
-							{languageName(key)}
-						</NativeSelectOption>
-					))}
-				</NativeSelect>
+					onChange={setLanguage}
+					options={[
+						{value: "", label: t("All languages")},
+						...languages.map(key => ({value: key, label: languageName(key)})),
+					]}
+				/>
 			) : null}
-			<NativeSelect
+			<SelectBox
 				aria-label={t("Period")}
 				value={days}
-				onChange={event => setDays(Number(event.target.value))}
-			>
-				{[3, 7, 30].map(n => (
-					<NativeSelectOption key={n} value={n}>
-						{t("First {n} day|First {n} days", {n})}
-					</NativeSelectOption>
-				))}
-			</NativeSelect>
+				onChange={setDays}
+				options={[3, 7, 30].map(n => ({value: n, label: t("First {n} day|First {n} days", {n})}))}
+			/>
 		</>
 	);
 	const performance = selected ? (
@@ -401,15 +393,16 @@ function SteamReport({
 						<h2 className={app.h2}>
 							{formatDay(report.start)} — {formatDay(report.end)}
 						</h2>
-						<NativeSelect
+						<SelectBox
 							aria-label={t("Compare sources")}
 							value={group}
-							onChange={event => setGroup(event.target.value as Group)}
-						>
-							<NativeSelectOption value="platform">{t("By platform")}</NativeSelectOption>
-							<NativeSelectOption value="channel">{t("By channel")}</NativeSelectOption>
-							<NativeSelectOption value="post">{t("By publication")}</NativeSelectOption>
-						</NativeSelect>
+							onChange={setGroup}
+							options={[
+								{value: "platform", label: t("By platform")},
+								{value: "channel", label: t("By channel")},
+								{value: "post", label: t("By publication")},
+							]}
+						/>
 					</div>
 					<div className={styles.table}>
 						<Table aria-label={t("Visits from Steam links")}>
@@ -482,17 +475,12 @@ function SteamReport({
 			) : null}
 			<h2 className={app.h2}>{t("Profile link")}</h2>
 			<div className={styles.controls}>
-				<NativeSelect
+				<SelectBox
 					aria-label={t("Profile")}
 					value={target.id + target.platform}
-					onChange={event => setProfile(event.target.value)}
-				>
-					{profiles.map(p => (
-						<NativeSelectOption key={p.id + p.platform} value={p.id + p.platform}>
-							{p.name}
-						</NativeSelectOption>
-					))}
-				</NativeSelect>
+					onChange={setProfile}
+					options={profiles.map(p => ({value: p.id + p.platform, label: p.name}))}
+				/>
 				<Button
 					variant="outline"
 					onClick={() =>

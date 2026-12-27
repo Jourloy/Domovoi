@@ -7,7 +7,7 @@ import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {api, errorText, type ChannelList, type YoutubeChannel, type YoutubeSelection, type YoutubeUpload} from "@/lib/api";
@@ -54,14 +54,16 @@ function ChannelProject({value, onChange, mode = false, disabled}: {
 	return (
 		<Field>
 			<FieldLabel htmlFor={id}>{mode ? t("Sync") : t("Project")}</FieldLabel>
-			<NativeSelect id={id} disabled={disabled} value={value} onChange={event => onChange(event.target.value)}>
-				{mode ? <NativeSelectOption value="">{t("Choose videos by hand")}</NativeSelectOption> : null}
-				{ws.projects.map(project => (
-					<NativeSelectOption key={project.id} value={project.id}>
-						{mode ? t("All videos · {name}", {name: project.name}) : project.name}
-					</NativeSelectOption>
-				))}
-			</NativeSelect>
+			<SelectBox
+				id={id}
+				disabled={disabled}
+				value={value}
+				onChange={onChange}
+				options={[
+					...(mode ? [{value: "", label: t("Choose videos by hand")}] : []),
+					...ws.projects.map(project => ({value: project.id, label: mode ? t("All videos · {name}", {name: project.name}) : project.name})),
+				]}
+			/>
 		</Field>
 	);
 }
@@ -373,14 +375,15 @@ export function UploadChoice({
 			{failed ? (
 				<p role="alert">{t("Could not load the videos.")}</p>
 			) : uploads?.length ? (
-				<NativeSelect aria-label={t("Video on the channel")} value={selected} onChange={event => setSelected(event.target.value)}>
-					<NativeSelectOption value="">{t("Choose a video on the channel")}</NativeSelectOption>
-					{uploads.map(upload => (
-						<NativeSelectOption key={upload.id} value={upload.id}>
-							{formatDateTime(upload.publishedAt)} · {upload.title}
-						</NativeSelectOption>
-					))}
-				</NativeSelect>
+				<SelectBox
+					aria-label={t("Video on the channel")}
+					value={selected}
+					onChange={setSelected}
+					options={[
+						{value: "", label: t("Choose a video on the channel")},
+						...uploads.map(upload => ({value: upload.id, label: `${formatDateTime(upload.publishedAt)} · ${upload.title}`})),
+					]}
+				/>
 			) : (
 				<p className={app.muted}>{uploads ? t("No videos available. Update the channel after publishing.") : t("Loading videos…")}</p>
 			)}

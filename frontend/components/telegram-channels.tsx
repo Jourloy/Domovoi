@@ -6,7 +6,7 @@ import {Badge, type BadgeProps} from "@jourloy/00/ui/badge";
 import {Button} from "@/components/cast/button";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Spinner} from "@jourloy/00/ui/spinner";
 import {Switch} from "@jourloy/00/ui/switch";
 import {toast} from "@jourloy/00/ui/toast";
@@ -306,13 +306,12 @@ function NewChannel({
 			{bots.length > 1 ? (
 				<Field>
 					<FieldLabel htmlFor={`${id}-bot`}>{t("Bot")}</FieldLabel>
-					<NativeSelect id={`${id}-bot`} value={chosen} onChange={event => setBotId(event.target.value)}>
-						{bots.map(bot => (
-							<NativeSelectOption key={bot.id} value={bot.id}>
-								{bot.username ? "@" + bot.username : t("Unnamed bot")}
-							</NativeSelectOption>
-						))}
-					</NativeSelect>
+					<SelectBox
+						id={`${id}-bot`}
+						value={chosen}
+						onChange={setBotId}
+						options={bots.map(bot => ({value: bot.id, label: bot.username ? "@" + bot.username : t("Unnamed bot")}))}
+					/>
 				</Field>
 			) : null}
 			<Button type="submit" variant="outline" disabled={busy || !handle.trim()}>
@@ -380,24 +379,21 @@ function Channel({
 			<span className={app.rowActions}>
 				{owner ? (
 					<>
-						<NativeSelect
+						<SelectBox
 							aria-label={t("Project of channel {name}", {name})}
 							value={channel.projectId ?? ""}
 							disabled={busy}
-							onChange={event =>
+							onChange={next =>
 								void run(
-									() => api.moveTelegramChannel(ws.slug, channel.id, event.target.value || null),
+									() => api.moveTelegramChannel(ws.slug, channel.id, next || null),
 									t("Could not change the channel project.")
 								)
 							}
-						>
-							<NativeSelectOption value="">{t("No project")}</NativeSelectOption>
-							{ws.projects.map(item => (
-								<NativeSelectOption key={item.id} value={item.id}>
-									{item.name}
-								</NativeSelectOption>
-							))}
-						</NativeSelect>
+							options={[
+								{value: "", label: t("No project")},
+								...ws.projects.map(item => ({value: item.id, label: item.name})),
+							]}
+						/>
 						<Button
 							variant="ghost"
 							size="icon"

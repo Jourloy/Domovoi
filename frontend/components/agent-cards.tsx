@@ -6,7 +6,7 @@ import {Badge} from "@jourloy/00/ui/badge";
 import {Button} from "@/components/cast/button";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@jourloy/00/ui/select";
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/cast/select";
 import {Switch} from "@jourloy/00/ui/switch";
 import {sheet} from "@/components/cast/figures";
 import {Link} from "@/components/navigation";

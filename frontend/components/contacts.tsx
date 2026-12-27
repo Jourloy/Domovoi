@@ -8,13 +8,13 @@ import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, Di
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@/components/cast/empty";
 import {Field, FieldDescription, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link, useRouter} from "@/components/navigation";
 import {ApiError, api, errorText, type Contact, type Project} from "@/lib/api";
-import {channelNames, linkChannels, type Channel, type LinkChannel} from "@/lib/channels";
+import {channelNames, linkChannels, type Channel} from "@/lib/channels";
 import {ago, count, formatDateTime} from "@/lib/format";
 import {rich, t} from "@/lib/language";
 import {ChannelAddress, ChannelMark} from "./channel";
@@ -231,17 +231,12 @@ function ContactForm({
 				{links.map((link, index) => (
 					// The rows have no ids, and the fields take all of their state from the list.
 					<div key={index} className={styles.link}>
-						<NativeSelect
+						<SelectBox
 							aria-label={t("Where, row {index}", {index: index + 1})}
 							value={link.channel}
-							onChange={event => change(index, {channel: event.target.value as LinkChannel})}
-						>
-							{linkChannels.map(channel => (
-								<NativeSelectOption key={channel} value={channel}>
-									{channelNames[channel]}
-								</NativeSelectOption>
-							))}
-						</NativeSelect>
+							onChange={next => change(index, {channel: next})}
+							options={linkChannels.map(channel => ({value: channel, label: channelNames[channel]}))}
+						/>
 						<Input
 							aria-label={t("{channel}: username, number or link", {channel: channelNames[link.channel]})}
 							placeholder={t("Username, number or link")}

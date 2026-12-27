@@ -15,7 +15,7 @@ import {
 } from "@/components/cast/dialog";
 import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@jourloy/00/ui/select";
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/cast/select";
 import {toast} from "@jourloy/00/ui/toast";
 import {api, errorText, type Pause, type PauseInput, type PauseWork} from "@/lib/api";
 import {perLanguage, rich, t} from "@/lib/language";

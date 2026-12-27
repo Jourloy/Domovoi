@@ -5,7 +5,7 @@ import {Button} from "@/components/cast/button";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/components/cast/dialog";
 import {Field, FieldDescription, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {Spinner} from "@jourloy/00/ui/spinner";
 import {api, errorText, type Integration, type Project} from "@/lib/api";
 import {rich, t} from "@/lib/language";
@@ -92,9 +92,12 @@ export function IntegrationDialog({project, onClose}: {project: Project; onClose
 						</Field>
 						<Field>
 							<FieldLabel htmlFor={`${id}-agent`}>{t("Agent")}</FieldLabel>
-							<NativeSelect id={`${id}-agent`} value={input.agentId} onChange={event => setInput({...input, agentId: event.target.value})}>
-								{agents.map(agent => <NativeSelectOption key={agent.id} value={agent.id}>{agent.name}</NativeSelectOption>)}
-							</NativeSelect>
+							<SelectBox
+								id={`${id}-agent`}
+								value={input.agentId}
+								onChange={next => setInput({...input, agentId: next})}
+								options={agents.map(agent => ({value: agent.id, label: agent.name}))}
+							/>
 							{agents.length === 0 && <FieldDescription>{t("Turn on an agent and the project in the agent settings.")}</FieldDescription>}
 						</Field>
 						{token && <Field>

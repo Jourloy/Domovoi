@@ -1,6 +1,6 @@
 "use client";
 
-import {NativeSelect, NativeSelectOption} from "@jourloy/00/ui/native-select";
+import {SelectBox} from "@/components/cast/select";
 import {t} from "@/lib/language";
 
 /** What an agent runs on here: the models its program on the computer offers, or the one it is set to. */
@@ -19,13 +19,14 @@ export function ModelSelect({
 	const options = value && !models.includes(value) ? [value, ...models] : models;
 	if (!options.length) return null;
 	return (
-		<NativeSelect aria-label={t("{name}, AI model", {name})} value={value} onChange={event => onChange(event.target.value)}>
-			<NativeSelectOption value="">{t("AI model from settings")}</NativeSelectOption>
-			{options.map(model => (
-				<NativeSelectOption key={model} value={model}>
-					{model}
-				</NativeSelectOption>
-			))}
-		</NativeSelect>
+		<SelectBox
+			aria-label={t("{name}, AI model", {name})}
+			value={value}
+			onChange={onChange}
+			options={[
+				{value: "", label: t("AI model from settings")},
+				...options.map(model => ({value: model, label: model})),
+			]}
+		/>
 	);
 }
