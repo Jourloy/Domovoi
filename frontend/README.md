@@ -368,7 +368,8 @@ The formats of the report and of the API responses are described in "YouTube cha
   px the menu opens from the top bar. The pin in a project's row keeps it at the top of the "Active projects" list. The
   API stores the pins: each member has their own, the same on all their devices. The number in a project's row is how
   many of its issues wait for you: agents' questions, your stages of videos and 3D models, checks when a project is
-  launched. Above nine the menu shows `9+`. Statuses and counters are set in Geist.
+  launched. Above nine the menu shows `9+`. In the menu of an open project the sections “Videos”, “References” and
+  “3D models” show their own part of it. Statuses and counters are set in Geist.
 - Videos, 3D models, contacts and conversations appear in the menu of an open project. Links from the menu and from the
   project page (the "Videos" heading is a link to the section) pass the same `?project=<id>`. If the project is not
   given or not available, `components/project-section.tsx` opens the list of projects. On the page of a single issue,

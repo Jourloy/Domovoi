@@ -123,8 +123,8 @@ async fn mark(app: &App, workspace: Uuid, person: Uuid, ids: &[Uuid]) -> R<Statu
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// How many issues of each project wait for the person, and how many are finished and not seen; projects without any
-/// are not listed.
+/// How many issues of each project wait for the person, how many of them have a section of their own in the menu, and
+/// how many are finished and not seen; projects and sections without any are not listed.
 pub async fn projects(
     viewer: Viewer,
     State(app): State<App>,
@@ -132,13 +132,20 @@ pub async fn projects(
 ) -> R<Json<Value>> {
     let ws = access(&app, &viewer, &slug).await?;
     ws.human()?;
-    let counts: Value = sqlx::query_scalar(&format!(
-        "SELECT COALESCE(jsonb_object_agg(project_id, issues), '{{}}'::jsonb) FROM (
-             SELECT i.project_id, count(DISTINCT i.id) AS issues
-             FROM ({}) a JOIN issues i ON i.id = a.issue_id JOIN projects p ON p.id = i.project_id
-             WHERE i.workspace_id = $1 AND (a.person IS NULL OR a.person = $2)
-               AND i.archived_at IS NULL AND p.archived_at IS NULL
-             GROUP BY i.project_id) x",
+    let (counts, sections): (Value, Value) = sqlx::query_as(&format!(
+        "SELECT COALESCE(jsonb_object_agg(project_id, issues), '{{}}'::jsonb),
+                COALESCE(jsonb_object_agg(project_id, sections) FILTER (WHERE sections IS NOT NULL), '{{}}'::jsonb)
+         FROM (SELECT project_id, sum(issues) AS issues,
+                      jsonb_object_agg(section, issues) FILTER (WHERE section IS NOT NULL) AS sections
+               FROM (SELECT i.project_id, count(DISTINCT i.id) AS issues,
+                            CASE WHEN v.issue_id IS NOT NULL THEN 'videos' WHEN m.is_reference THEN 'references'
+                                 WHEN m.issue_id IS NOT NULL THEN 'models' END AS section
+                     FROM ({}) a JOIN issues i ON i.id = a.issue_id JOIN projects p ON p.id = i.project_id
+                     LEFT JOIN videos v ON v.issue_id = i.id LEFT JOIN models m ON m.issue_id = i.id
+                     WHERE i.workspace_id = $1 AND (a.person IS NULL OR a.person = $2)
+                       AND i.archived_at IS NULL AND p.archived_at IS NULL
+                     GROUP BY 1, 3) x
+               GROUP BY project_id) y",
         asks()
     ))
     .bind(ws.id)
@@ -157,7 +164,9 @@ pub async fn projects(
     .bind(viewer.id)
     .fetch_one(&app.pool)
     .await?;
-    Ok(Json(json!({ "projects": counts, "done": done })))
+    Ok(Json(
+        json!({ "projects": counts, "sections": sections, "done": done }),
+    ))
 }
 
 /// An issue whose agent has stopped by itself and only waits to be started again.

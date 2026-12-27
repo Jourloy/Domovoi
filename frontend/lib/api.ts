@@ -598,6 +598,15 @@ export type Contact = {
 };
 export type ContactInput = Pick<Contact, "name" | "organization" | "email" | "links" | "note">;
 
+/**
+ * How many issues wait for the viewer, by the id of the project; those without any are left out. `sections` are the ones
+ * with a section of their own in the menu, by its path. An API older than this page gives no `sections` and `done`.
+ */
+export type WaitingCounts = {
+	projects: Record<string, number>;
+	sections?: Record<string, Record<string, number>>;
+	done?: Record<string, number>;
+};
 /** What a conversation came to. */
 export type ConversationResult = "agreed" | "declined" | "no_reply";
 /** Until there is a result, the API tells the state by the messages that were sent and received. */
@@ -1659,10 +1668,7 @@ export const api = {
 		request<void>(`/workspaces/${enc(ws)}/archive/terms`, send("PUT", terms)),
 	archiveProject: (ws: string, id: string) =>
 		request<void>(`/workspaces/${enc(ws)}/projects/${enc(id)}/archive`, send("PUT")),
-	/** How many issues of each project wait for the viewer, by the id of the project; those without any are left out. */
-	/** An API older than this page gives no `done`. */
-	waiting: (ws: string) =>
-		request<{projects: Record<string, number>; done?: Record<string, number>}>(`/workspaces/${enc(ws)}/waiting`),
+	waiting: (ws: string) => request<WaitingCounts>(`/workspaces/${enc(ws)}/waiting`),
 	stopped: (ws: string) => request<{issues: StoppedIssue[]}>(`/workspaces/${enc(ws)}/stopped`),
 	/** Starts the agents of these issues again; those that have not stopped are skipped. */
 	retryStopped: (ws: string, ids: string[]) =>

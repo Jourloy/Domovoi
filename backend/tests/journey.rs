@@ -11372,6 +11372,7 @@ async fn the_menu_counts_what_waits_for_each_person() {
     let path = format!("{ws}/waiting");
     let counts = async |who: &str| api.ok(M::GET, &path, who, None).await["projects"].clone();
     let only = |issues: i32| json!({game.clone(): issues});
+    let sections = async |who: &str| api.ok(M::GET, &path, who, None).await["sections"].clone();
     assert_eq!(api.status(M::GET, &path, codex, None).await, S::FORBIDDEN);
 
     // Plain issues wait for nobody; a question of an agent waits for everyone. Two questions are one issue.
@@ -11395,6 +11396,8 @@ async fn the_menu_counts_what_waits_for_each_person() {
     }
     assert_eq!(counts(&owner).await, only(1));
     assert_eq!(counts(&guest).await, only(1));
+    // An ordinary issue has no section of its own.
+    assert_eq!(sections(&owner).await, json!({}));
 
     // An idea waits for its author, a stage for the person who answers for it.
     let stages = json!({"platforms": ["youtube"], "stages": [
@@ -11413,6 +11416,8 @@ async fn the_menu_counts_what_waits_for_each_person() {
         .to_owned();
     assert_eq!(counts(&owner).await, only(2));
     assert_eq!(counts(&guest).await, only(1));
+    assert_eq!(sections(&owner).await, json!({game.clone(): {"videos": 1}}));
+    assert_eq!(sections(&guest).await, json!({}));
     let submit = format!("{ws}/videos/{video}/submit");
     api.ok(M::POST, &submit, &owner, None).await;
     assert_eq!(counts(&owner).await, only(1));
@@ -11442,6 +11447,27 @@ async fn the_menu_counts_what_waits_for_each_person() {
     .await;
     assert_eq!(counts(&owner).await, only(2));
     assert_eq!(counts(&guest).await, only(1));
+    // References have a section of their own, and a question about one is counted there for everyone.
+    let sketch =
+        json!({"projectId": game, "title": "Lamp", "description": "Old.", "isReference": true});
+    let sketch = make(&format!("{ws}/models"), sketch).await["model"]["identifier"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(counts(&owner).await, only(3));
+    assert_eq!(
+        sections(&owner).await,
+        json!({game.clone(): {"models": 1, "references": 1}})
+    );
+    let comments = format!("{ws}/issues/{sketch}/comments");
+    let question = json!({"body": "Lit?", "question": true});
+    api.ok(M::POST, &comments, codex, Some(question)).await;
+    assert_eq!(
+        sections(&guest).await,
+        json!({game.clone(): {"references": 1}})
+    );
+    api.ok(M::DELETE, &format!("{ws}/issues/{sketch}"), &owner, None)
+        .await;
 
     // Out of sight with the project, and back with it.
     let archive = format!("{ws}/projects/{game}/archive");

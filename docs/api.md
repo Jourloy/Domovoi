@@ -556,7 +556,7 @@ the kind `analysis` the fields `issue` and `running[]` hold the UUID of the repo
 | `GET /workspaces/{slug}/projects/{projectId}` | | `{ project }` | member, agent |
 | `PATCH /workspaces/{slug}/projects/{projectId}` | any of the creation fields except `build`; `null` clears those that can be empty | `{ project }` | member |
 | `PUT /workspaces/{slug}/projects/{projectId}/archive` | | 204, the project is archived, see "Archive"; repeating changes nothing | member |
-| `GET /workspaces/{slug}/waiting` | | `{ projects: Record<string, number>; done: Record<string, number> }` — how many issues of each project wait for the caller and how many are done but not seen by them | member |
+| `GET /workspaces/{slug}/waiting` | | `{ projects: Record<string, number>; sections: Record<string, { videos?: number; references?: number; models?: number }>; done: Record<string, number> }` — how many issues of each project wait for the caller, how many of them are in these sections of the project and how many are done but not seen by them | member |
 | `PUT`, `DELETE /workspaces/{slug}/projects/{projectId}/pin` | | 204, the project is pinned in the menu or unpinned; repeating changes nothing | member, only for themselves |
 | `DELETE /workspaces/{slug}/projects/{projectId}` | | 204, the project's issues, files and conversations are deleted with it | member |
 
@@ -570,6 +570,8 @@ another open page shows it when it requests `Bootstrap` again.
 issues with an agent's question (they wait for all members), videos and 3D models at a stage of the caller or at a stage
 without a responsible person, the caller's own ideas, `analysis_review` and `references_review` of a project that the
 caller created. An issue is counted once. Projects without such issues and archived projects are not in the response.
+`sections` is the part of the same number that has a section of its own in the menu: videos, references and 3D models, with
+agents' questions about them. A project or a section with none is left out.
 Requests for paid calls are not included, the settings of services show them. The site requests the numbers again on
 every `data: changed`. What goes into `done` is described in "Seeing completed issues".
 

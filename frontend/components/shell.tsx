@@ -61,7 +61,7 @@ import {
 } from "@jourloy/00/ui/sidebar";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link, usePathname} from "@/components/navigation";
-import {api, errorText, followChanges, type Project} from "@/lib/api";
+import {api, errorText, followChanges, type Project, type WaitingCounts} from "@/lib/api";
 import {isReady} from "@/lib/builds";
 import {PRODUCT_NAME} from "@/lib/format";
 import {t} from "@/lib/language";
@@ -79,7 +79,7 @@ import styles from "./app.module.css";
 
 /** How many issues of each project wait for the viewer or are finished and not seen, read again after every change. */
 function useWaiting(slug: string) {
-	const [waiting, setWaiting] = useState<{projects: Record<string, number>; done?: Record<string, number>}>({projects: {}});
+	const [waiting, setWaiting] = useState<WaitingCounts>({projects: {}});
 	const [changes, setChanges] = useState(0);
 	useIssuesChanged(useCallback(() => setChanges(value => value + 1), []));
 	useEffect(() => {
@@ -95,6 +95,16 @@ function useWaiting(slug: string) {
 		};
 	}, [slug, changes]);
 	return waiting;
+}
+
+const waitsLabel = (n: number) => t("Waiting for you: {n} issue|Waiting for you: {n} issues", {n});
+
+function Waits({n}: {n: number}) {
+	return n ? (
+		<span className={styles.menuWaits} role="img" aria-label={waitsLabel(n)} title={waitsLabel(n)}>
+			{n > 9 ? "9+" : n}
+		</span>
+	) : null;
 }
 
 function Menu() {
@@ -156,10 +166,9 @@ function Menu() {
 		const selected = ws.pageProject?.id === project.id && showProjectSections(project);
 		const ready = isReady(project, ws.viewer.id);
 		const waits = waiting.projects[project.id] ?? 0;
-		const waitsLabel = t("Waiting for you: {n} issue|Waiting for you: {n} issues", {n: waits});
 		const done = waiting.done?.[project.id] ?? 0;
 		const doneLabel = t("Done, not seen: {n} issue|Done, not seen: {n} issues", {n: done});
-		const tooltip = [project.name, ready && t("ready"), waits > 0 && waitsLabel, done > 0 && doneLabel].filter(Boolean).join(" · ");
+		const tooltip = [project.name, ready && t("ready"), waits > 0 && waitsLabel(waits), done > 0 && doneLabel].filter(Boolean).join(" · ");
 		const isPinned = pinned.includes(project.id);
 		const pinLabel = isPinned ? t("Unpin project “{name}”", {name: project.name}) : t("Pin project “{name}”", {name: project.name});
 		return (
@@ -172,11 +181,7 @@ function Menu() {
 							<CheckIcon aria-hidden="true" strokeWidth={2.5} />
 						</span>
 					) : null}
-					{waits ? (
-						<span className={styles.menuWaits} role="img" aria-label={waitsLabel} title={waitsLabel}>
-							{waits > 9 ? "9+" : waits}
-						</span>
-					) : null}
+					<Waits n={waits} />
 					{done ? (
 						<span className={styles.menuDone} role="img" aria-label={doneLabel} title={doneLabel}>
 							{done > 9 ? "9+" : done}
@@ -203,17 +208,19 @@ function Menu() {
 								if (item.builds && !project.testBuilds && !active(`${base}/${item.path}`)) return null;
 								const path = `${base}/${item.path}`;
 								const isActive = active(path) || Boolean(item.detail && active(`${base}/${item.detail}`));
+								const waits = waiting.sections?.[project.id]?.[item.path] ?? 0;
 								return (
 									<SidebarMenuSubItem key={item.path}>
 										<SectionButton
 											size="sm"
-											tooltip={compact ? item.label : undefined}
+											tooltip={compact ? [item.label, waits > 0 && waitsLabel(waits)].filter(Boolean).join(" · ") : undefined}
 											isActive={selected && isActive}
 											{...chosen(selected && isActive)}
 											render={<Link href={`${path}?project=${project.id}`} onClick={close} />}
 										>
 											<item.icon aria-hidden="true" strokeWidth={1.5} />
 											<span className={styles.menuText}>{item.label}</span>
+											<Waits n={waits} />
 										</SectionButton>
 									</SidebarMenuSubItem>
 								);
