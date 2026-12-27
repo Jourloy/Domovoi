@@ -294,6 +294,7 @@ to whom the site shows "Waiting for you":
 | An agent's question (`questionId`) | all members of the workspace |
 | A stage of a video or a 3D model, except `idea` | the responsible person, or everyone if there is none |
 | A deal in `new` without an agent to sort it out or in `sorted` | its owner, or everyone if there is none |
+| A deal whose `remindAt` has come | its owner, or everyone if there is none |
 | `analysis_review` and `references_review` of a project | the person who created the project |
 | A finished project (`done`), the link leads to the issue with the result | the person who created the project |
 | Worse metrics, if the project has scheduled measurements on (see "Measurements") | all members of the workspace |
@@ -572,8 +573,8 @@ another open page shows it when it requests `Bootstrap` again.
 
 `waiting` counts the same things that the site shows in the groups "Waiting for you" and "Waiting for your answer":
 issues with an agent's question (they wait for all members), videos and 3D models at a stage of the caller or at a stage
-without a responsible person, deals in `new` and `sorted` by the same rule, the caller's own ideas, `analysis_review` and `references_review` of a project that the
-caller created. An issue is counted once. Projects without such issues and archived projects are not in the response.
+without a responsible person, deals in `new` and `sorted` and those it is time to write about by the same rule, the
+caller's own ideas, `analysis_review` and `references_review` of a project that the caller created. An issue is counted once. Projects without such issues and archived projects are not in the response.
 `sections` is the part of the same number that has a section of its own in the menu: videos, references, 3D models and deals, with
 agents' questions about them. A project or a section with none is left out.
 Requests for paid calls are not included, the settings of services show them. The site requests the numbers again on
@@ -1917,6 +1918,7 @@ type Deal = {
   stage: DealStage; stageAt: string;
   assignee: User | null;          // whom it waits for: the agent while it sorts the request out, then the owner
   owner: User | null;             // the person who leads it; null: any member
+  remindAt: string | null;        // when to write to the client again
   contact: { id: string; name: string; organization: string; email: string | null } | null;
   request: ClientRequest | null;  // what came from the form; null in a list and for a deal written down here
   creator: User;
@@ -1932,7 +1934,7 @@ type Deal = {
 | `GET /workspaces/{slug}/deals` | query `project?`, `stage?`, `contact?`, each may be repeated | `{ deals }`, up to 500 |
 | `POST /workspaces/{slug}/deals` | `{ projectId, title, description?, contactId? }` | `{ deal }` |
 | `GET /workspaces/{slug}/deals/{identifier}` | | `{ deal }` |
-| `PATCH /workspaces/{slug}/deals/{identifier}` | `{ title?, description?, contactId? \| null, ownerId? \| null, stage? }` | `{ deal }` |
+| `PATCH /workspaces/{slug}/deals/{identifier}` | `{ title?, description?, contactId? \| null, ownerId? \| null, remindAt? \| null, stage? }` | `{ deal }` |
 
 - **Stages.** `new`: a request nobody has looked into. `sorted`: it says what the client wants and waits for a person. `talks`,
   `offer`: a person leads it. `won`, `lost`: closed. A person moves a deal from any stage to any other. The status of the issue
@@ -1943,7 +1945,12 @@ type Deal = {
   Letters, contacts, the title and the description are open to it at any stage.
 - A deal a person writes down starts in `talks` and is led by that person. One from an agent starts in `sorted` without an owner.
 - `request` never changes, whoever asks. The description is separate and may be edited.
-- `new` and `sorted` wait for a person ("Waiting for you"), except while an agent sorts the request out.
+- `new` and `sorted` wait for a person ("Waiting for you"), except while an agent sorts the request out. So does a deal whose
+  `remindAt` has come.
+- **Reminder.** `remindAt` is the moment to write to the client again; the site and the command `domovoi update-deal --remind` make
+  it nine in the morning of the chosen day where the person is. Only `talks` and `offer` take it (otherwise 400), the other
+  stages drop it. Once it has come, a message of ours logged in a conversation of the deal takes it away: not a draft and not a
+  failed one, sent no earlier than nine hours before `remindAt`. A letter logged before that day leaves the reminder as it is.
 - A contact given to a deal gets into its project. A contact removed from the project leaves its deals there.
 - Deals are deleted as issues, `DELETE /workspaces/{slug}/issues/{identifier}`; the contact and the conversations stay.
 

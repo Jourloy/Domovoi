@@ -1,6 +1,6 @@
 "use client";
 
-import {ClipboardListIcon, PlusIcon} from "lucide-react";
+import {BellIcon, ClipboardListIcon, PlusIcon} from "lucide-react";
 import {useCallback, useEffect, useId, useState, type DragEvent, type FormEvent} from "react";
 import {Button} from "@jourloy/00/cast/button";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/cast/dialog";
@@ -13,8 +13,8 @@ import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link, useRouter} from "@/components/navigation";
 import {api, errorText, type Contact, type Deal, type DealStage} from "@/lib/api";
-import {dealColumns, dealStageNames, dealWaitsFor, isClosed} from "@/lib/deals";
-import {ago, formatDateTime} from "@/lib/format";
+import {dealColumns, dealStageNames, dealWaitsFor, isClosed, isDue} from "@/lib/deals";
+import {ago, formatDateTime, formatDay, today} from "@/lib/format";
 import {t} from "@/lib/language";
 import {ContactPicker} from "./conversations";
 import {announceIssuesChanged, useIssuesChanged} from "./create-issue";
@@ -199,6 +199,12 @@ function DealCard({deal}: {deal: Deal}) {
 				{deal.title}
 			</Link>
 			{who ? <span className={styles.cardWho}>{who}</span> : null}
+			{deal.remindAt ? (
+				<span className={styles.cardRemind}>
+					<BellIcon aria-hidden="true" size={14} strokeWidth={1.5} />
+					{isDue(deal) ? t("Time to write") : formatDay(today(new Date(deal.remindAt)))}
+				</span>
+			) : null}
 			<span className={styles.cardFoot}>
 				{waits ? <WaitingIcon /> : null}
 				<span>{deal.identifier}</span>

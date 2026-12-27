@@ -193,6 +193,7 @@ async fn main() -> anyhow::Result<()> {
         loop {
             ticks.tick().await;
             domovoi::recurrences::create_due(&recurring).await;
+            domovoi::deals::remind(&recurring).await;
         }
     });
     let signals = app.signals.clone();

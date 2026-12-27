@@ -71,6 +71,11 @@
 .cardWho {
 	overflow-wrap: anywhere;
 }
+.cardRemind {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
 .cardFoot {
 	display: flex;
 	flex-wrap: wrap;
@@ -125,6 +130,16 @@
 	margin: 0;
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
+}
+.remind {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	font-size: 14px;
+}
+.remind > button {
+	width: auto;
 }
 .actions {
 	display: flex;

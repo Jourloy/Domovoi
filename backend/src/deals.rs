@@ -45,6 +45,8 @@ struct Deal {
     assignee: Option<User>,
     #[sqlx(json(nullable))]
     owner: Option<User>,
+    /// When to write to the client again.
+    remind_at: Option<DateTime<Utc>>,
     /// `{id, name, organization, email}`.
     contact: Option<Value>,
     /// What came from the form, word for word. Only in a single deal.
@@ -67,7 +69,7 @@ fn select(full: bool) -> String {
     let long = |value: &'static str, empty: &'static str| if full { value } else { empty };
     format!(
         "SELECT i.id, t.key || '-' || i.number AS identifier, i.title, {} AS description,
-                json_build_object('id', p.id, 'name', p.name) AS project, d.stage, d.stage_at,
+                json_build_object('id', p.id, 'name', p.name) AS project, d.stage, d.stage_at, d.remind_at,
                 {DEAL_JSON} -> 'assignee' AS assignee,
                 CASE WHEN o.id IS NOT NULL THEN json_build_object('id', o.id, 'name', o.name, 'kind', o.kind) END AS owner,
                 CASE WHEN k.id IS NOT NULL THEN jsonb_build_object('id', k.id, 'name', k.name,
@@ -262,11 +264,16 @@ async fn move_to(conn: &mut PgConnection, id: Uuid, actor: Uuid, from: &str, sta
         "lost" => &["canceled"],
         _ => return Err(E::Bad("Unknown stage of a deal.")),
     };
-    sqlx::query("UPDATE deals SET stage = $2, stage_at = now() WHERE issue_id = $1")
-        .bind(id)
-        .bind(stage)
-        .execute(&mut *conn)
-        .await?;
+    // A deal nobody leads any more needs no reminder.
+    sqlx::query(
+        "UPDATE deals SET stage = $2, stage_at = now(),
+                remind_at = CASE WHEN $2 IN ('talks', 'offer') THEN remind_at END
+         WHERE issue_id = $1",
+    )
+    .bind(id)
+    .bind(stage)
+    .execute(&mut *conn)
+    .await?;
     follow_to(conn, id, actor, (from, stage), types).await
 }
 
@@ -279,6 +286,8 @@ pub struct PatchInput {
     contact_id: Option<Option<Uuid>>,
     #[serde(default, deserialize_with = "present")]
     owner_id: Option<Option<Uuid>>,
+    #[serde(default, deserialize_with = "present")]
+    remind_at: Option<Option<DateTime<Utc>>>,
     stage: Option<String>,
 }
 
@@ -337,6 +346,47 @@ pub async fn patch(
         Some(stage) if stage != now => move_to(&mut tx, id, viewer.id, &now, &stage).await?,
         _ => touch(&mut tx, id).await?,
     }
+    if let Some(at) = input.remind_at {
+        let set = sqlx::query(
+            "UPDATE deals SET remind_at = $2 WHERE issue_id = $1 AND ($2 IS NULL OR stage IN ('talks', 'offer'))",
+        )
+        .bind(id)
+        .bind(at)
+        .execute(&mut *tx)
+        .await?;
+        if set.rows_affected() == 0 {
+            return Err(E::Bad("A reminder needs a deal in talks or with an offer."));
+        }
+    }
     tx.commit().await?;
     answer(&app, &ws, id).await
+}
+
+/// We have written to the client: a reminder that has come has done its work. A letter from before that day does not count.
+pub(crate) async fn written(conn: &mut PgConnection, message: Uuid) -> R<()> {
+    sqlx::query(
+        "UPDATE deals d SET remind_at = NULL
+         FROM messages m JOIN conversations c ON c.id = m.conversation_id
+         WHERE m.id = $1 AND d.issue_id = c.deal_id AND m.direction = 'out' AND m.status IN ('sent', 'delivered', 'read')
+           AND d.remind_at <= now() AND m.sent_at >= d.remind_at - interval '9 hours'",
+    )
+    .bind(message)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+/// Tells the open pages of the site about the reminders that have come since the last look a minute ago: nothing else has
+/// changed, so nothing else tells them.
+pub async fn remind(app: &App) {
+    let told = sqlx::query(
+        "SELECT pg_notify('changes', x.id) FROM (
+             SELECT DISTINCT i.workspace_id::text AS id FROM deals d JOIN issues i ON i.id = d.issue_id
+             WHERE d.remind_at <= now() AND d.remind_at > now() - interval '90 seconds') x",
+    )
+    .execute(&app.pool)
+    .await;
+    if let Err(error) = told {
+        tracing::error!(%error, "telling about reminders");
+    }
 }

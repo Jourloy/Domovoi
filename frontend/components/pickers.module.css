@@ -73,6 +73,11 @@
 .calendar {
 	width: auto;
 }
+.soon {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
 .srOnly {
 	position: absolute;
 	width: 1px;

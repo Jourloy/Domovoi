@@ -16,11 +16,14 @@ CREATE TABLE deals (
     contact_id uuid REFERENCES contacts ON DELETE SET NULL,
     -- The person who leads it; NULL: anybody in the workspace.
     owner_id uuid REFERENCES users ON DELETE SET NULL,
+    -- When to write to the client again: from then on the deal waits for its owner. Only in talks and with an offer.
+    remind_at timestamptz,
     -- What came from the form, never changed: {"text", "name", "email", "phone", "company", "fields": [{"name", "value"}]}.
     -- NULL: written down here.
     request jsonb
 );
 CREATE INDEX deals_contact ON deals (contact_id) WHERE contact_id IS NOT NULL;
+CREATE INDEX deals_remind ON deals (remind_at) WHERE remind_at IS NOT NULL;
 
 -- A link for the form of a project's site.
 CREATE TABLE deal_forms (

@@ -11061,6 +11061,38 @@ async fn telegram_tells_people_what_waits_for_them() {
     assert_eq!(told.len(), 2);
     assert!(told.iter().all(|(_, text)| text.contains(&late)));
 
+    // A reminder comes to whoever leads the deal, though they have moved it there themselves.
+    let shop = api
+        .ok(
+            M::POST,
+            &format!("{ws}/projects"),
+            &owner,
+            Some(json!({"name": "Bakery"})),
+        )
+        .await["project"]["id"]
+        .clone();
+    let deals = format!("{ws}/deals");
+    let deal = json!({"projectId": shop, "title": "Bakery"});
+    let deal = api.ok(M::POST, &deals, &owner, Some(deal)).await["deal"]["identifier"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let deal = format!("{deals}/{deal}");
+    telegram::notify(&app).await.unwrap();
+    assert!(take().is_empty());
+    let now = json!({"remindAt": chrono::Utc::now()});
+    api.ok(M::PATCH, &deal, &owner, Some(now)).await;
+    domovoi::deals::remind(&app).await;
+    telegram::notify(&app).await.unwrap();
+    telegram::notify(&app).await.unwrap();
+    let told = take();
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(told[0].0 == 10 && told[0].1.contains("write to a client"));
+    api.ok(M::PATCH, &deal, &owner, Some(json!({"remindAt": null})))
+        .await;
+    telegram::notify(&app).await.unwrap();
+    assert_eq!(bin().len(), 1, "written to: the message goes");
+
     // A stage is told to the person who answers for it, unless they moved it there themselves.
     let project = api
         .ok(
@@ -15142,6 +15174,73 @@ async fn a_request_from_a_site_becomes_a_deal_that_a_person_leads() {
     let own = made(&deals, own).await["deal"].clone();
     assert_eq!(own["stage"], "talks");
     assert_eq!(own["owner"]["id"], me);
+
+    // The day to write again comes: the deal waits until a letter of that day is logged.
+    let path = format!("{deals}/{}", own["identifier"].as_str().unwrap());
+    let waited = waiting().await.as_i64().unwrap_or(0);
+    let remind = async |hours: i64| {
+        let at = chrono::Utc::now() + chrono::Duration::hours(hours);
+        api.ok(M::PATCH, &path, &owner, Some(json!({"remindAt": at})))
+            .await["deal"]["remindAt"]
+            .clone()
+    };
+    let reminder = async || api.ok(M::GET, &path, &owner, None).await["deal"]["remindAt"].clone();
+    assert_ne!(remind(24).await, Value::Null);
+    assert_eq!(waiting().await.as_i64().unwrap_or(0), waited);
+    remind(-1).await;
+    assert_eq!(waiting().await, waited + 1);
+    let client = made(
+        &format!("{ws}/contacts"),
+        json!({"name": "Caller", "projectId": site}),
+    )
+    .await["contact"]["id"]
+        .clone();
+    api.ok(M::PATCH, &path, &owner, Some(json!({"contactId": client})))
+        .await;
+    let message = |direction: &str, status: Option<&str>, hours: i64| {
+        let at =
+            (status != Some("draft")).then(|| chrono::Utc::now() - chrono::Duration::hours(hours));
+        json!({"direction": direction, "status": status, "sentAt": at, "body": "Hello"})
+    };
+    let talk = json!({"contactId": client, "channel": "email", "dealId": own["id"], "message": message("in", None, 0)});
+    let talk = made(&letters, talk).await["conversation"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let messages = format!("{letters}/{talk}/messages");
+    made(&messages, message("out", Some("sent"), 48)).await;
+    made(&messages, message("out", Some("failed"), 0)).await;
+    let draft = made(&messages, message("out", Some("draft"), 0)).await["message"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_ne!(
+        reminder().await,
+        Value::Null,
+        "the client has not heard from us today"
+    );
+    let sent_now = json!({"status": "sent"});
+    api.ok(
+        M::PATCH,
+        &format!("{ws}/messages/{draft}"),
+        &owner,
+        Some(sent_now),
+    )
+    .await;
+    assert_eq!(reminder().await, Value::Null);
+    assert_eq!(waiting().await.as_i64().unwrap_or(0), waited);
+    remind(24).await;
+    made(&messages, message("out", Some("sent"), 0)).await;
+    assert_ne!(reminder().await, Value::Null, "a day ahead of us stays");
+    // A closed deal forgets it and takes no new one.
+    api.ok(M::PATCH, &path, &owner, Some(json!({"stage": "lost"})))
+        .await;
+    assert_eq!(reminder().await, Value::Null);
+    let late = json!({"remindAt": chrono::Utc::now()});
+    assert_eq!(
+        api.status(M::PATCH, &path, &owner, Some(late)).await,
+        StatusCode::BAD_REQUEST
+    );
 
     // Without the contact the deal keeps what was sent, and a form that is off takes nothing.
     let gone = format!("{ws}/contacts/{}", anna.as_str().unwrap());

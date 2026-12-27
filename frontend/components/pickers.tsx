@@ -399,12 +399,27 @@ export function RepeatPicker({
 export function DueDatePicker({
 	value,
 	onChange,
+	title = t("Due date"),
+	none = t("No due date"),
+	remove = t("Remove due date"),
+	soon,
 }: {
 	value: string | null;
 	onChange: (day: string | null) => void;
+	/** The day being picked: a due date by default, the next letter to a client on the page of a deal. */
+	title?: string;
+	none?: string;
+	remove?: string;
+	/** Only days to come may be chosen, the nearest by buttons. */
+	soon?: boolean;
 }) {
 	const [open, setOpen] = useState(false);
-	const text = value ? formatDay(value) : t("No due date");
+	const text = value ? formatDay(value) : none;
+	const ahead = (days: number) => {
+		const day = new Date();
+		day.setDate(day.getDate() + days);
+		return toIsoDate(day);
+	};
 	const date = value ? parsePickerDate(value) : undefined;
 	const choose = (day: string | null) => {
 		setOpen(false);
@@ -414,12 +429,19 @@ export function DueDatePicker({
 		<Popover open={open} onOpenChange={setOpen}>
 			<PopoverTrigger
 				render={<Button variant="ghost" size="sm" className={styles.row} />}
-				aria-label={t("Due date: {text}", {text})}
+				aria-label={`${title}: ${text}`}
 			>
 				<CalendarIcon aria-hidden="true" size={16} strokeWidth={1.5} />
 				<span className={styles.text}>{text}</span>
 			</PopoverTrigger>
-			<PopoverContent align="start" aria-label={t("Due date")} className={styles.calendar}>
+			<PopoverContent align="start" aria-label={title} className={styles.calendar}>
+				{soon ? (
+					<div className={styles.soon}>
+						<Button variant="outline" size="sm" onClick={() => choose(ahead(1))}>{t("Tomorrow")}</Button>
+						<Button variant="outline" size="sm" onClick={() => choose(ahead(3))}>{t("In 3 days")}</Button>
+						<Button variant="outline" size="sm" onClick={() => choose(ahead(7))}>{t("In a week")}</Button>
+					</div>
+				) : null}
 				<Calendar
 					locale={{code: locale()}}
 					mode="single"
@@ -427,11 +449,12 @@ export function DueDatePicker({
 					autoFocus
 					selected={date}
 					defaultMonth={date}
+					disabled={soon ? {before: new Date(new Date().setHours(24, 0, 0, 0))} : undefined}
 					onSelect={day => choose(toIsoDate(day))}
 				/>
 				{value ? (
 					<Button variant="outline" size="sm" onClick={() => choose(null)}>
-						{t("Remove due date")}
+						{remove}
 					</Button>
 				) : null}
 			</PopoverContent>

@@ -38,6 +38,10 @@ pub(crate) fn asks() -> String {
          FROM deals x JOIN issues i ON i.id = x.issue_id
          WHERE x.stage IN ('new', 'sorted') AND i.question_id IS NULL
          UNION ALL
+         SELECT i.id, 'client', i.id, x.remind_at, x.owner_id, ''
+         FROM deals x JOIN issues i ON i.id = x.issue_id
+         WHERE x.remind_at <= now() AND i.question_id IS NULL
+         UNION ALL
          SELECT i.id, CASE x.stage WHEN 'idea' THEN 'idea' ELSE 'video' END, i.id, x.stage_at,
                 CASE x.stage WHEN 'idea' THEN i.creator_id ELSE ({VIDEO_JSON} -> 'assignee' ->> 'id')::uuid END, ''
          FROM videos x JOIN issues i ON i.id = x.issue_id

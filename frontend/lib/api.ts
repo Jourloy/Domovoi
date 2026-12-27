@@ -628,6 +628,8 @@ export type Deal = {
 	assignee: User | null;
 	/** Who leads it; `null` — anybody. */
 	owner: User | null;
+	/** When to write to the client again: from then on the deal waits for its owner. */
+	remindAt: string | null;
 	contact: {id: string; name: string; organization: string; email: string | null} | null;
 	/** `null` for a deal written down by hand, and in a list. */
 	request: ClientRequest | null;
@@ -638,7 +640,7 @@ export type Deal = {
 	createdAt: string;
 	updatedAt: string;
 };
-export type DealPatch = {title?: string; description?: string; contactId?: string | null; ownerId?: string | null; stage?: DealStage};
+export type DealPatch = {title?: string; description?: string; contactId?: string | null; ownerId?: string | null; remindAt?: string | null; stage?: DealStage};
 /** The link a project's site sends requests to; `owner` leads the new ones. */
 export type DealForm = {owner: User | null; issuedAt: string};
 

@@ -80,7 +80,7 @@ test('a run that sorts a request out can do nothing else', async () => {
   const app = Object.assign(site(), { sorts: 'DOM-7' });
   await run(app, ['update-deal', 'DOM-7', '--title', 'A site for Acme'], 'They want a site.');
   await run(app, ['deal-submit', 'dom-7']);
-  assert.deepEqual(app.calls.map(([method, , body]) => [method, body]), [['PATCH', { title: 'A site for Acme', description: 'They want a site.', contactId: undefined }], ['PATCH', { stage: 'sorted' }]]);
+  assert.deepEqual(app.calls.map(([method, , body]) => [method, body]), [['PATCH', { title: 'A site for Acme', description: 'They want a site.', contactId: undefined, remindAt: undefined }], ['PATCH', { stage: 'sorted' }]]);
   await assert.rejects(runCommand(app, ['update-deal', 'DOM-8', '--title', 'x'], undefined, []), /only sorts out DOM-7/);
   for (const args of [['create', '--title', 'x'], ['update', 'DOM-7', '--status', 'Done'], ['start-conversation', '--deal', 'DOM-7']]) await assert.rejects(runCommand(app, args, undefined, []), /only sorts out DOM-7/, args[0]);
 });
@@ -107,4 +107,15 @@ test('a letter goes to the correspondence of the deal with its contact', async (
   await assert.rejects(runCommand(site({ ...deal, contact: null }), ['start-conversation', '--deal', 'DOM-7', '--channel', 'email'], 'Hi', []), /no contact yet/);
   await run(app, ['conversations', '--deal', 'DOM-7']);
   assert.match(app.calls.at(-1)[1], /deal=uuid-1/);
+});
+
+test('the day to write again is the morning of this computer', async () => {
+  const app = site();
+  await run(app, ['update-deal', 'DOM-7', '--remind', '2027-03-05']);
+  assert.equal(app.calls.at(-1)[2].remindAt, new Date(2027, 2, 5, 9).toISOString());
+  await run(app, ['update-deal', 'DOM-7', '--remind', 'none']);
+  assert.equal(app.calls.at(-1)[2].remindAt, null);
+  await run(app, ['update-deal', 'DOM-7', '--title', 'Site']);
+  assert.equal(app.calls.at(-1)[2].remindAt, undefined);
+  for (const day of ['tomorrow', '2027-02-30']) await assert.rejects(runCommand(site(), ['update-deal', 'DOM-7', '--remind', day], '', []), /YYYY-MM-DD/, day);
 });

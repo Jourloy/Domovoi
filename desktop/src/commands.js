@@ -152,8 +152,9 @@ domovoi deal <ID>                  a deal: the client's request as it came, the 
                                    other deals, comments
 domovoi create-deal --project NAME --title TEXT [--contact CONTACT_ID] --file -    write down a request that came some other way,
                                    already sorted out: the text is its description. A person takes it from there
-domovoi update-deal <ID> [--title TEXT] [--contact CONTACT_ID|none] [--file -]    change its title, contact or description. The
-                                   request itself stays as it came
+domovoi update-deal <ID> [--title TEXT] [--contact CONTACT_ID|none] [--remind YYYY-MM-DD|none] [--file -]    change its title,
+                                   contact or description; the request itself stays as it came. --remind: the day to write to the
+                                   client again, for a deal in talks or with an offer; its owner is told in the morning
 domovoi deal-submit <ID>           hand a new request on: you have sorted it out. The other stages only a person changes
 domovoi conversations [filters]    the correspondence with contacts, the latest first, 50 at a time
     --contact CONTACT_ID --deal ID --project NAME|none --channel CHANNEL --state STATE --query TEXT --offset N
@@ -239,7 +240,7 @@ const COMMANDS = {
   deals: { run: listDeals, options: { project: text, stage: text } },
   deal: { run: showDeal, id: true, options: {} },
   'create-deal': { run: createDeal, options: { ...TEXT, project: text, title: text, contact: text } },
-  'update-deal': { run: updateDeal, id: true, options: { ...TEXT, title: text, contact: text } },
+  'update-deal': { run: updateDeal, id: true, options: { ...TEXT, title: text, contact: text, remind: text } },
   'deal-submit': { run: submitDeal, id: true, options: {} },
   conversations: { run: listConversations, options: { contact: text, deal: text, project: text, channel: text, state: text, query: text, offset: text } },
   conversation: { run: showConversation, id: true, options: {} },
@@ -904,7 +905,7 @@ async function updateContact(app, v, id) {
 
 const projectId = async (app, name) => (name === 'none' ? null : byName((await bootstrap(app)).projects, name, 'project').id);
 
-const dealNow = (d) => ({ id: d.identifier, title: d.title, project: d.project.name, stage: d.stage, stageAt: d.stageAt, assignee: d.assignee?.name ?? null, contact: d.contact, createdAt: d.createdAt });
+const dealNow = (d) => ({ id: d.identifier, title: d.title, project: d.project.name, stage: d.stage, stageAt: d.stageAt, assignee: d.assignee?.name ?? null, contact: d.contact, remindAt: d.remindAt ?? undefined, createdAt: d.createdAt });
 
 async function listDeals(app, v) {
   const query = new URLSearchParams();
@@ -929,9 +930,18 @@ async function createDeal(app, v) {
   return dealNow((await call(app, 'POST', '/deals', body)).deal);
 }
 
+// The owner is told at nine in the morning of that day, as on the site.
+function reminder(day) {
+  if (day === undefined || day === 'none') return day && null;
+  const [, y, m, d] = /^(\d{4})-(\d\d)-(\d\d)$/.exec(day) ?? [];
+  const at = new Date(y, m - 1, d, 9);
+  if (at.getDate() !== Number(d)) throw new Error('--remind takes a day, YYYY-MM-DD, or none.');
+  return at.toISOString();
+}
+
 async function updateDeal(app, v, id) {
   if (!Object.keys(v).length) throw new Error('Nothing to change: give at least one field.');
-  return dealNow((await call(app, 'PATCH', at('deals', id), { title: v.title, description: v.text, contactId: contactId(v.contact) })).deal);
+  return dealNow((await call(app, 'PATCH', at('deals', id), { title: v.title, description: v.text, contactId: contactId(v.contact), remindAt: reminder(v.remind) })).deal);
 }
 
 async function submitDeal(app, _, id) {

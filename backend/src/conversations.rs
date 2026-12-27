@@ -5,7 +5,7 @@ use crate::{
     App, E, J, P, Q, R, User,
     auth::{Viewer, access},
     contacts::{self, CHANNELS, PAGE},
-    present,
+    deals, present,
 };
 use axum::{Json, extract::State, http::StatusCode};
 use chrono::{DateTime, Utc};
@@ -266,8 +266,9 @@ async fn insert_message(
     .bind(body)
     .bind(sent_at)
     .bind(author)
-    .fetch_one(conn)
+    .fetch_one(&mut *conn)
     .await?;
+    deals::written(conn, id).await?;
     Ok(id)
 }
 
@@ -490,6 +491,7 @@ pub async fn message_patch(
     .bind(body)
     .execute(&mut *tx)
     .await?;
+    deals::written(&mut tx, id).await?;
     tx.commit().await?;
     Ok(Json(json!({"message": message(&app.pool, id).await?})))
 }

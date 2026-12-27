@@ -10,8 +10,8 @@ import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link, useRouter} from "@/components/navigation";
 import {ApiError, api, errorText, type Activity, type ClientRequest, type Comment, type Contact, type Deal, type DealPatch, type DealStage} from "@/lib/api";
-import {dealStageNames, dealStages, dealWaitsFor} from "@/lib/deals";
-import {ago, formatDateTime} from "@/lib/format";
+import {dealStageNames, dealStages, dealWaitsFor, isDue, isLed, reminderOn} from "@/lib/deals";
+import {ago, formatDateTime, today} from "@/lib/format";
 import {rich, t} from "@/lib/language";
 import {Confirm} from "./confirm";
 import {ContactPicker, ConversationList, NewConversation} from "./conversations";
@@ -20,7 +20,7 @@ import {IssueMark} from "./issue-kind";
 import {Discussion, Question, TextEditor, TitleEditor} from "./issue-view";
 import {ProjectMark} from "./label";
 import {PagedList} from "./paged-list";
-import {AssigneePicker} from "./pickers";
+import {AssigneePicker, DueDatePicker} from "./pickers";
 import {StageBar, StageNotes} from "./stage";
 import {usePageProject, useWorkspace} from "./workspace";
 import issueStyles from "./issue.module.css";
@@ -310,7 +310,12 @@ function Step({deal, onPatch}: {deal: Deal; onPatch: (change: DealPatch) => Prom
 		won: {title: t("The deal is won"), text: t("The work itself goes on in ordinary issues of the project."), buttons: [again]},
 		lost: {title: t("The deal is lost"), text: t("If the client comes back, bring it back to talks."), buttons: [again]},
 	};
-	const {title, text, buttons} = content[deal.stage];
+	const {title, text, buttons} = {
+		...content[deal.stage],
+		...(isDue(deal)
+			? {title: t("Time to write to the client"), text: t("Log the letter or call below, and the reminder will go away by itself. If it is too early, choose another day.")}
+			: null),
+	};
 	return (
 		<section {...(waits ? main : sheet)} className={videos.step} aria-labelledby="step-title">
 			<h2 id="step-title" className={videos.stepTitle}>{title}</h2>
@@ -326,6 +331,19 @@ function Step({deal, onPatch}: {deal: Deal; onPatch: (change: DealPatch) => Prom
 				/>
 			) : null}
 			<OnFoil value={waits}>
+				{isLed(deal.stage) ? (
+					<div className={styles.remind}>
+						<span>{t("Next contact")}</span>
+						<DueDatePicker
+							value={deal.remindAt && today(new Date(deal.remindAt))}
+							title={t("Next contact")}
+							none={t("Do not remind")}
+							remove={t("Remove the reminder")}
+							soon
+							onChange={day => void onPatch({remindAt: day && reminderOn(day)})}
+						/>
+					</div>
+				) : null}
 				<div className={styles.actions}>{buttons}</div>
 			</OnFoil>
 		</section>

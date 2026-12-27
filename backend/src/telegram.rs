@@ -348,7 +348,7 @@ async fn due(app: &App) -> R<Vec<Notice>> {
            AND i.archived_at IS NULL
            AND NOT EXISTS (SELECT 1 FROM projects p WHERE p.id = i.project_id AND p.archived_at IS NOT NULL)
            AND (a.person IS NULL OR a.person = l.user_id)
-           AND (a.kind = 'question' OR l.user_id IS DISTINCT FROM
+           AND (a.kind IN ('question', 'client') OR l.user_id IS DISTINCT FROM
                 (SELECT v.actor_id FROM activity v WHERE v.issue_id = i.id AND v.kind = 'stage'
                  ORDER BY v.seq DESC LIMIT 1))
            AND NOT EXISTS (SELECT 1 FROM telegram_notices n
@@ -570,6 +570,7 @@ fn words(notice: &Notice) -> String {
         "model" => "🧊 <b>A 3D model is waiting for you</b>".into(),
         "reference" => "🎨 <b>A reference is waiting for you</b>".into(),
         "deal" => "🤝 <b>A client's request is waiting for you</b>".into(),
+        "client" => "⏰ <b>It is time to write to a client</b>".into(),
         "measurement" => "📉 <b>Measurement: it got worse</b>".into(),
         "shipped" => "🚀 <b>Release finished</b>".into(),
         "unshipped" => "⚠️ <b>Release failed</b>".into(),
