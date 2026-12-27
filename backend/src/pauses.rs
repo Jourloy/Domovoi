@@ -14,7 +14,9 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 /// The kinds of work a pause can cover. Assets are the 3D models of a set or of a game build; `models` are the others.
-const WORK: [&str; 6] = ["issues", "videos", "models", "assets", "builds", "analyses"];
+const WORK: [&str; 7] = [
+    "issues", "videos", "models", "assets", "builds", "analyses", "articles",
+];
 /// The longest pause with an end.
 const LONGEST_DAYS: i64 = 30;
 

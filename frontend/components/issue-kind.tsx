@@ -50,6 +50,7 @@ const paths = {
 	model: "M7 1h2v1h2v1h2v1h2v8h-2v1h-2v1H9v1H7v-1H5v-1H3v-1H1V4h2V3h2V2h2zM7 2v1H5v1H3v1h2v1h2v1h2V6h2V5h2V4h-2V3H9V2zM2 6v5h2v1h2v1h1V8H5V7H3V6zM9 8v5h1v-1h2v-1h2V6h-1v1h-2v1z",
 	animation: "M1 4h2v1H1zm2 3h3v1H3zm-2 3h2v1H1zm6-8h2v1h1v1h1v1h1v1h1v1h2v2h-2v1h-1v1h-1v1h-1v1H9v1H7zM4 3h1v3H4zm0 6h1v4H4z",
 	reference: "M1 2h14v12H1zM2 3v7h1V9h1V8h1V7h1v1h1v1h1v1h1V9h1V8h1v1h1v1h1v1h1V3zM10 4h2v2h-2z",
+	article: "M2 1h12v14H2zM3 2v12h10V2zM4 3h8v4H4zM4 8h8v1H4zM4 10h8v1H4zM4 12h5v1H4z",
 	deal: cells(bubbles, "#"),
 	asset: "M6 1h4v2h3v3h2v4h-2v3h-3v2H6v-2H3v-3H1V6h2V3h3zM6 3v2H4v2H3v2h1v2h2v2h4v-2h2V9h1V7h-1V5h-2V3zM7 5h2v2h2v2H9v2H7V9H5V7h2z",
 };

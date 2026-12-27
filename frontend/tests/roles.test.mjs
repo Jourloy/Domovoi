@@ -70,7 +70,7 @@ test("only the lead is named in the reader's language until it is renamed", () =
 	assert.equal(roleName(lead), "Lead agent");
 	assert.equal(roleName({...lead, name: "Boss"}), "Boss");
 	assert.equal(roleName(artist), "artist");
-	assert.deepEqual(templates.map(item => item.skill), ["artist", "modeller", "animator", "checker", "developer", "sound", "writer", "sales", "custom"]);
+	assert.deepEqual(templates.map(item => item.skill), ["artist", "modeller", "animator", "checker", "developer", "sound", "writer", "researcher", "sales", "custom"]);
 });
 
 test("a model goes from the lead to the artist and the modeler, and comes to a person in between", () => {

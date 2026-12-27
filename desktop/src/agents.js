@@ -49,14 +49,14 @@ const claude = {
   // untrusted: the run reads what a stranger wrote, so whatever mode the owner has chosen it gets nothing but reading files and
   // the `domovoi` command. The other agents have the nearest to it.
   command(options) {
-    const { bin, prompt, session, resume, model, effort, mode, system, runDir, research, untrusted } = options;
+    const { bin, prompt, session, resume, model, effort, mode, system, runDir, research, offline, untrusted } = options;
     const toolsUrl = !untrusted && options.toolsUrl;
     const args = ['-p', '--output-format', 'stream-json', '--verbose', '--add-dir', runDir, '--permission-mode', untrusted ? 'default' : mode, '--append-system-prompt', system];
     const analysisTools = options.analysisFiles ? 'Read,WebSearch' : 'WebSearch';
     if (options.analysis) args.push('--strict-mcp-config', '--restricted', '--tools', analysisTools);
     if (untrusted) args.push('--strict-mcp-config');
     if (toolsUrl) args.push('--mcp-config', JSON.stringify({ mcpServers: { game_tools: { type: 'http', url: toolsUrl } } }));
-    args.push('--allowedTools', ...(research ? ['WebSearch'] : []), ...(toolsUrl ? ['mcp__game_tools'] : []), 'Bash(domovoi *)', ...(isWin ? ['PowerShell(domovoi *)'] : []), '--disallowedTools', 'mcp__claude_ai_Linear', 'mcp__domovoi', ...(untrusted ? ['WebSearch', 'WebFetch', 'Edit', 'Write', 'NotebookEdit'] : []));
+    args.push('--allowedTools', ...(research ? ['WebSearch'] : []), ...(toolsUrl ? ['mcp__game_tools'] : []), 'Bash(domovoi *)', ...(isWin ? ['PowerShell(domovoi *)'] : []), '--disallowedTools', 'mcp__claude_ai_Linear', 'mcp__domovoi', ...(offline || untrusted ? ['WebSearch', 'WebFetch'] : []), ...(untrusted ? ['Edit', 'Write', 'NotebookEdit'] : []));
     if (model) args.push('--model', model);
     if (effort) args.push('--effort', effort);
     args.push(...(resume ? ['--resume', session] : ['--session-id', session]));
@@ -131,10 +131,10 @@ const codex = {
     return { model, effort: key('model_reasoning_effort') || (known?.default_reasoning_level ?? '') };
   },
   // The `domovoi` command writes its requests into runDir, so the sandbox gets that folder; its network stays closed.
-  command({ bin, prompt, session, model, effort, mode, system, folder, runDir, toolsUrl, research, untrusted }) {
+  command({ bin, prompt, session, model, effort, mode, system, folder, runDir, toolsUrl, research, offline, untrusted }) {
     const args = [...(research ? ['--search'] : []), 'exec', '--json', '--skip-git-repo-check', '-C', folder, '--add-dir', runDir];
-    if (untrusted) args.push('-c', 'web_search="disabled"');
-    else if (toolsUrl) args.push('-c', `mcp_servers.game_tools.url=${JSON.stringify(toolsUrl)}`);
+    if (toolsUrl && !untrusted) args.push('-c', `mcp_servers.game_tools.url=${JSON.stringify(toolsUrl)}`);
+    if (offline || untrusted) args.push('-c', 'web_search="disabled"');
     args.push('-c', `developer_instructions=${JSON.stringify(system)}`);
     args.push(...{ approve: ['--approve-for-me'], workspace: ['-s', 'workspace-write'], full: ['--dangerously-bypass-approvals-and-sandbox'] }[untrusted ? 'workspace' : mode]);
     if (model) args.push('-m', model);

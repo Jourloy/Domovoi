@@ -839,6 +839,7 @@ export function Review({
 	version,
 	acceptLabel,
 	placeholder,
+	extra,
 	busy,
 	onAccept,
 	onReturn,
@@ -849,6 +850,8 @@ export function Review({
 	version?: number;
 	acceptLabel?: string;
 	placeholder: string;
+	/** What else to say about the changes, under their text. */
+	extra?: ReactNode;
 	busy: boolean;
 	onAccept?: (order?: AssetOrder) => void;
 	onReturn: (comment: string) => Promise<boolean>;
@@ -880,6 +883,7 @@ export function Review({
 				/>
 				<DraftFiles drafts={drafts} />
 			</Field>
+			{extra}
 			{error ? <FieldError>{error}</FieldError> : null}
 			<div className={issueStyles.formActions}>
 				<Button size={version === undefined ? "default" : "sm"} disabled={busy || drafts.uploading || !text.trim()} onClick={() => void sendBack()}>

@@ -13,6 +13,7 @@ export const issueNames: Record<IssueKind, string> = {
 	get asset() { return t("Asset"); },
 	get reference() { return t("Reference"); },
 	get post() { return t("Post"); },
+	get article() { return t("Article"); },
 	get deal() { return t("Deal"); },
 };
 
@@ -21,8 +22,8 @@ export function issueKind(issue: Pick<Issue, "kind" | "evaluateProject" | "video
 	return issue.kind ?? (issue.video ? "video" : issue.model ? "model" : issue.evaluateProject ? "evaluation" : "task");
 }
 
-export function issuePage(issue: Pick<Issue, "kind" | "video" | "deal" | "model">) {
-	return issue.video ? "video" : issue.deal ? "deal" : issue.model ? (issue.kind === "reference" ? "reference" : "model") : "issue";
+export function issuePage(issue: Pick<Issue, "kind" | "video" | "model" | "article" | "deal">) {
+	return issue.video ? "video" : issue.article ? "article" : issue.deal ? "deal" : issue.model ? (issue.kind === "reference" ? "reference" : "model") : "issue";
 }
 
 const TITLE_LENGTH = 80;
@@ -61,7 +62,7 @@ export type BulkChange =
 
 /**
  * The patch of each issue a bulk change touches. Issues that already have the value are left out, and so are
- * videos, deals and models for the status, the assignee and the project: their own pages move them, as in the issue menu.
+ * videos, models, articles and deals for the status, the assignee and the project: their own pages move them, as in the issue menu.
  */
 export function bulkPatches(issues: Issue[], change: BulkChange) {
 	const patches: {issue: Issue; patch: IssuePatch}[] = [];

@@ -8,6 +8,7 @@ import {
 	PenLineIcon,
 	PuzzleIcon,
 	ScanSearchIcon,
+	SearchIcon,
 	Volume2Icon,
 	type LucideIcon,
 } from "lucide-react";
@@ -22,6 +23,7 @@ const icons: Record<Skill, LucideIcon> = {
 	developer: CodeIcon,
 	sound: Volume2Icon,
 	writer: PenLineIcon,
+	researcher: SearchIcon,
 	sales: HandshakeIcon,
 	custom: PuzzleIcon,
 };

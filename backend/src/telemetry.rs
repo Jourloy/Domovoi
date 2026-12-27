@@ -162,6 +162,8 @@ async fn report(pool: &PgPool, version: &str, day: NaiveDate) -> R<Report> {
         "SELECT 'projects', count(*) FROM projects
          UNION ALL SELECT 'videos', count(*) FROM videos
          UNION ALL SELECT 'models', count(*) FROM models
+         UNION ALL SELECT 'articles', count(*) FROM articles
+         UNION ALL SELECT 'blogs', count(*) FROM blogs WHERE address IS NOT NULL
          UNION ALL SELECT 'builds', count(*) FROM project_builds
          UNION ALL SELECT 'analyses', count(*) FROM idea_analyses
          UNION ALL SELECT 'recurrences', count(*) FROM recurrences

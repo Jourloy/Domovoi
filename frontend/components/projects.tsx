@@ -564,7 +564,7 @@ export function ProjectPage({id}: {id: string}) {
 							open={archiving}
 							onOpenChange={setArchiving}
 							title={t("Archive the project “{name}”?", {name: project.name})}
-							description={t("Its issues, videos, 3D models, conversations and recurring issues will be hidden with it, and agents will stop. You can restore the project within {n} day. After that it will be deleted forever with all its files.|Its issues, videos, 3D models, conversations and recurring issues will be hidden with it, and agents will stop. You can restore the project within {n} days. After that it will be deleted forever with all its files.", {n: ws.workspace.archive.deleteAfter})}
+							description={t("Its issues, videos, 3D models, articles, conversations and recurring issues will be hidden with it, and agents will stop. You can restore the project within {n} day. After that it will be deleted forever with all its files.|Its issues, videos, 3D models, articles, conversations and recurring issues will be hidden with it, and agents will stop. You can restore the project within {n} days. After that it will be deleted forever with all its files.", {n: ws.workspace.archive.deleteAfter})}
 							action={t("Archive##verb")}
 							onConfirm={() => void archive()}
 						/>

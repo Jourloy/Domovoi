@@ -19,6 +19,7 @@ import {
 	ListTodoIcon,
 	LogOutIcon,
 	MessagesSquareIcon,
+	NewspaperIcon,
 	PanelLeftIcon,
 	PinIcon,
 	RepeatIcon,
@@ -148,6 +149,7 @@ function Menu() {
 	const sections = [
 		{path: "videos", label: t("Videos"), icon: ClapperboardIcon, detail: "video"},
 		{path: "posts", label: t("Posts"), icon: SendIcon, telegram: true},
+		{path: "articles", label: t("Articles"), icon: NewspaperIcon, detail: "article"},
 		{path: "references", label: t("References"), icon: ImageIcon, detail: "reference"},
 		{path: "models", label: t("3D models"), icon: BoxIcon, detail: "model"},
 		{path: "branches", label: t("Branches"), icon: GitBranchIcon, branches: true},

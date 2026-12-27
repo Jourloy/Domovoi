@@ -3,7 +3,7 @@
 //! agree on it.
 
 use crate::{
-    App, E, J, P, R,
+    App, E, J, P, R, articles,
     auth::{Viewer, access},
     automation::{announce, plain},
     models, requests, rules,
@@ -25,7 +25,7 @@ const MAX_ROLES: i64 = 50;
 const LONGEST: usize = 10_000;
 
 /// What a role can do, each with the standard text of how to work. A custom role has none.
-pub(crate) const CRAFTS: [(&str, &str); 10] = [
+pub(crate) const CRAFTS: [(&str, &str); 11] = [
     ("lead", include_str!("roles/lead.md")),
     ("artist", include_str!("roles/artist.md")),
     ("modeller", include_str!("roles/modeller.md")),
@@ -34,6 +34,7 @@ pub(crate) const CRAFTS: [(&str, &str); 10] = [
     ("developer", include_str!("roles/developer.md")),
     ("sound", include_str!("roles/sound.md")),
     ("writer", include_str!("roles/writer.md")),
+    ("researcher", include_str!("roles/researcher.md")),
     ("sales", include_str!("roles/sales.md")),
     ("custom", ""),
 ];
@@ -360,9 +361,10 @@ fn accepts(skill: &str, accept: Option<AutoAccept>) -> R<Option<AutoAccept>> {
     }
 }
 
-/// The team has changed: whoever does the stages of 3D models now goes on with them, and open pages read it again.
+/// The team has changed: whoever does the stages of 3D models and articles now goes on with them, and open pages read it again.
 async fn changed(conn: &mut PgConnection, workspace: Uuid, actor: Uuid) -> R<()> {
     models::rehand(conn, workspace, actor, None).await?;
+    articles::rehand(conn, workspace, actor).await?;
     announce(conn, workspace).await
 }
 

@@ -4,6 +4,7 @@
 use crate::{
     App, E, J, P, Q, R, User,
     archive::ISSUE_DELETES,
+    articles::{self, article_json},
     attachments,
     auth::{Role, Viewer, Ws, access},
     billing, computers,
@@ -109,6 +110,9 @@ pub struct Issue {
     /// The same for a 3D model (`models.rs`).
     #[sqlx(json(nullable))]
     pub model: Option<StageMark>,
+    /// The same for an article (`articles.rs`).
+    #[sqlx(json(nullable))]
+    pub article: Option<StageMark>,
     /// The same for a deal (`deals.rs`).
     #[sqlx(json(nullable))]
     pub deal: Option<StageMark>,
@@ -148,6 +152,7 @@ pub(crate) const KIND: &str =
           WHEN md.is_animation THEN 'animation' WHEN md.is_set THEN 'set' WHEN md.is_reference THEN 'reference'
           WHEN md.set_id IS NOT NULL THEN 'asset' WHEN md.issue_id IS NOT NULL THEN 'model'
           WHEN EXISTS (SELECT 1 FROM telegram_posts tp WHERE tp.issue_id = i.id) THEN 'post'
+          WHEN EXISTS (SELECT 1 FROM articles x WHERE x.issue_id = i.id) THEN 'article'
           WHEN EXISTS (SELECT 1 FROM deals x WHERE x.issue_id = i.id) THEN 'deal'
           ELSE 'task' END";
 
@@ -188,6 +193,7 @@ fn issue_select(full: bool, performers: bool) -> String {
     } else {
         String::new()
     };
+    let article = article_json();
     format!(
         "SELECT i.id, t.key || '-' || i.number AS identifier, i.number, i.title,
             {description} AS description, {STATUS_JSON} AS status, i.priority, i.light, i.requires,
@@ -217,6 +223,7 @@ fn issue_select(full: bool, performers: bool) -> String {
                 SELECT jsonb_path_query_array(m.report, '$.scores[*].score') FROM comments m
                 WHERE m.issue_id = i.id AND m.evaluation ORDER BY m.created_at DESC, m.id DESC LIMIT 1) END AS scores,
             i.question_id, i.evaluate_project, i.measure, {VIDEO_JSON} AS video, {MODEL_JSON} AS model,
+            {article} AS article,
             {DEAL_JSON} AS deal,
             (SELECT tp.stage FROM telegram_posts tp WHERE tp.issue_id = i.id) AS post_stage,
             (SELECT json_build_object('id', r.id, 'schedule', json_build_object('unit', r.unit, 'every', r.every,
@@ -229,11 +236,13 @@ fn issue_select(full: bool, performers: bool) -> String {
     JOIN users c ON c.id = i.creator_id
     LEFT JOIN videos vid ON vid.issue_id = i.id
     LEFT JOIN models md ON md.issue_id = i.id
+    LEFT JOIN articles ar ON ar.issue_id = i.id
     LEFT JOIN deals dl ON dl.issue_id = i.id
     LEFT JOIN video_stages vs ON vs.project_id = i.project_id AND vs.stage = vid.stage
     LEFT JOIN users a ON a.id = CASE WHEN vid.stage = 'idea' THEN i.creator_id
                                     WHEN vid.issue_id IS NOT NULL THEN vs.assignee_id
                                     WHEN md.issue_id IS NOT NULL THEN ({MODEL_JSON} -> 'assignee' ->> 'id')::uuid
+                                    WHEN ar.issue_id IS NOT NULL THEN ({article} -> 'assignee' ->> 'id')::uuid
                                     WHEN dl.issue_id IS NOT NULL THEN ({DEAL_JSON} -> 'assignee' ->> 'id')::uuid
                                     ELSE i.assignee_id END
     LEFT JOIN projects p ON p.id = i.project_id"
@@ -1075,6 +1084,7 @@ pub(crate) async fn apply_changes(
                 EXISTS (SELECT 1 FROM videos v WHERE v.issue_id = i.id)
                     OR EXISTS (SELECT 1 FROM project_builds b WHERE b.issue_id = i.id)
                     OR EXISTS (SELECT 1 FROM integration_orders d WHERE d.issue_id = i.id)
+                    OR EXISTS (SELECT 1 FROM articles ar WHERE ar.issue_id = i.id)
                     OR EXISTS (SELECT 1 FROM deals dl WHERE dl.issue_id = i.id)
                     OR EXISTS (SELECT 1 FROM models md WHERE md.issue_id = i.id) AS staged
          FROM issues i JOIN statuses s ON s.id = i.status_id
@@ -1104,7 +1114,7 @@ pub(crate) async fn apply_changes(
             .is_some_and(|ids| !ids.is_empty())
         {
             return Err(E::Bad(
-                "Only an ordinary issue can wait for another one. Agents take videos, 3D models, deals and project builds by their stages.",
+                "Only an ordinary issue can wait for another one. Agents take videos, 3D models, articles, deals and project builds by their stages.",
             ));
         }
     }
@@ -1396,7 +1406,8 @@ pub async fn unassign(conn: &mut PgConnection, workspace: Uuid, user: Uuid, acto
     .bind(actor)
     .execute(&mut *conn)
     .await?;
-    crate::models::rehand(conn, workspace, actor, None).await
+    crate::models::rehand(conn, workspace, actor, None).await?;
+    articles::rehand(conn, workspace, actor).await
 }
 
 /// The stage of an issue goes to another agent: what the one before asked needs no answer, and the tray app sees a change.

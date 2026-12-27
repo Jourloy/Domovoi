@@ -1,5 +1,5 @@
 /* The team of a project: who is in it, what each kind of role is for, and the way an issue takes through it. */
-import type {AskRule, Automation, Model, ModelStage, PathStep, TeamRole, RoleInput, Roles, Skill, User} from "./api";
+import type {ArticleStage, AskRule, Automation, Model, ModelStage, PictureWay, PathStep, TeamRole, RoleInput, Roles, Skill, User} from "./api";
 import {t} from "./language";
 import type {ModelWay} from "./models";
 
@@ -63,6 +63,13 @@ export const templates: Template[] = [
 		get about() { return t("Interface texts, descriptions, translations"); },
 		get summary() { return t("Texts have to be written, corrected or translated."); },
 		get hint() { return t("For example: address the player informally, no exclamation marks"); },
+	},
+	{
+		skill: "researcher",
+		get name() { return t("Researcher"); },
+		get about() { return t("Finds facts and sources on the web for articles"); },
+		get summary() { return t("Facts have to be found on the web and backed by sources."); },
+		get hint() { return t("For example: official documentation first, no statistics older than three years"); },
 	},
 	{
 		skill: "sales",
@@ -491,4 +498,84 @@ export function modelQuality(team: TeamRole[], kind: ModelKind, performer: User 
 			? t("Pictures come first, but nobody checks the finished model: it is saved right away.")
 			: t("Pictures come first, but nobody checks the model before you."), "checker");
 	return good(t("Pictures come first, and the model is checked before it gets to you."));
+}
+
+/** Who does a stage of an article, like `article_hand` in the database. */
+export function articleRole(team: TeamRole[], stage: ArticleStage, pictures: PictureWay[] = ["drawn", "found"]): TeamRole | undefined {
+	const skills: Partial<Record<ArticleStage, Skill[]>> = {
+		research: ["researcher", "lead", "writer"],
+		plan: ["lead", "writer"],
+		writing: ["writer", "lead"],
+		localization: ["writer", "lead"],
+		check: ["checker"],
+		// Anybody can look for a picture, only an artist draws.
+		pictures: pictures.includes("found") ? ["artist", "writer", "lead"] : pictures.includes("drawn") ? ["artist"] : [],
+	};
+	for (const skill of skills[stage] ?? []) {
+		const role = skilled(team, skill);
+		if (role) return role;
+	}
+}
+
+/** The way of an article through the team. */
+export function articleRoute(team: TeamRole[], {reviewPlan = true, translated = true, pictures = ["drawn", "found"]}: {reviewPlan?: boolean; translated?: boolean; pictures?: PictureWay[]} = {}): Stop[] {
+	const stops = [you("start", t("Say what to write about"), t("The topic and your wishes in one field. You also choose how long the article takes to read and its languages."), t("Your idea"), t("Topic and wishes"))];
+	const add = (stage: ArticleStage, task: string, stop: Omit<Parameters<typeof by>[4], "key">) =>
+		stops.push(by(articleRole(team, stage, pictures), [], t("Nobody yet"), task, {key: stage, ...stop}));
+	const slot = (skill: Template["skill"], label: string) =>
+		stops.push({key: skill, who: "slot", skill, faces: [], name: templateOf(skill)!.name, label, about: "", gets: "", gives: "", told: []});
+	add("research", t("Research"), {
+		label: t("Finds facts"),
+		about: t("Reads pages on the web and the knowledge of the project, and writes down facts with quotes. The app opens every page and checks that the quote is there."),
+		gets: t("Topic and wishes, the knowledge"),
+		gives: t("Facts with sources"),
+	});
+	if (!skilled(team, "researcher")) slot("researcher", t("Would search instead"));
+	add("plan", t("Outline"), {
+		label: t("Makes an outline"),
+		about: t("Puts the facts in order: what each part says and what it relies on. If there are too few facts, sends the article back to be researched."),
+		gets: t("Facts with sources"),
+		gives: t("An outline"),
+	});
+	if (reviewPlan) stops.push(you("plan_review", t("Look at the outline"), t("It is easier to change an outline than a finished text. You can turn this step off for an article."), t("An outline"), t("Yes, or what to change")));
+	add("writing", t("Writing"), {
+		label: t("Writes the text"),
+		about: t("Writes only from the facts found, without the web, and marks which fact each statement relies on."),
+		gets: t("The outline, facts, samples of style"),
+		gives: t("An article"),
+	});
+	if (skilled(team, "checker")) {
+		add("check", t("Fact check"), {
+			label: t("Checks the facts"),
+			about: t("Compares every statement with its source and turns down what does not follow from it. Sends the text back, twice at most."),
+			gets: t("An article and its sources"),
+			gives: t("Notes, or a yes"),
+		});
+	} else slot("checker", t("Would check the facts"));
+	const draws = Boolean(skilled(team, "artist")) && pictures.includes("drawn");
+	if (articleRole(team, "pictures", pictures)) add("pictures", t("Pictures"), {
+		label: draws ? (pictures.includes("found") ? t("Draws and finds pictures") : t("Draws pictures")) : t("Finds pictures"),
+		about: t("A cover and pictures for the text, when you ask for them. Found ones come from sites with free pictures, with the author named under each."),
+		gets: t("An article"),
+		gives: t("An article with pictures"),
+	});
+	if (pictures.includes("drawn") && !skilled(team, "artist")) slot("artist", t("Would draw pictures"));
+	stops.push(you("review", t("Read and accept"), t("You see the text with its sources. Correct it yourself or say what to change."), t("An article"), t("Yes, or what to change")));
+	if (translated) add("localization", t("Translations"), {
+		label: t("Translates"),
+		about: t("Translates the accepted text. Domovoi checks that headings, numbers, links and sources are all in place."),
+		gets: t("The accepted text"),
+		gives: t("Translations"),
+	});
+	stops.push(you("end", t("Publish"), t("Now, later at a time you choose, or never. Domovoi sends the article to the blog in every language and looks at the pages."), t("The text in every language"), t("Pages in the blog")));
+	return stops;
+}
+
+/** How good an article is going to be with such a team. */
+export function articleQuality(team: TeamRole[]): Quality {
+	if (!articleRole(team, "writing"))
+		return {level: 1, title: t("So-so"), about: t("Nobody in the team can write. Give the editor or the lead an agent."), lacks: "writer"};
+	if (!skilled(team, "checker")) return {level: 2, title: t("Fine"), about: t("Quotes are checked by the app, but nobody checks what the text makes of them."), lacks: "checker"};
+	if (!skilled(team, "writer")) return {level: 2, title: t("Fine"), about: t("The lead writes too. An editor would know your rules for texts."), lacks: "writer"};
+	return {level: 3, title: t("Good"), about: t("One agent finds the facts, another checks what the text makes of them.")};
 }

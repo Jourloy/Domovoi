@@ -21,6 +21,8 @@ import {commonReport, computersOf} from "@/lib/automation";
 import {t} from "@/lib/language";
 import {canDraw} from "@/lib/models";
 import {
+	articleQuality,
+	articleRoute,
 	givable,
 	inputOfRole,
 	issueQuality,
@@ -507,12 +509,14 @@ function RoleEditor({
 const STEP_MS = 1600;
 
 /** Every kind of work has a way of its own through the same team. */
-const ways: {value: "issue" | ModelKind; name: string}[] = [
+type Way = "issue" | "article" | ModelKind;
+const ways: {value: Way; name: string}[] = [
 	{value: "issue", get name() { return t("Issue"); }},
 	{value: "reference", get name() { return t("Reference"); }},
 	{value: "model", get name() { return t("3D model"); }},
 	{value: "set", get name() { return t("Asset set"); }},
 	{value: "animation", get name() { return t("Animation"); }},
+	{value: "article", get name() { return t("Article"); }},
 ];
 
 /** The way work takes through the team, step by step, and how good the result is going to be. */
@@ -528,13 +532,13 @@ function Scheme({
 	onAdd: (skill: Skill) => void;
 	onRole: (role: TeamRole) => void;
 }) {
-	const [way, setWay] = useState<"issue" | ModelKind>("issue");
+	const [way, setWay] = useState<Way>("issue");
 	const [chosenKey, setChosen] = useState("");
 	const roles = givable(team);
 	const chosen = roles.find(role => roleKey(role) === chosenKey) ?? null;
 	const isOn = (agentId: string | null) => automation?.agents.some(agent => agent.id === agentId && agent.enabled);
 	const path = automation?.path.filter(step => step.kind !== "work" || isOn(step.agentId));
-	const stops = way !== "issue" ? modelRoute(team, way) : path ? issueRoute(team, path, chosen) : null;
+	const stops = way === "article" ? articleRoute(team) : way !== "issue" ? modelRoute(team, way) : path ? issueRoute(team, path, chosen) : null;
 
 	return (
 		<Shelf
@@ -566,7 +570,7 @@ function Scheme({
 			{stops ? (
 				<>
 					<Flow key={`${way} ${stops.map(stop => stop.key).join()}`} stops={stops} onAdd={onAdd} onRole={onRole} />
-					<Verdict quality={way === "issue" ? issueQuality(team) : modelQuality(team, way)} onAdd={onAdd} />
+					<Verdict quality={way === "issue" ? issueQuality(team) : way === "article" ? articleQuality(team) : modelQuality(team, way)} onAdd={onAdd} />
 				</>
 			) : (
 				<Panel>

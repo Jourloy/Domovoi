@@ -95,7 +95,7 @@ export function TelegramSettings() {
 				{t("Telegram notifications")}
 			</h3>
 			<p className={styles.muted}>
-				{t("The bot writes to you when your decision is needed: to answer an agent or review a video, a 3D model, or a project. The message has the issue number and title. When agents finish your project, you get a link to the issue with the result. If a project has scheduled measurements, the bot also tells you when metrics get worse.")}
+				{t("The bot writes to you when your decision is needed: to answer an agent or review a video, a 3D model, an article, or a project. The message has the issue number and title. When agents finish your project, you get a link to the issue with the result. If a project has scheduled measurements, the bot also tells you when metrics get worse.")}
 			</p>
 			{connected ? (
 				<>

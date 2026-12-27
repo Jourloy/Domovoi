@@ -169,7 +169,7 @@ pub async fn restore(
 /// Archives what has been closed long enough and deletes what has been archived long enough. The files go with the next
 /// `storage::sweep`.
 pub async fn run(app: &App) -> sqlx::Result<()> {
-    // A video and a deal leave only with their project. A 3D model ordered by a set or a build is needed until that is finished.
+    // A video, an article and a deal leave only with their project. A 3D model ordered by a set or a build is needed until that is finished.
     sqlx::query(
         "UPDATE issues i SET archived_at = now() FROM workspaces w
          WHERE w.id = i.workspace_id AND i.archived_at IS NULL
@@ -181,6 +181,7 @@ pub async fn run(app: &App) -> sqlx::Result<()> {
              AND COALESCE(i.completed_at, i.canceled_at) IS NOT NULL
              AND NOT EXISTS (SELECT 1 FROM projects p WHERE p.id = i.project_id AND p.archived_at IS NOT NULL)
              AND NOT EXISTS (SELECT 1 FROM videos v WHERE v.issue_id = i.id)
+             AND NOT EXISTS (SELECT 1 FROM articles a WHERE a.issue_id = i.id)
              AND NOT EXISTS (SELECT 1 FROM deals d WHERE d.issue_id = i.id)
              AND NOT EXISTS (SELECT 1 FROM models m JOIN issues o ON o.id IN (m.set_id, m.build_id)
                              WHERE m.issue_id = i.id AND o.completed_at IS NULL)",

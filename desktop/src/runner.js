@@ -41,7 +41,8 @@ const apart = (kind, stage, taskIndex) => {
   // A new assignment starts a fresh conversation. Resuming it after a 3D order only changes stageAt.
   if (kind === 'build' && stage === 'worker') return `worker-${taskIndex}`;
   if (kind === 'build' && ['analysis', 'references'].includes(stage)) return stage;
-  if (evaluations.checksStage(kind, stage)) return stage;
+  // What one stage of an article has read must not get into another: some see the web, others the owner's private notes.
+  if (kind === 'article' || evaluations.checksStage(kind, stage)) return stage;
 };
 const BY_HAND = 'by hand';
 const PAUSED = 'paused on the site';
@@ -71,17 +72,23 @@ const ASIDE_MAX = 5; // runs outside maxParallel at a time: each is a CLI of its
 const RUNS_BATCH = 500; // the site takes at most this many runs at a time,
 const RUNS_BYTES = 200_000; // and 256 KB
 // Those that can be told to wrap up. The others are short, have a fixed answer or lose their meaning when cut short.
-const WRAPS_UP = ['work', 'groom', 'comment', 'council', 'summary', 'video', 'deal', 'model', 'build'];
+const WRAPS_UP = ['work', 'groom', 'comment', 'council', 'summary', 'video', 'article', 'deal', 'model', 'build'];
 // Leave commits or a conversation the next run of the issue goes on from, so it goes on at the same computer.
 const BEGINS = ['work', 'comment', 'video', 'model', 'build'];
-const RUN_KINDS = ['check', 'work', 'groom', 'comment', 'council', 'summary', 'video', 'deal', 'model', 'build', 'evaluation', 'analysis', 'measure'];
+const RUN_KINDS = ['check', 'work', 'groom', 'comment', 'council', 'summary', 'video', 'article', 'deal', 'model', 'build', 'evaluation', 'analysis', 'measure'];
 
 // The stages that only read, search the web and write or draw. Like analyses, they load neither the computer nor the project,
 // so they run next to the others instead of in their places.
-const ASIDE = { build: ['analysis', 'references'], deal: STAGES.deal, model: ['brief', 'references', 'motion_references', 'asset_plan'] };
+const ASIDE = { build: ['analysis', 'references'], article: STAGES.article, deal: STAGES.deal, model: ['brief', 'references', 'motion_references', 'asset_plan'] };
 
 // The stages whose work is pictures: they wait while the agent's image tool is out of its limit.
-const DRAWS = { build: ['references'], model: ['references', 'motion_references'] };
+const DRAWS = { build: ['references'], article: ['pictures'], model: ['references', 'motion_references'] };
+// An article may take only found pictures: then nothing is drawn for it.
+const draws = ({ kind, stage, pictures }) => Boolean(DRAWS[kind]?.includes(stage)) && (kind !== 'article' || pictures.includes('drawn'));
+
+// The stages of an article that read the web. The others know what the owner has told only for the agents' own understanding,
+// and the site keeps it from these (`knowledge.rs`).
+const READS_WEB = ['research', 'check', 'pictures', 'localization'];
 
 // The stages that put an accepted 3D model or animation into the project's repository.
 const savesModel = (v) => v?.kind === 'model' && ['saving', 'saving_animation'].includes(v.stage);
@@ -217,7 +224,7 @@ class Runner extends EventEmitter {
         };
       });
       const projects = Object.values(s.projects).filter((p) => p.folder).map((p) => p.id);
-      const report = { version: electron.getVersion(), analyses: true, marketAnalysis: true, decisionAnalysis: true, optionalDomain: true, analysisAttachments: true, analysisAgent: true, live: true, measurements: true, leases: true, team: true, shipping: await this.shipping.plans(s), testBuilds: await this.tests.plans(s), peer: this.parcels.me.fingerprint, agents: await Promise.all(agents), projects };
+      const report = { version: electron.getVersion(), analyses: true, marketAnalysis: true, decisionAnalysis: true, optionalDomain: true, analysisAttachments: true, analysisAgent: true, live: true, measurements: true, leases: true, team: true, articles: true, shipping: await this.shipping.plans(s), testBuilds: await this.tests.plans(s), peer: this.parcels.me.fingerprint, agents: await Promise.all(agents), projects };
       const text = JSON.stringify(report);
       if (text === this.reported.text && Date.now() - this.reported.at < REPORT_MS - 5000) return;
       await site.report(report);
@@ -777,8 +784,8 @@ class Runner extends EventEmitter {
   // The owner has taken back the decision that started these runs: what they are making is not wanted.
   async stopUndone(site) {
     for (const job of this.running.values()) {
-      if ((job.kind !== 'model' && job.staged !== 'model') || job.stopped) continue;
-      const { undoneAt } = await site.stageOf('model', issueOf(job.id)).catch(() => ({})); // deleted, for one
+      if (!['model', 'article'].includes(job.staged ?? job.kind) || job.stopped) continue;
+      const { undoneAt } = await site.stageOf(job.staged ?? job.kind, issueOf(job.id)).catch(() => ({})); // deleted, for one
       if (Date.parse(undoneAt) > Date.parse(job.stageAt)) this.stop(job.id, 'the owner took their decision back');
     }
   }
@@ -831,7 +838,7 @@ class Runner extends EventEmitter {
       add('comment', agent, { identifier: id, ...p }, kind ? `${kind}-comment` : 'comment', { id, title: p.title, project, status: p.status, comments, to: workOf(agent)?.to || s.afterTesting || 'the status for review' });
       const now = staged.find((v) => v.identifier === id && v.agent === agent); // the stage may have changed since the comment
       const taskIndex = kind === 'build' ? staged.find((v) => v.identifier === id)?.taskIndex : undefined;
-      Object.assign(jobs.at(-1), { comments: mine, staged: kind, saves: savesModel(now), draws: agent === p[kind]?.agent && Boolean(DRAWS[kind]?.includes(p[kind]?.stage)), stageAt: p[kind]?.stageAt, ...(agent === p[kind]?.agent && { apart: apart(kind, p[kind].stage, taskIndex), place: placeOf({ stage: p[kind].stage, taskIndex }) }) });
+      Object.assign(jobs.at(-1), { comments: mine, staged: kind, saves: savesModel(now), draws: agent === p[kind]?.agent && draws({ ...p[kind], kind, pictures: now?.pictures ?? [] }), stageAt: p[kind]?.stageAt, ...(kind === 'article' && { apart: p.article.stage, web: READS_WEB.includes(p.article.stage) }), ...(agent === p[kind]?.agent && { apart: apart(kind, p[kind].stage, taskIndex), place: placeOf({ stage: p[kind].stage, taskIndex }) }) });
     }
     // A question waits for an answer. After two failures, editing the issue also requests a retry.
     const open = (i) => {
@@ -877,7 +884,7 @@ class Runner extends EventEmitter {
       const template = v.isSet ? 'model-set' : v.automatic ? 'asset' : v.kind;
       add(v.kind, v.agent, v, `${template}-${v.stage}`, { id: v.identifier, title: v.title, project, part: v.part });
       // A part must not go on in the conversation where the model was built.
-      Object.assign(jobs.at(-1), { staged: v.kind, saves: savesModel(v), draws: Boolean(DRAWS[v.kind]?.includes(v.stage)), stageAt: v.stageAt, place: placeOf(v), part: v.part, runsOn: v.runsOn, role: v.role, aside: Boolean(ASIDE[v.kind]?.includes(v.stage)), apart: v.part ? v.stageAt : apart(v.kind, v.stage, v.taskIndex) });
+      Object.assign(jobs.at(-1), { staged: v.kind, saves: savesModel(v), draws: draws(v), stageAt: v.stageAt, place: placeOf(v), part: v.part, runsOn: v.runsOn, role: v.role, web: v.kind === 'article' && READS_WEB.includes(v.stage), aside: Boolean(ASIDE[v.kind]?.includes(v.stage)), apart: v.part ? v.stageAt : apart(v.kind, v.stage, v.taskIndex) });
     }
     for (const a of agents) {
       for (const step of steps('work').filter((x) => anyone(x) || x.agent === a)) {
@@ -1163,6 +1170,7 @@ class Runner extends EventEmitter {
         runApp = Object.assign(Object.create(app), {
           serviceIssue: issue,
           grooms: job.kind === 'groom',
+          offline: job.staged === 'article' && !job.web,
           sorts: job.kind === 'deal' && issue,
           untrusted: job.staged === 'deal',
           outOfPictures: (minutes) => this.outOfPictures(live, minutes),
@@ -1220,7 +1228,8 @@ class Runner extends EventEmitter {
           folder,
           runDir: desk?.dir ?? folder,
           toolsUrl: tools?.url,
-          research: (analysis && !['comparison', 'conclusion'].includes(job.stage)) || job.apart === 'analysis',
+          research: Boolean(job.web) || (analysis && !['comparison', 'conclusion'].includes(job.stage)) || job.apart === 'analysis',
+          offline: Boolean(runApp?.offline),
           untrusted: job.staged === 'deal',
           evaluating,
           analysis,
@@ -1466,7 +1475,7 @@ class Runner extends EventEmitter {
   // An agent that finished without handing its video or model on or asking anything has left it standing: the owner is told.
   // Resolves to the id of that comment.
   async handedOn(s, job, say) {
-    const what = { video: 'video', deal: 'request', model: '3D model', build: 'project' }[job.staged];
+    const what = { video: 'video', article: 'article', deal: 'request', model: '3D model', build: 'project' }[job.staged];
     try {
       const { app, viewerId } = await this.tracker(s, job.agent);
       const now = await app.stageOf(job.staged, issueOf(job.id));

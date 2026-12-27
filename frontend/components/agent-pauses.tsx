@@ -28,6 +28,7 @@ const workNames: Record<PauseWork, string> = {
 	get assets() { return t("Assets"); },
 	get models() { return t("3D models outside sets, and references"); },
 	get videos() { return t("Videos"); },
+	get articles() { return t("Articles"); },
 	get builds() { return t("Project builds"); },
 	get analyses() { return t("Analyses"); },
 };

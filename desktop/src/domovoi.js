@@ -6,9 +6,9 @@ const FEED_PAGE = 200; // the comment feed gives at most this many at a time
 const LEASE_MS = 20_000;
 const RULES_MS = 10_000; // a session of the owner's own waits for them as it begins
 const SILENCE_MS = 60_000; // the site writes to the stream of changes every 20 seconds: a silent one is a lost connection
-// Where agents work on a video, a deal or a 3D model; the rest is done by people.
+// Where agents work on a video, an article, a deal or a 3D model; the rest is done by people.
 const ANIMATION = ['finding', 'motion_references', 'animating', 'saving_animation'];
-const STAGES = { build: ['analysis', 'references', 'planning', 'worker', 'building', 'review', 'demo'], video: ['brief', 'brief_review', 'production', 'video_check', 'localization'], deal: ['new'], model: ['brief', 'references', 'asset_plan', 'planning', 'modeling', 'model_check', 'saving', ...ANIMATION] };
+const STAGES = { build: ['analysis', 'references', 'planning', 'worker', 'building', 'review', 'demo'], video: ['brief', 'brief_review', 'production', 'video_check', 'localization'], article: ['research', 'plan', 'writing', 'check', 'pictures', 'localization'], deal: ['new'], model: ['brief', 'references', 'asset_plan', 'planning', 'modeling', 'model_check', 'saving', ...ANIMATION] };
 // Between planning and modeling several agents work at once, each on a part of its own.
 const PARTS = 'parts';
 
@@ -34,7 +34,8 @@ class DomovoiApp {
       signal,
     });
     const json = res.status === 204 ? null : await res.json().catch(() => null);
-    if (!res.ok) throw Object.assign(new Error(json?.message ?? `Domovoi answered ${res.status}`), { status: res.status });
+    // details: what exactly does not fit, for the agent to put right.
+    if (!res.ok) throw Object.assign(new Error([json?.message ?? `Domovoi answered ${res.status}`, json?.details].filter(Boolean).join(' ')), { status: res.status });
     return json;
   }
 
@@ -279,12 +280,12 @@ class DomovoiApp {
     for (const p of projects) query.append('project', p);
     for (const stage of [...STAGES[kind], ...(kind === 'model' ? [PARTS] : [])]) query.append('stage', stage);
     const { [`${kind}s`]: list } = await this.request('GET', `${await this.ws(`/${kind}s`)}?${query}`).catch((error) => {
-      if (kind === 'deal' && error.status === 404) return { deals: [] }; // older API
+      if (['article', 'deal'].includes(kind) && error.status === 404) return { [`${kind}s`]: [] }; // older API
       throw error;
     });
     return list.flatMap((v) => {
       const url = kind === 'build' ? `${this.site}/w/${this.slug}/projects/${v.project.id}` : this.issueUrl(v.identifier);
-      const now = { kind, automatic: v.automatic, inSet: Boolean(v.setIdentifier), identifier: v.identifier, title: v.title, url, updatedAt: v.updatedAt, stage: v.stage, stageAt: v.stageAt, taskIndex: v.taskIndex, assignee: v.assignee?.id, runsOn: v.agentModel, role: v.role?.id, asks: Boolean(v.questionId), project: { name: v.project.name }, blockedBy: waitsFor(v) };
+      const now = { kind, automatic: v.automatic, inSet: Boolean(v.setIdentifier), identifier: v.identifier, title: v.title, url, updatedAt: v.updatedAt, stage: v.stage, stageAt: v.stageAt, pictures: v.pictures, taskIndex: v.taskIndex, assignee: v.assignee?.id, runsOn: v.agentModel, role: v.role?.id, asks: Boolean(v.questionId), project: { name: v.project.name }, blockedBy: waitsFor(v) };
       if (v.isSet) return { ...now, isSet: true };
       if (v.stage !== PARTS) return now;
       return v.parts.filter((p) => !p.doneAt).map((p) => ({ ...now, part: p.number, title: `${v.title}: ${p.title}`, assignee: p.assignee?.id, runsOn: p.model, role: 'modeller' }));
@@ -292,7 +293,7 @@ class DomovoiApp {
   }
 
   // Where the video or the 3D model is now: its stage and since when, who answers for it, and whether it waits for the owner.
-  // undoneAt: when a person last took a decision of theirs back; parts: numbers of the finished ones. Both only of a 3D model.
+  // undoneAt: when a person last took a decision of theirs back; parts: numbers of the finished ones. Only of a 3D model, the first of an article too.
   async stageOf(kind, identifier) {
     const { [kind]: now } = await this.request('GET', await this.ws(`/${kind}s/${identifier}`));
     return { stage: now.stage, stageAt: now.stageAt, assignee: now.assignee?.id, asks: Boolean(now.questionId), undoneAt: now.undoneAt, parts: now.parts?.filter((p) => p.doneAt).map((p) => p.number) };
@@ -386,7 +387,7 @@ class DomovoiApp {
           createdAt: c.createdAt,
           user: { id: c.author.id, app: c.author.kind === 'app' },
           parent: c.parent && { id: c.parent.id, user: { id: c.parent.author.id } },
-          issue: { identifier: c.issue.identifier, title: c.issue.title, url: this.issueUrl(c.issue.identifier), state: { name: c.issue.status.name }, project: { name: c.issue.project?.name }, video: c.issue.video, deal: c.issue.deal, model: c.issue.model, build: c.issue.build, evaluateProject: c.issue.evaluateProject, light: c.issue.light },
+          issue: { identifier: c.issue.identifier, title: c.issue.title, url: this.issueUrl(c.issue.identifier), state: { name: c.issue.status.name }, project: { name: c.issue.project?.name }, video: c.issue.video, article: c.issue.article, deal: c.issue.deal, model: c.issue.model, build: c.issue.build, evaluateProject: c.issue.evaluateProject, light: c.issue.light },
         });
       }
       if (comments.length < FEED_PAGE) return all;

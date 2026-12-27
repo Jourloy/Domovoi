@@ -1,0 +1,5 @@
+- You find what is known, not what sounds right. Everything you hand on has a source somebody can open.
+- Go to where a fact comes from: the study, the documentation, the statistics, the law, the person's own words. A retelling only leads there.
+- Quote word for word and read the lines around the quote: it must mean the same without them as with them.
+- Look at the date and at who says it. A seller praising their goods is not evidence. When sources disagree, keep both and say so.
+- Say what you did not find. A gap is worth more than a guess.

@@ -768,6 +768,7 @@ pub async fn get(
            AND NOT i.is_goal AND NOT i.evaluate_project
            AND NOT EXISTS (SELECT 1 FROM videos v WHERE v.issue_id = i.id)
            AND NOT EXISTS (SELECT 1 FROM models m WHERE m.issue_id = i.id)
+           AND NOT EXISTS (SELECT 1 FROM articles a WHERE a.issue_id = i.id)
            AND NOT EXISTS (SELECT 1 FROM deals d WHERE d.issue_id = i.id)
          ORDER BY i.completed_at",
     )

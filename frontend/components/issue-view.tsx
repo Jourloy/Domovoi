@@ -26,6 +26,7 @@ import {
 	type Label,
 	type Priority,
 } from "@/lib/api";
+import {articleStageNames} from "@/lib/articles";
 import {dealStageNames} from "@/lib/deals";
 import {givable, teamOf} from "@/lib/roles";
 import {ago, formatDateTime, formatDay, priorityNames, statusesFor} from "@/lib/format";
@@ -751,8 +752,8 @@ export function TextEditor({
 	);
 }
 
-/** Of videos, deals and 3D models: the stages that share a key are the ones nothing moves to. */
-const stageName = (stage: string) => ({...dealStageNames, ...stageNames, ...modelStageNames} as Record<string, string>)[stage] ?? stage;
+/** Of videos, 3D models, articles and deals: the stages that share a key are the ones nothing moves to, or have the same name. */
+const stageName = (stage: string) => ({...dealStageNames, ...articleStageNames, ...stageNames, ...modelStageNames} as Record<string, string>)[stage] ?? stage;
 
 function activityText(entry: Activity, created: string): string {
 	const day = (value: string | null) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? formatDay(value) : value);
