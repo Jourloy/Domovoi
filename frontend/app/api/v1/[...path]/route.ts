@@ -1,5 +1,5 @@
 import {NextRequest, NextResponse} from "next/server";
-import {allowedTarget, hasSafeOrigin, isBugReport, isEventStream, isServerReport, originOf, safeRefreshCookie, selfHosted} from "@/lib/proxy-policy";
+import {allowedTarget, hasSafeOrigin, isIntake, isEventStream, isServerReport, originOf, safeRefreshCookie, selfHosted} from "@/lib/proxy-policy";
 
 /*
  * The only way from the browser, the Domovoi tray app and MCP clients to the services: the Domovoi API and, on
@@ -33,14 +33,14 @@ function openToAll(headers: Headers) {
 async function handler(request: NextRequest, context: {params: Promise<{path: string[]}>}) {
 	const {path} = await context.params;
 	const response = await forward(request, path);
-	if (isBugReport(path, request.method)) openToAll(response.headers);
+	if (isIntake(path, request.method)) openToAll(response.headers);
 	return response;
 }
 
 async function forward(request: NextRequest, path: string[]) {
 	const target = allowedTarget(path, request.method, selfHosted());
 	if (!target) return reply(404, "not_found", "Not found.");
-	const safe = isBugReport(path, request.method) || isServerReport(path, request.method) || hasSafeOrigin({
+	const safe = isIntake(path, request.method) || isServerReport(path, request.method) || hasSafeOrigin({
 		method: request.method,
 		target,
 		origin: request.headers.get("origin"),
@@ -70,7 +70,7 @@ async function forward(request: NextRequest, path: string[]) {
 	let body: ArrayBuffer | undefined;
 	if (request.method !== "GET" && request.method !== "HEAD") {
 		// A bug report carries up to three screenshots in base64.
-		const limit = isBugReport(path, request.method) ? 24 * 1024 * 1024 : BODY_LIMIT;
+		const limit = path[0] === "intake" && isIntake(path, request.method) ? 24 * 1024 * 1024 : BODY_LIMIT;
 		if (Number(request.headers.get("content-length") || 0) > limit) {
 			return reply(413, "too_large", "The request is too large.");
 		}
@@ -123,7 +123,7 @@ export const DELETE = handler;
 
 export async function OPTIONS(_request: NextRequest, context: {params: Promise<{path: string[]}>}) {
 	const {path} = await context.params;
-	if (!isBugReport(path, "POST")) return reply(404, "not_found", "Not found.");
+	if (!isIntake(path, "POST")) return reply(404, "not_found", "Not found.");
 	const headers = responseHeaders();
 	openToAll(headers);
 	return new NextResponse(null, {status: 204, headers});

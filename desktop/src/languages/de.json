@@ -347,6 +347,7 @@
   "queue": "Warteschlange",
   "ready": "bereit",
   "releasing {project}": "Release von {project}",
+  "request": "Anfrage",
   "running": "läuft",
   "slot {number}": "Slot {number}",
   "slots {numbers}": "Slots {numbers}",

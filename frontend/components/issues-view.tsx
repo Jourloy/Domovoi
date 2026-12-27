@@ -43,6 +43,7 @@ import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
 import {api, errorText, type BatchFailure, type Issue, type IssueFilter, type IssueKind, type IssuePatch, type Status, type StatusType} from "@/lib/api";
+import {dealStageNames} from "@/lib/deals";
 import {ago, count, formatDay, listOrder, mergeStatuses, priorityNames, priorityOrder, sameStatus, statusesFor, today} from "@/lib/format";
 import {bulkPatches, issueGroups, issueKind, issueNames, issuePage, openBlockers, scoreSummary, scoreTone, type BulkChange} from "@/lib/issues";
 import {t} from "@/lib/language";
@@ -808,6 +809,7 @@ const IssueRow = memo(function IssueRow({
 	const movable = page === "issue";
 	const kind = issueKind(issue);
 	const stage = issue.video ? stageNames[issue.video.stage]
+		: issue.deal ? dealStageNames[issue.deal.stage]
 		: issue.model?.stage === "saved" && (kind === "asset" || kind === "set") ? t("Saved")
 		: issue.model?.stage === "saved" && kind === "reference" ? t("Ready")
 		: issue.model?.stage === "animating" ? t("Creating motion")

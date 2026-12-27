@@ -347,6 +347,7 @@
   "queue": "fila",
   "ready": "pronto",
   "releasing {project}": "fazendo a release de {project}",
+  "request": "solicitação",
   "running": "em execução",
   "slot {number}": "slot {number}",
   "slots {numbers}": "slots {numbers}",

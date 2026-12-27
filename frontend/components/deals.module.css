@@ -1,0 +1,133 @@
+/* The board scrolls sideways by itself; on a phone the columns stand one under another. */
+.board {
+	display: grid;
+	grid-template-columns: repeat(6, minmax(148px, 1fr));
+	gap: 8px;
+	align-items: start;
+	overflow-x: auto;
+	padding: 4px;
+	margin: -4px;
+}
+.column {
+	display: grid;
+	align-content: start;
+	gap: 8px;
+	min-width: 0;
+	min-height: 240px;
+	padding: 8px;
+	border-top: 2px solid var(--a00-border);
+}
+.over {
+	border-color: var(--a00-ink);
+	background: var(--a00-soft);
+}
+.columnHead {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+}
+.columnHead h2 {
+	margin: 0;
+}
+.cards {
+	display: grid;
+	gap: 8px;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+/* The link covers the card, so the whole card opens the deal. */
+.card {
+	position: relative;
+	display: grid;
+	gap: 6px;
+	min-width: 0;
+	padding: 12px;
+	font-size: 13px;
+	cursor: grab;
+	--cursor: grab;
+}
+.cardTitle {
+	color: inherit;
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 1.35;
+	text-decoration: none;
+	overflow-wrap: anywhere;
+}
+.cardTitle::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+}
+.cardTitle:focus-visible {
+	outline: 0;
+}
+.card:has(.cardTitle:focus-visible) {
+	outline: 2px solid var(--a00-accent);
+	outline-offset: 2px;
+}
+.cardWho {
+	overflow-wrap: anywhere;
+}
+.cardFoot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	font-size: 12px;
+	white-space: nowrap;
+}
+.cardFoot > :last-child {
+	margin-left: auto;
+}
+@media (max-width: 767px) {
+	.board {
+		grid-template-columns: minmax(0, 1fr);
+		overflow-x: visible;
+	}
+	.column {
+		min-height: 0;
+	}
+}
+
+.row {
+	grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+/* The page of a deal */
+.request {
+	display: grid;
+	gap: 12px;
+	padding: 20px;
+}
+/* The words of a client as they came: links and pictures in them do not open by themselves. */
+.requestText {
+	margin: 0;
+	font-size: 15px;
+	line-height: 1.6;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.fields {
+	display: grid;
+	grid-template-columns: fit-content(40%) minmax(0, 1fr);
+	gap: 6px 16px;
+	margin: 0;
+	font-size: 14px;
+}
+.fields dt {
+	color: var(--a00-muted);
+	overflow-wrap: anywhere;
+}
+.fields dd {
+	margin: 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}

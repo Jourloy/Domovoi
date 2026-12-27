@@ -11,7 +11,7 @@ import type {Live, LiveCommand} from "./live";
 import type {Schedule} from "./recurrences";
 import type {Framework, GameEngine, Language} from "./stack";
 
-/** `intake` — "Bug intake", the author of issues that came by a project's link. */
+/** `intake` — "Intake", the author of bugs and requests that came by a project's link. */
 export type User = {id: string; name: string; kind: "human" | "app" | "intake"};
 export type Role = "owner" | "member" | "app";
 export type Member = User & {role: Role; joinedAt: string};
@@ -207,7 +207,8 @@ export type IssueKind =
 	| "asset"
 	| "reference"
 	/** The issue has a post for Telegram. */
-	| "post";
+	| "post"
+	| "deal";
 export type GoalProgress = {done: number; total: number};
 export type Issue = {
 	kind?: IssueKind;
@@ -250,6 +251,8 @@ export type Issue = {
 	video?: {stage: VideoStage} | null;
 	/** The same for a 3D model. */
 	model?: {stage: ModelStage} | null;
+	/** The same for a deal with a client. */
+	deal?: {stage: DealStage} | null;
 	/** What made the issue by its schedule. */
 	recurrence?: {id: string; schedule: Schedule} | null;
 	/** Only for an archived issue: when it is deleted. */
@@ -600,6 +603,45 @@ export type Contact = {
 };
 export type ContactInput = Pick<Contact, "name" | "organization" | "email" | "links" | "note">;
 
+/** `new` is a request nobody has sorted out yet; a person moves the deal on from `sorted`. */
+export type DealStage = "new" | "sorted" | "talks" | "offer" | "won" | "lost";
+/** What a visitor has typed into the form of a site, word for word. */
+export type ClientRequest = {
+	text: string;
+	name: string;
+	email: string;
+	phone: string;
+	company: string;
+	/** The form's own fields in its order. */
+	fields: {name: string; value: string}[];
+};
+export type Deal = {
+	id: string;
+	identifier: string;
+	title: string;
+	/** What the client wants, in the words of whoever has sorted the request out; empty in a list. */
+	description: string;
+	project: {id: string; name: string};
+	stage: DealStage;
+	stageAt: string;
+	/** Whoever it waits for: the agent that sorts it out, then its owner. */
+	assignee: User | null;
+	/** Who leads it; `null` — anybody. */
+	owner: User | null;
+	contact: {id: string; name: string; organization: string; email: string | null} | null;
+	/** `null` for a deal written down by hand, and in a list. */
+	request: ClientRequest | null;
+	creator: User;
+	questionId: string | null;
+	commentCount: number;
+	conversationCount: number;
+	createdAt: string;
+	updatedAt: string;
+};
+export type DealPatch = {title?: string; description?: string; contactId?: string | null; ownerId?: string | null; stage?: DealStage};
+/** The link a project's site sends requests to; `owner` leads the new ones. */
+export type DealForm = {owner: User | null; issuedAt: string};
+
 /**
  * How many issues wait for the viewer, by the id of the project; those without any are left out. `sections` are the ones
  * with a section of their own in the menu, by its path. An API older than this page gives no `sections` and `done`.
@@ -621,6 +663,8 @@ export type Conversation = {
 	id: string;
 	contact: {id: string; name: string};
 	project: {id: string; name: string} | null;
+	/** What it is about; an API older than this page gives none. */
+	deal?: {id: string; identifier: string; title: string} | null;
 	channel: Channel;
 	subject: string;
 	state: ConversationState;
@@ -652,6 +696,7 @@ export type Message = {
 export type MessageInput = {direction: Direction; status?: MessageStatus; body: string; sentAt?: string};
 export type ConversationFilter = {
 	contact?: string;
+	deal?: string;
 	project?: string;
 	channel?: string;
 	state?: string;
@@ -1120,7 +1165,7 @@ export type Automation = {
 	/** The computers that work on a project next to the one it is given to. Absent from older APIs. */
 	projectHelpers: Record<string, string[]>;
 };
-export type Skill = "lead" | "artist" | "modeller" | "animator" | "checker" | "developer" | "sound" | "writer" | "custom";
+export type Skill = "lead" | "artist" | "modeller" | "animator" | "checker" | "developer" | "sound" | "writer" | "sales" | "custom";
 /** Who does the work of a role: the agent and the model it does it on; an empty one is its own. */
 export type Hand = {agentId: string; model: string};
 export type RoleInput = {
@@ -1531,6 +1576,8 @@ export function issueQuery(filter: IssueFilter | ConversationFilter): string {
 }
 
 const modelPath = (ws: string, identifier: string) => `/workspaces/${enc(ws)}/models/${enc(identifier)}`;
+const dealPath = (ws: string, identifier: string) => `/workspaces/${enc(ws)}/deals/${enc(identifier)}`;
+const dealFormPath = (ws: string, project: string) => `/workspaces/${enc(ws)}/projects/${enc(project)}/deal-form`;
 const videoPath = (ws: string, identifier: string) => `/workspaces/${enc(ws)}/videos/${enc(identifier)}`;
 
 /** Sends one part of a file to the storage by its signed link: a dropped connection is tried again. */
@@ -1930,11 +1977,26 @@ export const api = {
 	unlinkContact: (ws: string, projectId: string, id: string) =>
 		request<void>(`/workspaces/${enc(ws)}/projects/${enc(projectId)}/contacts/${enc(id)}`, send("DELETE")),
 
+	deals: (ws: string, filter: {project: string; contact?: string}) =>
+		request<{deals: Deal[]}>(`/workspaces/${enc(ws)}/deals${issueQuery(filter)}`),
+	createDeal: (ws: string, input: {projectId: string; title: string; description: string; contactId?: string}) =>
+		request<{deal: Deal}>(`/workspaces/${enc(ws)}/deals`, send("POST", input)),
+	deal: (ws: string, identifier: string) => request<{deal: Deal}>(dealPath(ws, identifier)),
+	updateDeal: (ws: string, identifier: string, patch: DealPatch) =>
+		request<{deal: Deal}>(dealPath(ws, identifier), send("PATCH", patch)),
+	dealForm: (ws: string, project: string) => request<{form: DealForm | null}>(dealFormPath(ws, project)),
+	/** Turns the form on or replaces its link; the token comes only here. */
+	openDealForm: (ws: string, project: string) =>
+		request<{form: DealForm; token: string}>(dealFormPath(ws, project), send("POST")),
+	saveDealForm: (ws: string, project: string, input: {ownerId: string | null}) =>
+		request<{form: DealForm}>(dealFormPath(ws, project), send("PATCH", input)),
+	closeDealForm: (ws: string, project: string) => request<void>(dealFormPath(ws, project), send("DELETE")),
+
 	conversations: (ws: string, filter: ConversationFilter & {project: string}) =>
 		request<{conversations: Conversation[]; total: number}>(`/workspaces/${enc(ws)}/conversations${issueQuery(filter)}`),
 	createConversation: (
 		ws: string,
-		input: {contactId: string; channel: Channel; subject: string; projectId: string; message: MessageInput}
+		input: {contactId: string; dealId?: string; channel: Channel; subject: string; projectId: string; message: MessageInput}
 	) => request<{conversation: Conversation}>(`/workspaces/${enc(ws)}/conversations`, send("POST", input)),
 	conversation: (ws: string, id: string) =>
 		request<{conversation: Conversation; messages: Message[]}>(`/workspaces/${enc(ws)}/conversations/${enc(id)}`),

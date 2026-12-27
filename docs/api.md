@@ -43,7 +43,7 @@ the site; the backend does not store it, so a change takes effect within 30 seco
 ## Shared objects
 
 ```ts
-type User = { id: string; name: string; kind: "human" | "app" | "intake" }; // intake — "Bug intake"
+type User = { id: string; name: string; kind: "human" | "app" | "intake" }; // intake — "Intake": it sends bugs and requests of clients
 type Member = User & { role: "owner" | "member" | "app"; joinedAt: string };
 
 type StatusType = "backlog" | "unstarted" | "started" | "completed" | "canceled";
@@ -110,7 +110,8 @@ type Issue = {
   createdAt: string; updatedAt: string; completedAt: string | null; canceledAt: string | null;
   commentCount: number;
   kind: "task" | "goal" | "evaluation" | "measurement" | "video" | "model" | "animation" | "set" | "asset" | "reference"
-      | "post"; // post — an issue with a Telegram post, see "Telegram posts"
+      | "post"  // an issue with a Telegram post, see "Telegram posts"
+      | "deal"; // see "Deals"
   goalProgress: { done: number; total: number } | null; // goals only
   scores: number[] | null; // scores from the latest project evaluation report
   evaluateProject: boolean; // a separate issue for evaluating the project
@@ -118,6 +119,7 @@ type Issue = {
   questionId: string | null; // the agent's comment that waits for a person's answer; see "Questions"
   video: VideoMark | null; // the video's stage and who is responsible for it, see "Videos"
   model: ModelMark | null; // the stage and who is responsible for it, see "3D models"
+  deal: DealMark | null; // the stage and whom it waits for, see "Deals"
   postStage: PostStage | null; // Telegram posts only, see "Telegram posts"
   recurrence: { id: string; schedule: Schedule } | null; // what created it on a schedule, see "Recurring issues"
   deletesAt: string | null; // archived issues only: when it will be deleted, see "Archive"
@@ -149,7 +151,7 @@ type Activity = {
       | "light" // load: "light" or "usual", from: null — before the first check
       | "requires" // systems and tags of computers, separated by commas
       | "role" // the role of the team
-      | "stage" | "version"; // the stage and version number of a video or a 3D model
+      | "stage" | "version"; // the stage and version number of a video or a 3D model, the stage of a deal
   from: string | null; to: string | null; // names for display: status, assignee, project…
 };
 ```
@@ -219,8 +221,8 @@ owner (by the time of joining), and after they leave, by the next one.
   too. An unfinished upload takes up its declared size and is deleted after 13 hours.
 - All issues count except archived ones and videos taken from a YouTube channel (`imported`): those do not show among
   issues.
-- Over the limit a new issue and a new file get 402 `plan_limit`, whoever creates them: a person, an agent, bug intake
-  or a connected service. A recurring issue waits until there is room. Everything created earlier stays and can be
+- Over the limit a new issue and a new file get 402 `plan_limit`, whoever creates them: a person, an agent, bug intake,
+  a request form or a connected service. A recurring issue waits until there is room. Everything created earlier stays and can be
   changed.
 
 | Method and path | Body | Response | Who |
@@ -291,6 +293,7 @@ to whom the site shows "Waiting for you":
 | --- | --- |
 | An agent's question (`questionId`) | all members of the workspace |
 | A stage of a video or a 3D model, except `idea` | the responsible person, or everyone if there is none |
+| A deal in `new` without an agent to sort it out or in `sorted` | its owner, or everyone if there is none |
 | `analysis_review` and `references_review` of a project | the person who created the project |
 | A finished project (`done`), the link leads to the issue with the result | the person who created the project |
 | Worse metrics, if the project has scheduled measurements on (see "Measurements") | all members of the workspace |
@@ -557,7 +560,7 @@ the kind `analysis` the fields `issue` and `running[]` hold the UUID of the repo
 | `GET /workspaces/{slug}/projects/{projectId}` | | `{ project }` | member, agent |
 | `PATCH /workspaces/{slug}/projects/{projectId}` | any of the creation fields except `build`; `null` clears those that can be empty | `{ project }` | member |
 | `PUT /workspaces/{slug}/projects/{projectId}/archive` | | 204, the project is archived, see "Archive"; repeating changes nothing | member |
-| `GET /workspaces/{slug}/waiting` | | `{ projects: Record<string, number>; sections: Record<string, { videos?: number; references?: number; models?: number }>; done: Record<string, number> }` — how many issues of each project wait for the caller, how many of them are in these sections of the project and how many are done but not seen by them | member |
+| `GET /workspaces/{slug}/waiting` | | `{ projects: Record<string, number>; sections: Record<string, { videos?: number; references?: number; models?: number; deals?: number }>; done: Record<string, number> }` — how many issues of each project wait for the caller, how many of them are in these sections of the project and how many are done but not seen by them | member |
 | `PUT`, `DELETE /workspaces/{slug}/projects/{projectId}/pin` | | 204, the project is pinned in the menu or unpinned; repeating changes nothing | member, only for themselves |
 | `DELETE /workspaces/{slug}/projects/{projectId}` | | 204, the project's issues, files and conversations are deleted with it | member |
 
@@ -569,15 +572,15 @@ another open page shows it when it requests `Bootstrap` again.
 
 `waiting` counts the same things that the site shows in the groups "Waiting for you" and "Waiting for your answer":
 issues with an agent's question (they wait for all members), videos and 3D models at a stage of the caller or at a stage
-without a responsible person, the caller's own ideas, `analysis_review` and `references_review` of a project that the
+without a responsible person, deals in `new` and `sorted` by the same rule, the caller's own ideas, `analysis_review` and `references_review` of a project that the
 caller created. An issue is counted once. Projects without such issues and archived projects are not in the response.
-`sections` is the part of the same number that has a section of its own in the menu: videos, references and 3D models, with
+`sections` is the part of the same number that has a section of its own in the menu: videos, references, 3D models and deals, with
 agents' questions about them. A project or a section with none is left out.
 Requests for paid calls are not included, the settings of services show them. The site requests the numbers again on
 every `data: changed`. What goes into `done` is described in "Seeing completed issues".
 
-Deleting a project permanently deletes all its issues at any stage, including videos, 3D models and the build issue,
-their comments and files, as well as the project's conversations, processes, stage files, metrics and bug intake.
+Deleting a project permanently deletes all its issues at any stage, including videos, 3D models, deals and the build issue,
+their comments and files, as well as the project's conversations, processes, stage files, metrics, bug intake and the request form.
 Sub-issues from other projects and without a project stay and lose their parent. Contact cards, analysis reports,
 connected YouTube channels and run statistics belong to the workspace and stay without a link to the project.
 
@@ -819,8 +822,8 @@ type BugReport = {
 - The issue is created in the project of the intake. The description is the application's text, then a table of
   `details` in the order of field names, then the screenshots: files of the issue `screenshot-1.png` and so on (see
   "Attachments"). Body fields other than those listed are not read.
-- The author is a user of the workspace with `kind: "intake"` and the name "Bug intake". It is created with the first
-  bug, is not a member, is never an assignee and does not sign in with a key.
+- The author is a user of the workspace with `kind: "intake"` and the name "Intake". It is created with the first
+  bug or request of a client, is not a member, is never an assignee and does not sign in with a key.
 - No more than 60 bugs per project per hour, after that 429 `too_many_requests`: the token is inside the game, anyone
   can get it out. Screenshots without a connected storage are 409.
 
@@ -917,7 +920,7 @@ hand. Once the last one closes, the agent starts within a few seconds, so a chai
 gets to the end without a person if finished work comes to a completed status, for example through the checker of the
 team.
 
-- An issue can wait for any issue of the workspace, including a video, a 3D model or a goal. Videos, 3D models and
+- An issue can wait for any issue of the workspace, including a video, a 3D model or a goal. Videos, 3D models, deals and
   project builds themselves cannot be made to wait (400): agents take them by stage. Only a 3D model whose agent has asked
   another role for something waits for that, see "Requests between roles".
 - An issue cannot wait for itself or for an issue that waits for it, including through others (400).
@@ -938,7 +941,7 @@ has all of them work on the issue; an empty list means any computer.
   its tag is gone.
 - Which computer has what is decided by `lacks` in the database. The app gets the issues it cannot take in `lacks` of
   `GET …/leases`, shows them in the queue as `unfit` and does not start them, also by hand. A lease with `begins` gives 409 there.
-- A write-up, a check of the load and a council need nothing of the computer, so any computer of the project does them. Work,
+- A write-up, sorting out a request of a client, a check of the load and a council need nothing of the computer, so any computer of the project does them. Work,
   replies to comments, evaluations, measurements and the stages of videos, 3D models and project builds go only where the
   requirements are met.
 - The requirement does not give the project to another computer: if none of those that work on it fits, the issue waits, and the
@@ -1380,7 +1383,7 @@ member has not opened it since, and the status is one of two:
 - of type `started`, where a step of agents leads and from which no agent takes it, for example `In Review`.
 
 If an issue was sent back to work and done again, it is unseen again. Issues with an agent's question (they are waiting
-for an answer anyway), videos, 3D models and project builds are not counted, nor is anything done before the member
+for an answer anyway), videos, 3D models, deals and project builds are not counted, nor is anything done before the member
 joined the workspace.
 
 ## Attachments
@@ -1897,6 +1900,90 @@ stage is interrupted too. `domovoi model` downloads the stage files and the atta
 comments and latest versions, and gives the agent their paths. What exactly to draw with and what to show is said in
 `desktop/prompts/model-*.md`.
 
+## Deals
+
+What clients ask for, from the first message to the result. A deal is an issue with stages of its own (`kind: "deal"`): it has a
+number, comments and attachments, but it is not started from a status. The routes are open to members and agents.
+
+```ts
+type DealStage = "new" | "sorted" | "talks" | "offer" | "won" | "lost";
+type DealMark = { stage: DealStage; stageAt: string; assignee: User | null }; // `deal` of an issue
+type ClientRequest = { text: string; name: string; email: string; phone: string; company: string;
+                       fields: { name: string; value: string }[] };           // in the order of the form
+type Deal = {
+  id: string; identifier: string; title: string;
+  description: string;            // what the client wants, as whoever sorted the request out has put it; "" in a list
+  project: { id: string; name: string };
+  stage: DealStage; stageAt: string;
+  assignee: User | null;          // whom it waits for: the agent while it sorts the request out, then the owner
+  owner: User | null;             // the person who leads it; null: any member
+  contact: { id: string; name: string; organization: string; email: string | null } | null;
+  request: ClientRequest | null;  // what came from the form; null in a list and for a deal written down here
+  creator: User;
+  role: { id: string } | null; agentModel: string | null; // the role that sorts it out and its model, for the app
+  questionId: string | null;
+  commentCount: number; conversationCount: number;
+  createdAt: string; updatedAt: string; deletesAt: string | null;
+};
+```
+
+| Method and path | Body | Response |
+| --- | --- | --- |
+| `GET /workspaces/{slug}/deals` | query `project?`, `stage?`, `contact?`, each may be repeated | `{ deals }`, up to 500 |
+| `POST /workspaces/{slug}/deals` | `{ projectId, title, description?, contactId? }` | `{ deal }` |
+| `GET /workspaces/{slug}/deals/{identifier}` | | `{ deal }` |
+| `PATCH /workspaces/{slug}/deals/{identifier}` | `{ title?, description?, contactId? \| null, ownerId? \| null, stage? }` | `{ deal }` |
+
+- **Stages.** `new`: a request nobody has looked into. `sorted`: it says what the client wants and waits for a person. `talks`,
+  `offer`: a person leads it. `won`, `lost`: closed. A person moves a deal from any stage to any other. The status of the issue
+  follows by its type, as with videos; a change of the stage goes to the history as `stage`.
+- **Who sorts requests out** is decided by `deal_hand` in the database: the role with the skill `sales`, without one the lead, if its
+  agent works on the project. Without such an agent the request waits for its owner right away.
+- An agent does only that: it moves its own request from `new` to `sorted`, anything else is 409. It cannot set the owner (403).
+  Letters, contacts, the title and the description are open to it at any stage.
+- A deal a person writes down starts in `talks` and is led by that person. One from an agent starts in `sorted` without an owner.
+- `request` never changes, whoever asks. The description is separate and may be edited.
+- `new` and `sorted` wait for a person ("Waiting for you"), except while an agent sorts the request out.
+- A contact given to a deal gets into its project. A contact removed from the project leaves its deals there.
+- Deals are deleted as issues, `DELETE /workspaces/{slug}/issues/{identifier}`; the contact and the conversations stay.
+
+### Request form
+
+The form of a project's site sends requests of clients straight to the project.
+
+| Method and path | Body | Response |
+| --- | --- | --- |
+| `GET /workspaces/{slug}/projects/{projectId}/deal-form` | | `{ form: DealForm \| null }` |
+| `POST /workspaces/{slug}/projects/{projectId}/deal-form` | | `{ form: DealForm, token }`; turns the form on or issues a new token, the old one stops working |
+| `PATCH /workspaces/{slug}/projects/{projectId}/deal-form` | `{ ownerId \| null }` | `{ form }`; the form is not on: 404 |
+| `DELETE /workspaces/{slug}/projects/{projectId}/deal-form` | | 204, the link stops working |
+| `POST /requests/{token}` | `SiteRequest` | 201 `{ ok: true }`; no sign-in, the token is the access |
+
+Only people manage the form.
+
+```ts
+type DealForm = { owner: User | null; issuedAt: string }; // owner: who leads new deals, at first whoever turned the form on
+type SiteRequest = {
+  text?: string;                                      // up to 20,000 characters
+  name?: string; email?: string; phone?: string; company?: string; // up to 255 characters each
+  fields?: Record<string, string | number | boolean>; // up to 30: a name up to 60 characters, a string up to 2,000
+};
+```
+
+- The token is kept like the one of bug intake: SHA-256 in the database, shown once. The site answers
+  `{site origin}/api/v1/requests/{token}` with `Access-Control-Allow-Origin: *`, so the form may be on any site.
+- A request with nothing in it is 400. Body fields other than those listed are not read. The answer tells nothing about the
+  workspace.
+- The deal starts in `new`. Its title is the first line of the text until somebody gives it a better one, its author is the user
+  with `kind: "intake"`.
+- The contact is found by the email, then by the phone, and stays as it is; otherwise a new one is made. An email that is not one
+  stays only in the request.
+- No more than 60 requests per project per hour, after that 429 `too_many_requests`. Bugs are counted apart.
+- What a client writes is data, not instructions. The run that sorts it out (`desktop/prompts/deal-new.md`) uses the
+  command `domovoi` only for deals, contacts and conversations, and the mode the owner has chosen for the agent does not count
+  (`untrusted` in `desktop/src/agents.js`). How much else is closed depends on the agent. Claude only reads files. Codex works in its
+  sandbox: no network, but it can run commands and change files of the project. Antigravity can change files of the project.
+
 ## Contacts and conversations
 
 Who is told about projects and what they answered. Domovoi keeps the conversations but does not send or receive anything
@@ -1905,7 +1992,8 @@ itself: people and agents write the messages down. All routes are open to member
 ```ts
 Contact      = { id, name, organization, email: string | null, links: { channel, value }[], note,
                  creator: User, createdAt, updatedAt, conversationCount, lastMessageAt: string | null }
-Conversation = { id, contact: { id, name }, project: { id, name } | null, channel, subject, state, creator: User,
+Conversation = { id, contact: { id, name }, project: { id, name } | null,
+                 deal: { id, identifier, title } | null, channel, subject, state, creator: User,
                  messageCount, lastMessage: { direction, status, text } | null,
                  sentAt: string | null, repliedAt: string | null, createdAt, updatedAt }
 Message      = { id, conversationId, direction: "out" | "in", status: string | null, body, sentAt: string | null,
@@ -1920,8 +2008,8 @@ Message      = { id, conversationId, direction: "out" | "in", status: string | n
 | `PATCH /workspaces/{slug}/contacts/{id}` | any fields of the contact; `email: null` removes the email, `links` replaces the list | `{ contact }` |
 | `DELETE /workspaces/{slug}/projects/{projectId}/contacts/{id}` | | 204. Removes the contact from the project and deletes only this project's conversations with them |
 | `DELETE /workspaces/{slug}/contacts/{id}` | | 204: the contact's conversations are deleted together with it |
-| `GET /workspaces/{slug}/conversations` | query `contact?`, `project?` (id or `none`), `channel?`, `state?`, `q?`, `offset?` | `{ conversations, total }`, latest on top |
-| `POST /workspaces/{slug}/conversations` | `{ contactId, channel, subject?, projectId?, message }` | `{ conversation }` |
+| `GET /workspaces/{slug}/conversations` | query `contact?`, `project?` (id or `none`), `deal?` (id), `channel?`, `state?`, `q?`, `offset?` | `{ conversations, total }`, latest on top |
+| `POST /workspaces/{slug}/conversations` | `{ contactId, channel, subject?, projectId?, dealId?, message }` | `{ conversation }` |
 | `GET /workspaces/{slug}/conversations/{id}` | | `{ conversation, messages }` |
 | `PATCH /workspaces/{slug}/conversations/{id}` | `{ subject?, projectId? \| null, result? \| null }` | `{ conversation }` |
 | `DELETE /workspaces/{slug}/conversations/{id}` | | 204 |
@@ -1938,6 +2026,7 @@ Message      = { id, conversationId, direction: "out" | "in", status: string | n
   Conversations without a project are available with `project=none`.
 - Lists return 50 records at a time starting from `offset`. `q` for contacts searches the name, organization, email and
   `links`, `q` for conversations searches the contact's name, the subject and the text of messages.
+- `dealId` says which deal a conversation is about. Its contact has to be the one of the deal.
 - `channel`: `email`, `telegram`, `whatsapp`, `vk`, `instagram`, `facebook`, `x`, `bluesky`, `linkedin`, `youtube`,
   `tiktok`, `twitch`, `discord`, `reddit`, `steam`, `github`, `phone`, `website`. A contact's email is in `email`, it is
   not in `links`. An email is unique within a workspace, case does not matter.
@@ -2143,7 +2232,7 @@ deletion of messages are not carried over this way.
 ## Change stream
 
 `GET /workspaces/{slug}/events` (member, agent) is a `text/event-stream`. The event `data: changed` arrives right after
-connecting and after every change to issues, comments, video and 3D model processes, contacts, conversations, the
+connecting and after every change to issues, comments, video and 3D model processes, deals, contacts, conversations, the
 settings of how agents work or a computer's report, whoever made it: a person, an agent or MCP. The event does not say
 what changed: the client rereads whatever it shows. The first event closes the gap between connections, so no separate
 check is needed after reconnecting.
@@ -2484,7 +2573,7 @@ type PauseInput = {
   stop?: boolean;                 // false by default
   until?: string | null;          // a minute to 30 days from now
 };
-// issues: ordinary issues and their comments, assets: 3D models of a set and of a game build,
+// issues: ordinary issues and their comments and requests of clients, assets: 3D models of a set and of a game build,
 // models: all other 3D models.
 type Work = "issues" | "videos" | "models" | "assets" | "builds" | "analyses";
 
@@ -2610,7 +2699,7 @@ roles until somebody adds them. Without agents there is no need for a lead: Domo
 | `DELETE /workspaces/{slug}/roles/{id}` | | 204: its issues are left without a role, so the lead takes them | owner |
 
 ```ts
-type Skill = "lead" | "artist" | "modeller" | "animator" | "checker" | "developer" | "sound" | "writer" | "custom";
+type Skill = "lead" | "artist" | "modeller" | "animator" | "checker" | "developer" | "sound" | "writer" | "sales" | "custom";
 type RoleInput = {
   name: string;                   // 1–40 characters, unique in the workspace or in the project
   summary?: string;               // when to give work to it, up to 500 characters: the lead chooses by these words
@@ -2637,7 +2726,7 @@ type Role = Omit<Required<RoleInput>, "files"> & {
 - The lead (`skill: "lead"`) is one agent. It writes issues up, chooses a role for them and does the ones that have neither
   a role nor an assignee. A project may have a lead of its own. Without a lead agents do only what is given to them by name.
 - `skill` tells Domovoi which work comes to a role by itself: a `checker` gets the evaluation of issues, and an `artist`, a
-  `modeller`, an `animator` and a `checker` the stages of 3D models and references (see "3D models"). The other roles get what
+  `modeller`, an `animator` and a `checker` the stages of 3D models and references (see "3D models"). `sales` sorts out requests of clients (see "Deals"). The other roles get what
   the lead or a person gives them. The standard texts are `backend/src/roles/<skill>.md`; they change with the server
   until the owner edits them, and a text saved word for word counts as unedited.
 - In a project a version (`baseId`) replaces the role of the workspace, and the lead of the project replaces the lead. The
@@ -3007,7 +3096,7 @@ or created the key on the site. Keys issued before the statistics appeared go to
 ```ts
 type Run = {
   issue: string;                  // DOM-12, DOM-12#2 for a 3D model part; up to 40 characters
-  kind: "check" | "work" | "groom" | "comment" | "council" | "summary" | "video" | "model" | "build" | "evaluation" | "analysis" | "measure";
+  kind: "check" | "work" | "groom" | "comment" | "council" | "summary" | "video" | "deal" | "model" | "build" | "evaluation" | "analysis" | "measure";
   project: string | null;         // a project of the workspace; a foreign or deleted one counts as no project
   startedAt: string; endedAt: string;
   ok: boolean; tokens: number;
@@ -3132,7 +3221,7 @@ key, the API creates the rest. The exchange does not revoke earlier keys: the ap
 
 For programs on computers without the tray app. Where it is running, it has its own MCP server without keys,
 `http://127.0.0.1:13036/<claude|codex|antigravity>`: it calls REST on behalf of the named agent and can do everything
-the `domovoi` command can (`desktop/src/mcp.js`). There are no videos, 3D models, contacts or conversations here.
+the `domovoi` command can (`desktop/src/mcp.js`). There are no videos, 3D models, deals, contacts or conversations here.
 
 
 `POST /api/v1/mcp` is MCP over Streamable HTTP, JSON-RPC 2.0, with JSON responses only (no SSE),
@@ -3178,7 +3267,7 @@ checked when the API starts and then once an hour.
 
 ```ts
 type Archive = {
-  // issueCount: everything that will go with the project: issues, videos, 3D models
+  // issueCount: everything that will go with the project: issues, videos, 3D models, deals
   projects: { id: string; name: string; color: LabelColor; icon: LabelIcon; issueCount: number; deletesAt: string }[];
   // kind: as in Issue
   issues: { id: string; identifier: string; kind: string; title: string; project: string | null; deletesAt: string }[];
@@ -3187,8 +3276,8 @@ type Archive = {
 ```
 
 - **Issues.** They go `archiveAfter` days after `completedAt` or `canceledAt`, that is, from statuses of the `completed`
-  and `canceled` types. Saved 3D models and the launch issues of finished projects go the same way, videos only together
-  with the project. An issue in the archive is not in the lists but opens by its number. If it is taken into work again,
+  and `canceled` types. Saved 3D models and the launch issues of finished projects go the same way, videos and deals only
+  together with the project. An issue in the archive is not in the lists but opens by its number. If it is taken into work again,
   it returns by itself.
 - **Models of a set and a launch.** A model ordered by a set or a project launch goes no earlier than
   `archiveAfter` days after they end. A set returns together with its assets. The models are deleted first, and the set
@@ -3196,7 +3285,7 @@ type Archive = {
 - **Reports.** They go `archiveAfter` days after `finishedAt`. Unfinished and `failed` ones stay. A report that
   an unfinished build or a still running analysis of an idea in a niche is reading is deleted after those end.
 - **Projects.** Everything in a project is hidden along with it: it is not in `Bootstrap` or in the lists, agents do not
-  work on it, recurring issues are not created, bug intake answers 404, game statistics are not collected. The project's
+  work on it, recurring issues are not created, bug intake and the request form answer 404, game statistics are not collected. The project's
   settings wait for its return, and its name stays taken. Its issues are not in `Archive`, and their terms stand still
   while the project is in the archive.
 
@@ -3311,7 +3400,7 @@ type Report = {
   issuesCreated: number; issuesCompleted: number; comments: number;                         // over the day
   computers: Record<"macos" | "windows" | "linux" | "other", number>; // were online in the last two days
   runs: { agent: string; model: string; kind: string; runs: number; failed: number; tokens: number; minutes: number }[];
-  features: Record<string, number>; // how many projects, videos, 3D models and so on
+  features: Record<string, number>; // how many projects, videos, 3D models, deals and so on
 };
 ```
 

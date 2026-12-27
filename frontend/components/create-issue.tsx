@@ -34,7 +34,7 @@ import {useWorkspace} from "./workspace";
 import styles from "./app.module.css";
 import draft from "./draft-files.module.css";
 
-type DraftKind = Exclude<IssueKind, "asset">;
+type DraftKind = Exclude<IssueKind, "asset" | "deal">;
 const draftKinds: Record<DraftKind, {title: string; placeholder: string; label?: string; /** Asks for the only text: an agent gives these a title. */ empty?: string}> = {
 	task: {
 		get title() { return t("New issue"); },

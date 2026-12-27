@@ -3,6 +3,7 @@
 use crate::{
     App, E, J, P, Q, R, User,
     auth::{Role, Viewer, Ws, access},
+    deals::DEAL_JSON,
     issues::{self, ProjectRef, STATUS_JSON, choice},
     mentions,
     models::MODEL_JSON,
@@ -314,6 +315,8 @@ pub struct FeedIssue {
     pub video: Option<StageMark>,
     /// Only for a 3D model.
     pub model: Option<StageMark>,
+    /// Only for a deal.
+    pub deal: Option<StageMark>,
     pub build: Option<StageMark>,
 }
 
@@ -362,7 +365,7 @@ pub async fn feed(
                      'status', {STATUS_JSON}, 'evaluateProject', i.evaluate_project, 'light', i.light,
                      'project', CASE WHEN p.id IS NULL THEN NULL
                                      ELSE json_build_object('id', p.id, 'name', p.name) END,
-                     'video', {VIDEO_JSON}, 'model', {MODEL_JSON}, 'build',
+                     'video', {VIDEO_JSON}, 'model', {MODEL_JSON}, 'deal', {DEAL_JSON}, 'build',
                      (SELECT json_build_object('stage', b.stage, 'stageAt', b.stage_at, 'assignee',
                           CASE WHEN u.id IS NULL THEN NULL ELSE json_build_object('id', u.id, 'name', u.name, 'kind', u.kind) END)
                       FROM project_builds b LEFT JOIN users u ON u.id = b.assignee_id WHERE b.issue_id = i.id)) AS issue

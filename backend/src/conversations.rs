@@ -27,6 +27,8 @@ pub struct Conversation {
     contact: Value,
     /// `{id, name}` or null.
     project: Option<Value>,
+    /// The deal it is about: `{id, identifier, title}` or null.
+    deal: Option<Value>,
     channel: String,
     subject: String,
     /// The result, or what the messages say: `draft`, `waiting`, `failed` or `answered`.
@@ -46,9 +48,11 @@ pub struct Conversation {
 
 /// With `$1` for the workspace. A draft is not a part of what was said, so the state does not look at it.
 const SELECT: &str = "SELECT * FROM (
-    SELECT c.id, c.contact_id, c.project_id, k.name AS contact_name,
+    SELECT c.id, c.contact_id, c.project_id, c.deal_id, k.name AS contact_name,
         jsonb_build_object('id', k.id, 'name', k.name) AS contact,
         CASE WHEN p.id IS NULL THEN NULL ELSE jsonb_build_object('id', p.id, 'name', p.name) END AS project,
+        (SELECT jsonb_build_object('id', i.id, 'identifier', w.key || '-' || i.number, 'title', i.title)
+         FROM issues i JOIN workspaces w ON w.id = i.workspace_id WHERE i.id = c.deal_id) AS deal,
         c.channel, c.subject,
         COALESCE(c.result, CASE WHEN said.direction IS NULL THEN 'draft'
                                 WHEN said.direction = 'in' THEN 'answered'
@@ -116,6 +120,7 @@ async fn message(pool: &PgPool, id: Uuid) -> R<Message> {
 #[derive(Deserialize)]
 pub struct Filter {
     contact: Option<Uuid>,
+    deal: Option<Uuid>,
     #[serde(default)]
     project: Vec<String>,
     #[serde(default)]
@@ -138,6 +143,7 @@ pub async fn list(
     let q = contacts::search(&filter.q)?;
     let found = format!(
         "{SELECT} WHERE ($2::uuid IS NULL OR contact_id = $2)
+            AND ($7::uuid IS NULL OR deal_id = $7)
             AND ($3 = '{{}}' OR COALESCE(project_id::text, 'none') = ANY($3))
             AND NOT EXISTS (SELECT 1 FROM projects p WHERE p.id = c.project_id AND p.archived_at IS NOT NULL)
             AND ($4 = '{{}}' OR channel = ANY($4)) AND ($5 = '{{}}' OR state = ANY($5))
@@ -152,10 +158,11 @@ pub async fn list(
         .bind(&filter.channel)
         .bind(&filter.state)
         .bind(&q)
+        .bind(filter.deal)
         .fetch_one(&app.pool)
         .await?;
     let conversations: Vec<Conversation> = sqlx::query_as(&format!(
-        "{found} ORDER BY last_at DESC, id LIMIT {PAGE} OFFSET $7"
+        "{found} ORDER BY last_at DESC, id LIMIT {PAGE} OFFSET $8"
     ))
     .bind(ws.id)
     .bind(filter.contact)
@@ -163,6 +170,7 @@ pub async fn list(
     .bind(&filter.channel)
     .bind(&filter.state)
     .bind(&q)
+    .bind(filter.deal)
     .bind(i64::from(filter.offset))
     .fetch_all(&app.pool)
     .await?;
@@ -270,6 +278,8 @@ pub struct ConversationInput {
     channel: String,
     subject: Option<String>,
     project_id: Option<Uuid>,
+    /// The deal it is about: the contact has to be its own, the project is taken from it.
+    deal_id: Option<Uuid>,
     /// What the conversation starts with.
     message: MessageInput,
 }
@@ -312,18 +322,32 @@ pub async fn create(
     }
     let subject = clean_subject(&input.subject.unwrap_or_default())?;
     let mut tx = app.pool.begin().await?;
-    own_project(&mut tx, ws.id, input.project_id).await?;
+    let project = match input.deal_id {
+        Some(deal) => sqlx::query_scalar(
+            "SELECT i.project_id FROM deals d JOIN issues i ON i.id = d.issue_id
+             WHERE d.issue_id = $1 AND i.workspace_id = $2 AND d.contact_id = $3",
+        )
+        .bind(deal)
+        .bind(ws.id)
+        .bind(input.contact_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(E::Bad("This deal has another contact."))?,
+        None => input.project_id,
+    };
+    own_project(&mut tx, ws.id, project).await?;
     let row: Option<(Uuid,)> = sqlx::query_as(
-        "INSERT INTO conversations (workspace_id, contact_id, project_id, channel, subject, creator_id)
-         SELECT workspace_id, id, $3, $4, $5, $6 FROM contacts WHERE id = $1 AND workspace_id = $2
+        "INSERT INTO conversations (workspace_id, contact_id, project_id, channel, subject, creator_id, deal_id)
+         SELECT workspace_id, id, $3, $4, $5, $6, $7 FROM contacts WHERE id = $1 AND workspace_id = $2
          RETURNING id",
     )
     .bind(input.contact_id)
     .bind(ws.id)
-    .bind(input.project_id)
+    .bind(project)
     .bind(&input.channel)
     .bind(subject)
     .bind(viewer.id)
+    .bind(input.deal_id)
     .fetch_optional(&mut *tx)
     .await?;
     let (id,) = row.ok_or(E::NotFound(contacts::MISSING))?;

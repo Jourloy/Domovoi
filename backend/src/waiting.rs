@@ -5,6 +5,7 @@ use crate::{
     App, J, P, R,
     auth::{Viewer, access},
     comments::{self, Ask},
+    deals::DEAL_JSON,
     issues,
     models::MODEL_JSON,
     videos::VIDEO_JSON,
@@ -16,7 +17,7 @@ use serde_json::{Value, json};
 use sqlx::{FromRow, PgPool};
 use uuid::Uuid;
 
-/// The same rules as `waitsFor` and `modelWaitsFor` of the site, as a query to put into a larger one. `person` is the one
+/// The same rules as `waitsFor`, `modelWaitsFor` and `dealWaitsFor` of the site, as a query to put into a larger one. `person` is the one
 /// it waits for, NULL stands for everyone in the workspace.
 pub(crate) fn asks() -> String {
     format!(
@@ -32,6 +33,10 @@ pub(crate) fn asks() -> String {
                 ({MODEL_JSON} -> 'assignee' ->> 'id')::uuid, ''
          FROM models x JOIN issues i ON i.id = x.issue_id
          WHERE x.stage NOT IN ('assets', 'saved') AND i.question_id IS NULL
+         UNION ALL
+         SELECT i.id, 'deal', i.id, x.stage_at, ({DEAL_JSON} -> 'assignee' ->> 'id')::uuid, ''
+         FROM deals x JOIN issues i ON i.id = x.issue_id
+         WHERE x.stage IN ('new', 'sorted') AND i.question_id IS NULL
          UNION ALL
          SELECT i.id, CASE x.stage WHEN 'idea' THEN 'idea' ELSE 'video' END, i.id, x.stage_at,
                 CASE x.stage WHEN 'idea' THEN i.creator_id ELSE ({VIDEO_JSON} -> 'assignee' ->> 'id')::uuid END, ''
@@ -49,13 +54,14 @@ pub(crate) fn asks() -> String {
 
 /// Whether somebody else has finished the issue `i` with the status `s` since the person last opened it. Finished is
 /// completed, or handed to people: the path of the issue leads to the status, and no agent takes it from there.
-/// Videos, models and builds are left out: a person accepts those on their own pages.
+/// Videos, models, deals and builds are left out: a person accepts those on their own pages.
 pub(crate) fn unseen(person: &str) -> String {
     format!(
         "(i.question_id IS NULL
           AND (s.type = 'completed' OR {})
           AND NOT EXISTS (SELECT 1 FROM videos x WHERE x.issue_id = i.id)
           AND NOT EXISTS (SELECT 1 FROM models x WHERE x.issue_id = i.id)
+          AND NOT EXISTS (SELECT 1 FROM deals x WHERE x.issue_id = i.id)
           AND NOT EXISTS (SELECT 1 FROM project_builds x WHERE x.issue_id = i.id)
           AND EXISTS (
               SELECT 1 FROM members m
@@ -145,7 +151,8 @@ pub async fn projects(
                       jsonb_object_agg(section, issues) FILTER (WHERE section IS NOT NULL) AS sections
                FROM (SELECT i.project_id, count(DISTINCT i.id) AS issues,
                             CASE WHEN v.issue_id IS NOT NULL THEN 'videos' WHEN m.is_reference THEN 'references'
-                                 WHEN m.issue_id IS NOT NULL THEN 'models' END AS section
+                                 WHEN m.issue_id IS NOT NULL THEN 'models'
+                                 WHEN EXISTS (SELECT 1 FROM deals x WHERE x.issue_id = i.id) THEN 'deals' END AS section
                      FROM ({}) a JOIN issues i ON i.id = a.issue_id JOIN projects p ON p.id = i.project_id
                      LEFT JOIN videos v ON v.issue_id = i.id LEFT JOIN models m ON m.issue_id = i.id
                      WHERE i.workspace_id = $1 AND (a.person IS NULL OR a.person = $2)

@@ -25,7 +25,7 @@ const MAX_ROLES: i64 = 50;
 const LONGEST: usize = 10_000;
 
 /// What a role can do, each with the standard text of how to work. A custom role has none.
-pub(crate) const CRAFTS: [(&str, &str); 9] = [
+pub(crate) const CRAFTS: [(&str, &str); 10] = [
     ("lead", include_str!("roles/lead.md")),
     ("artist", include_str!("roles/artist.md")),
     ("modeller", include_str!("roles/modeller.md")),
@@ -34,6 +34,7 @@ pub(crate) const CRAFTS: [(&str, &str); 9] = [
     ("developer", include_str!("roles/developer.md")),
     ("sound", include_str!("roles/sound.md")),
     ("writer", include_str!("roles/writer.md")),
+    ("sales", include_str!("roles/sales.md")),
     ("custom", ""),
 ];
 

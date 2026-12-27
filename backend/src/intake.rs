@@ -16,8 +16,8 @@ use serde_json::{Map, Value, json};
 use sqlx::{FromRow, PgPool};
 use uuid::Uuid;
 
-/// The name of the reports' author.
-const AUTHOR: &str = "Bug intake";
+/// The name of the author of reports and of requests from forms (`deal_forms.rs`).
+const AUTHOR: &str = "Intake";
 /// Reports of one project an hour: the token lives inside a game, anyone can take it from there.
 const HOURLY: i64 = 60;
 const MAX_SCREENSHOTS: usize = 3;
@@ -51,7 +51,7 @@ async fn load(pool: &PgPool, project: Uuid) -> R<Option<Intake>> {
     .await?)
 }
 
-async fn project(pool: &PgPool, workspace: Uuid, id: Uuid) -> R<()> {
+pub(crate) async fn project(pool: &PgPool, workspace: Uuid, id: Uuid) -> R<()> {
     let found: Option<(Uuid,)> =
         sqlx::query_as("SELECT id FROM projects WHERE id = $1 AND workspace_id = $2")
             .bind(id)
@@ -249,7 +249,7 @@ fn screenshot(encoded: &str) -> R<(Vec<u8>, &'static str)> {
 }
 
 /// The workspace's author of reports, made on its first report.
-async fn author(pool: &PgPool, workspace: Uuid) -> R<Uuid> {
+pub(crate) async fn author(pool: &PgPool, workspace: Uuid) -> R<Uuid> {
     sqlx::query(
         "INSERT INTO users (kind, name, workspace_id) VALUES ('intake', $2, $1)
          ON CONFLICT (workspace_id) WHERE kind = 'intake' DO NOTHING",
@@ -310,7 +310,8 @@ pub async fn report(
 
     let (recent,): (i64,) = sqlx::query_as(
         "SELECT count(*) FROM issues i JOIN users u ON u.id = i.creator_id
-         WHERE i.project_id = $1 AND u.kind = 'intake' AND i.created_at > now() - interval '1 hour'",
+         WHERE i.project_id = $1 AND u.kind = 'intake' AND i.created_at > now() - interval '1 hour'
+           AND NOT EXISTS (SELECT 1 FROM deals d WHERE d.issue_id = i.id)",
     )
     .bind(project)
     .fetch_one(&app.pool)

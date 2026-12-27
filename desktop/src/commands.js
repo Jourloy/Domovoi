@@ -146,11 +146,21 @@ domovoi create-contact --name TEXT [--project NAME] [fields]    use the project 
 domovoi update-contact <CONTACT_ID> [fields]   change only the given fields
     fields: --name TEXT --organization TEXT --email ADDRESS|none --add-link CHANNEL=NAME_OR_URL --remove-link CHANNEL=NAME_OR_URL
             --file -  the note about the contact
+domovoi deals [--project NAME] [--stage STAGE]    requests of clients and the deals they become, the latest first.
+                                   STAGE: new (not sorted out yet), sorted, talks, offer, won, lost
+domovoi deal <ID>                  a deal: the client's request as it came, the description, the contact with its correspondence and
+                                   other deals, comments
+domovoi create-deal --project NAME --title TEXT [--contact CONTACT_ID] --file -    write down a request that came some other way,
+                                   already sorted out: the text is its description. A person takes it from there
+domovoi update-deal <ID> [--title TEXT] [--contact CONTACT_ID|none] [--file -]    change its title, contact or description. The
+                                   request itself stays as it came
+domovoi deal-submit <ID>           hand a new request on: you have sorted it out. The other stages only a person changes
 domovoi conversations [filters]    the correspondence with contacts, the latest first, 50 at a time
-    --contact CONTACT_ID --project NAME|none --channel CHANNEL --state STATE --query TEXT --offset N
+    --contact CONTACT_ID --deal ID --project NAME|none --channel CHANNEL --state STATE --query TEXT --offset N
     STATE: draft, waiting (for their answer), failed (not delivered), answered (they wrote last), agreed, declined, no_reply
 domovoi conversation <CONVERSATION_ID>    all its messages
-domovoi start-conversation --contact CONTACT_ID --channel CHANNEL [--subject TEXT] [--project NAME] [message] --file -
+domovoi start-conversation --contact CONTACT_ID|--deal ID --channel CHANNEL [--subject TEXT] [--project NAME] [message] --file -
+                                   with --deal it is about that deal, with its contact and in its project
 domovoi add-message <CONVERSATION_ID> [message] --file -
     message: --from us|contact (us when absent) --status draft|sent|delivered|read|failed (of our message, sent when absent)
              --at 2026-12-01T10:00:00Z  when it was sent or received, now when absent
@@ -226,13 +236,21 @@ const COMMANDS = {
   contact: { run: showContact, id: true, options: {} },
   'create-contact': { run: createContact, options: { ...CONTACT, project: text } },
   'update-contact': { run: updateContact, id: true, options: CONTACT },
-  conversations: { run: listConversations, options: { contact: text, project: text, channel: text, state: text, query: text, offset: text } },
+  deals: { run: listDeals, options: { project: text, stage: text } },
+  deal: { run: showDeal, id: true, options: {} },
+  'create-deal': { run: createDeal, options: { ...TEXT, project: text, title: text, contact: text } },
+  'update-deal': { run: updateDeal, id: true, options: { ...TEXT, title: text, contact: text } },
+  'deal-submit': { run: submitDeal, id: true, options: {} },
+  conversations: { run: listConversations, options: { contact: text, deal: text, project: text, channel: text, state: text, query: text, offset: text } },
   conversation: { run: showConversation, id: true, options: {} },
-  'start-conversation': { run: startConversation, options: { ...MESSAGE, contact: text, channel: text, subject: text, project: text } },
+  'start-conversation': { run: startConversation, options: { ...MESSAGE, contact: text, deal: text, channel: text, subject: text, project: text } },
   'add-message': { run: addMessage, id: true, options: MESSAGE },
   'update-message': { run: updateMessage, id: true, options: { ...TEXT, status: text, at: text } },
   'update-conversation': { run: updateConversation, id: true, options: { result: text, subject: text, project: text } },
 };
+
+// All a run that sorts out a request of a client can do: what a stranger wrote must not lead it any further.
+const SORTS = ['deal', 'deals', 'update-deal', 'deal-submit', 'comment', 'contacts', 'contact', 'create-contact', 'update-contact', 'conversations', 'conversation'];
 
 // args: what followed `domovoi`; input: the text cli.js read for --file; files: what it copied for --attach;
 // keep: brings a file of the site to this computer. Returns what the command prints.
@@ -245,6 +263,7 @@ async function runCommand(app, args, input, files, keep) {
   if (name === 'pictures-limit') return picturesLimit(app, rest);
   if (!Object.hasOwn(COMMANDS, name)) throw new Error(`Unknown command "${name}".\n${USAGE}`);
   const command = COMMANDS[name];
+  if (app.sorts && !SORTS.includes(name)) throw new Error(`This run only sorts out ${app.sorts}. Its commands are: ${SORTS.join(', ')}.`);
   const { values, positionals } = parseArgs({ args: rest, options: command.options, allowPositionals: true });
   if (positionals.length !== (command.id ? 1 : 0)) throw new Error(`${command.id ? 'Give one ID' : `Unexpected "${positionals[0]}"`}.\n${USAGE}`);
   if (input !== undefined) {
@@ -252,6 +271,7 @@ async function runCommand(app, args, input, files, keep) {
     values.text = input;
   }
   if (files.length && !command.attach) throw new Error(`"${name}" takes no files.`);
+  if (app.sorts && ['update-deal', 'deal-submit', 'comment'].includes(name) && !same(positionals[0], app.sorts)) throw new Error(`This run only sorts out ${app.sorts}.`);
   const result = await command.run(app, values, positionals[0], files, keep);
   if (app.evaluation) {
     result.comments = result.comments.filter((c) => !c.agent);
@@ -831,6 +851,7 @@ const contactNow = (k) => ({ id: k.id, name: k.name, organization: k.organizatio
 const conversationNow = (c) => ({
   id: c.id,
   contact: c.contact,
+  deal: c.deal ? c.deal.identifier : undefined,
   channel: c.channel,
   subject: c.subject,
   project: c.project?.name ?? null,
@@ -883,10 +904,45 @@ async function updateContact(app, v, id) {
 
 const projectId = async (app, name) => (name === 'none' ? null : byName((await bootstrap(app)).projects, name, 'project').id);
 
+const dealNow = (d) => ({ id: d.identifier, title: d.title, project: d.project.name, stage: d.stage, stageAt: d.stageAt, assignee: d.assignee?.name ?? null, contact: d.contact, createdAt: d.createdAt });
+
+async function listDeals(app, v) {
+  const query = new URLSearchParams();
+  if (v.project) query.set('project', v.project);
+  if (v.stage) query.set('stage', v.stage);
+  return (await call(app, 'GET', `/deals?${query}`)).deals.map(dealNow);
+}
+
+async function showDeal(app, _, id) {
+  const { deal } = await call(app, 'GET', at('deals', id));
+  const { comments } = await call(app, 'GET', `${at('issues', id)}/comments`);
+  const contact = deal.contact && (await showContact(app, _, deal.contact.id));
+  const others = contact ? (await call(app, 'GET', `/deals?contact=${contact.id}`)).deals.filter((d) => d.id !== deal.id) : [];
+  return { ...dealNow(deal), request: deal.request, description: deal.description, contact, contactDeals: others.map(dealNow), comments: comments.map(remark) };
+}
+
+const contactId = (given) => (given === 'none' ? null : given);
+
+async function createDeal(app, v) {
+  if (!v.project || !v.title) throw new Error('A new deal needs --project and --title.');
+  const body = { projectId: await projectId(app, v.project), title: v.title, description: v.text, contactId: contactId(v.contact) };
+  return dealNow((await call(app, 'POST', '/deals', body)).deal);
+}
+
+async function updateDeal(app, v, id) {
+  if (!Object.keys(v).length) throw new Error('Nothing to change: give at least one field.');
+  return dealNow((await call(app, 'PATCH', at('deals', id), { title: v.title, description: v.text, contactId: contactId(v.contact) })).deal);
+}
+
+async function submitDeal(app, _, id) {
+  return dealNow((await call(app, 'PATCH', at('deals', id), { stage: 'sorted' })).deal);
+}
+
 async function listConversations(app, v) {
   const query = new URLSearchParams();
   for (const [option, param] of [['contact', 'contact'], ['channel', 'channel'], ['state', 'state'], ['query', 'q'], ['offset', 'offset']]) if (v[option]) query.set(param, v[option]);
   if (v.project) query.set('project', (await projectId(app, v.project)) ?? 'none');
+  if (v.deal) query.set('deal', (await call(app, 'GET', at('deals', v.deal))).deal.id);
   const { conversations, total } = await call(app, 'GET', `/conversations?${query}`);
   return { total, conversations: conversations.map((c) => ({ ...conversationNow(c), lastMessage: c.lastMessage?.text ?? null })) };
 }
@@ -909,9 +965,11 @@ function moment(at, option = '--at') {
 }
 
 async function startConversation(app, v) {
-  if (!v.contact || !v.channel) throw new Error('A conversation needs --contact and --channel.');
+  if (!(v.contact || v.deal) || !v.channel) throw new Error('A conversation needs --contact or --deal, and --channel.');
   const message = messageFields(v);
-  const body = { contactId: v.contact, channel: v.channel, subject: v.subject, projectId: v.project && (await projectId(app, v.project)), message };
+  const deal = v.deal && (await call(app, 'GET', at('deals', v.deal))).deal;
+  if (deal && !v.contact && !deal.contact) throw new Error(`${v.deal} has no contact yet: give it one with update-deal --contact.`);
+  const body = { contactId: v.contact ?? deal.contact.id, dealId: deal?.id, channel: v.channel, subject: v.subject, projectId: v.project && (await projectId(app, v.project)), message };
   return conversationNow((await call(app, 'POST', '/conversations', body)).conversation);
 }
 
@@ -1012,6 +1070,8 @@ function picturesLimit(app, args) {
 // The requests of `domovoi heavy` (cli.js) for a place in the computer's queue of heavy programs: not commands of the agent,
 // so not in COMMANDS and not MCP tools.
 function heavyRequest(app, kind, { token, program, slots, exclusive, limit, code, build }) {
+  // It starts any program there is, so it would be a way around what such a run is closed from (agents.js).
+  if (app.untrusted) throw new Error('This run reads what a client wrote, so it starts no programs.');
   const queue = app.heavy;
   if (!queue || !['take', 'beat', 'done'].includes(kind)) throw new Error('Unknown request.');
   if (typeof token !== 'string' || token.length > 100) throw new Error('A heavy request needs its token.');

@@ -46,13 +46,17 @@ const claude = {
   // The owner's own claude.ai Linear connector is switched off so Claude cannot write to Linear by mistake, and the MCP
   // server of their sessions because nobody can approve its tools here: the run has the `domovoi` command.
   // runDir: the `domovoi` command leaves files of the site there, which are outside the project.
+  // untrusted: the run reads what a stranger wrote, so whatever mode the owner has chosen it gets nothing but reading files and
+  // the `domovoi` command. The other agents have the nearest to it.
   command(options) {
-    const { bin, prompt, session, resume, model, effort, mode, system, runDir, toolsUrl, research } = options;
-    const args = ['-p', '--output-format', 'stream-json', '--verbose', '--add-dir', runDir, '--permission-mode', mode, '--append-system-prompt', system];
+    const { bin, prompt, session, resume, model, effort, mode, system, runDir, research, untrusted } = options;
+    const toolsUrl = !untrusted && options.toolsUrl;
+    const args = ['-p', '--output-format', 'stream-json', '--verbose', '--add-dir', runDir, '--permission-mode', untrusted ? 'default' : mode, '--append-system-prompt', system];
     const analysisTools = options.analysisFiles ? 'Read,WebSearch' : 'WebSearch';
     if (options.analysis) args.push('--strict-mcp-config', '--restricted', '--tools', analysisTools);
+    if (untrusted) args.push('--strict-mcp-config');
     if (toolsUrl) args.push('--mcp-config', JSON.stringify({ mcpServers: { game_tools: { type: 'http', url: toolsUrl } } }));
-    args.push('--allowedTools', ...(research ? ['WebSearch'] : []), ...(toolsUrl ? ['mcp__game_tools'] : []), 'Bash(domovoi *)', ...(isWin ? ['PowerShell(domovoi *)'] : []), '--disallowedTools', 'mcp__claude_ai_Linear', 'mcp__domovoi');
+    args.push('--allowedTools', ...(research ? ['WebSearch'] : []), ...(toolsUrl ? ['mcp__game_tools'] : []), 'Bash(domovoi *)', ...(isWin ? ['PowerShell(domovoi *)'] : []), '--disallowedTools', 'mcp__claude_ai_Linear', 'mcp__domovoi', ...(untrusted ? ['WebSearch', 'WebFetch', 'Edit', 'Write', 'NotebookEdit'] : []));
     if (model) args.push('--model', model);
     if (effort) args.push('--effort', effort);
     args.push(...(resume ? ['--resume', session] : ['--session-id', session]));
@@ -127,11 +131,12 @@ const codex = {
     return { model, effort: key('model_reasoning_effort') || (known?.default_reasoning_level ?? '') };
   },
   // The `domovoi` command writes its requests into runDir, so the sandbox gets that folder; its network stays closed.
-  command({ bin, prompt, session, model, effort, mode, system, folder, runDir, toolsUrl, research }) {
+  command({ bin, prompt, session, model, effort, mode, system, folder, runDir, toolsUrl, research, untrusted }) {
     const args = [...(research ? ['--search'] : []), 'exec', '--json', '--skip-git-repo-check', '-C', folder, '--add-dir', runDir];
-    if (toolsUrl) args.push('-c', `mcp_servers.game_tools.url=${JSON.stringify(toolsUrl)}`);
+    if (untrusted) args.push('-c', 'web_search="disabled"');
+    else if (toolsUrl) args.push('-c', `mcp_servers.game_tools.url=${JSON.stringify(toolsUrl)}`);
     args.push('-c', `developer_instructions=${JSON.stringify(system)}`);
-    args.push(...{ approve: ['--approve-for-me'], workspace: ['-s', 'workspace-write'], full: ['--dangerously-bypass-approvals-and-sandbox'] }[mode]);
+    args.push(...{ approve: ['--approve-for-me'], workspace: ['-s', 'workspace-write'], full: ['--dangerously-bypass-approvals-and-sandbox'] }[untrusted ? 'workspace' : mode]);
     if (model) args.push('-m', model);
     if (effort) args.push('-c', `model_reasoning_effort=${JSON.stringify(effort)}`);
     if (session) args.push('resume', session);
@@ -190,7 +195,8 @@ const antigravity = {
       }),
     ),
   command(options) {
-    const { bin, prompt, session, model, mode, system, runDir, evaluating } = options;
+    const { bin, prompt, session, model, system, runDir, evaluating, untrusted } = options;
+    const mode = untrusted ? 'accept-edits' : options.mode;
     // agy reads MCP servers from its own config. Only the asset tools of the existing Domovoi connection.
     const tools = [...Object.keys(require('./services').tools).filter((name) => name !== 'upload_tripo_image'),
       'tripo_multiview_to_model', 'tripo_texture_model', 'tripo_rig_model', 'tripo_text_to_motion', 'tripo_retarget_model',
@@ -202,7 +208,7 @@ const antigravity = {
       'meshy_remesh_model', 'meshy_check_rigging', 'meshy_rig_model', 'meshy_animate_model', 'meshy_list_animations',
       'meshy_text_to_motion', 'meshy_text_to_image', 'meshy_image_to_image', 'meshy_image_to_relief', 'meshy_resize_model',
       'meshy_download_model', 'meshy_get_task', 'meshy_list_tasks', 'meshy_get_balance', 'meshy_get_account'];
-    const settings = { permissions: { allow: ['command(domovoi)', ...(evaluating || options.analysis ? [] : tools.map((name) => `mcp(domovoi/${name})`))] } };
+    const settings = { permissions: { allow: ['command(domovoi)', ...(evaluating || untrusted || options.analysis ? [] : tools.map((name) => `mcp(domovoi/${name})`))] } };
     const args = ['--output-format', 'stream-json', '--mode', mode === 'skip' ? 'auto' : mode, '--settings', JSON.stringify(settings), '--add-dir', runDir];
     if (mode === 'skip') args.push('--dangerously-skip-permissions');
     if (model) args.push('--model', model);

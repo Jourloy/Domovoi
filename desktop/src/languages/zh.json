@@ -347,6 +347,7 @@
   "queue": "队列",
   "ready": "已就绪",
   "releasing {project}": "正在为 {project} 发版",
+  "request": "请求",
   "running": "正在运行",
   "slot {number}": "槽位 {number}",
   "slots {numbers}": "槽位 {numbers}",

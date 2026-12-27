@@ -31,17 +31,17 @@ export function allowedTarget(parts: string[], method: string, own = false): "au
 	}
 	// An order of a connected service, with the key of its project.
 	if (parts[0] === "orders") return method === "POST" && parts.length === 1 ? "backend" : null;
-	if (parts[0] === "intake") return isBugReport(parts, method) ? "backend" : null;
+	if (parts[0] === "intake" || parts[0] === "requests") return isIntake(parts, method) ? "backend" : null;
 	if (parts[0] === "telemetry") return !own && isServerReport(parts, method) ? "backend" : null;
 	return backendRoots.has(parts[0]) ? "backend" : null;
 }
 
 /**
- * A bug from a project's game or site: `POST /api/v1/intake/{token}`. The token is the whole access and no cookie
- * goes on, so the report may come from any origin.
+ * A bug from a project's game or site, `POST /api/v1/intake/{token}`, or a request of a client from a form,
+ * `POST /api/v1/requests/{token}`. The token is the whole access and no cookie goes on, so they may come from any origin.
  */
-export function isBugReport(parts: string[], method: string): boolean {
-	return method === "POST" && parts.length === 2 && parts[0] === "intake";
+export function isIntake(parts: string[], method: string): boolean {
+	return method === "POST" && parts.length === 2 && (parts[0] === "intake" || parts[0] === "requests");
 }
 
 /** The daily statistics of a server somebody runs themselves: from a program, without a session or a cookie. */

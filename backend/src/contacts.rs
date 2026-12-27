@@ -49,6 +49,15 @@ pub struct Link {
     value: String,
 }
 
+impl Link {
+    pub(crate) fn phone(number: &str) -> Self {
+        Self {
+            channel: "phone".into(),
+            value: number.into(),
+        }
+    }
+}
+
 #[derive(Serialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct Contact {
@@ -172,7 +181,7 @@ pub struct ContactInput {
     note: Option<String>,
 }
 
-fn clean_email(email: &str) -> R<Option<String>> {
+pub(crate) fn clean_email(email: &str) -> R<Option<String>> {
     let email = email.trim();
     if email.is_empty() {
         return Ok(None);
@@ -346,6 +355,14 @@ pub async fn unlink(
         .bind(id)
         .execute(&mut *tx)
         .await?;
+    sqlx::query(
+        "UPDATE deals SET contact_id = NULL WHERE contact_id = $2
+           AND issue_id IN (SELECT id FROM issues WHERE project_id = $1)",
+    )
+    .bind(project)
+    .bind(id)
+    .execute(&mut *tx)
+    .await?;
     sqlx::query("UPDATE contacts SET updated_at = now() WHERE id = $1")
         .bind(id)
         .execute(&mut *tx)

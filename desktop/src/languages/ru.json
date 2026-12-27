@@ -347,6 +347,7 @@
   "queue": "очередь",
   "ready": "готов",
   "releasing {project}": "выпускает {project}",
+  "request": "заявка",
   "running": "работает",
   "slot {number}": "слот {number}",
   "slots {numbers}": "слоты {numbers}",

@@ -7,6 +7,7 @@ use crate::{
     attachments,
     auth::{Role, Viewer, Ws, access},
     billing, computers,
+    deals::DEAL_JSON,
     labels::{self, Label},
     models::MODEL_JSON,
     present,
@@ -108,6 +109,9 @@ pub struct Issue {
     /// The same for a 3D model (`models.rs`).
     #[sqlx(json(nullable))]
     pub model: Option<StageMark>,
+    /// The same for a deal (`deals.rs`).
+    #[sqlx(json(nullable))]
+    pub deal: Option<StageMark>,
     /// Only for a post to Telegram: its stage (`posts.rs`). The tray app leaves a post alone once it is approved.
     #[sqlx(default)]
     pub post_stage: Option<String>,
@@ -144,6 +148,7 @@ pub(crate) const KIND: &str =
           WHEN md.is_animation THEN 'animation' WHEN md.is_set THEN 'set' WHEN md.is_reference THEN 'reference'
           WHEN md.set_id IS NOT NULL THEN 'asset' WHEN md.issue_id IS NOT NULL THEN 'model'
           WHEN EXISTS (SELECT 1 FROM telegram_posts tp WHERE tp.issue_id = i.id) THEN 'post'
+          WHEN EXISTS (SELECT 1 FROM deals x WHERE x.issue_id = i.id) THEN 'deal'
           ELSE 'task' END";
 
 /// Status position, then priority 1, 2, 3, 4 and 0 (none) last, then manual order.
@@ -212,6 +217,7 @@ fn issue_select(full: bool, performers: bool) -> String {
                 SELECT jsonb_path_query_array(m.report, '$.scores[*].score') FROM comments m
                 WHERE m.issue_id = i.id AND m.evaluation ORDER BY m.created_at DESC, m.id DESC LIMIT 1) END AS scores,
             i.question_id, i.evaluate_project, i.measure, {VIDEO_JSON} AS video, {MODEL_JSON} AS model,
+            {DEAL_JSON} AS deal,
             (SELECT tp.stage FROM telegram_posts tp WHERE tp.issue_id = i.id) AS post_stage,
             (SELECT json_build_object('id', r.id, 'schedule', json_build_object('unit', r.unit, 'every', r.every,
                     'weekdays', r.weekdays, 'startsOn', r.starts_on, 'timeZone', r.time_zone))
@@ -223,10 +229,12 @@ fn issue_select(full: bool, performers: bool) -> String {
     JOIN users c ON c.id = i.creator_id
     LEFT JOIN videos vid ON vid.issue_id = i.id
     LEFT JOIN models md ON md.issue_id = i.id
+    LEFT JOIN deals dl ON dl.issue_id = i.id
     LEFT JOIN video_stages vs ON vs.project_id = i.project_id AND vs.stage = vid.stage
     LEFT JOIN users a ON a.id = CASE WHEN vid.stage = 'idea' THEN i.creator_id
                                     WHEN vid.issue_id IS NOT NULL THEN vs.assignee_id
                                     WHEN md.issue_id IS NOT NULL THEN ({MODEL_JSON} -> 'assignee' ->> 'id')::uuid
+                                    WHEN dl.issue_id IS NOT NULL THEN ({DEAL_JSON} -> 'assignee' ->> 'id')::uuid
                                     ELSE i.assignee_id END
     LEFT JOIN projects p ON p.id = i.project_id"
     )
@@ -1035,7 +1043,7 @@ pub async fn update_issue(
 }
 
 /// `update_issue` within a transaction of the caller, so a batch of issues commits at once.
-async fn apply_changes(
+pub(crate) async fn apply_changes(
     tx: &mut PgConnection,
     workspace: Uuid,
     actor: Uuid,
@@ -1067,6 +1075,7 @@ async fn apply_changes(
                 EXISTS (SELECT 1 FROM videos v WHERE v.issue_id = i.id)
                     OR EXISTS (SELECT 1 FROM project_builds b WHERE b.issue_id = i.id)
                     OR EXISTS (SELECT 1 FROM integration_orders d WHERE d.issue_id = i.id)
+                    OR EXISTS (SELECT 1 FROM deals dl WHERE dl.issue_id = i.id)
                     OR EXISTS (SELECT 1 FROM models md WHERE md.issue_id = i.id) AS staged
          FROM issues i JOIN statuses s ON s.id = i.status_id
          WHERE i.id = $1 AND i.workspace_id = $2 FOR UPDATE OF i",
@@ -1095,7 +1104,7 @@ async fn apply_changes(
             .is_some_and(|ids| !ids.is_empty())
         {
             return Err(E::Bad(
-                "Only an ordinary issue can wait for another one. Agents take videos, 3D models and project builds by their stages.",
+                "Only an ordinary issue can wait for another one. Agents take videos, 3D models, deals and project builds by their stages.",
             ));
         }
     }
@@ -1343,6 +1352,22 @@ pub async fn unassign(conn: &mut PgConnection, workspace: Uuid, user: Uuid, acto
     .await?;
     sqlx::query(
         "UPDATE recurrences SET assignee_id = NULL WHERE workspace_id = $1 AND assignee_id = $2",
+    )
+    .bind(workspace)
+    .bind(user)
+    .execute(&mut *conn)
+    .await?;
+    sqlx::query(
+        "UPDATE deals SET owner_id = NULL WHERE owner_id = $2
+           AND issue_id IN (SELECT id FROM issues WHERE workspace_id = $1)",
+    )
+    .bind(workspace)
+    .bind(user)
+    .execute(&mut *conn)
+    .await?;
+    sqlx::query(
+        "UPDATE deal_forms SET owner_id = NULL WHERE owner_id = $2
+           AND project_id IN (SELECT id FROM projects WHERE workspace_id = $1)",
     )
     .bind(workspace)
     .bind(user)

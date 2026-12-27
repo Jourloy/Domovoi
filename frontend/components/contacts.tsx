@@ -13,13 +13,14 @@ import {Skeleton} from "@jourloy/00/ui/skeleton";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link, useRouter} from "@/components/navigation";
-import {ApiError, api, errorText, type Contact, type Project} from "@/lib/api";
+import {ApiError, api, errorText, type Contact, type Deal, type Project} from "@/lib/api";
 import {channelNames, linkChannels, type Channel} from "@/lib/channels";
 import {ago, count, formatDateTime} from "@/lib/format";
 import {rich, t} from "@/lib/language";
 import {ChannelAddress, ChannelMark} from "./channel";
 import {Confirm} from "./confirm";
 import {ConversationList, NewConversation} from "./conversations";
+import {DealRows} from "./deals";
 import {announceIssuesChanged, useIssuesChanged} from "./create-issue";
 import {ProjectMark} from "./label";
 import {Markdown} from "./markdown";
@@ -299,6 +300,7 @@ export function ContactPage({id, project}: {id: string; project: Project}) {
 	const [contact, setContact] = useState<Contact | "missing" | "failed" | null>(null);
 	const [editing, setEditing] = useState(false);
 	const [writing, setWriting] = useState(false);
+	const [deals, setDeals] = useState<Deal[]>([]);
 
 	const load = useCallback(() => {
 		api.contact(ws.slug, id, projectId).then(
@@ -312,6 +314,8 @@ export function ContactPage({id, project}: {id: string; project: Project}) {
 							: "failed"
 				)
 		);
+		// The card does without them: an API older than this page gives none.
+		api.deals(ws.slug, {project: projectId, contact: id}).then(answer => setDeals(answer.deals), () => {});
 	}, [ws.slug, id, projectId]);
 	useEffect(load, [load]);
 	useIssuesChanged(load);
@@ -383,6 +387,14 @@ export function ContactPage({id, project}: {id: string; project: Project}) {
 					{contact.organization ? <p className={app.lead}>{contact.organization}</p> : null}
 				</div>
 				{contact.note ? <Markdown text={contact.note} /> : null}
+				{deals.length ? (
+					<section className={issue.section} aria-labelledby="deals-title">
+						<h2 id="deals-title" className={issue.h2}>
+							{t("Deals")}
+						</h2>
+						<DealRows deals={deals} />
+					</section>
+				) : null}
 				<section className={issue.section} aria-labelledby="conversations-title">
 					<div className={issue.sectionHeader}>
 						<h2 id="conversations-title" className={issue.h2}>

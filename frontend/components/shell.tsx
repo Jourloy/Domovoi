@@ -13,6 +13,7 @@ import {
 	GaugeIcon,
 	GitBranchIcon,
 	HammerIcon,
+	HandshakeIcon,
 	ImageIcon,
 	InboxIcon,
 	ListTodoIcon,
@@ -152,6 +153,7 @@ function Menu() {
 		{path: "branches", label: t("Branches"), icon: GitBranchIcon, branches: true},
 		{path: "test-builds", label: t("Test builds"), icon: HammerIcon, builds: true},
 		{path: "shipments", label: t("Releases"), icon: RocketIcon, ships: true},
+		{path: "deals", label: t("Deals"), icon: HandshakeIcon, detail: "deal"},
 		{path: "contacts", label: t("Contacts"), icon: ContactRoundIcon},
 		{path: "conversations", label: t("Conversations"), icon: MessagesSquareIcon},
 	];

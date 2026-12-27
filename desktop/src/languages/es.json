@@ -347,6 +347,7 @@
   "queue": "cola",
   "ready": "listo",
   "releasing {project}": "lanzando {project}",
+  "request": "solicitud",
   "running": "en marcha",
   "slot {number}": "slot {number}",
   "slots {numbers}": "slots {numbers}",

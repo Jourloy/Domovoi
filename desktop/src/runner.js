@@ -71,14 +71,14 @@ const ASIDE_MAX = 5; // runs outside maxParallel at a time: each is a CLI of its
 const RUNS_BATCH = 500; // the site takes at most this many runs at a time,
 const RUNS_BYTES = 200_000; // and 256 KB
 // Those that can be told to wrap up. The others are short, have a fixed answer or lose their meaning when cut short.
-const WRAPS_UP = ['work', 'groom', 'comment', 'council', 'summary', 'video', 'model', 'build'];
+const WRAPS_UP = ['work', 'groom', 'comment', 'council', 'summary', 'video', 'deal', 'model', 'build'];
 // Leave commits or a conversation the next run of the issue goes on from, so it goes on at the same computer.
 const BEGINS = ['work', 'comment', 'video', 'model', 'build'];
-const RUN_KINDS = ['check', 'work', 'groom', 'comment', 'council', 'summary', 'video', 'model', 'build', 'evaluation', 'analysis', 'measure'];
+const RUN_KINDS = ['check', 'work', 'groom', 'comment', 'council', 'summary', 'video', 'deal', 'model', 'build', 'evaluation', 'analysis', 'measure'];
 
 // The stages that only read, search the web and write or draw. Like analyses, they load neither the computer nor the project,
 // so they run next to the others instead of in their places.
-const ASIDE = { build: ['analysis', 'references'], model: ['brief', 'references', 'motion_references', 'asset_plan'] };
+const ASIDE = { build: ['analysis', 'references'], deal: STAGES.deal, model: ['brief', 'references', 'motion_references', 'asset_plan'] };
 
 // The stages whose work is pictures: they wait while the agent's image tool is out of its limit.
 const DRAWS = { build: ['references'], model: ['references', 'motion_references'] };
@@ -1163,6 +1163,8 @@ class Runner extends EventEmitter {
         runApp = Object.assign(Object.create(app), {
           serviceIssue: issue,
           grooms: job.kind === 'groom',
+          sorts: job.kind === 'deal' && issue,
+          untrusted: job.staged === 'deal',
           outOfPictures: (minutes) => this.outOfPictures(live, minutes),
           heavy: {
             ...heavy,
@@ -1219,6 +1221,7 @@ class Runner extends EventEmitter {
           runDir: desk?.dir ?? folder,
           toolsUrl: tools?.url,
           research: (analysis && !['comparison', 'conclusion'].includes(job.stage)) || job.apart === 'analysis',
+          untrusted: job.staged === 'deal',
           evaluating,
           analysis,
           analysisFiles,
@@ -1463,7 +1466,7 @@ class Runner extends EventEmitter {
   // An agent that finished without handing its video or model on or asking anything has left it standing: the owner is told.
   // Resolves to the id of that comment.
   async handedOn(s, job, say) {
-    const what = { video: 'video', model: '3D model', build: 'project' }[job.staged];
+    const what = { video: 'video', deal: 'request', model: '3D model', build: 'project' }[job.staged];
     try {
       const { app, viewerId } = await this.tracker(s, job.agent);
       const now = await app.stageOf(job.staged, issueOf(job.id));

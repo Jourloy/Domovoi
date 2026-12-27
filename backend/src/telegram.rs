@@ -569,6 +569,7 @@ fn words(notice: &Notice) -> String {
         "ready" => "🎉 <b>A project is ready to look at</b>".into(),
         "model" => "🧊 <b>A 3D model is waiting for you</b>".into(),
         "reference" => "🎨 <b>A reference is waiting for you</b>".into(),
+        "deal" => "🤝 <b>A client's request is waiting for you</b>".into(),
         "measurement" => "📉 <b>Measurement: it got worse</b>".into(),
         "shipped" => "🚀 <b>Release finished</b>".into(),
         "unshipped" => "⚠️ <b>Release failed</b>".into(),

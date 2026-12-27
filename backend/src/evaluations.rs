@@ -286,11 +286,12 @@ async fn project(
     issues::record(conn, id, actor, "status", Some(from), Some(to)).await
 }
 
-/// Only an ordinary task is reviewed: videos, models, builds, goals, project assessments and measurements have their
+/// Only an ordinary task is reviewed: videos, models, deals, builds, goals, project assessments and measurements have their
 /// own way.
 const REVIEWED: &str = "NOT i.is_goal AND NOT i.evaluate_project AND NOT i.measure
     AND NOT EXISTS (SELECT 1 FROM videos v WHERE v.issue_id = i.id)
     AND NOT EXISTS (SELECT 1 FROM models m WHERE m.issue_id = i.id)
+    AND NOT EXISTS (SELECT 1 FROM deals d WHERE d.issue_id = i.id)
     AND NOT EXISTS (SELECT 1 FROM project_builds b WHERE b.issue_id = i.id)";
 
 /// How many times one issue may go back before a person decides.

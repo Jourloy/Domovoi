@@ -976,7 +976,7 @@ pub(crate) async fn follow(
     conn: &mut PgConnection,
     id: Uuid,
     actor: Uuid,
-    (from, to): (&str, &str),
+    stages: (&str, &str),
     done: bool,
 ) -> R<()> {
     let types: &[&str] = if done {
@@ -984,6 +984,17 @@ pub(crate) async fn follow(
     } else {
         &["started", "unstarted"] // a workspace may have no started status
     };
+    follow_to(conn, id, actor, stages, types).await
+}
+
+/// `follow` with the types of the status to go to, the best first.
+pub(crate) async fn follow_to(
+    conn: &mut PgConnection,
+    id: Uuid,
+    actor: Uuid,
+    (from, to): (&str, &str),
+    types: &[&str],
+) -> R<()> {
     let (status, kind): (Uuid, String) = sqlx::query_as(
         "SELECT id, type FROM statuses
          WHERE workspace_id = (SELECT workspace_id FROM issues WHERE id = $1) AND type = ANY($2) AND agent_id IS NULL

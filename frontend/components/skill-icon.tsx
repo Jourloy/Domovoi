@@ -3,6 +3,7 @@ import {
 	ClapperboardIcon,
 	CodeIcon,
 	CrownIcon,
+	HandshakeIcon,
 	PaletteIcon,
 	PenLineIcon,
 	PuzzleIcon,
@@ -21,6 +22,7 @@ const icons: Record<Skill, LucideIcon> = {
 	developer: CodeIcon,
 	sound: Volume2Icon,
 	writer: PenLineIcon,
+	sales: HandshakeIcon,
 	custom: PuzzleIcon,
 };
 

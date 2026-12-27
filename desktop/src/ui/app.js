@@ -9,7 +9,7 @@ document.querySelectorAll('[data-t]').forEach((el) => (el.innerHTML = t(el.inner
 document.querySelectorAll('h1 span').forEach((el) => Object.assign(el.dataset, { a00Cast: 'foil', a00CastRadius: '12' }));
 for (const name of ['aria-label', 'placeholder']) document.querySelectorAll(`[${name}]`).forEach((el) => el.setAttribute(name, t(el.getAttribute(name))));
 
-const KIND = { check: t('load check'), work: t('work'), groom: t('grooming'), comment: t('comment'), council: t('council'), summary: t('council summary'), video: t('video'), model: t('3D model'), build: t('project'), evaluation: t('evaluation'), analysis: t('analysis'), measure: t('measurement') };
+const KIND = { check: t('load check'), work: t('work'), groom: t('grooming'), comment: t('comment'), council: t('council'), summary: t('council summary'), video: t('video'), deal: t('request'), model: t('3D model'), build: t('project'), evaluation: t('evaluation'), analysis: t('analysis'), measure: t('measurement') };
 let snap = null;
 let runs = [];
 

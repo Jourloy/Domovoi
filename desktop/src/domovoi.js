@@ -6,9 +6,9 @@ const FEED_PAGE = 200; // the comment feed gives at most this many at a time
 const LEASE_MS = 20_000;
 const RULES_MS = 10_000; // a session of the owner's own waits for them as it begins
 const SILENCE_MS = 60_000; // the site writes to the stream of changes every 20 seconds: a silent one is a lost connection
-// Where agents work on a video or a 3D model; the rest is done by people.
+// Where agents work on a video, a deal or a 3D model; the rest is done by people.
 const ANIMATION = ['finding', 'motion_references', 'animating', 'saving_animation'];
-const STAGES = { build: ['analysis', 'references', 'planning', 'worker', 'building', 'review', 'demo'], video: ['brief', 'brief_review', 'production', 'video_check', 'localization'], model: ['brief', 'references', 'asset_plan', 'planning', 'modeling', 'model_check', 'saving', ...ANIMATION] };
+const STAGES = { build: ['analysis', 'references', 'planning', 'worker', 'building', 'review', 'demo'], video: ['brief', 'brief_review', 'production', 'video_check', 'localization'], deal: ['new'], model: ['brief', 'references', 'asset_plan', 'planning', 'modeling', 'model_check', 'saving', ...ANIMATION] };
 // Between planning and modeling several agents work at once, each on a part of its own.
 const PARTS = 'parts';
 
@@ -278,7 +278,10 @@ class DomovoiApp {
     const query = new URLSearchParams();
     for (const p of projects) query.append('project', p);
     for (const stage of [...STAGES[kind], ...(kind === 'model' ? [PARTS] : [])]) query.append('stage', stage);
-    const { [`${kind}s`]: list } = await this.request('GET', `${await this.ws(`/${kind}s`)}?${query}`);
+    const { [`${kind}s`]: list } = await this.request('GET', `${await this.ws(`/${kind}s`)}?${query}`).catch((error) => {
+      if (kind === 'deal' && error.status === 404) return { deals: [] }; // older API
+      throw error;
+    });
     return list.flatMap((v) => {
       const url = kind === 'build' ? `${this.site}/w/${this.slug}/projects/${v.project.id}` : this.issueUrl(v.identifier);
       const now = { kind, automatic: v.automatic, inSet: Boolean(v.setIdentifier), identifier: v.identifier, title: v.title, url, updatedAt: v.updatedAt, stage: v.stage, stageAt: v.stageAt, taskIndex: v.taskIndex, assignee: v.assignee?.id, runsOn: v.agentModel, role: v.role?.id, asks: Boolean(v.questionId), project: { name: v.project.name }, blockedBy: waitsFor(v) };
@@ -383,7 +386,7 @@ class DomovoiApp {
           createdAt: c.createdAt,
           user: { id: c.author.id, app: c.author.kind === 'app' },
           parent: c.parent && { id: c.parent.id, user: { id: c.parent.author.id } },
-          issue: { identifier: c.issue.identifier, title: c.issue.title, url: this.issueUrl(c.issue.identifier), state: { name: c.issue.status.name }, project: { name: c.issue.project?.name }, video: c.issue.video, model: c.issue.model, build: c.issue.build, evaluateProject: c.issue.evaluateProject, light: c.issue.light },
+          issue: { identifier: c.issue.identifier, title: c.issue.title, url: this.issueUrl(c.issue.identifier), state: { name: c.issue.status.name }, project: { name: c.issue.project?.name }, video: c.issue.video, deal: c.issue.deal, model: c.issue.model, build: c.issue.build, evaluateProject: c.issue.evaluateProject, light: c.issue.light },
         });
       }
       if (comments.length < FEED_PAGE) return all;

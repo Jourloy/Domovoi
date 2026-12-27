@@ -9284,7 +9284,7 @@ async fn bugs_come_through_a_project_link_where_the_site_says() {
     assert_eq!(names(&issue["labels"], "name"), ["Bug"]);
     assert_eq!(issue["project"]["id"], project.as_str());
     assert_eq!(issue["creator"]["kind"], "intake");
-    assert_eq!(issue["creator"]["name"], "Bug intake");
+    assert_eq!(issue["creator"]["name"], "Intake");
     let description = issue["description"].as_str().unwrap();
     assert!(description.starts_with(
         "On level 2.\n\n| Field | Value |\n| --- | --- |\n| fps | 58 |\n| version | 1.4.0 |"
@@ -14907,4 +14907,287 @@ async fn branches_of_a_project_find_their_issues() {
     report(json!([]), json!([])).await;
     let seen = api.ok(M::GET, &path, &owner, None).await;
     assert_eq!(seen["read"], Value::Null);
+}
+
+#[tokio::test]
+async fn a_request_from_a_site_becomes_a_deal_that_a_person_leads() {
+    let Some(api) = start(None).await else {
+        return;
+    };
+    use Method as M;
+    let run = Uuid::new_v4().simple().to_string();
+    let owner = format!("human-owner-{run}");
+    let slug = format!("ws-{}", &run[..12]);
+    let ws = format!("/api/v1/workspaces/{slug}");
+    let made = async |path: &str, body: Value| api.ok(M::POST, path, &owner, Some(body)).await;
+    made(
+        "/api/v1/workspaces",
+        json!({"name": "Studio", "slug": slug, "key": "CRM"}),
+    )
+    .await;
+    let agents = format!("{ws}/agents");
+    let claude = made(&agents, json!({"name": "Claude"})).await;
+    let codex = made(&agents, json!({"name": "Codex"})).await;
+    let (claude, lead) = (&claude["agent"]["id"], claude["key"].as_str().unwrap());
+    let (codex, seller) = (&codex["agent"]["id"], codex["key"].as_str().unwrap());
+    let site =
+        made(&format!("{ws}/projects"), json!({"name": "Site"})).await["project"]["id"].clone();
+    let shop =
+        made(&format!("{ws}/projects"), json!({"name": "Shop"})).await["project"]["id"].clone();
+    let me = api.ok(M::GET, &ws, &owner, None).await["viewer"]["id"].clone();
+    let form = format!("{ws}/projects/{}/deal-form", site.as_str().unwrap());
+    let deals = format!("{ws}/deals");
+    let deal = async |id: &str| {
+        api.ok(M::GET, &format!("{deals}/{id}"), &owner, None).await["deal"].clone()
+    };
+    let waiting = async || {
+        api.ok(M::GET, &format!("{ws}/waiting"), &owner, None).await["sections"]
+            [site.as_str().unwrap()]["deals"]
+            .clone()
+    };
+
+    // People turn the form on; agents do not see it.
+    assert_eq!(
+        api.ok(M::GET, &form, &owner, None).await["form"],
+        Value::Null
+    );
+    assert_eq!(
+        api.status(M::POST, &form, seller, None).await,
+        StatusCode::FORBIDDEN
+    );
+    let opened = api.ok(M::POST, &form, &owner, None).await;
+    assert_eq!(opened["form"]["owner"]["id"], me);
+    let link = format!("/api/v1/requests/{}", opened["token"].as_str().unwrap());
+    let stranger = json!({"ownerId": codex});
+    assert_eq!(
+        api.status(M::PATCH, &form, &owner, Some(stranger)).await,
+        StatusCode::BAD_REQUEST
+    );
+
+    // Without agents a request waits for whoever leads it.
+    let sent = json!({"text": "A site for a cafe.\nTwo pages.", "name": "Anna", "email": "Anna@cafe.test",
+        "phone": "+1 555", "company": "Cafe", "fields": {"Service": "Site", "Budget": 500}, "stage": "won"});
+    let (code, answer) = api.send(M::POST, &link, "", Some(sent.clone())).await;
+    assert_eq!(
+        (code, answer),
+        (StatusCode::CREATED, json!({"ok": true})),
+        "the site learns nothing of the workspace"
+    );
+    for empty in [json!({}), json!({"text": " ", "fields": {"Service": ""}})] {
+        assert_eq!(
+            api.status(M::POST, &link, "", Some(empty)).await,
+            StatusCode::BAD_REQUEST
+        );
+    }
+    let first = deal("CRM-1").await;
+    assert_eq!(first["title"], "A site for a cafe.");
+    assert_eq!(first["stage"], "new");
+    assert_eq!(first["assignee"]["id"], me);
+    assert_eq!(first["creator"]["name"], "Intake");
+    assert_eq!(first["contact"]["name"], "Anna");
+    assert_eq!(first["contact"]["organization"], "Cafe");
+    assert_eq!(
+        first["request"]["text"], "A site for a cafe.\nTwo pages.",
+        "word for word"
+    );
+    assert_eq!(
+        first["request"]["fields"],
+        json!([{"name": "Budget", "value": "500"}, {"name": "Service", "value": "Site"}])
+    );
+    assert_eq!(waiting().await, 1);
+
+    // The lead sorts requests out until there is somebody for sales.
+    let settings = json!({"maxParallel": 2, "maxPerProject": null, "maxRunsPerDay": 20, "projects": [site, shop],
+        "leadId": claude, "agents": [{"id": claude, "enabled": true}, {"id": codex, "enabled": true}]});
+    api.ok(M::PUT, &format!("{ws}/automation"), lead, Some(settings))
+        .await;
+    assert_eq!(deal("CRM-1").await["assignee"]["id"], *claude);
+    role(
+        &api,
+        &ws,
+        &owner,
+        &Value::Null,
+        "sales",
+        json!({"hands": [{"agentId": codex, "model": "gpt-a"}]}),
+    )
+    .await;
+    let queued = api
+        .ok(
+            M::GET,
+            &format!("{deals}?project=Site&stage=new"),
+            seller,
+            None,
+        )
+        .await;
+    assert_eq!(queued["deals"][0]["assignee"]["id"], *codex);
+    assert_eq!(queued["deals"][0]["agentModel"], "gpt-a");
+    assert_eq!(queued["deals"][0]["request"], Value::Null);
+    assert_eq!(waiting().await, Value::Null, "it is the agent's turn");
+
+    // Only the agent it was given to hands it on, and only to people. The words of the client stay.
+    let path = format!("{deals}/CRM-1");
+    let sorted =
+        json!({"title": "Site for a cafe", "description": "Wants two pages.", "stage": "sorted"});
+    for (key, body) in [
+        (lead, sorted.clone()),
+        (seller, json!({"stage": "won"})),
+        (seller, json!({"stage": "talks"})),
+    ] {
+        assert_eq!(
+            api.status(M::PATCH, &path, key, Some(body)).await,
+            StatusCode::CONFLICT
+        );
+    }
+    assert_eq!(
+        api.status(M::PATCH, &path, seller, Some(json!({"ownerId": null})))
+            .await,
+        StatusCode::FORBIDDEN
+    );
+    let done = api.ok(M::PATCH, &path, seller, Some(sorted)).await["deal"].clone();
+    assert_eq!(done["title"], "Site for a cafe");
+    assert_eq!(done["assignee"]["id"], me);
+    assert_eq!(done["request"], first["request"]);
+    assert_eq!(waiting().await, 1);
+    assert_eq!(
+        api.status(M::PATCH, &path, seller, Some(json!({"stage": "talks"})))
+            .await,
+        StatusCode::CONFLICT
+    );
+
+    // The status of the issue follows the stage and cannot be set past it.
+    let issue = format!("{ws}/issues/CRM-1");
+    for (stage, kind) in [
+        ("talks", "started"),
+        ("offer", "started"),
+        ("lost", "canceled"),
+        ("won", "completed"),
+    ] {
+        api.ok(M::PATCH, &path, &owner, Some(json!({"stage": stage})))
+            .await;
+        let now = api.ok(M::GET, &issue, &owner, None).await["issue"].clone();
+        assert_eq!(now["status"]["type"], kind, "{stage}");
+        assert_eq!(now["kind"], "deal");
+        assert_eq!(now["deal"]["stage"], stage);
+    }
+    assert_eq!(
+        api.status(M::PATCH, &path, &owner, Some(json!({"stage": "somewhere"})))
+            .await,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        api.status(M::PATCH, &issue, &owner, Some(json!({"assigneeId": codex})))
+            .await,
+        StatusCode::BAD_REQUEST
+    );
+
+    // The same client is known by the email or by the phone; a mistyped email loses nothing.
+    for body in [
+        json!({"text": "Again", "email": "anna@CAFE.test", "name": "Somebody else"}),
+        json!({"text": "By phone", "phone": "+1 555"}),
+        json!({"text": "Typo", "name": "Boris", "email": "boris at mail"}),
+        json!({"text": "Nameless"}),
+    ] {
+        api.ok(M::POST, &link, "", Some(body)).await;
+    }
+    let anna = first["contact"]["id"].clone();
+    assert_eq!(deal("CRM-2").await["contact"]["id"], anna);
+    assert_eq!(deal("CRM-2").await["contact"]["name"], "Anna");
+    assert_eq!(deal("CRM-3").await["contact"]["id"], anna);
+    let typo = deal("CRM-4").await;
+    assert_eq!(typo["contact"]["name"], "Boris");
+    assert_eq!(typo["contact"]["email"], Value::Null);
+    assert_eq!(typo["request"]["email"], "boris at mail");
+    assert_eq!(deal("CRM-5").await["contact"], Value::Null);
+    let hers = format!("{deals}?contact={}", anna.as_str().unwrap());
+    let hers = api.ok(M::GET, &hers, &owner, None).await;
+    assert_eq!(hers["deals"].as_array().unwrap().len(), 3);
+
+    // An agent finds a client by itself: the card, the deal and the letter it has prepared.
+    let contact = api
+        .ok(
+            M::POST,
+            &format!("{ws}/contacts"),
+            seller,
+            Some(json!({"name": "Bakery", "email": "hi@bakery.test"})),
+        )
+        .await["contact"]["id"]
+        .clone();
+    let found = json!({"projectId": shop, "title": "Shop for a bakery", "contactId": contact});
+    let found = api.ok(M::POST, &deals, seller, Some(found)).await["deal"].clone();
+    assert_eq!(found["stage"], "sorted");
+    assert_eq!(found["owner"], Value::Null, "a person takes it");
+    let letters = format!("{ws}/conversations");
+    let letter = |contact: &Value| {
+        json!({"contactId": contact, "channel": "email", "dealId": found["id"],
+            "message": {"direction": "out", "status": "draft", "body": "Good morning"}})
+    };
+    assert_eq!(
+        api.status(M::POST, &letters, seller, Some(letter(&anna)))
+            .await,
+        StatusCode::BAD_REQUEST
+    );
+    let written = api
+        .ok(M::POST, &letters, seller, Some(letter(&contact)))
+        .await["conversation"]
+        .clone();
+    assert_eq!(written["project"]["id"], shop);
+    assert_eq!(written["deal"]["identifier"], found["identifier"]);
+    let of_deal = format!("{letters}?deal={}", found["id"].as_str().unwrap());
+    assert_eq!(api.ok(M::GET, &of_deal, &owner, None).await["total"], 1);
+    let in_shop = format!("{ws}/contacts?project={}", shop.as_str().unwrap());
+    assert_eq!(api.ok(M::GET, &in_shop, &owner, None).await["total"], 1);
+
+    // A person who writes a deal down leads it already.
+    let own = json!({"projectId": site, "title": "By phone"});
+    let own = made(&deals, own).await["deal"].clone();
+    assert_eq!(own["stage"], "talks");
+    assert_eq!(own["owner"]["id"], me);
+
+    // Without the contact the deal keeps what was sent, and a form that is off takes nothing.
+    let gone = format!("{ws}/contacts/{}", anna.as_str().unwrap());
+    api.ok(M::DELETE, &gone, &owner, None).await;
+    let kept = deal("CRM-1").await;
+    assert_eq!(kept["contact"], Value::Null);
+    assert_eq!(kept["request"]["name"], "Anna");
+    api.ok(M::DELETE, &form, &owner, None).await;
+    assert_eq!(
+        api.status(M::POST, &link, "", Some(sent)).await,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn a_request_form_takes_sixty_requests_an_hour() {
+    let Some(api) = start(None).await else {
+        return;
+    };
+    let run = Uuid::new_v4().simple().to_string();
+    let owner = format!("human-owner-{run}");
+    let slug = format!("ws-{}", &run[..12]);
+    let ws = format!("/api/v1/workspaces/{slug}");
+    let made = async |path: &str, body: Value| api.ok(Method::POST, path, &owner, Some(body)).await;
+    made(
+        "/api/v1/workspaces",
+        json!({"name": "Studio", "slug": slug, "key": "CRM"}),
+    )
+    .await;
+    let site = made(&format!("{ws}/projects"), json!({"name": "Site"})).await["project"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let form = made(&format!("{ws}/projects/{site}/deal-form"), json!({})).await;
+    let link = format!("/api/v1/requests/{}", form["token"].as_str().unwrap());
+    let request = json!({"text": "Hello"});
+    for _ in 0..60 {
+        api.ok(Method::POST, &link, "", Some(request.clone())).await;
+    }
+    assert_eq!(
+        api.status(Method::POST, &link, "", Some(request)).await,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    // Bugs have a share of their own.
+    let intake = made(&format!("{ws}/projects/{site}/intake"), json!({})).await;
+    let link = format!("/api/v1/intake/{}", intake["token"].as_str().unwrap());
+    api.ok(Method::POST, &link, "", Some(json!({"title": "Bug"})))
+        .await;
 }

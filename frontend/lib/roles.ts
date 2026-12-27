@@ -65,6 +65,13 @@ export const templates: Template[] = [
 		get hint() { return t("For example: address the player informally, no exclamation marks"); },
 	},
 	{
+		skill: "sales",
+		get name() { return t("Sales manager"); },
+		get about() { return t("Sorts out requests of clients and keeps their cards and letters in order"); },
+		get summary() { return t("A request of a client has to be sorted out, or a letter to a client written."); },
+		get hint() { return t("For example: we do not take projects shorter than a month, always ask about the deadline"); },
+	},
+	{
 		skill: "custom",
 		get name() { return t("Your own role"); },
 		get about() { return t("You name it and say what it does"); },
@@ -109,6 +116,9 @@ export function writerOf(team: TeamRole[], automation: Pick<Automation, "agents"
 	const agentId = skilled(team, "lead")?.hands[0].agentId;
 	return automation.agents.find(agent => agent.id === agentId && agent.enabled)?.id ?? null;
 }
+
+/** Who sorts out new requests, like `deal_hand` in the database. */
+export const sorterOf = (team: TeamRole[]) => skilled(team, "sales") ?? skilled(team, "lead");
 
 /** Whom an issue may be given to. */
 export const givable = (team: TeamRole[]) =>

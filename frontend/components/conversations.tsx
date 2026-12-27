@@ -284,7 +284,7 @@ function MessageFields({
 	);
 }
 
-function ContactPicker({id, projectId, value, onChange}: {
+export function ContactPicker({id, projectId, value, onChange}: {
 	id: string;
 	projectId: string;
 	value: Contact | null;
@@ -346,12 +346,15 @@ const firstChannel = (contact: Contact | null): Channel =>
 
 export function NewConversation({
 	contact,
+	dealId,
 	projectId,
 	open,
 	onClose,
 }: {
 	/** Without it the dialog asks for the contact. */
 	contact?: Contact;
+	/** The deal it is about. */
+	dealId?: string;
 	projectId: string;
 	open: boolean;
 	onClose: () => void;
@@ -359,13 +362,13 @@ export function NewConversation({
 	return (
 		<Dialog open={open} onOpenChange={next => (next ? null : onClose())}>
 			<DialogContent closeLabel={t("Close")} className={app.createDialog}>
-				{open ? <NewConversationForm contact={contact} projectId={projectId} onClose={onClose} /> : null}
+				{open ? <NewConversationForm contact={contact} dealId={dealId} projectId={projectId} onClose={onClose} /> : null}
 			</DialogContent>
 		</Dialog>
 	);
 }
 
-function NewConversationForm({contact: fixed, projectId, onClose}: {contact?: Contact; projectId: string; onClose: () => void}) {
+function NewConversationForm({contact: fixed, dealId, projectId, onClose}: {contact?: Contact; dealId?: string; projectId: string; onClose: () => void}) {
 	const ws = useWorkspace();
 	const router = useRouter();
 	const id = useId();
@@ -391,6 +394,7 @@ function NewConversationForm({contact: fixed, projectId, onClose}: {contact?: Co
 		try {
 			const {conversation} = await api.createConversation(ws.slug, {
 				contactId: contact.id,
+				dealId,
 				channel,
 				subject,
 				projectId,
@@ -578,6 +582,14 @@ export function ConversationPage({id}: {id: string}) {
 							<Link href={`/w/${ws.slug}/projects/${conversation.project.id}`}>{conversation.project.name}</Link>
 						) : t("No project")}
 					</dd>
+					{conversation.deal ? (
+						<>
+							<dt>{t("Deal")}</dt>
+							<dd className={styles.value}>
+								<Link href={`/w/${ws.slug}/deal/${conversation.deal.identifier}`}>{conversation.deal.title}</Link>
+							</dd>
+						</>
+					) : null}
 					<dt>{t("Outcome")}</dt>
 					<dd>
 						<Select

@@ -169,6 +169,8 @@ async fn report(pool: &PgPool, version: &str, day: NaiveDate) -> R<Report> {
          UNION ALL SELECT 'telegramPosts', count(*) FROM telegram_posts
          UNION ALL SELECT 'youtubeChannels', count(*) FROM youtube_channels
          UNION ALL SELECT 'conversations', count(*) FROM conversations
+         UNION ALL SELECT 'deals', count(*) FROM deals
+         UNION ALL SELECT 'dealForms', count(*) FROM deal_forms
          UNION ALL SELECT 'bugIntakes', count(*) FROM bug_intakes",
     )
     .fetch_all(pool)

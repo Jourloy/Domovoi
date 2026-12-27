@@ -347,6 +347,7 @@
   "queue": "file d’attente",
   "ready": "prêt",
   "releasing {project}": "release de {project} en cours",
+  "request": "demande",
   "running": "en marche",
   "slot {number}": "slot {number}",
   "slots {numbers}": "slots {numbers}",

@@ -27,6 +27,7 @@ export const runKindNames: Record<string, string> = {
 	get council() { return t("Council"); },
 	get summary() { return t("Council summary"); },
 	get video() { return t("Video"); },
+	get deal() { return t("Request"); },
 	get model() { return t("3D model"); },
 	get build() { return t("Project build"); },
 	get analysis() { return t("Analysis"); },

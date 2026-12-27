@@ -44,6 +44,7 @@ import {showProjectSections} from "@/lib/routes";
 import {engineNames, frameworkNames, languageNames, type Framework, type GameEngine, type Language} from "@/lib/stack";
 import {ProjectRulesDialog} from "./agent-rules";
 import {BugIntakeDialog} from "./bug-intake";
+import {RequestFormDialog} from "./request-form";
 import {ProjectBuild} from "./project-build";
 import {Confirm} from "./confirm";
 import {useCreateIssue, useIssuesChanged} from "./create-issue";
@@ -464,10 +465,12 @@ export function ProjectPage({id}: {id: string}) {
 	const [editing, setEditing] = useState(false);
 	const [integration, setIntegration] = useState(false);
 	const [intake, setIntake] = useState(false);
+	const [form, setForm] = useState(false);
 	const [rules, setRules] = useState(false);
 	const [archiving, setArchiving] = useState(false);
 	const router = useRouter();
 	const closeIntake = useCallback(() => setIntake(false), []);
+	const closeForm = useCallback(() => setForm(false), []);
 	const filter = useMemo(() => ({project: [id]}), [id]);
 
 	if (!project) {
@@ -550,6 +553,7 @@ export function ProjectPage({id}: {id: string}) {
 											{t("Project releases")}
 										</DropdownMenuLinkItem>
 										<DropdownMenuItem onClick={() => setIntake(true)}>{t("Bug intake")}</DropdownMenuItem>
+										<DropdownMenuItem onClick={() => setForm(true)}>{t("Request form")}</DropdownMenuItem>
 										{ws.isOwner && <DropdownMenuItem onClick={() => setIntegration(true)}>{t("Integration")}</DropdownMenuItem>}
 									</>
 								) : null}
@@ -651,6 +655,7 @@ export function ProjectPage({id}: {id: string}) {
 			{integration && <IntegrationDialog project={project} onClose={() => setIntegration(false)} />}
 			{rules ? <ProjectRulesDialog project={project} onClose={() => setRules(false)} /> : null}
 			{intake ? <BugIntakeDialog project={project} onClose={closeIntake} /> : null}
+			{form ? <RequestFormDialog project={project} onClose={closeForm} /> : null}
 			{editing ? (
 				<ProjectDialog open project={project} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />
 			) : null}

@@ -19,6 +19,8 @@ pub mod computers;
 pub mod connections;
 pub mod contacts;
 pub mod conversations;
+pub mod deal_forms;
+pub mod deals;
 pub mod evaluations;
 pub mod events;
 pub mod intake;
@@ -161,7 +163,7 @@ pub enum E {
     /// The plan of who pays for the workspace has no room for this.
     Limit(&'static str),
     TooLarge,
-    /// The bug intake of a project took its hourly share.
+    /// The bug intake or the request form of a project took its hourly share.
     TooMany,
     Internal,
 }
@@ -726,6 +728,19 @@ pub fn build_router(app: App) -> Router {
             &format!("{ws}/videos/{{identifier}}/posts/{{platform}}/published"),
             put(v::post_published).delete(v::post_unpublished),
         )
+        .route(&format!("{ws}/deals"), get(deals::list).post(deals::create))
+        .route(
+            &format!("{ws}/deals/{{identifier}}"),
+            get(deals::get).patch(deals::patch),
+        )
+        .route(
+            &format!("{ws}/projects/{{project_id}}/deal-form"),
+            get(deal_forms::get)
+                .post(deal_forms::issue)
+                .patch(deal_forms::patch)
+                .delete(deal_forms::remove),
+        )
+        .route("/api/v1/requests/{token}", post(deal_forms::receive))
         .route(&format!("{ws}/models"), get(m::list).post(m::create))
         .route(
             &format!("{ws}/models/{{identifier}}"),

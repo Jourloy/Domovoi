@@ -35,6 +35,7 @@ const KINDS: &[&str] = &[
     "summary",
     "video",
     "model",
+    "deal",
     "build",
     "evaluation",
     "analysis",

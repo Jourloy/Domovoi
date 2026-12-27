@@ -5,7 +5,7 @@ const KEEP_MS = 60_000;
 const MARGIN_MS = 3 * 60_000;
 
 // What does not need the files and the conversation of the work before it, nor what the issue requires of a computer.
-const ANYWHERE = ['check', 'groom', 'council', 'summary', 'analysis'];
+const ANYWHERE = ['check', 'groom', 'council', 'summary', 'analysis', 'deal'];
 
 // DOM-12, DOM-12#2 for a part of a 3D model; the criteria of an evaluation, DOM-12#e3, are held together.
 const keyOf = (id) => id.replace(/#e\d+$/, '#e');
