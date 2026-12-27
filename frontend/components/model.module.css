@@ -136,8 +136,11 @@
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: 16px;
-	padding-left: 24px;
+	/* Room for the shadows of the buttons, which the cast cuts off at its edges. */
+	margin-right: -8px;
+	padding: 0 8px 8px 24px;
 	border-left: 1px solid var(--a00-border);
+	background: transparent;
 	overflow-wrap: anywhere;
 }
 .progress,
@@ -327,12 +330,13 @@
 		gap: 12px;
 	}
 	.step {
-		position: static;
+		position: relative;
+		top: auto;
 		grid-column: 1;
 		grid-template-columns: minmax(0, 1fr) auto;
 		gap: 8px;
 		align-items: center;
-		padding: 0;
+		padding: 0 8px 8px 0;
 		border: 0;
 	}
 	.step[data-review] {
@@ -349,7 +353,7 @@
 			z-index: 1;
 		}
 	}
-	.step > *,
+	.step > :not([aria-hidden]),
 	.summary p,
 	.route {
 		grid-column: 1 / -1;

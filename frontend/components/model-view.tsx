@@ -2,6 +2,7 @@
 
 import {CheckIcon, ChevronDownIcon, EllipsisIcon, PencilIcon, Trash2Icon, Undo2Icon} from "lucide-react";
 import {useCallback, useEffect, useEffectEvent, useId, useRef, useState, type ReactNode} from "react";
+import {AtmosphereCast} from "@jourloy/00/components/AtmosphereCast";
 import {Button} from "@/components/cast/button";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/ui/collapsible";
@@ -731,7 +732,9 @@ function Step({
 	const undo = undoTo ? modelUndo(stage, undoTo, model.isReference) : null;
 
 	return (
-		<section
+		/* On a phone it lies over the page with a ground of its own, so its figures need a cast of their own. */
+		<AtmosphereCast
+			role="region"
 			className={page.step}
 			aria-labelledby="step-title"
 			data-review={version && stage !== "model_check" && !onShowLatest ? "" : undefined}
@@ -807,7 +810,7 @@ function Step({
 			) : replacing ? (
 				<BuildAgentsDialog build={replacing} onClose={() => setReplacing(null)} />
 			) : null}
-		</section>
+		</AtmosphereCast>
 	);
 }
 
