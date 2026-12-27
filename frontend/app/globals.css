@@ -28,6 +28,11 @@ svg {
 	flex-shrink: 0;
 }
 
+/* Black ground is not left empty: a sparse grid of the 4px cells of the cast. Menus, dialogs and figures stay plain. */
+[data-a00-theme="dark"] [data-slot="cast"]:has(> main) {
+	background: conic-gradient(from 270deg at 4px 4px, #1f201d 90deg, transparent 0) 0 0 / 32px 32px var(--a00-ground);
+}
+
 /* Product signature (00.md §12): the indigo of the Domovoi mark. 5.5:1 to ground, white on it 5.7:1. */
 .domovoi-theme {
 	--a00-signature: #4b57c9;

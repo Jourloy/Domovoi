@@ -43,6 +43,8 @@
     --a00-danger:#f2a0ae;--a00-danger-soft:#3b2227;--a00-info:#90b4d4;
     --a00-signature:#aebdff;--a00-shadow-color:#7d739e;--a00-overlay:rgb(0 0 0 / 60%);
   }
+  /* Black ground is not left empty: a sparse grid of the 4px cells of the cast, the same as on the site (frontend/app/globals.css). */
+  .page-panel{background:conic-gradient(from 270deg at 4px 4px,#1f201d 90deg,transparent 0) 0 0/32px 32px var(--a00-ground)}
   .listbox [aria-selected=true]:not([data-a00-cast]):after,input[type=checkbox]:not(.switch):checked{filter:invert(1)}
   input[type=checkbox]:not(.switch):checked{background-color:#0d0e13;border-color:#0d0e13}
   select[aria-expanded=true][aria-expanded]{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f3f1e9' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m18 15-6-6-6 6'/%3E%3C/svg%3E")}
