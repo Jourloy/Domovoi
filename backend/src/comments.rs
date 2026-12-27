@@ -2,6 +2,7 @@
 
 use crate::{
     App, E, J, P, Q, R, User,
+    articles::article_json,
     auth::{Role, Viewer, Ws, access},
     issues::{self, ProjectRef, STATUS_JSON, choice},
     mentions,
@@ -314,6 +315,7 @@ pub struct FeedIssue {
     pub video: Option<StageMark>,
     /// Only for a 3D model.
     pub model: Option<StageMark>,
+    pub article: Option<StageMark>,
     pub build: Option<StageMark>,
 }
 
@@ -352,6 +354,7 @@ pub async fn feed(
         ),
     };
     let project = choice(&query.project, true);
+    let article = article_json();
     let mut comments: Vec<FeedItem> = sqlx::query_as(&format!(
         "SELECT m.id, m.issue_id, m.parent_id,
                 json_build_object('id', u.id, 'name', u.name, 'kind', u.kind) AS author,
@@ -362,7 +365,7 @@ pub async fn feed(
                      'status', {STATUS_JSON}, 'evaluateProject', i.evaluate_project, 'light', i.light,
                      'project', CASE WHEN p.id IS NULL THEN NULL
                                      ELSE json_build_object('id', p.id, 'name', p.name) END,
-                     'video', {VIDEO_JSON}, 'model', {MODEL_JSON}, 'build',
+                     'video', {VIDEO_JSON}, 'model', {MODEL_JSON}, 'article', {article}, 'build',
                      (SELECT json_build_object('stage', b.stage, 'stageAt', b.stage_at, 'assignee',
                           CASE WHEN u.id IS NULL THEN NULL ELSE json_build_object('id', u.id, 'name', u.name, 'kind', u.kind) END)
                       FROM project_builds b LEFT JOIN users u ON u.id = b.assignee_id WHERE b.issue_id = i.id)) AS issue

@@ -9,7 +9,7 @@ import {Link} from "@/components/navigation";
 import {api, errorText, type Model, type TeamRole} from "@/lib/api";
 import {t} from "@/lib/language";
 import {assetList, canDraw} from "@/lib/models";
-import {countsAssets, kindOf, makerOf, modelQuality, modelRoute, roleName, shortRoute, type ModelKind} from "@/lib/roles";
+import {countsAssets, kindOf, makerOf, modelQuality, modelRoute, roleName, shortRoute, type ModelKind, type Quality, type Stop} from "@/lib/roles";
 import {AssetFields, type AssetDraft} from "./asset-fields";
 import {announceIssuesChanged} from "./create-issue";
 import {UserAvatar} from "./icons";
@@ -61,10 +61,14 @@ export function PerformerField({
 /** What the agents do and where a person is asked, a line each, and what the team lacks for it. The whole way is in the settings of the team. */
 export function RoutePreview({kind, team, performerId, projectId}: {kind: ModelKind; team: TeamRole[]; performerId: string; projectId: string}) {
 	const ws = useWorkspace();
-	const id = useId();
 	const performer = ws.member(performerId) ?? null;
-	const stops = shortRoute(modelRoute(team, kind, performer));
-	const quality = modelQuality(team, kind, performer);
+	return <WhoDoesWhat stops={shortRoute(modelRoute(team, kind, performer))} quality={modelQuality(team, kind, performer)} projectId={projectId} />;
+}
+
+/** Who does the work, a line each, and what the team lacks for it. */
+export function WhoDoesWhat({stops, quality, projectId}: {stops: Stop[]; quality: Quality; projectId: string}) {
+	const ws = useWorkspace();
+	const id = useId();
 	return (
 		<div className={styles.preview}>
 			<p id={id} className={styles.previewTitle}>{t("Who does what")}</p>

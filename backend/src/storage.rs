@@ -309,7 +309,12 @@ async fn remove_listed(pool: &PgPool, s3: &Client) -> sqlx::Result<()> {
     .execute(pool)
     .await?;
     // Uploads given up: their links are dead by now, and they would take room in the plan.
-    for table in ["attachments", "video_versions", "video_stage_files"] {
+    for table in [
+        "attachments",
+        "video_versions",
+        "video_stage_files",
+        "knowledge",
+    ] {
         sqlx::query(&format!(
             "DELETE FROM {table} WHERE upload_id IS NOT NULL AND created_at < now() - interval '13 hours'"
         ))

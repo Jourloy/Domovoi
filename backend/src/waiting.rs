@@ -3,6 +3,7 @@
 
 use crate::{
     App, J, P, R,
+    articles::{HELD, article_json},
     auth::{Viewer, access},
     comments::{self, Ask},
     issues,
@@ -33,6 +34,11 @@ pub(crate) fn asks() -> String {
          FROM models x JOIN issues i ON i.id = x.issue_id
          WHERE x.stage NOT IN ('assets', 'saved') AND i.question_id IS NULL
          UNION ALL
+         SELECT i.id, CASE ar.stage WHEN 'idea' THEN 'idea' ELSE 'article' END, i.id, ar.stage_at,
+                ({} -> 'assignee' ->> 'id')::uuid, ''
+         FROM articles ar JOIN issues i ON i.id = ar.issue_id
+         WHERE ar.stage <> 'published' AND i.question_id IS NULL AND NOT (ar.stage = 'publication' AND NOT {HELD})
+         UNION ALL
          SELECT i.id, CASE x.stage WHEN 'idea' THEN 'idea' ELSE 'video' END, i.id, x.stage_at,
                 CASE x.stage WHEN 'idea' THEN i.creator_id ELSE ({VIDEO_JSON} -> 'assignee' ->> 'id')::uuid END, ''
          FROM videos x JOIN issues i ON i.id = x.issue_id
@@ -43,19 +49,21 @@ pub(crate) fn asks() -> String {
                       AND bool_or(y.scheduled_at IS NOT NULL)
                FROM video_posts b LEFT JOIN youtube_uploads y
                     ON y.channel_id = b.channel_id AND y.video_id = b.youtube_id
-               WHERE b.issue_id = i.id) IS TRUE)"
+               WHERE b.issue_id = i.id) IS TRUE)",
+        article_json()
     )
 }
 
 /// Whether somebody else has finished the issue `i` with the status `s` since the person last opened it. Finished is
 /// completed, or handed to people: the path of the issue leads to the status, and no agent takes it from there.
-/// Videos, models and builds are left out: a person accepts those on their own pages.
+/// Videos, models, articles and builds are left out: a person accepts those on their own pages.
 pub(crate) fn unseen(person: &str) -> String {
     format!(
         "(i.question_id IS NULL
           AND (s.type = 'completed' OR {})
           AND NOT EXISTS (SELECT 1 FROM videos x WHERE x.issue_id = i.id)
           AND NOT EXISTS (SELECT 1 FROM models x WHERE x.issue_id = i.id)
+          AND NOT EXISTS (SELECT 1 FROM articles x WHERE x.issue_id = i.id)
           AND NOT EXISTS (SELECT 1 FROM project_builds x WHERE x.issue_id = i.id)
           AND EXISTS (
               SELECT 1 FROM members m
@@ -145,7 +153,8 @@ pub async fn projects(
                       jsonb_object_agg(section, issues) FILTER (WHERE section IS NOT NULL) AS sections
                FROM (SELECT i.project_id, count(DISTINCT i.id) AS issues,
                             CASE WHEN v.issue_id IS NOT NULL THEN 'videos' WHEN m.is_reference THEN 'references'
-                                 WHEN m.issue_id IS NOT NULL THEN 'models' END AS section
+                                 WHEN m.issue_id IS NOT NULL THEN 'models'
+                                 WHEN EXISTS (SELECT 1 FROM articles x WHERE x.issue_id = i.id) THEN 'articles' END AS section
                      FROM ({}) a JOIN issues i ON i.id = a.issue_id JOIN projects p ON p.id = i.project_id
                      LEFT JOIN videos v ON v.issue_id = i.id LEFT JOIN models m ON m.issue_id = i.id
                      WHERE i.workspace_id = $1 AND (a.person IS NULL OR a.person = $2)

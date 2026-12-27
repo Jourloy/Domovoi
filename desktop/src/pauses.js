@@ -27,6 +27,7 @@ function assetsOf(staged) {
 function workOf(job, assets) {
   if (job.kind === 'analysis') return 'analyses';
   if (job.staged === 'video') return 'videos';
+  if (job.staged === 'article') return 'articles';
   if (job.staged === 'build') return 'builds';
   if (job.staged === 'model') return assets.has(issueOf(job.id)) ? 'assets' : 'models';
   return 'issues';

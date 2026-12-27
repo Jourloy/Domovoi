@@ -45,6 +45,9 @@ const components: Components = {
 	h3: ({children}) => <h4>{children}</h4>,
 };
 
+/** An article is a page of its own: its headings keep their levels, under the title. */
+const ofArticle: Components = {...components, h1: undefined, h2: ({children}) => <h3>{children}</h3>, h3: ({children}) => <h4>{children}</h4>};
+
 /** Markdown of issues and comments: GitHub flavour, raw HTML is shown as text, links open aside. */
 export function Markdown({
 	text,
@@ -52,18 +55,18 @@ export function Markdown({
 	mentions = [],
 }: {
 	text: string;
-	tone?: "ui" | "reply";
+	tone?: "ui" | "reply" | "article";
 	/** Names to highlight where the text calls them with "@". */
 	mentions?: string[];
 }) {
 	const openTimecode = useContext(TimecodeContext);
 	return (
-		<div className={`${styles.markdown} ${tone === "reply" ? styles.reply : ""}`}>
+		<div className={`${styles.markdown} ${tone === "ui" ? "" : styles[tone]}`}>
 			<ReactMarkdown
 				remarkPlugins={[remarkGfm, remarkMentions(mentions), ...(openTimecode ? [remarkTimecodes] : [])]}
 				skipHtml
 				urlTransform={url => (url.startsWith(ATTACHMENT) ? url : defaultUrlTransform(url))}
-				components={components}
+				components={tone === "article" ? ofArticle : components}
 			>
 				{text}
 			</ReactMarkdown>

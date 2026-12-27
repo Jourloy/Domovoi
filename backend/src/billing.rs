@@ -134,6 +134,8 @@ async fn storage_of(conn: &mut PgConnection, person: Uuid) -> R<i64> {
                  WHERE n.workspace_id IN (SELECT * FROM paid)
              UNION ALL SELECT v.size FROM video_versions v JOIN issues i ON i.id = v.issue_id
                  WHERE i.workspace_id IN (SELECT * FROM paid)
+             UNION ALL SELECT k.size FROM knowledge k JOIN projects p ON p.id = k.project_id
+                 WHERE p.workspace_id IN (SELECT * FROM paid)
              UNION ALL SELECT size FROM video_stage_files WHERE workspace_id IN (SELECT * FROM paid)) files"
     ))
     .bind(person)

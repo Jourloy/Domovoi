@@ -21,12 +21,12 @@ const OTHER: &str = "application/octet-stream";
 #[derive(Serialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct Attachment {
-    id: Uuid,
-    file_name: String,
+    pub id: Uuid,
+    pub file_name: String,
     #[serde(skip)]
     file_key: String,
-    content_type: String,
-    size: i64,
+    pub content_type: String,
+    pub size: i64,
     #[sqlx(json)]
     author: User,
     created_at: DateTime<Utc>,
@@ -37,7 +37,7 @@ pub struct Attachment {
     #[sqlx(default)]
     url: Option<String>,
     #[sqlx(default)]
-    download_url: Option<String>,
+    pub download_url: Option<String>,
 }
 
 const SELECT: &str = "SELECT a.id, a.file_name, a.file_key, a.content_type, a.size, a.created_at,

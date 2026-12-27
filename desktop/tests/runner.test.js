@@ -2483,3 +2483,17 @@ test('stopping an order ends the process of its agent', { skip: process.platform
   assert.equal(finished[0].ok, false);
   assert.match(comments[0], /Working — the run was stopped/);
 });
+
+test('each stage of an article is a conversation of its own next to other work, and only some of them see the web', () => {
+  const r = runner();
+  const stages = ['research', 'plan', 'writing', 'check', 'cover', 'localization'];
+  const jobs = stages.map((stage) => r.projectJobs(settings, ['claude'], 'Farm', [], [{ ...model, kind: 'article', stage, agent: 'claude' }])[0]);
+  assert.deepEqual(jobs.map((j) => [j.template, j.apart, j.aside, j.web, j.draws]), stages.map((s) => [`article-${s}`, s, true, ['research', 'check', 'localization'].includes(s), s === 'cover']));
+  for (const job of jobs) assert.match(r.task(job), /domovoi article DOM-1/);
+  // A comment is answered with the web only where the stage has it, whoever answers.
+  for (const [stage, web] of [['research', true], ['review', false]]) {
+    r.state.pending['DOM-1'] = { title: 'Pig', project: 'Farm', comments: [{ thread: 't', body: 'Hi', agent: 'claude', at: '' }], article: { agent: 'codex', stage, stageAt: model.stageAt } };
+    const [reply] = r.projectJobs(settings, ['claude'], 'Farm', [], []);
+    assert.deepEqual([reply.template, reply.staged, reply.apart, reply.web, reply.place], ['article-comment', 'article', stage, web, undefined]);
+  }
+});

@@ -7,10 +7,12 @@ pub mod agents;
 pub mod analyses;
 mod appearance;
 pub mod archive;
+pub mod articles;
 pub mod attachments;
 pub mod auth;
 pub mod automation;
 pub mod billing;
+pub mod blogs;
 pub mod bots;
 pub mod branches;
 pub mod builds;
@@ -24,6 +26,7 @@ pub mod events;
 pub mod intake;
 pub mod integrations;
 pub mod issues;
+pub mod knowledge;
 pub mod labels;
 pub mod leases;
 pub mod live;
@@ -31,6 +34,7 @@ pub mod mcp;
 pub mod measurements;
 pub mod mentions;
 pub mod models;
+mod outside;
 pub mod pauses;
 pub mod post_content;
 pub mod posts;
@@ -97,6 +101,8 @@ pub struct App {
     pub telegram: Option<Arc<telegram::Bot>>,
     /// Takes payments for plans, only on the hosted site.
     pub payments: Option<Arc<billing::Payments>>,
+    /// Something may have to go to a blog right now (`blogs.rs`).
+    pub publishing: Arc<tokio::sync::Notify>,
     /// Only on a server of one's own.
     pub telemetry: Option<Arc<telemetry::Telemetry>>,
     /// Only on a server of one's own.
@@ -131,6 +137,7 @@ impl App {
             youtube: None,
             telegram: None,
             payments: None,
+            publishing: Arc::default(),
             telemetry: None,
             updates: None,
         })
@@ -158,6 +165,8 @@ pub enum E {
     NotFound(&'static str),
     Bad(&'static str),
     Conflict(&'static str),
+    /// Something made by an agent or typed by a person does not fit, and what exactly.
+    Unfit(&'static str, String),
     /// The plan of who pays for the workspace has no room for this.
     Limit(&'static str),
     TooLarge,
@@ -175,6 +184,7 @@ impl E {
             E::NotFound(message) => (StatusCode::NOT_FOUND, "not_found", message),
             E::Bad(message) => (StatusCode::BAD_REQUEST, "bad_request", message),
             E::Conflict(message) => (StatusCode::CONFLICT, "conflict", message),
+            E::Unfit(message, _) => (StatusCode::UNPROCESSABLE_ENTITY, "unfit", message),
             E::Limit(message) => (StatusCode::PAYMENT_REQUIRED, "plan_limit", message),
             E::TooLarge => (
                 StatusCode::PAYLOAD_TOO_LARGE,
@@ -212,7 +222,11 @@ impl From<sqlx::Error> for E {
 impl IntoResponse for E {
     fn into_response(self) -> Response {
         let (status, code, message) = self.parts();
-        (status, Json(json!({"code": code, "message": message}))).into_response()
+        let mut body = json!({"code": code, "message": message});
+        if let E::Unfit(_, details) = self {
+            body["details"] = details.into();
+        }
+        (status, Json(body)).into_response()
     }
 }
 
@@ -305,9 +319,9 @@ async fn private_headers(request: axum::http::Request<Body>, next: Next) -> Resp
 pub fn build_router(app: App) -> Router {
     use workspaces as w;
     use {
-        agents as a, attachments as f, comments as c, contacts as k, conversations as cv,
-        issues as i, labels as l, models as m, projects as p, stage_files as sf, stats as st,
-        statuses as t, videos as v,
+        agents as a, articles as ar, attachments as f, comments as c, contacts as k,
+        conversations as cv, issues as i, labels as l, models as m, projects as p,
+        stage_files as sf, stats as st, statuses as t, videos as v,
     };
     let ws = "/api/v1/workspaces/{slug}";
     let own = if app.cfg.self_hosted {
@@ -761,6 +775,74 @@ pub fn build_router(app: App) -> Router {
         .route(
             &format!("{ws}/models/{{identifier}}/return"),
             post(m::send_back),
+        )
+        .route(&format!("{ws}/articles"), get(ar::list).post(ar::create))
+        .route(
+            &format!("{ws}/articles/{{identifier}}"),
+            get(ar::get).patch(ar::patch),
+        )
+        .route(
+            &format!("{ws}/articles/{{identifier}}/research"),
+            post(ar::research),
+        )
+        .route(
+            &format!("{ws}/articles/{{identifier}}/facts"),
+            patch(ar::verdicts),
+        )
+        .route(
+            &format!("{ws}/articles/{{identifier}}/versions"),
+            post(ar::version_create),
+        )
+        .route(
+            &format!("{ws}/articles/{{identifier}}/cover"),
+            put(ar::cover),
+        )
+        .route(
+            &format!("{ws}/articles/{{identifier}}/submit"),
+            post(ar::submit),
+        )
+        .route(
+            &format!("{ws}/articles/{{identifier}}/accept"),
+            post(ar::accept),
+        )
+        .route(
+            &format!("{ws}/articles/{{identifier}}/return"),
+            post(ar::send_back),
+        )
+        .route(
+            &format!("{ws}/articles/{{identifier}}/undo"),
+            post(ar::undo),
+        )
+        .route(
+            &format!("{ws}/articles/{{identifier}}/publish"),
+            post(ar::publish).delete(ar::unpublish),
+        )
+        .route(
+            &format!("{ws}/articles/{{identifier}}/finish"),
+            post(ar::finish),
+        )
+        .route(
+            &format!("{ws}/projects/{{project_id}}/knowledge"),
+            get(knowledge::list).post(knowledge::create),
+        )
+        .route(
+            &format!("{ws}/projects/{{project_id}}/knowledge/files"),
+            post(knowledge::upload),
+        )
+        .route(
+            &format!("{ws}/projects/{{project_id}}/knowledge/{{id}}"),
+            patch(knowledge::patch).delete(knowledge::remove),
+        )
+        .route(
+            &format!("{ws}/projects/{{project_id}}/knowledge/files/{{id}}/complete"),
+            post(knowledge::complete),
+        )
+        .route(
+            &format!("{ws}/projects/{{project_id}}/blog"),
+            get(blogs::get)
+                .post(blogs::connect)
+                .put(blogs::put)
+                .delete(blogs::remove),
         )
         .route(&format!("{ws}/telegram"), get(bots::get))
         .route(&format!("{ws}/telegram/bots"), post(bots::bot_create))

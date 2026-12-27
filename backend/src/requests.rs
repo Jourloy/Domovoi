@@ -191,6 +191,7 @@ async fn work(conn: &mut PgConnection, workspace: Uuid, id: Uuid) -> R<Work> {
                  ORDER BY m.user_id = i.creator_id DESC, m.role = 'owner' DESC, m.joined_at LIMIT 1) AS person,
                 NOT (i.is_goal OR i.evaluate_project OR i.measure OR md.build_id IS NOT NULL
                      OR EXISTS (SELECT 1 FROM videos v WHERE v.issue_id = i.id)
+                     OR EXISTS (SELECT 1 FROM articles a WHERE a.issue_id = i.id)
                      OR EXISTS (SELECT 1 FROM project_builds b WHERE b.issue_id = i.id)
                      OR EXISTS (SELECT 1 FROM integration_orders d WHERE d.issue_id = i.id)) AS can_ask,
                 md.issue_id IS NOT NULL AS is_model, md.agent_id AS model_agent, md.role_id AS model_role

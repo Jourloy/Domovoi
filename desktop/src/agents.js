@@ -47,12 +47,12 @@ const claude = {
   // server of their sessions because nobody can approve its tools here: the run has the `domovoi` command.
   // runDir: the `domovoi` command leaves files of the site there, which are outside the project.
   command(options) {
-    const { bin, prompt, session, resume, model, effort, mode, system, runDir, toolsUrl, research } = options;
+    const { bin, prompt, session, resume, model, effort, mode, system, runDir, toolsUrl, research, offline } = options;
     const args = ['-p', '--output-format', 'stream-json', '--verbose', '--add-dir', runDir, '--permission-mode', mode, '--append-system-prompt', system];
     const analysisTools = options.analysisFiles ? 'Read,WebSearch' : 'WebSearch';
     if (options.analysis) args.push('--strict-mcp-config', '--restricted', '--tools', analysisTools);
     if (toolsUrl) args.push('--mcp-config', JSON.stringify({ mcpServers: { game_tools: { type: 'http', url: toolsUrl } } }));
-    args.push('--allowedTools', ...(research ? ['WebSearch'] : []), ...(toolsUrl ? ['mcp__game_tools'] : []), 'Bash(domovoi *)', ...(isWin ? ['PowerShell(domovoi *)'] : []), '--disallowedTools', 'mcp__claude_ai_Linear', 'mcp__domovoi');
+    args.push('--allowedTools', ...(research ? ['WebSearch'] : []), ...(toolsUrl ? ['mcp__game_tools'] : []), 'Bash(domovoi *)', ...(isWin ? ['PowerShell(domovoi *)'] : []), '--disallowedTools', 'mcp__claude_ai_Linear', 'mcp__domovoi', ...(offline ? ['WebSearch', 'WebFetch'] : []));
     if (model) args.push('--model', model);
     if (effort) args.push('--effort', effort);
     args.push(...(resume ? ['--resume', session] : ['--session-id', session]));
@@ -127,9 +127,10 @@ const codex = {
     return { model, effort: key('model_reasoning_effort') || (known?.default_reasoning_level ?? '') };
   },
   // The `domovoi` command writes its requests into runDir, so the sandbox gets that folder; its network stays closed.
-  command({ bin, prompt, session, model, effort, mode, system, folder, runDir, toolsUrl, research }) {
+  command({ bin, prompt, session, model, effort, mode, system, folder, runDir, toolsUrl, research, offline }) {
     const args = [...(research ? ['--search'] : []), 'exec', '--json', '--skip-git-repo-check', '-C', folder, '--add-dir', runDir];
     if (toolsUrl) args.push('-c', `mcp_servers.game_tools.url=${JSON.stringify(toolsUrl)}`);
+    if (offline) args.push('-c', 'web_search="disabled"');
     args.push('-c', `developer_instructions=${JSON.stringify(system)}`);
     args.push(...{ approve: ['--approve-for-me'], workspace: ['-s', 'workspace-write'], full: ['--dangerously-bypass-approvals-and-sandbox'] }[mode]);
     if (model) args.push('-m', model);

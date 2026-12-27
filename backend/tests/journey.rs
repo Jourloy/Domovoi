@@ -14908,3 +14908,519 @@ async fn branches_of_a_project_find_their_issues() {
     let seen = api.ok(M::GET, &path, &owner, None).await;
     assert_eq!(seen["read"], Value::Null);
 }
+
+/// Articles by their id and language, with how many times each has come.
+type Kept = std::collections::BTreeMap<(String, String), (Value, usize)>;
+
+/// A blog that takes articles as `backend/src/blog.md` says.
+#[derive(Clone, Default)]
+struct BlogMock {
+    key: Arc<std::sync::Mutex<String>>,
+    base: Arc<std::sync::Mutex<String>>,
+    kept: Arc<std::sync::Mutex<Kept>>,
+    /// The language it cannot save.
+    broken: Arc<std::sync::Mutex<String>>,
+}
+
+impl BlogMock {
+    async fn take(self, headers: HeaderMap, body: String) -> Response {
+        let header = |name: &str| headers[name].to_str().unwrap().to_owned();
+        let key = STANDARD
+            .decode(
+                self.key
+                    .lock()
+                    .unwrap()
+                    .strip_prefix("whsec_")
+                    .unwrap_or(""),
+            )
+            .unwrap();
+        let signed = format!(
+            "{}.{}.{body}",
+            header("webhook-id"),
+            header("webhook-timestamp")
+        );
+        let signature = header("webhook-signature");
+        let tag = STANDARD
+            .decode(signature.strip_prefix("v1,").unwrap())
+            .unwrap();
+        let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, &key);
+        if ring::hmac::verify(&key, signed.as_bytes(), &tag).is_err() {
+            return StatusCode::UNAUTHORIZED.into_response();
+        }
+        let message: Value = serde_json::from_str(&body).unwrap();
+        let article = message["article"].clone();
+        let of = |field: &str| article[field].as_str().unwrap_or_default().to_owned();
+        let place = (of("id"), of("language"));
+        match message["type"].as_str().unwrap() {
+            "check" => Json(json!({"languages": ["en", "ru", "de"]})).into_response(),
+            "article.remove" => {
+                self.kept.lock().unwrap().remove(&place);
+                Json(json!({})).into_response()
+            }
+            _ if *self.broken.lock().unwrap() == place.1 => {
+                let error = json!({"message": "The address is taken."});
+                (StatusCode::CONFLICT, Json(error)).into_response()
+            }
+            _ => {
+                let url = format!("{}/{}/{}", self.base.lock().unwrap(), place.1, of("slug"));
+                let mut kept = self.kept.lock().unwrap();
+                let times = kept.get(&place).map_or(0, |(_, times)| *times);
+                kept.insert(place, (article, times + 1));
+                Json(json!({ "url": url })).into_response()
+            }
+        }
+    }
+
+    /// The pages: the English one says all a search engine asks for, the others nothing.
+    fn page(&self, path: &str) -> String {
+        let base = self.base.lock().unwrap().clone();
+        if path == "/sitemap.xml" {
+            return format!("<urlset><url><loc>{base}/en/chairs</loc></url></urlset>");
+        }
+        if !path.starts_with("/en/") {
+            return "<title>Ein Artikel</title>".into();
+        }
+        let mut links = String::new();
+        for ((_, language), (article, _)) in self.kept.lock().unwrap().iter() {
+            links += &format!(
+                "<link rel=\"alternate\" hreflang=\"{language}\" href=\"/{language}/{}\">",
+                article["slug"].as_str().unwrap()
+            );
+        }
+        format!(
+            "<head><title>Chairs</title><meta name=\"description\" content=\"About\">
+             <link rel=\"canonical\" href=\"{base}{path}\">{links}
+             <script type=\"application/ld+json\">{{\"@type\":\"BlogPosting\"}}</script></head>"
+        )
+    }
+}
+
+/// The same words again and again, up to a length, with the facts at the end of the first paragraph.
+fn article_text(word: &str, words: usize, facts: &str) -> String {
+    let half = vec![word; words / 2].join(" ");
+    format!("{half} 1,000 {facts}.\n\n## {word}\n\n{half} [more](https://more.example/page)")
+}
+
+#[tokio::test]
+async fn an_article_goes_from_a_topic_to_the_blog() {
+    let s3 = minio().await;
+    let files = s3.is_some();
+    let mut kept = None;
+    let api = start_with(|app| {
+        app.s3 = s3;
+        app.secrets = Some(Arc::new(Secrets::new(&STANDARD.encode([7; 32])).unwrap()));
+        kept = Some(app.clone());
+    })
+    .await;
+    let (Some(api), Some(app)) = (api, kept) else {
+        return;
+    };
+    use Method as M;
+    let run = Uuid::new_v4().simple().to_string();
+    let owner = format!("human-owner-{run}");
+    let slug = format!("ws-{}", &run[..12]);
+    let ws = format!("/api/v1/workspaces/{slug}");
+    let made = async |path: &str, body: Value| api.ok(M::POST, path, &owner, Some(body)).await;
+    made(
+        "/api/v1/workspaces",
+        json!({"name": "Studio", "slug": slug, "key": "BLG"}),
+    )
+    .await;
+    let mut agents = Vec::new();
+    for name in ["Claude", "Codex", "Antigravity"] {
+        let agent = made(&format!("{ws}/agents"), json!({"name": name})).await;
+        agents.push((
+            agent["agent"]["id"].clone(),
+            agent["key"].as_str().unwrap().to_owned(),
+        ));
+    }
+    let [(claude, writer), (codex, searcher), (gemini, checker)] = &agents[..] else {
+        unreachable!()
+    };
+    let project =
+        made(&format!("{ws}/projects"), json!({"name": "Chairs"})).await["project"]["id"].clone();
+    let team =
+        async |skill: &str, input: Value| role(&api, &ws, &owner, &project, skill, input).await;
+    let articles = format!("{ws}/articles");
+    let topic = json!({"projectId": project, "topic": "How to pick a chair\nFor a home office, no brands.",
+        "minutes": 5, "language": "en", "languages": ["ru", "de", "en"], "reviewPlan": true, "start": true});
+
+    // Nobody in the team can write: a draft stays an idea.
+    assert_eq!(
+        api.status(M::POST, &articles, &owner, Some(topic.clone()))
+            .await,
+        StatusCode::CONFLICT
+    );
+    team("lead", hands(&[claude])).await;
+    team("researcher", hands(&[codex])).await;
+    team("checker", hands(&[gemini])).await;
+
+    // What the owner gives to write from. The stages with the web do not see what must stay inside.
+    let knowledge = format!("{ws}/projects/{}/knowledge", project.as_str().unwrap());
+    let note = |usage: &str| json!({"kind": "note", "use": usage, "title": usage, "body": "We sell chairs since 1990."});
+    made(&knowledge, note("context")).await;
+    let items = made(&knowledge, note("cite")).await["items"].clone();
+    let cite = items
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["use"] == "cite")
+        .unwrap()["id"]
+        .clone();
+    if files {
+        let upload = made(
+            &format!("{knowledge}/files"),
+            json!({"fileName": "guide.md", "size": 5, "use": "style"}),
+        )
+        .await["upload"]
+            .clone();
+        let link = upload["parts"][0].as_str().unwrap();
+        let stored = api.http.put(link).body("Hello").send().await.unwrap();
+        assert!(stored.status().is_success());
+        let id = upload["id"].as_str().unwrap();
+        let file = format!("{knowledge}/{id}");
+        let done = format!("{knowledge}/files/{id}/complete");
+        let items = made(&done, json!({})).await["items"].clone();
+        let saved = items
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["kind"] == "file")
+            .unwrap();
+        let link = saved["downloadUrl"].as_str().unwrap().to_owned();
+        assert_eq!(
+            api.http
+                .get(&link)
+                .send()
+                .await
+                .unwrap()
+                .text()
+                .await
+                .unwrap(),
+            "Hello"
+        );
+        let billing = api.ok(M::GET, "/api/v1/me/billing", &owner, None).await;
+        assert_eq!(billing["usage"]["storage"], 5);
+        assert_eq!(
+            api.status(M::DELETE, &file, &owner, None).await,
+            StatusCode::NO_CONTENT
+        );
+        let billing = api.ok(M::GET, "/api/v1/me/billing", &owner, None).await;
+        assert_eq!(billing["usage"]["storage"], 0);
+        let mut gone = false;
+        for _ in 0..50 {
+            gone = api.http.get(&link).send().await.unwrap().status() == StatusCode::NOT_FOUND;
+            if gone {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        assert!(gone, "the file leaves the storage");
+    }
+
+    let article = made(&articles, topic).await["article"].clone();
+    assert_eq!(article["title"], "How to pick a chair");
+    assert_eq!(article["stage"], "research");
+    assert_eq!(article["assignee"]["id"], *codex);
+    assert_eq!(article["languages"], json!(["de", "ru"]));
+    let number = article["identifier"].as_str().unwrap().to_owned();
+    let it = format!("{articles}/{number}");
+    let issue = api
+        .ok(M::GET, &format!("{ws}/issues/{number}"), &owner, None)
+        .await["issue"]
+        .clone();
+    assert_eq!(issue["kind"], "article");
+    assert_eq!(issue["article"]["stage"], "research");
+    assert_eq!(issue["assignee"]["id"], *codex);
+    let seen = api.ok(M::GET, &it, searcher, None).await["article"]["knowledge"].clone();
+    assert_eq!(names(&seen, "use"), ["cite"]);
+
+    let send = async |path: &str, key: &str, body: Value| {
+        let (status, value) = api
+            .send(M::POST, &format!("{it}/{path}"), key, Some(body))
+            .await;
+        if status.is_success() {
+            (status, value["article"].clone())
+        } else {
+            (status, value)
+        }
+    };
+    let ok = async |path: &str, key: &str, body: Value| {
+        let (status, value) = send(path, key, body).await;
+        assert!(status.is_success(), "{path}: {status} {value}");
+        value
+    };
+
+    // Four pages are too few for five minutes, the owner's note makes the fifth source.
+    let page = |n: usize| {
+        json!({"url": format!("https://source.example/{n}"), "title": format!("Page {n}"),
+        "facts": [{"claim": format!("Fact {n}"), "quote": format!("Quote {n}"), "found": true}]})
+    };
+    let first: Vec<Value> = (1..5).map(page).collect();
+    let found = json!({"summary": "What there is.", "sources": first});
+    let (status, _) = send("research", writer, found.clone()).await;
+    assert_eq!(status, StatusCode::CONFLICT, "another agent has the stage");
+    ok("research", searcher, found).await;
+    let (status, error) = send("submit", searcher, json!({})).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(error["details"], "4 / 5");
+    let own = json!({"summary": "And ours.", "sources": [
+        page(2),
+        {"knowledgeId": cite, "title": "Ours", "facts": [{"claim": "Since 1990", "quote": "since 1990"}]},
+    ]});
+    let article = ok("research", searcher, own).await;
+    assert_eq!(article["sources"].as_array().unwrap().len(), 5);
+    assert_eq!(article["facts"].as_array().unwrap().len(), 5);
+    assert_eq!(article["facts"][4]["state"], "unread");
+    // A mistake of one's own can be taken back, but not what was turned down.
+    let judge = async |wrong: bool| {
+        let facts = json!({"facts": [{"fact": 5, "wrong": wrong}]});
+        api.status(M::PATCH, &format!("{it}/facts"), searcher, Some(facts))
+            .await
+    };
+    assert_eq!(judge(true).await, StatusCode::OK);
+    let (status, _) = send("submit", searcher, json!({})).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "four are left");
+    assert_eq!(judge(false).await, StatusCode::CONFLICT);
+    let back = json!({"facts": [{"fact": 5, "wrong": false}]});
+    api.ok(M::PATCH, &format!("{it}/facts"), &owner, Some(back))
+        .await;
+    let article = ok("submit", searcher, json!({})).await;
+    assert_eq!(article["stage"], "plan");
+    assert_eq!(article["assignee"]["id"], *claude);
+
+    // The plan waits for the person, and only a person accepts.
+    ok(
+        "versions",
+        writer,
+        json!({"title": "Which chair to choose", "body": "1. Height [^1]"}),
+    )
+    .await;
+    let article = ok("submit", writer, json!({})).await;
+    assert_eq!(article["stage"], "plan_review");
+    assert_eq!(article["title"], "Which chair to choose");
+    let waiting = api.ok(M::GET, &format!("{ws}/waiting"), &owner, None).await;
+    assert_eq!(
+        waiting["sections"][project.as_str().unwrap()],
+        json!({"articles": 1})
+    );
+    let plan = json!({"versionId": article["versions"][0]["id"]});
+    let (status, _) = send("accept", writer, plan.clone()).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(ok("accept", &owner, plan).await["stage"], "writing");
+    let article = ok("undo", &owner, json!({"to": "plan_review"})).await;
+    assert_eq!(article["stage"], "plan_review");
+    let plan = json!({"versionId": article["versions"][0]["id"]});
+    ok("accept", &owner, plan).await;
+
+    // The text keeps to the length and to the facts.
+    let text = |words: usize, facts: &str| {
+        json!({"title": "Which chair to choose", "slug": "chairs",
+        "description": "How to choose.", "tags": ["home"], "body": article_text("chair", words, facts)})
+    };
+    let (status, error) = send("versions", writer, text(400, "[^1]")).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{error}");
+    let (_, error) = send("versions", writer, text(1000, "[^1] [^9]")).await;
+    assert_eq!(error["details"], "[^9]");
+    let article = ok("versions", writer, text(1000, "[^1][^2] and [^5]")).await;
+    assert!(article["knowledge"].as_array().unwrap().len() == 2);
+    let article = ok("submit", writer, json!({})).await;
+    assert_eq!(article["stage"], "check");
+    assert_eq!(article["assignee"]["id"], *gemini);
+
+    // The checker turns a fact down: the text cannot go on with it.
+    let judged = json!({"facts": [{"fact": 2, "wrong": true, "note": "The page says otherwise."}]});
+    api.ok(M::PATCH, &format!("{it}/facts"), checker, Some(judged))
+        .await;
+    let (status, error) = send("submit", checker, json!({})).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(error["details"], "[^2]");
+    let back = ok("return", checker, json!({"comment": "Fact 2 is wrong."})).await;
+    assert_eq!(back["stage"], "writing");
+    let (status, _) = send("submit", writer, json!({})).await;
+    assert_eq!(status, StatusCode::CONFLICT, "nothing new yet");
+    ok("versions", writer, text(1000, "[^1][^3] and [^5]")).await;
+    ok("submit", writer, json!({})).await;
+    let article = ok("submit", checker, json!({})).await;
+    assert_eq!(article["stage"], "review");
+    assert_eq!(article["assignee"]["name"], article["creator"]["name"]);
+
+    // Translations are compared with the original.
+    let accepted = json!({"versionId": article["versions"][0]["id"]});
+    assert_eq!(
+        ok("accept", &owner, accepted).await["stage"],
+        "localization"
+    );
+    let translation = |language: &str, word: &str| {
+        json!({"language": language, "title": word, "slug": word.to_lowercase(), "description": word,
+        "body": article_text(word, 1000, "[^1][^3] und [^5]").replace("1,000", "1.000")})
+    };
+    let mut lame = translation("de", "Stuhl");
+    lame["body"] = lame["body"].as_str().unwrap().replace("1.000", "").into();
+    let (status, error) = send("versions", writer, lame).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(error["details"], "1000");
+    ok("versions", writer, translation("de", "Stuhl")).await;
+    let (_, error) = send("submit", writer, json!({})).await;
+    assert_eq!(error["details"], "ru");
+
+    // The blog: the key is shown once, the address is asked at once.
+    let blog = BlogMock::default();
+    let (posts, pages) = (blog.clone(), blog.clone());
+    let base = serve(Router::new().fallback(
+        move |uri: Uri, method: Method, headers: HeaderMap, body: String| async move {
+            if method == Method::POST {
+                posts.take(headers, body).await
+            } else {
+                axum::response::Html(pages.page(uri.path())).into_response()
+            }
+        },
+    ))
+    .await;
+    *blog.base.lock().unwrap() = base.clone();
+    let place = format!("{ws}/projects/{}/blog", project.as_str().unwrap());
+    let (status, _) = send("publish", &owner, json!({})).await;
+    assert_eq!(status, StatusCode::CONFLICT, "there is no blog yet");
+    let connected = made(&place, json!({"kind": "own"})).await;
+    let guide = connected["blog"]["issue"].as_str().unwrap();
+    let guide = api
+        .ok(M::GET, &format!("{ws}/issues/{guide}"), &owner, None)
+        .await;
+    assert_eq!(
+        guide["issue"]["status"]["type"], "unstarted",
+        "only a person hands it on"
+    );
+    let secret = connected["secret"].as_str().unwrap();
+    let words = guide["issue"]["description"].as_str().unwrap();
+    assert!(words.contains("webhook-signature") && !words.contains(secret));
+    let address = Some(json!({"address": format!("{base}/api/domovoi")}));
+    let checked = api.ok(M::PUT, &place, &owner, address.clone()).await;
+    assert_eq!(checked["blog"]["works"], false, "another key");
+    *blog.key.lock().unwrap() = secret.into();
+    let checked = api.ok(M::PUT, &place, &owner, address).await;
+    assert_eq!(checked["blog"]["works"], true);
+    assert_eq!(checked["blog"]["languages"], json!(["en", "ru", "de"]));
+    assert!(checked["secret"].is_null());
+
+    // The time has come: what is ready goes out, and the last translation does not hold it.
+    let count = || blog.kept.lock().unwrap().len();
+    let later = json!({"at": chrono::Utc::now() + chrono::Duration::hours(1)});
+    ok("publish", &owner, later).await;
+    domovoi::blogs::tend(&app).await.unwrap();
+    assert_eq!(count(), 0);
+    *blog.broken.lock().unwrap() = "de".into();
+    ok("publish", &owner, json!({})).await;
+    domovoi::blogs::tend(&app).await.unwrap();
+    let article = api.ok(M::GET, &it, &owner, None).await["article"].clone();
+    assert_eq!(article["stage"], "localization");
+    assert_eq!(article["urls"], json!([format!("{base}/en/chairs")]));
+    let german = article["publications"][0].clone();
+    assert_eq!(german["language"], "de");
+    assert_eq!(german["details"], "409 The address is taken.");
+    assert!(german["retryAt"].is_null(), "a person decides");
+    let sent = blog
+        .kept
+        .lock()
+        .unwrap()
+        .first_key_value()
+        .unwrap()
+        .1
+        .0
+        .clone();
+    let body = sent["body"].as_str().unwrap();
+    assert!(
+        body.contains("[\\[1\\]](<https://source.example/1>)"),
+        "{body}"
+    );
+    assert!(!body.contains("[^"), "the owner's note has no address");
+    assert_eq!(sent["sources"].as_array().unwrap().len(), 2);
+
+    ok("versions", writer, translation("ru", "Stul")).await;
+    let article = ok("submit", writer, json!({})).await;
+    assert_eq!(article["stage"], "publication");
+    assert_eq!(article["assignee"]["id"], article["creator"]["id"]);
+    blog.broken.lock().unwrap().clear();
+    ok("publish", &owner, json!({})).await;
+    domovoi::blogs::tend(&app).await.unwrap();
+    let article = api.ok(M::GET, &it, &owner, None).await["article"].clone();
+    assert_eq!(article["stage"], "published");
+    assert_eq!(count(), 3);
+    domovoi::blogs::tend(&app).await.unwrap();
+    assert!(
+        blog.kept
+            .lock()
+            .unwrap()
+            .values()
+            .all(|(_, times)| *times == 1)
+    );
+
+    // The pages are looked at a little later.
+    let pool = database().await;
+    sqlx::query("UPDATE article_publications SET sent_at = now() - interval '1 minute' WHERE issue_id = $1::uuid")
+        .bind(article["id"].as_str().unwrap())
+        .execute(&pool)
+        .await
+        .unwrap();
+    domovoi::blogs::tend(&app).await.unwrap();
+    let article = api.ok(M::GET, &it, &owner, None).await["article"].clone();
+    let live = |language: &str| {
+        let list = article["publications"].as_array().unwrap();
+        let of = list.iter().find(|p| p["language"] == language).unwrap();
+        let live = of["live"].as_array().unwrap().iter();
+        live.filter(|check| check["ok"] == false).count()
+    };
+    assert_eq!(live("en"), 0, "{article}");
+    assert!(live("de") > 3);
+
+    // A correction goes through the same way and updates what is there.
+    let again = ok(
+        "return",
+        &owner,
+        json!({"comment": "Shorter.", "to": "writing"}),
+    )
+    .await;
+    assert_eq!(again["stage"], "writing");
+    ok("versions", writer, text(900, "[^1] [^3]")).await;
+    ok("submit", writer, json!({})).await;
+    let article = ok("submit", checker, json!({})).await;
+    domovoi::blogs::tend(&app).await.unwrap();
+    assert!(
+        blog.kept
+            .lock()
+            .unwrap()
+            .values()
+            .all(|(_, times)| *times == 1)
+    );
+    let accepted = json!({"versionId": article["versions"][0]["id"]});
+    assert_eq!(
+        ok("accept", &owner, accepted).await["stage"],
+        "localization"
+    );
+    domovoi::blogs::tend(&app).await.unwrap();
+    let times: Vec<usize> = blog
+        .kept
+        .lock()
+        .unwrap()
+        .values()
+        .map(|(_, t)| *t)
+        .collect();
+    assert_eq!(
+        times,
+        [1, 2, 1],
+        "the old translations stay until there are new ones"
+    );
+
+    // Taken away: from the blog too.
+    let article = api
+        .ok(M::DELETE, &format!("{it}/publish"), &owner, None)
+        .await["article"]
+        .clone();
+    assert!(article["publishAt"].is_null());
+    domovoi::blogs::tend(&app).await.unwrap();
+    assert_eq!(count(), 0);
+    assert_eq!(
+        api.status(M::DELETE, &format!("{ws}/issues/{number}"), &owner, None)
+            .await,
+        StatusCode::NO_CONTENT
+    );
+}

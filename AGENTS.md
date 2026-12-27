@@ -176,6 +176,16 @@ stays the author: reviews wait for the author. A version is a text with links to
 own. What the agent draws, builds and shows is set by the prompts `desktop/prompts/model-*.md`. Blender does not start in the Codex
 sandbox (the graphics card is closed), so the agent asks to run it outside.
 
+An article for a project's blog is an issue with stages too, a row in `articles` (`backend/src/articles.rs`, "Articles" in `docs/api.md`).
+Whose a stage is, only `article_hand` in the database decides, and the site draws the same way in `articleRole` and `articleRoute`
+(`frontend/lib/roles.ts`): change them together. Agents write only from facts with quotes: the app finds the quote on the page itself
+(`desktop/src/commands.js`), the API keeps the sources, the length and the marks `[^3]` right. A stage that reads the web never gets the
+owner's private knowledge, and a stage that gets it has no web (`READS_WEB` in `desktop/src/runner.js`, `backend/src/knowledge.rs`):
+keep it so. Each stage is a conversation of its own, its prompt is `desktop/prompts/article-*.md`. Only a person accepts.
+The API sends articles to blogs by itself (`backend/src/blogs.rs`). The contract of the blog is `backend/src/blog.md`: people's sites
+already follow it, so only add to it. Requests to addresses people have typed go through `backend/src/outside.rs`. The key of a
+blog is shown once and never gets into the issue, a log or an answer.
+
 The archive (`backend/src/archive.rs`, "Archive" in `docs/api.md`) is the mark `archived_at` on a project, an issue or an analysis
 report. A new query that shows projects and issues or gives them to agents must leave out both archived issues and everything of
 an archived project.

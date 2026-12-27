@@ -191,6 +191,135 @@ export type Traffic = {
 };
 export type Analytics = {posts: Publication[]; utm: {start: string; end: string; importedAt: string; rows: Traffic[]} | null};
 
+export type ArticleStage =
+	| "idea"
+	| "research"
+	| "plan"
+	| "plan_review"
+	| "writing"
+	| "check"
+	| "cover"
+	| "review"
+	| "localization"
+	| "publication"
+	| "published";
+export type ArticleVersion = {
+	id: string;
+	/** `research` — what was found, `plan` or `text`. */
+	kind: "research" | "plan" | "text";
+	language: string;
+	number: number;
+	author: User;
+	title: string;
+	/** The address of the page in the blog. */
+	slug: string;
+	/** For search engines. */
+	description: string;
+	tags: string[];
+	/** Markdown; a text names facts as `[^number]`. */
+	body: string;
+	/** Of a translation: the text it was made from. */
+	sourceId: string | null;
+	coverAlt: string;
+	createdAt: string;
+};
+export type ArticleSource = {number: number; url: string | null; knowledgeId: string | null; title: string; published: string};
+/** `found` — the app has read the quote at the source, `unread` — the page would not open, `wrong` — a check has turned it down. */
+export type ArticleFact = {number: number; source: number; claim: string; quote: string; state: "found" | "unread" | "wrong"; note: string};
+export type BlogCheck = "opens" | "indexed" | "title" | "description" | "canonical" | "data" | "languages" | "sitemap";
+/** The article on the blog in one language. */
+export type ArticlePublication = {
+	language: string;
+	/** What the blog has; `null` before the first time and once it is taken away. */
+	versionId: string | null;
+	removing: boolean;
+	url: string;
+	firstSentAt: string | null;
+	sentAt: string | null;
+	/** Failed ones in a row; without `retryAt` only a person can go on. */
+	attempts: number;
+	retryAt: string | null;
+	error: string;
+	/** What the blog itself has answered. */
+	details: string;
+	/** What the page has for search engines; `null` until it has been looked at. */
+	live: {name: BlogCheck; ok: boolean}[] | null;
+};
+/** An article as a list has it. */
+export type ArticleBrief = {
+	id: string;
+	identifier: string;
+	title: string;
+	project: {id: string; name: string};
+	stage: ArticleStage;
+	stageAt: string;
+	minutes: number;
+	language: string;
+	/** What it is translated into. */
+	languages: string[];
+	/** A person looks at the outline before the text is written. */
+	reviewPlan: boolean;
+	publishAt: string | null;
+	coverId: string | null;
+	coverAlt: string;
+	acceptedVersionId: string | null;
+	assignee: User | null;
+	agentModel: string;
+	role: {id: string; name: string; skill: Skill} | null;
+	undoTo: ArticleStage | null;
+	creator: User;
+	questionId: string | null;
+	createdAt: string;
+	updatedAt: string;
+	deletesAt: string | null;
+	/** Of the pages in the blog, the original first. */
+	urls: string[];
+};
+export type Article = ArticleBrief & {
+	/** The subject and the wishes, in the person's words. */
+	description: string;
+	instructions: string;
+	/** From how many words to how many. */
+	words: [number, number];
+	minSources: number;
+	/** The newest first. */
+	versions: ArticleVersion[];
+	sources: ArticleSource[];
+	facts: ArticleFact[];
+	publications: ArticlePublication[];
+	/** `null` — the project has no blog; otherwise whether its address is known. */
+	blog: boolean | null;
+};
+/** What people decide about an article. */
+export type ArticleSettings = {minutes: number; language: string; languages: string[]; reviewPlan: boolean; publishAt: string | null};
+export type ArticleText = Pick<ArticleVersion, "title" | "slug" | "description" | "tags" | "body" | "coverAlt"> & {language: string};
+
+export type KnowledgeUse = "cite" | "context" | "style";
+export type KnowledgeItem = {
+	id: string;
+	kind: "file" | "link" | "note";
+	use: KnowledgeUse;
+	/** Of a file its name. */
+	title: string;
+	/** The address of a link, the text of a note. */
+	body: string;
+	size: number | null;
+	createdAt: string;
+	downloadUrl: string | null;
+};
+/** The blog of a project, which takes its articles. */
+export type Blog = {
+	address: string | null;
+	/** What it says it has; empty when it has not said. */
+	languages: string[];
+	/** `null` — not checked since the address or the key has changed. */
+	works: boolean | null;
+	error: string;
+	checkedAt: string | null;
+	/** The issue an agent connects it by. */
+	issue: string | null;
+};
+
 /** 0 — no priority, 1 — urgent, 2 — high, 3 — medium, 4 — low. */
 export type Priority = 0 | 1 | 2 | 3 | 4;
 
@@ -207,7 +336,8 @@ export type IssueKind =
 	| "asset"
 	| "reference"
 	/** The issue has a post for Telegram. */
-	| "post";
+	| "post"
+	| "article";
 export type GoalProgress = {done: number; total: number};
 export type Issue = {
 	kind?: IssueKind;
@@ -250,6 +380,8 @@ export type Issue = {
 	video?: {stage: VideoStage} | null;
 	/** The same for a 3D model. */
 	model?: {stage: ModelStage} | null;
+	/** The same for an article for the blog of its project. */
+	article?: {stage: ArticleStage} | null;
 	/** What made the issue by its schedule. */
 	recurrence?: {id: string; schedule: Schedule} | null;
 	/** Only for an archived issue: when it is deleted. */
@@ -1063,7 +1195,7 @@ export type PathStep = {
 	returnId: string | null;
 };
 /** Issues and their comments, 3D models of a set or a game build, other 3D models, and the rest by name. */
-export type PauseWork = "issues" | "videos" | "models" | "assets" | "builds" | "analyses";
+export type PauseWork = "issues" | "videos" | "articles" | "models" | "assets" | "builds" | "analyses";
 /** A pause of all agent work, of a project, of a kind of work or of one issue: at most one of the three is set. */
 export type Pause = {
 	id: string;
@@ -1120,7 +1252,7 @@ export type Automation = {
 	/** The computers that work on a project next to the one it is given to. Absent from older APIs. */
 	projectHelpers: Record<string, string[]>;
 };
-export type Skill = "lead" | "artist" | "modeller" | "animator" | "checker" | "developer" | "sound" | "writer" | "custom";
+export type Skill = "lead" | "artist" | "modeller" | "animator" | "checker" | "developer" | "sound" | "writer" | "researcher" | "custom";
 /** Who does the work of a role: the agent and the model it does it on; an empty one is its own. */
 export type Hand = {agentId: string; model: string};
 export type RoleInput = {
@@ -1386,7 +1518,9 @@ export class ApiError extends Error {
 	constructor(
 		readonly status: number,
 		readonly code: string,
-		message: string
+		message: string,
+		/** What exactly is wrong: numbers, names. */
+		readonly details = ""
 	) {
 		super(message);
 	}
@@ -1400,8 +1534,8 @@ export type Integration = {name: string; origin: string; agentId: string};
 export type BugIntake = {statusId: string; labelIds: string[]; issuedAt: string};
 
 export function errorText(cause: unknown, fallback: string): string {
-	return cause instanceof ApiError && [400, 402, 403, 404, 409].includes(cause.status) && cause.message
-		? t(cause.message)
+	return cause instanceof ApiError && [400, 402, 403, 404, 409, 422].includes(cause.status) && cause.message
+		? [t(cause.message), cause.details].filter(Boolean).join(" ")
 		: fallback;
 }
 
@@ -1409,8 +1543,8 @@ let token: string | undefined;
 let refreshing: Promise<void> | undefined;
 
 async function fail(response: Response): Promise<never> {
-	const body = (await response.json().catch(() => ({}))) as {code?: string; message?: string};
-	throw new ApiError(response.status, body.code || "", body.message || "");
+	const body = (await response.json().catch(() => ({}))) as {code?: string; message?: string; details?: string};
+	throw new ApiError(response.status, body.code || "", body.message || "", body.details);
 }
 
 /** The access token lives in memory; the refresh cookie restores it after a reload. */
@@ -1530,6 +1664,9 @@ export function issueQuery(filter: IssueFilter | ConversationFilter): string {
 	return text ? `?${text}` : "";
 }
 
+const articlePath = (ws: string, identifier: string) => `/workspaces/${enc(ws)}/articles/${enc(identifier)}`;
+const knowledgePath = (ws: string, project: string) => `/workspaces/${enc(ws)}/projects/${enc(project)}/knowledge`;
+const blogPath = (ws: string, project: string) => `/workspaces/${enc(ws)}/projects/${enc(project)}/blog`;
 const modelPath = (ws: string, identifier: string) => `/workspaces/${enc(ws)}/models/${enc(identifier)}`;
 const videoPath = (ws: string, identifier: string) => `/workspaces/${enc(ws)}/videos/${enc(identifier)}`;
 
@@ -1553,7 +1690,7 @@ async function upload<T>(
 	file: File,
 	onProgress: (share: number) => void,
 	signal: AbortSignal,
-	about?: {language?: string}
+	about?: {language?: string; use?: KnowledgeUse}
 ): Promise<T> {
 	const {upload} = await request<{upload: {id: string; partSize: number; parts: string[]}}>(path, {
 		...send("POST", {fileName: file.name, size: file.size, ...about}),
@@ -2034,6 +2171,55 @@ export const api = {
 		request<{model: Model}>(`${modelPath(ws, identifier)}/variant`, send("POST", input)),
 	undoModel: (ws: string, identifier: string, to: ModelStage) =>
 		request<{model: Model}>(`${modelPath(ws, identifier)}/undo`, send("POST", {to})),
+
+	articles: (ws: string, projectId: string) =>
+		request<{articles: ArticleBrief[]}>(`/workspaces/${enc(ws)}/articles?project=${enc(projectId)}`),
+	/** `start` hands the topic to agents at once; otherwise it waits as an idea. */
+	createArticle: (ws: string, input: {projectId: string; topic: string; start: boolean} & ArticleSettings) =>
+		request<{article: Article}>(`/workspaces/${enc(ws)}/articles`, send("POST", input)),
+	article: (ws: string, identifier: string) => request<{article: Article}>(articlePath(ws, identifier)),
+	updateArticle: (ws: string, identifier: string, patch: Partial<ArticleSettings & {topic: string}>) =>
+		request<{article: Article}>(articlePath(ws, identifier), send("PATCH", patch)),
+	saveArticleText: (ws: string, identifier: string, text: ArticleText) =>
+		request<{article: Article}>(`${articlePath(ws, identifier)}/versions`, send("POST", text)),
+	setArticleCover: (ws: string, identifier: string, cover: {attachmentId: string | null; alt: string}) =>
+		request<{article: Article}>(`${articlePath(ws, identifier)}/cover`, send("PUT", cover)),
+	submitArticle: (ws: string, identifier: string) =>
+		request<{article: Article}>(`${articlePath(ws, identifier)}/submit`, send("POST")),
+	acceptArticle: (ws: string, identifier: string, versionId: string) =>
+		request<{article: Article}>(`${articlePath(ws, identifier)}/accept`, send("POST", {versionId})),
+	/** `to` is the stage that has to be done again. */
+	returnArticle: (ws: string, identifier: string, comment: string, to: ArticleStage) =>
+		request<{article: Article}>(`${articlePath(ws, identifier)}/return`, send("POST", {comment, to})),
+	undoArticle: (ws: string, identifier: string, to: ArticleStage) =>
+		request<{article: Article}>(`${articlePath(ws, identifier)}/undo`, send("POST", {to})),
+	/** Without a time it goes to the blog now. */
+	publishArticle: (ws: string, identifier: string, at?: string) =>
+		request<{article: Article}>(`${articlePath(ws, identifier)}/publish`, send("POST", {at})),
+	/** Puts the publication off, and takes away what the blog has already. */
+	withdrawArticle: (ws: string, identifier: string) =>
+		request<{article: Article}>(`${articlePath(ws, identifier)}/publish`, send("DELETE")),
+	/** The person has published it themselves. */
+	finishArticle: (ws: string, identifier: string) =>
+		request<{article: Article}>(`${articlePath(ws, identifier)}/finish`, send("POST")),
+
+	knowledge: (ws: string, project: string) => request<{items: KnowledgeItem[]}>(knowledgePath(ws, project)),
+	addKnowledge: (ws: string, project: string, input: {kind: "link" | "note"; use: KnowledgeUse; title: string; body: string}) =>
+		request<{items: KnowledgeItem[]}>(knowledgePath(ws, project), send("POST", input)),
+	updateKnowledge: (ws: string, project: string, id: string, patch: {use?: KnowledgeUse; title?: string; body?: string}) =>
+		request<{items: KnowledgeItem[]}>(`${knowledgePath(ws, project)}/${enc(id)}`, send("PATCH", patch)),
+	removeKnowledge: (ws: string, project: string, id: string) =>
+		request<void>(`${knowledgePath(ws, project)}/${enc(id)}`, send("DELETE")),
+	uploadKnowledge: (ws: string, project: string, file: File, use: KnowledgeUse, onProgress: (share: number) => void, signal: AbortSignal) =>
+		upload<{items: KnowledgeItem[]}>(`${knowledgePath(ws, project)}/files`, file, onProgress, signal, {use}),
+
+	blog: (ws: string, project: string) => request<{blog: Blog | null}>(blogPath(ws, project)),
+	/** With a kind it also makes the issue an agent connects the blog by. The key is shown once. */
+	connectBlog: (ws: string, project: string, kind?: "new" | "own") =>
+		request<{blog: Blog; secret: string}>(blogPath(ws, project), send("POST", {kind})),
+	saveBlogAddress: (ws: string, project: string, address: string) =>
+		request<{blog: Blog}>(blogPath(ws, project), send("PUT", {address})),
+	disconnectBlog: (ws: string, project: string) => request<void>(blogPath(ws, project), send("DELETE")),
 
 	automation: (ws: string) =>
 		request<{automation: Automation | null; computer: Computer | null; computers: Computer[]; criteria?: EvaluationCriteria}>(

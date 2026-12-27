@@ -24,7 +24,7 @@ test("an issue costs all of its runs", () => {
 });
 
 test("every kind of run the API takes has a name", () => {
-	const kinds = ["check", "work", "groom", "comment", "council", "summary", "video", "model", "build", "evaluation", "analysis", "measure"];
+	const kinds = ["check", "work", "groom", "comment", "council", "summary", "video", "article", "model", "build", "evaluation", "analysis", "measure"];
 	assert.deepEqual(Object.keys(runKindNames).sort(), kinds.sort());
 });
 

@@ -187,6 +187,7 @@ async fn main() -> anyhow::Result<()> {
             collect_due(&collector).await;
         }
     });
+    tokio::spawn(domovoi::blogs::watch(app.clone()));
     let recurring = app.clone();
     tokio::spawn(async move {
         let mut ticks = tokio::time::interval(Duration::from_secs(60));

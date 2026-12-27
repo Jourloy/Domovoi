@@ -708,6 +708,9 @@ pub struct Report {
     /// It knows the team (`roles.rs`), so the lead can write 3D models up.
     #[serde(default)]
     team: bool,
+    /// It takes the stages of articles (`articles.rs`).
+    #[serde(default)]
+    articles: bool,
     /// How its projects are released (`shipments.rs`); an app that cannot release them does not say.
     #[serde(default)]
     shipping: Option<Vec<shipments::Plan>>,

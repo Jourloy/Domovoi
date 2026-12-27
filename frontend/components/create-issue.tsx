@@ -21,6 +21,7 @@ import {isMeasured, measureTrouble} from "@/lib/measurements";
 import {modelPage} from "@/lib/models";
 import {projectChannels} from "@/lib/posts";
 import {newSchedule, type RepeatUnit, type Schedule} from "@/lib/recurrences";
+import {settingsLike} from "./article-fields";
 import {useAutomation} from "./automation";
 import {BlockersPicker} from "./blockers-picker";
 import {DraftFiles, useDraftFiles} from "./draft-files";
@@ -56,6 +57,12 @@ const draftKinds: Record<DraftKind, {title: string; placeholder: string; label?:
 	animation: {get title() { return t("New animation"); }, get label() { return t("Model and motion"); }, get empty() { return t("Describe which model to find and how it should move."); }, get placeholder() { return t("Which model in the project should move, and how?"); }},
 	reference: {get title() { return t("New reference"); }, get label() { return t("What to draw"); }, get empty() { return t("Describe what to draw."); }, get placeholder() { return t("What to draw and in what style. You can attach images."); }},
 	set: {get title() { return t("New asset set"); }, get label() { return t("Idea of the set"); }, get empty() { return t("Describe the idea of the set."); }, get placeholder() { return t("Which assets are in the set, and what do they have in common?"); }},
+	article: {
+		get title() { return t("New article"); },
+		get label() { return t("What to write about and how"); },
+		get empty() { return t("Say what the article is about."); },
+		get placeholder() { return t("What the article is about, who it is for, and how to write it. Markdown is supported."); },
+	},
 	post: {get title() { return t("New post"); }, get label() { return t("What to write about"); }, get placeholder() { return t("The topic, who the post is for, which images it needs. Markdown works."); }},
 };
 
@@ -206,7 +213,7 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 	/** One agent does it, and its work status is known. */
 	const byAgent = evaluate || measure;
 	const goal = kind === "goal";
-	const staged = kind === "video" || kind === "model" || kind === "animation" || kind === "set" || kind === "reference";
+	const staged = kind === "video" || kind === "model" || kind === "animation" || kind === "set" || kind === "reference" || kind === "article";
 	const post = kind === "post";
 	const [assignee, setAssigneeId] = useState(saved ? saved.assigneeId : defaults.assigneeId);
 	const assigneeId = assignee === undefined ? (goal ? ws.viewer.id : null) : assignee;
@@ -347,6 +354,10 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 					const {video} = await api.createVideo(ws.slug, {...input, idea: text});
 					identifier = video.identifier;
 					page = "video";
+				} else if (kind === "article") {
+					const {article} = await api.createArticle(ws.slug, {projectId: project.id, topic: text, start: false, ...settingsLike()});
+					identifier = article.identifier;
+					page = "article";
 				} else {
 					const {model} = await api.createModel(ws.slug, {...input, description: text, isAnimation: kind === "animation", isSet: kind === "set", isReference: kind === "reference"});
 					identifier = model.identifier;
