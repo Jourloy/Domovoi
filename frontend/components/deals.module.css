@@ -30,6 +30,16 @@
 .columnHead h2 {
 	margin: 0;
 }
+/* A column without a sum keeps a line for it, so the cards beside one sum begin at the same height. */
+.totals {
+	min-height: 1.4em;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 13px;
+	line-height: 1.4;
+	font-variant-numeric: tabular-nums;
+}
 .cards {
 	display: grid;
 	gap: 8px;
@@ -71,6 +81,10 @@
 .cardWho {
 	overflow-wrap: anywhere;
 }
+.cardAmount {
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+}
 .cardRemind {
 	display: flex;
 	align-items: center;
@@ -98,7 +112,7 @@
 }
 
 .row {
-	grid-template-columns: minmax(0, 1fr) auto auto;
+	grid-template-columns: minmax(0, 1fr) auto auto auto;
 }
 
 /* The page of a deal */
@@ -130,6 +144,24 @@
 	margin: 0;
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
+}
+.files {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 14px;
+	overflow-wrap: anywhere;
+}
+.amount {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 8px;
+}
+.amountForm {
+	display: grid;
+	gap: 12px;
 }
 .remind {
 	display: flex;

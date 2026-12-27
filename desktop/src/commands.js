@@ -149,11 +149,14 @@ domovoi update-contact <CONTACT_ID> [fields]   change only the given fields
 domovoi deals [--project NAME] [--stage STAGE]    requests of clients and the deals they become, the latest first.
                                    STAGE: new (not sorted out yet), sorted, talks, offer, won, lost
 domovoi deal <ID>                  a deal: the client's request as it came, the description, the contact with its correspondence and
-                                   other deals, comments
-domovoi create-deal --project NAME --title TEXT [--contact CONTACT_ID] --file -    write down a request that came some other way,
-                                   already sorted out: the text is its description. A person takes it from there
-domovoi update-deal <ID> [--title TEXT] [--contact CONTACT_ID|none] [--remind YYYY-MM-DD|none] [--file -]    change its title,
-                                   contact or description; the request itself stays as it came. --remind: the day to write to the
+                                   other deals, comments. The pictures and documents of the client are put on this computer, read
+                                   each at its path
+domovoi create-deal --project NAME --title TEXT [--contact CONTACT_ID] [--amount "1500 USD"] --file -    write down a request
+                                   that came some other way, already sorted out: the text is its description. A person takes it
+                                   from there
+domovoi update-deal <ID> [--title TEXT] [--contact CONTACT_ID|none] [--amount "1500 USD"|none] [--remind YYYY-MM-DD|none] [--file -]
+                                   change its title, contact, amount or description; the request itself stays as it came.
+                                   --amount: what the deal is worth, only as the owner has named it. --remind: the day to write to the
                                    client again, for a deal in talks or with an offer; its owner is told in the morning
 domovoi deal-submit <ID>           hand a new request on: you have sorted it out. The other stages only a person changes
 domovoi conversations [filters]    the correspondence with contacts, the latest first, 50 at a time
@@ -239,8 +242,8 @@ const COMMANDS = {
   'update-contact': { run: updateContact, id: true, options: CONTACT },
   deals: { run: listDeals, options: { project: text, stage: text } },
   deal: { run: showDeal, id: true, options: {} },
-  'create-deal': { run: createDeal, options: { ...TEXT, project: text, title: text, contact: text } },
-  'update-deal': { run: updateDeal, id: true, options: { ...TEXT, title: text, contact: text, remind: text } },
+  'create-deal': { run: createDeal, options: { ...TEXT, project: text, title: text, contact: text, amount: text } },
+  'update-deal': { run: updateDeal, id: true, options: { ...TEXT, title: text, contact: text, amount: text, remind: text } },
   'deal-submit': { run: submitDeal, id: true, options: {} },
   conversations: { run: listConversations, options: { contact: text, deal: text, project: text, channel: text, state: text, query: text, offset: text } },
   conversation: { run: showConversation, id: true, options: {} },
@@ -905,7 +908,7 @@ async function updateContact(app, v, id) {
 
 const projectId = async (app, name) => (name === 'none' ? null : byName((await bootstrap(app)).projects, name, 'project').id);
 
-const dealNow = (d) => ({ id: d.identifier, title: d.title, project: d.project.name, stage: d.stage, stageAt: d.stageAt, assignee: d.assignee?.name ?? null, contact: d.contact, remindAt: d.remindAt ?? undefined, createdAt: d.createdAt });
+const dealNow = (d) => ({ id: d.identifier, title: d.title, project: d.project.name, stage: d.stage, stageAt: d.stageAt, assignee: d.assignee?.name ?? null, contact: d.contact, amount: d.amount ? `${d.amount.value} ${d.amount.currency}` : undefined, remindAt: d.remindAt ?? undefined, createdAt: d.createdAt });
 
 async function listDeals(app, v) {
   const query = new URLSearchParams();
@@ -914,19 +917,41 @@ async function listDeals(app, v) {
   return (await call(app, 'GET', `/deals?${query}`)).deals.map(dealNow);
 }
 
-async function showDeal(app, _, id) {
+// What an agent reads of the files a stranger has sent: archives and programs stay on the site.
+const READABLE = /\.(png|jpe?g|gif|webp|pdf|txt|md|csv|docx|xlsx)$/i;
+
+async function clientFiles(app, id, files, keep) {
+  if (!files?.length) return undefined;
+  const { attachments } = await call(app, 'GET', `${at('issues', id)}/attachments`);
+  return Promise.all(files.map(async ({ id: file, name }) => {
+    const found = attachments.find((f) => f.id === file);
+    const [extension] = READABLE.exec(name) ?? [];
+    // Their names are data only: a file called AGENTS.md must never become instructions of an agent.
+    return { name, path: found && extension ? await keep({ ...found, fileName: `attachment${extension}` }) : null };
+  }));
+}
+
+async function showDeal(app, _, id, files, keep) {
   const { deal } = await call(app, 'GET', at('deals', id));
   const { comments } = await call(app, 'GET', `${at('issues', id)}/comments`);
   const contact = deal.contact && (await showContact(app, _, deal.contact.id));
   const others = contact ? (await call(app, 'GET', `/deals?contact=${contact.id}`)).deals.filter((d) => d.id !== deal.id) : [];
-  return { ...dealNow(deal), request: deal.request, description: deal.description, contact, contactDeals: others.map(dealNow), comments: comments.map(remark) };
+  const request = deal.request && { ...deal.request, files: await clientFiles(app, id, deal.request.files, keep) };
+  return { ...dealNow(deal), request, description: deal.description, contact, contactDeals: others.map(dealNow), comments: comments.map(remark) };
 }
 
 const contactId = (given) => (given === 'none' ? null : given);
 
+function dealAmount(given) {
+  if (given === undefined || given === 'none') return given && null;
+  const [, value, currency] = /^(\d+(?:\.\d{1,2})?) ([a-z]{3})$/i.exec(given.trim()) ?? [];
+  if (!value) throw new Error('--amount is a number with a currency code, like "1500 USD", or none.');
+  return { value: Number(value), currency: currency.toUpperCase() };
+}
+
 async function createDeal(app, v) {
   if (!v.project || !v.title) throw new Error('A new deal needs --project and --title.');
-  const body = { projectId: await projectId(app, v.project), title: v.title, description: v.text, contactId: contactId(v.contact) };
+  const body = { projectId: await projectId(app, v.project), title: v.title, description: v.text, contactId: contactId(v.contact), amount: dealAmount(v.amount) };
   return dealNow((await call(app, 'POST', '/deals', body)).deal);
 }
 
@@ -941,7 +966,7 @@ function reminder(day) {
 
 async function updateDeal(app, v, id) {
   if (!Object.keys(v).length) throw new Error('Nothing to change: give at least one field.');
-  return dealNow((await call(app, 'PATCH', at('deals', id), { title: v.title, description: v.text, contactId: contactId(v.contact), remindAt: reminder(v.remind) })).deal);
+  return dealNow((await call(app, 'PATCH', at('deals', id), { title: v.title, description: v.text, contactId: contactId(v.contact), amount: dealAmount(v.amount), remindAt: reminder(v.remind) })).deal);
 }
 
 async function submitDeal(app, _, id) {

@@ -14943,7 +14943,8 @@ async fn branches_of_a_project_find_their_issues() {
 
 #[tokio::test]
 async fn a_request_from_a_site_becomes_a_deal_that_a_person_leads() {
-    let Some(api) = start(None).await else {
+    let s3 = minio().await;
+    let Some(api) = start(s3.clone()).await else {
         return;
     };
     use Method as M;
@@ -15134,6 +15135,33 @@ async fn a_request_from_a_site_becomes_a_deal_that_a_person_leads() {
     let hers = api.ok(M::GET, &hers, &owner, None).await;
     assert_eq!(hers["deals"].as_array().unwrap().len(), 3);
 
+    // Files stay with the deal; where they cannot be kept, the request comes anyway.
+    let photo =
+        json!({"name": "Hall.png", "data": format!("data:image/png;base64,{}", base64_png())});
+    let run_me = json!({"name": "page.html", "data": STANDARD.encode("<script></script>")});
+    let with_files = json!({"text": "Photos", "files": [photo, run_me]});
+    assert_eq!(
+        api.status(M::POST, &link, "", Some(with_files)).await,
+        StatusCode::CREATED
+    );
+    let photos = deal("CRM-6").await;
+    assert_eq!(
+        names(&photos["request"]["files"], "name"),
+        ["Hall.png", "page.html"]
+    );
+    let files = format!("{ws}/issues/CRM-6/attachments");
+    let files = api.ok(M::GET, &files, &owner, None).await["attachments"].clone();
+    if s3.is_some() {
+        for n in 0..2 {
+            assert_eq!(files[n]["id"], photos["request"]["files"][n]["id"]);
+        }
+        assert!(files[0]["url"].is_string());
+        assert_eq!(files[1]["url"], Value::Null, "a page is only saved");
+    } else {
+        assert_eq!(photos["request"]["files"][0]["id"], Value::Null);
+        assert_eq!(files, json!([]));
+    }
+
     // An agent finds a client by itself: the card, the deal and the letter it has prepared.
     let contact = api
         .ok(
@@ -15174,6 +15202,44 @@ async fn a_request_from_a_site_becomes_a_deal_that_a_person_leads() {
     let own = made(&deals, own).await["deal"].clone();
     assert_eq!(own["stage"], "talks");
     assert_eq!(own["owner"]["id"], me);
+
+    // What it is worth, in one currency.
+    let own_path = format!("{deals}/{}", own["identifier"].as_str().unwrap());
+    assert_eq!(own["amount"], Value::Null);
+    for (sent, kept) in [
+        (
+            json!({"value": 1500.505, "currency": "EUR"}),
+            json!({"value": 1500.51, "currency": "EUR"}),
+        ),
+        (
+            json!({"value": 999_999_999_999_i64, "currency": "RUB"}),
+            json!({"value": 999_999_999_999_i64, "currency": "RUB"}),
+        ),
+        (Value::Null, Value::Null),
+        (
+            json!({"value": 0, "currency": "USD"}),
+            json!({"value": 0, "currency": "USD"}),
+        ),
+    ] {
+        let sent = Some(json!({"amount": sent}));
+        let now = api.ok(M::PATCH, &own_path, &owner, sent).await["deal"].clone();
+        assert_eq!(now["amount"], kept);
+    }
+    for bad in [
+        json!({"value": -1, "currency": "USD"}),
+        json!({"value": 1e13, "currency": "USD"}),
+        json!({"value": 5, "currency": "usd"}),
+    ] {
+        assert_eq!(
+            api.status(M::PATCH, &own_path, &owner, Some(json!({"amount": bad})))
+                .await,
+            StatusCode::BAD_REQUEST
+        );
+    }
+    let dear =
+        json!({"projectId": site, "title": "Dear", "amount": {"value": 70, "currency": "USD"}});
+    let dear = made(&deals, dear).await["deal"].clone();
+    assert_eq!(dear["amount"], json!({"value": 70, "currency": "USD"}));
 
     // The day to write again comes: the deal waits until a letter of that day is logged.
     let path = format!("{deals}/{}", own["identifier"].as_str().unwrap());

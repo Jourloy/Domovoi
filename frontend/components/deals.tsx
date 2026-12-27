@@ -13,11 +13,12 @@ import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link, useRouter} from "@/components/navigation";
 import {api, errorText, type Contact, type Deal, type DealStage} from "@/lib/api";
-import {dealColumns, dealStageNames, dealWaitsFor, isClosed, isDue} from "@/lib/deals";
+import {dealColumns, dealStageNames, dealTotals, dealWaitsFor, formatAmount, isClosed, isDue, parseAmount} from "@/lib/deals";
 import {ago, formatDateTime, formatDay, today} from "@/lib/format";
 import {t} from "@/lib/language";
 import {ContactPicker} from "./conversations";
 import {announceIssuesChanged, useIssuesChanged} from "./create-issue";
+import {AmountFields, amountHint, lastCurrency, rememberCurrency} from "./deal-amount";
 import {UserAvatar, WaitingIcon} from "./icons";
 import {PageHeader} from "./page-header";
 import {RequestFormDialog} from "./request-form";
@@ -141,6 +142,7 @@ function Board({deals, onMove}: {deals: Deal[]; onMove: (deal: Deal, stage: Deal
 		const deal = deals.find(item => item.id === event.dataTransfer.getData(DRAG_TYPE));
 		if (deal) void onMove(deal, stage);
 	};
+	const counted = deals.some(deal => deal.amount);
 	return (
 		<div className={styles.board} role="group" aria-label={t("Deals by stage")}>
 			{dealColumns(deals).map(({stage, deals: column}) => {
@@ -164,6 +166,13 @@ function Board({deals, onMove}: {deals: Deal[]; onMove: (deal: Deal, stage: Deal
 							<h2 id={`deals-${stage}`} className={issues.groupName}>{dealStageNames[stage]}</h2>
 							<span className={issues.groupCount}>{column.length}</span>
 						</div>
+						{counted ? (
+							<ul className={styles.totals} aria-label={t("Total: {stage}", {stage: dealStageNames[stage]})}>
+								{dealTotals(column).map(total => (
+									<li key={total.currency}>{formatAmount(total)}</li>
+								))}
+							</ul>
+						) : null}
 						<ul className={styles.cards}>
 							{shown.map(deal => (
 								<DealCard key={deal.id} deal={deal} />
@@ -199,6 +208,7 @@ function DealCard({deal}: {deal: Deal}) {
 				{deal.title}
 			</Link>
 			{who ? <span className={styles.cardWho}>{who}</span> : null}
+			{deal.amount ? <span className={styles.cardAmount}>{formatAmount(deal.amount)}</span> : null}
 			{deal.remindAt ? (
 				<span className={styles.cardRemind}>
 					<BellIcon aria-hidden="true" size={14} strokeWidth={1.5} />
@@ -223,6 +233,7 @@ export function DealRows({deals}: {deals: Deal[]}) {
 			{deals.map(deal => (
 				<li key={deal.id} className={`${contacts.row} ${styles.row}`}>
 					<Link href={`/w/${ws.slug}/deal/${deal.identifier}`} className={contacts.name}>{deal.title}</Link>
+					<span className={styles.cardAmount}>{deal.amount ? formatAmount(deal.amount) : null}</span>
 					<span className={contacts.quiet}>{dealStageNames[deal.stage]}</span>
 					<time className={contacts.quiet} dateTime={deal.stageAt} title={formatDateTime(deal.stageAt)}>{ago(deal.stageAt)}</time>
 				</li>
@@ -238,6 +249,8 @@ function NewDealForm({projectId, onClose}: {projectId: string; onClose: () => vo
 	const [title, setTitle] = useState("");
 	const [description, setDescription] = useState("");
 	const [contact, setContact] = useState<Contact | null>(null);
+	const [sum, setSum] = useState("");
+	const [currency, setCurrency] = useState(lastCurrency);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
@@ -247,10 +260,17 @@ function NewDealForm({projectId, onClose}: {projectId: string; onClose: () => vo
 			setError(t("Say what the client wants."));
 			return;
 		}
+		const value = sum.trim() ? parseAmount(sum) : null;
+		if (sum.trim() && value === null) {
+			setError(amountHint());
+			return;
+		}
 		setBusy(true);
 		setError(null);
 		try {
-			const {deal} = await api.createDeal(ws.slug, {projectId, title, description, contactId: contact?.id});
+			const amount = value === null ? null : {value, currency};
+			const {deal} = await api.createDeal(ws.slug, {projectId, title, description, contactId: contact?.id, amount});
+			if (amount) rememberCurrency(currency);
 			announceIssuesChanged();
 			onClose();
 			router.push(`/w/${ws.slug}/deal/${deal.identifier}`);
@@ -281,6 +301,17 @@ function NewDealForm({projectId, onClose}: {projectId: string; onClose: () => vo
 				<FieldLabel htmlFor={`${id}-contact`}>{t("Contact")}</FieldLabel>
 				<ContactPicker id={`${id}-contact`} projectId={projectId} value={contact} onChange={setContact} />
 				<FieldDescription>{t("You can choose it later on the page of the deal.")}</FieldDescription>
+			</Field>
+			<Field>
+				<FieldLabel htmlFor={`${id}-amount`}>{t("Amount")}</FieldLabel>
+				<AmountFields
+					id={`${id}-amount`}
+					text={sum}
+					currency={currency}
+					invalid={Boolean(error && sum.trim() && parseAmount(sum) === null)}
+					onText={setSum}
+					onCurrency={setCurrency}
+				/>
 			</Field>
 			<Field>
 				<FieldLabel htmlFor={`${id}-description`}>{t("Description")}</FieldLabel>

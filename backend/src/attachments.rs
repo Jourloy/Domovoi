@@ -175,15 +175,15 @@ pub async fn open(
     }))
 }
 
-/// Keeps a small file that came in the request itself as a draft of `author` and returns its Markdown: `take_drafts`
-/// gives it to the issue whose description has that text. If the storage fails, the row is swept like any draft.
+/// Keeps a small file that came in the request itself as a draft of `author` and returns its id and its Markdown:
+/// `take_drafts` gives it to the issue whose description has that text. If the storage fails, the row is swept like any draft.
 pub async fn put_draft(
     app: &App,
     workspace: Uuid,
     author: Uuid,
     name: &str,
     bytes: Vec<u8>,
-) -> R<String> {
+) -> R<(Uuid, String)> {
     let s3 = app.storage()?;
     let id = Uuid::new_v4();
     let key = format!("attachments/{workspace}/drafts/{id}");
@@ -205,7 +205,7 @@ pub async fn put_draft(
     .await?;
     tx.commit().await?;
     storage::put(s3, &key, content_type, bytes).await?;
-    Ok(markdown(id, name, content_type))
+    Ok((id, markdown(id, name, content_type)))
 }
 
 /// Puts the uploaded parts together. Only who opened the upload ends it.

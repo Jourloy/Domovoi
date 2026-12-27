@@ -47,6 +47,8 @@ struct Deal {
     owner: Option<User>,
     /// When to write to the client again.
     remind_at: Option<DateTime<Utc>>,
+    /// `{value, currency}`.
+    amount: Option<Value>,
     /// `{id, name, organization, email}`.
     contact: Option<Value>,
     /// What came from the form, word for word. Only in a single deal.
@@ -70,6 +72,8 @@ fn select(full: bool) -> String {
     format!(
         "SELECT i.id, t.key || '-' || i.number AS identifier, i.title, {} AS description,
                 json_build_object('id', p.id, 'name', p.name) AS project, d.stage, d.stage_at, d.remind_at,
+                CASE WHEN d.amount IS NOT NULL THEN jsonb_build_object('value', trim_scale(d.amount),
+                     'currency', d.currency) END AS amount,
                 {DEAL_JSON} -> 'assignee' AS assignee,
                 CASE WHEN o.id IS NOT NULL THEN json_build_object('id', o.id, 'name', o.name, 'kind', o.kind) END AS owner,
                 CASE WHEN k.id IS NOT NULL THEN jsonb_build_object('id', k.id, 'name', k.name,
@@ -219,6 +223,35 @@ pub(crate) async fn insert(
     Ok(id)
 }
 
+/// What a deal is worth.
+#[derive(Deserialize)]
+pub struct Amount {
+    value: f64,
+    currency: String,
+}
+
+async fn set_amount(conn: &mut PgConnection, id: Uuid, amount: Option<Amount>) -> R<()> {
+    let (value, currency) = match amount {
+        Some(Amount { value, currency }) => {
+            let known = currency.len() == 3 && currency.bytes().all(|b| b.is_ascii_uppercase());
+            if !(0.0..=999_999_999_999.0).contains(&value) || !known {
+                return Err(E::Bad(
+                    "The amount is a number from 0 to 999,999,999,999 with a currency code like USD.",
+                ));
+            }
+            (Some(value), Some(currency))
+        }
+        None => (None, None),
+    };
+    sqlx::query("UPDATE deals SET amount = $2::float8, currency = $3 WHERE issue_id = $1")
+        .bind(id)
+        .bind(value)
+        .bind(currency)
+        .execute(conn)
+        .await?;
+    Ok(())
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateInput {
@@ -227,6 +260,7 @@ pub struct CreateInput {
     #[serde(default)]
     description: String,
     contact_id: Option<Uuid>,
+    amount: Option<Amount>,
 }
 
 /// Whoever writes a deal down has sorted it out already. A person leads their own; what an agent has written down waits
@@ -249,6 +283,7 @@ pub async fn create(
     };
     let what = (input.project_id, input.title, input.description);
     let id = insert(&mut tx, ws.id, viewer.id, what, start).await?;
+    set_amount(&mut tx, id, input.amount).await?;
     if person {
         move_to(&mut tx, id, viewer.id, "sorted", "talks").await?;
     }
@@ -288,6 +323,8 @@ pub struct PatchInput {
     owner_id: Option<Option<Uuid>>,
     #[serde(default, deserialize_with = "present")]
     remind_at: Option<Option<DateTime<Utc>>>,
+    #[serde(default, deserialize_with = "present")]
+    amount: Option<Option<Amount>>,
     stage: Option<String>,
 }
 
@@ -341,6 +378,9 @@ pub async fn patch(
             .bind(owner)
             .execute(&mut *tx)
             .await?;
+    }
+    if let Some(amount) = input.amount {
+        set_amount(&mut tx, id, amount).await?;
     }
     match input.stage {
         Some(stage) if stage != now => move_to(&mut tx, id, viewer.id, &now, &stage).await?,

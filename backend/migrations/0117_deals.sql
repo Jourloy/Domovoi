@@ -18,9 +18,14 @@ CREATE TABLE deals (
     owner_id uuid REFERENCES users ON DELETE SET NULL,
     -- When to write to the client again: from then on the deal waits for its owner. Only in talks and with an offer.
     remind_at timestamptz,
-    -- What came from the form, never changed: {"text", "name", "email", "phone", "company", "fields": [{"name", "value"}]}.
+    -- What the deal is worth, in a currency of ISO 4217.
+    amount numeric(14, 2) CHECK (amount >= 0),
+    currency text CHECK (currency ~ '^[A-Z]{3}$'),
+    -- What came from the form, never changed: {"text", "name", "email", "phone", "company", "fields": [{"name", "value"}],
+    -- "files": [{"id", "name", "size"}]}. The files are attachments of the issue; without an id one was not kept.
     -- NULL: written down here.
-    request jsonb
+    request jsonb,
+    CHECK ((amount IS NULL) = (currency IS NULL))
 );
 CREATE INDEX deals_contact ON deals (contact_id) WHERE contact_id IS NOT NULL;
 CREATE INDEX deals_remind ON deals (remind_at) WHERE remind_at IS NOT NULL;

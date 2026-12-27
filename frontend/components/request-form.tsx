@@ -26,18 +26,29 @@ const example = (link: string) => `<form id="request">
   <input name="email" type="email" required>
   <input name="Budget">
   <textarea name="text" required></textarea>
+  <input name="files" type="file" multiple>
   <button>Send</button>
 </form>
 <script>
   const form = document.getElementById("request");
+  const read = file => new Promise((done, fail) => {
+    const reader = new FileReader();
+    reader.onload = () => done({name: file.name, data: reader.result});
+    reader.onerror = fail;
+    reader.readAsDataURL(file);
+  });
   form.addEventListener("submit", async event => {
     event.preventDefault();
+    const data = new FormData(form);
+    const files = await Promise.all(
+      data.getAll("files").filter(file => file.size).map(read));
+    data.delete("files");
     const {text, name, email, phone, company, ...fields} =
-      Object.fromEntries(new FormData(form));
+      Object.fromEntries(data);
     const answer = await fetch("${link}", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({text, name, email, phone, company, fields}),
+      body: JSON.stringify({text, name, email, phone, company, fields, files}),
     });
     alert(answer.ok ? "Thank you!" : "Could not send. Try again.");
   });
@@ -163,7 +174,8 @@ export function RequestFormDialog({project, onClose}: {project: Project; onClose
 							<FieldLabel>{t("Example for the page")}</FieldLabel>
 							<pre className={styles.example}>{example(link ?? "<link>")}</pre>
 							<FieldDescription>
-								{t("Domovoi knows the fields text, name, email, phone and company and finds the contact by them. Up to 30 fields of your own go to the deal next to the text. The project takes up to 60 requests an hour.")}
+								{t("Domovoi knows the fields text, name, email, phone and company and finds the contact by them. Up to 30 fields of your own go to the deal next to the text. The project takes up to 60 requests an hour.")}{" "}
+								{t("A request takes up to 5 files, 15 MB in all. They are kept with the deal.")}
 							</FieldDescription>
 						</Field>
 					</div>

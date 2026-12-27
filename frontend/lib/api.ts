@@ -614,7 +614,11 @@ export type ClientRequest = {
 	company: string;
 	/** The form's own fields in its order. */
 	fields: {name: string; value: string}[];
+	/** Attachments of the deal; without an `id` the storage has not taken the file. */
+	files: {id: string | null; name: string; size: number}[];
 };
+/** Money, with the code of its currency. */
+export type Amount = {value: number; currency: string};
 export type Deal = {
 	id: string;
 	identifier: string;
@@ -630,6 +634,8 @@ export type Deal = {
 	owner: User | null;
 	/** When to write to the client again: from then on the deal waits for its owner. */
 	remindAt: string | null;
+	/** What it is worth. */
+	amount: Amount | null;
 	contact: {id: string; name: string; organization: string; email: string | null} | null;
 	/** `null` for a deal written down by hand, and in a list. */
 	request: ClientRequest | null;
@@ -640,7 +646,7 @@ export type Deal = {
 	createdAt: string;
 	updatedAt: string;
 };
-export type DealPatch = {title?: string; description?: string; contactId?: string | null; ownerId?: string | null; remindAt?: string | null; stage?: DealStage};
+export type DealPatch = {title?: string; description?: string; contactId?: string | null; ownerId?: string | null; remindAt?: string | null; amount?: Amount | null; stage?: DealStage};
 /** The link a project's site sends requests to; `owner` leads the new ones. */
 export type DealForm = {owner: User | null; issuedAt: string};
 
@@ -1981,7 +1987,7 @@ export const api = {
 
 	deals: (ws: string, filter: {project: string; contact?: string}) =>
 		request<{deals: Deal[]}>(`/workspaces/${enc(ws)}/deals${issueQuery(filter)}`),
-	createDeal: (ws: string, input: {projectId: string; title: string; description: string; contactId?: string}) =>
+	createDeal: (ws: string, input: {projectId: string; title: string; description: string; contactId?: string; amount?: Amount | null}) =>
 		request<{deal: Deal}>(`/workspaces/${enc(ws)}/deals`, send("POST", input)),
 	deal: (ws: string, identifier: string) => request<{deal: Deal}>(dealPath(ws, identifier)),
 	updateDeal: (ws: string, identifier: string, patch: DealPatch) =>

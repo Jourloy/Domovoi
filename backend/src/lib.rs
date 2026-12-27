@@ -740,7 +740,6 @@ pub fn build_router(app: App) -> Router {
                 .patch(deal_forms::patch)
                 .delete(deal_forms::remove),
         )
-        .route("/api/v1/requests/{token}", post(deal_forms::receive))
         .route(&format!("{ws}/models"), get(m::list).post(m::create))
         .route(
             &format!("{ws}/models/{{identifier}}"),
@@ -920,6 +919,7 @@ pub fn build_router(app: App) -> Router {
         .merge(
             Router::new()
                 .route("/api/v1/intake/{token}", post(intake::report))
+                .route("/api/v1/requests/{token}", post(deal_forms::receive))
                 .layer(DefaultBodyLimit::max(intake::MAX_BODY)),
         )
         .layer(middleware::from_fn(private_headers))

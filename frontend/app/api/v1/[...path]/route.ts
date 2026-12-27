@@ -69,8 +69,8 @@ async function forward(request: NextRequest, path: string[]) {
 
 	let body: ArrayBuffer | undefined;
 	if (request.method !== "GET" && request.method !== "HEAD") {
-		// A bug report carries up to three screenshots in base64.
-		const limit = path[0] === "intake" && isIntake(path, request.method) ? 24 * 1024 * 1024 : BODY_LIMIT;
+		// A bug report carries its screenshots in base64, a request of a client its files.
+		const limit = isIntake(path, request.method) ? 24 * 1024 * 1024 : BODY_LIMIT;
 		if (Number(request.headers.get("content-length") || 0) > limit) {
 			return reply(413, "too_large", "The request is too large.");
 		}

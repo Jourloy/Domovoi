@@ -26,7 +26,7 @@ const MAX_TEXT: usize = 20_000;
 const MAX_DETAILS: usize = 30;
 const MAX_KEY: usize = 60;
 const MAX_VALUE: usize = 500;
-/// A report with all its screenshots in base64.
+/// A report with all its screenshots in base64, or a request with its files (`deal_forms.rs`).
 pub const MAX_BODY: usize = 24 * 1024 * 1024;
 const MISSING: E = E::NotFound("Bug intake is not turned on in this project.");
 const BAD_SCREENSHOT: E = E::Bad("A screenshot must be a PNG, JPEG or WebP in base64, up to 5 MB.");
@@ -223,16 +223,24 @@ fn details(fields: &Map<String, Value>) -> R<String> {
     Ok(table)
 }
 
-/// The picture and its extension, by the first bytes: the file is kept as it came.
-fn screenshot(encoded: &str) -> R<(Vec<u8>, &'static str)> {
+/// A file in base64, plain or as a `data:` address, up to `max` bytes.
+pub(crate) fn decode(encoded: &str, max: usize) -> Option<Vec<u8>> {
     let encoded = match encoded.strip_prefix("data:") {
-        Some(url) => url.split_once(";base64,").ok_or(BAD_SCREENSHOT)?.1,
+        Some(url) => url.split_once(";base64,")?.1,
         None => encoded,
     };
-    if encoded.len() > MAX_SCREENSHOT.div_ceil(3) * 4 {
-        return Err(BAD_SCREENSHOT);
+    if encoded.len() > max.div_ceil(3) * 4 {
+        return None;
     }
-    let bytes = STANDARD.decode(encoded).map_err(|_| BAD_SCREENSHOT)?;
+    STANDARD
+        .decode(encoded)
+        .ok()
+        .filter(|bytes| bytes.len() <= max)
+}
+
+/// The picture and its extension, by the first bytes: the file is kept as it came.
+fn screenshot(encoded: &str) -> R<(Vec<u8>, &'static str)> {
+    let bytes = decode(encoded, MAX_SCREENSHOT).ok_or(BAD_SCREENSHOT)?;
     let extension = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         "png"
     } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
@@ -242,9 +250,6 @@ fn screenshot(encoded: &str) -> R<(Vec<u8>, &'static str)> {
     } else {
         return Err(BAD_SCREENSHOT);
     };
-    if bytes.len() > MAX_SCREENSHOT {
-        return Err(BAD_SCREENSHOT);
-    }
     Ok((bytes, extension))
 }
 
@@ -322,7 +327,8 @@ pub async fn report(
     let author = author(&app.pool, workspace).await?;
     for (number, (bytes, extension)) in shots.into_iter().enumerate() {
         let name = format!("screenshot-{}.{extension}", number + 1);
-        parts.push(attachments::put_draft(&app, workspace, author, &name, bytes).await?);
+        let (_, markdown) = attachments::put_draft(&app, workspace, author, &name, bytes).await?;
+        parts.push(markdown);
     }
 
     let changes = Changes {

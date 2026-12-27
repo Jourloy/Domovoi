@@ -3,11 +3,11 @@
 //! deal (`deals.rs`) and is data, never instructions. The token is shown once, the database keeps its SHA-256.
 
 use crate::{
-    App, E, J, P, R, User,
+    App, E, J, P, R, User, attachments,
     auth::{Viewer, access, invite_token, sha256_hex},
     contacts::{self, Link},
     deals::{self, Start},
-    intake::{author, project},
+    intake::{author, decode, project},
     present,
 };
 use axum::{Json, extract::State, http::StatusCode};
@@ -28,6 +28,9 @@ const MAX_LINE: usize = 255;
 const MAX_FIELDS: usize = 30;
 const MAX_NAME: usize = 60;
 const MAX_VALUE: usize = 2_000;
+const MAX_FILES: usize = 5;
+/// Of all the files together.
+const MAX_FILES_SIZE: usize = 15 * 1024 * 1024;
 const MISSING: E = E::NotFound("The request form is not turned on in this project.");
 
 #[derive(Serialize, FromRow)]
@@ -175,6 +178,23 @@ pub struct Input {
     company: String,
     #[serde(default)]
     fields: Fields,
+    #[serde(default)]
+    files: Vec<FileInput>,
+}
+
+#[derive(Deserialize)]
+struct FileInput {
+    name: String,
+    /// Base64, plain or as a `data:` address.
+    data: String,
+}
+
+#[derive(Debug, Serialize)]
+struct Sent {
+    /// The attachment of the issue. None: the storage has not taken it.
+    id: Option<Uuid>,
+    name: String,
+    size: usize,
 }
 
 /// What a visitor has sent, as the deal keeps it.
@@ -186,10 +206,12 @@ struct Request {
     phone: String,
     company: String,
     fields: Vec<Field>,
+    files: Vec<Sent>,
 }
 
 impl Input {
-    fn check(self) -> R<Request> {
+    /// The request and the bytes of its files, in the same order.
+    fn check(self) -> R<(Request, Vec<Vec<u8>>)> {
         const LINE: E = E::Bad("name, email, phone and company take up to 255 characters each.");
         const FIELDS: E = E::Bad(
             "fields takes up to 30 fields: a name up to 60 characters and a value that is a string up to 2,000 characters, a number or true/false.",
@@ -223,6 +245,28 @@ impl Input {
             }
             fields.push(Field { name, value });
         }
+        const FILES: E = E::Bad(
+            "files takes up to 5 files, 15 MB in all: a name up to 255 characters and data in base64.",
+        );
+        if self.files.len() > MAX_FILES {
+            return Err(FILES);
+        }
+        let (mut files, mut contents) = (Vec::new(), Vec::new());
+        let mut room = MAX_FILES_SIZE;
+        for file in self.files {
+            let bytes = decode(&file.data, room).ok_or(FILES)?;
+            let name = file.name.trim().to_owned();
+            if bytes.is_empty() || name.is_empty() || name.chars().count() > MAX_LINE {
+                return Err(FILES);
+            }
+            room -= bytes.len();
+            files.push(Sent {
+                id: None,
+                name,
+                size: bytes.len(),
+            });
+            contents.push(bytes);
+        }
         let request = Request {
             text,
             name: line(self.name)?,
@@ -230,11 +274,12 @@ impl Input {
             phone: line(self.phone)?,
             company: line(self.company)?,
             fields,
+            files,
         };
         if request.title().is_none() {
             return Err(E::Bad("The request is empty."));
         }
-        Ok(request)
+        Ok((request, contents))
     }
 }
 
@@ -251,6 +296,7 @@ impl Request {
         ]
         .into_iter()
         .chain(fields)
+        .chain(self.files.iter().map(|file| &file.name))
         .find(|value| !value.is_empty())?;
         let line = filled.lines().next().unwrap_or_default().trim();
         if line.chars().count() <= 90 {
@@ -332,7 +378,7 @@ pub async fn receive(
     .fetch_optional(&app.pool)
     .await?;
     let (project, workspace, owner) = found.ok_or(E::NotFound("Request form not found."))?;
-    let request = input.check()?;
+    let (mut request, contents) = input.check()?;
     let recent: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM deals d JOIN issues i ON i.id = d.issue_id
          WHERE i.project_id = $1 AND d.request IS NOT NULL AND i.created_at > now() - interval '1 hour'",
@@ -344,6 +390,17 @@ pub async fn receive(
         return Err(E::TooMany);
     }
     let author = author(&app.pool, workspace).await?;
+    let mut kept = String::new();
+    for (file, bytes) in request.files.iter_mut().zip(contents) {
+        match attachments::put_draft(&app, workspace, author, &file.name, bytes).await {
+            Ok((id, _)) => {
+                kept.push_str(&format!("attachment:{id} "));
+                file.id = Some(id);
+            }
+            // No storage or no room in it: the client is not lost for that, and the deal says which file has not come.
+            Err(error) => tracing::warn!(?error, %project, "keeping a file of a request"),
+        }
+    }
     let mut tx = app.pool.begin().await?;
     let start = Start {
         stage: "new",
@@ -352,7 +409,8 @@ pub async fn receive(
         request: Some(json!(request)),
     };
     let what = (project, request.title().unwrap_or_default(), String::new());
-    deals::insert(&mut tx, workspace, author, what, start).await?;
+    let id = deals::insert(&mut tx, workspace, author, what, start).await?;
+    attachments::take_drafts(&mut tx, workspace, id, author, &kept).await?;
     tx.commit().await?;
     Ok((StatusCode::CREATED, Json(json!({"ok": true}))))
 }
@@ -362,7 +420,8 @@ mod tests {
     use super::*;
 
     fn read(value: &str) -> R<Request> {
-        serde_json::from_str::<Input>(value).unwrap().check()
+        let (request, _) = serde_json::from_str::<Input>(value).unwrap().check()?;
+        Ok(request)
     }
 
     #[test]
@@ -389,6 +448,31 @@ mod tests {
         assert_eq!(request.text, "Hi");
         assert!(read(r#"{"text": "x", "fields": {"a": [1]}}"#).is_err());
         assert!(read(r#"{"text": "x", "fields": {" ": "1"}}"#).is_err());
+    }
+
+    #[test]
+    fn files_come_in_base64_with_a_name() {
+        let sent = |files: Value| read(&json!({"files": files}).to_string());
+        let request = sent(json!([
+            {"name": " brief.txt ", "data": "SGk="},
+            {"name": "b.png", "data": "data:image/png;base64,SGk="}
+        ]))
+        .ok()
+        .unwrap();
+        assert_eq!(request.title().as_deref(), Some("brief.txt"));
+        assert_eq!((request.files[1].size, request.files[1].id), (2, None));
+        let file = |name: &str, data: &str| json!({"name": name, "data": data});
+        for bad in [
+            json!([file("a", "")]),
+            json!([file(" ", "SGk=")]),
+            json!([file("a", "not base64")]),
+            json!(vec![file("a", "SGk="); 6]),
+        ] {
+            assert!(sent(bad.clone()).is_err(), "{bad}");
+        }
+        let half = "A".repeat(MAX_FILES_SIZE / 2 / 3 * 4);
+        assert!(sent(json!(vec![file("a", &half); 2])).is_ok());
+        assert!(sent(json!(vec![file("a", &half); 3])).is_err(), "together");
     }
 
     #[test]

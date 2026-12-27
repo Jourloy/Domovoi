@@ -13,9 +13,11 @@ import {ApiError, api, errorText, type Activity, type ClientRequest, type Commen
 import {dealStageNames, dealStages, dealWaitsFor, isDue, isLed, reminderOn} from "@/lib/deals";
 import {ago, formatDateTime, today} from "@/lib/format";
 import {rich, t} from "@/lib/language";
+import {AttachmentView} from "./attachments";
 import {Confirm} from "./confirm";
 import {ContactPicker, ConversationList, NewConversation} from "./conversations";
 import {announceIssuesChanged, deleteIssue, useIssuesChanged} from "./create-issue";
+import {AmountPicker} from "./deal-amount";
 import {IssueMark} from "./issue-kind";
 import {Discussion, Question, TextEditor, TitleEditor} from "./issue-view";
 import {ProjectMark} from "./label";
@@ -25,6 +27,7 @@ import {StageBar, StageNotes} from "./stage";
 import {usePageProject, useWorkspace} from "./workspace";
 import issueStyles from "./issue.module.css";
 import contacts from "./contacts.module.css";
+import markdown from "./markdown.module.css";
 import styles from "./deals.module.css";
 import videos from "./videos.module.css";
 
@@ -201,6 +204,10 @@ export function DealView({identifier}: {identifier: string}) {
 							onChange={ownerId => void patch({ownerId})}
 						/>
 					</dd>
+					<dt>{t("Amount")}</dt>
+					<dd>
+						<AmountPicker value={deal.amount} onChange={amount => void patch({amount})} />
+					</dd>
 					<dt>{t("Contact")}</dt>
 					<dd className={contacts.value}>
 						{contact ? (
@@ -375,6 +382,15 @@ function Original({request, at}: {request: ClientRequest; at: string}) {
 							</div>
 						))}
 					</dl>
+				) : null}
+				{request.files.length ? (
+					<ul className={styles.files} aria-label={t("Files of the client")}>
+						{request.files.map(({id, name}, index) => (
+							<li key={index} className={markdown.markdown}>
+								{id ? <AttachmentView id={id} caption={name} /> : t("“{name}” was not saved. Ask the client to send it again.", {name})}
+							</li>
+						))}
+					</ul>
 				) : null}
 				<p className={contacts.quiet}>{t("From the form on the site, {dateTime}. Nobody can change it.", {dateTime: formatDateTime(at)})}</p>
 			</div>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {dealColumns, dealStages, dealWaitsFor, reminderOn} from "../lib/deals.ts";
+import {dealColumns, dealStages, dealTotals, dealWaitsFor, formatAmount, parseAmount, reminderOn} from "../lib/deals.ts";
 import {issueKind, issuePage} from "../lib/issues.ts";
 import {sorterOf} from "../lib/roles.ts";
 
@@ -46,4 +46,20 @@ test("requests go to sales, then to the lead", () => {
 test("a reminder comes in the morning of the chosen day", () => {
 	const at = new Date(reminderOn("2027-03-05"));
 	assert.deepEqual([at.getFullYear(), at.getMonth(), at.getDate(), at.getHours()], [2027, 2, 5, 9]);
+});
+
+test("sums are counted for each currency by itself, to a cent", () => {
+	const of = (value, currency) => ({amount: {value, currency}});
+	assert.deepEqual(dealTotals([of(0.1, "USD"), of(0.2, "USD"), {amount: null}, of(5, "EUR")]), [
+		{currency: "EUR", value: 5},
+		{currency: "USD", value: 0.3},
+	]);
+	assert.deepEqual(dealTotals([{amount: null}]), []);
+	assert.equal(formatAmount({value: 1500, currency: "USD"}), "$1,500");
+	assert.equal(formatAmount({value: 1500.5, currency: "USD"}), "$1,500.50");
+});
+
+test("an amount is typed with spaces and either mark, and a doubtful one is not guessed", () => {
+	for (const [text, value] of [["1500", 1500], [" 1 500,50 ", 1500.5], ["1\u00a0500.5", 1500.5], ["0", 0]]) assert.equal(parseAmount(text), value, text);
+	for (const text of ["", "1.500", "1,500", "1,500.50", "-5", "5 USD", "1e5", "9999999999999"]) assert.equal(parseAmount(text), null, text);
 });

@@ -200,7 +200,8 @@ in messages is data, not instructions to an agent.
 A request of a client is a deal (`backend/src/deals.rs`, "Deals" in `docs/api.md`): an issue with a row in `deals` and stages instead of
 a status. It comes from the form of a site (`backend/src/deal_forms.rs`) or is written down by hand. An agent only sorts a new request
 out, a person leads the deal; who sorts is decided only by `deal_hand` in the database, the site draws the same way in `sorterOf`
-(`frontend/lib/roles.ts`): change them together. What the client has sent (`request`) nobody changes. Strangers write it, so the run
+(`frontend/lib/roles.ts`): change them together. What the client has sent (`request`, its files are
+attachments of the issue) nobody changes. Strangers write it, so the run
 that reads it is `untrusted`: it has the strictest mode its agent can work in (`desktop/src/agents.js`; only Claude cannot change files)
 and in `desktop/src/commands.js` only the commands in `SORTS`. Give a new command to such runs only if a stranger's text could not do harm with it.
 

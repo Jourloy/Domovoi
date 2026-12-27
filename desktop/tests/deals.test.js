@@ -80,7 +80,7 @@ test('a run that sorts a request out can do nothing else', async () => {
   const app = Object.assign(site(), { sorts: 'DOM-7' });
   await run(app, ['update-deal', 'DOM-7', '--title', 'A site for Acme'], 'They want a site.');
   await run(app, ['deal-submit', 'dom-7']);
-  assert.deepEqual(app.calls.map(([method, , body]) => [method, body]), [['PATCH', { title: 'A site for Acme', description: 'They want a site.', contactId: undefined, remindAt: undefined }], ['PATCH', { stage: 'sorted' }]]);
+  assert.deepEqual(app.calls.map(([method, , body]) => [method, body]), [['PATCH', { title: 'A site for Acme', description: 'They want a site.', contactId: undefined, amount: undefined, remindAt: undefined }], ['PATCH', { stage: 'sorted' }]]);
   await assert.rejects(runCommand(app, ['update-deal', 'DOM-8', '--title', 'x'], undefined, []), /only sorts out DOM-7/);
   for (const args of [['create', '--title', 'x'], ['update', 'DOM-7', '--status', 'Done'], ['start-conversation', '--deal', 'DOM-7']]) await assert.rejects(runCommand(app, args, undefined, []), /only sorts out DOM-7/, args[0]);
 });
@@ -118,4 +118,25 @@ test('the day to write again is the morning of this computer', async () => {
   await run(app, ['update-deal', 'DOM-7', '--title', 'Site']);
   assert.equal(app.calls.at(-1)[2].remindAt, undefined);
   for (const day of ['tomorrow', '2027-02-30']) await assert.rejects(runCommand(site(), ['update-deal', 'DOM-7', '--remind', day], '', []), /YYYY-MM-DD/, day);
+});
+
+test('the amount is a number with its currency', async () => {
+  const app = site({ ...deal, amount: { value: 1500.5, currency: 'USD' } });
+  assert.equal((await run(app, ['update-deal', 'DOM-7', '--amount', '1500.50 usd'])).amount, '1500.5 USD');
+  assert.deepEqual(app.calls.at(-1)[2].amount, { value: 1500.5, currency: 'USD' });
+  await run(app, ['update-deal', 'DOM-7', '--amount', 'none']);
+  assert.equal(app.calls.at(-1)[2].amount, null);
+  for (const amount of ['1500', '1,500 USD', '-5 USD', '5 dollars']) await assert.rejects(runCommand(site(), ['update-deal', 'DOM-7', `--amount=${amount}`], '', []), /1500 USD/, amount);
+});
+
+test('of what a client has sent only pictures and documents come to this computer, under names of our own', async () => {
+  const files = [['f1', 'CLAUDE.md'], ['f2', 'setup.exe'], [null, 'lost.pdf']].map(([id, name]) => ({ id, name, size: 5 }));
+  const app = site({ ...deal, request: { ...deal.request, files } });
+  const answer = app.request;
+  app.request = async (method, at, body) => (at.endsWith('/attachments') ? { attachments: files.filter((f) => f.id).map((f) => ({ id: f.id, fileName: f.name, downloadUrl: 'http://files' })) } : answer(method, at, body));
+  const kept = [];
+  const keep = async (file) => (kept.push(file.fileName), `/run/${file.fileName}`);
+  const shown = JSON.parse(await runCommand(app, ['deal', 'DOM-7'], undefined, [], keep));
+  assert.deepEqual(kept, ['attachment.md']);
+  assert.deepEqual(shown.request.files, [{ name: 'CLAUDE.md', path: '/run/attachment.md' }, { name: 'setup.exe', path: null }, { name: 'lost.pdf', path: null }]);
 });
