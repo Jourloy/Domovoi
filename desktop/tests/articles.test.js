@@ -9,6 +9,7 @@ const { after, before, test } = require('node:test');
 const { claude, codex } = require('../src/agents');
 const { runCommand } = require('../src/commands');
 const { DomovoiApp } = require('../src/domovoi');
+const freePictures = require('../src/free-pictures');
 const pages = require('../src/pages');
 const pauses = require('../src/pauses');
 
@@ -62,7 +63,7 @@ test('a page is read as a visitor sees it, and a quote is found in spite of its 
 });
 
 const article = { identifier: 'DOM-1', stage: 'research', assignee: { name: 'Codex' }, title: 'Chairs', description: 'Chairs for home', project: { name: 'Farm' }, language: 'en', languages: ['de', 'ru'], minutes: 5, words: [850, 1150], minSources: 5,
-  versions: [], sources: [], facts: [], knowledge: [{ id: 'k1', kind: 'note', use: 'cite', title: 'Ours', body: 'We have sold chairs since 1990.' }] };
+  versions: [], sources: [], facts: [], credits: [], pictures: [], showSources: true, knowledge: [{ id: 'k1', kind: 'note', use: 'cite', title: 'Ours', body: 'We have sold chairs since 1990.' }] };
 function site(now = article) {
   const calls = [];
   return { calls, ws: async (at) => at, request: async (method, at, body) => {
@@ -98,12 +99,12 @@ test('the app looks for the quotes itself: what is not on the page is refused', 
 
 test('an article is shown with its research, plan and texts as files', async () => {
   const version = (id, kind, language, more) => ({ id, kind, language, number: 1, title: 'T', slug: 't', description: 'D', tags: ['a'], coverAlt: '', body: `${kind} ${id}`, ...more });
-  const now = { ...article, stage: 'localization', acceptedVersionId: 'v1', facts: [{ number: 1, source: 1, claim: 'C', quote: 'Q', state: 'found', note: '' }, { number: 2, source: 1, claim: 'C2', quote: 'Q2', state: 'wrong', note: 'old' }],
+  const now = { ...article, stage: 'localization', acceptedVersionId: 'v1', coverId: 'c1', coverAlt: 'A blue chair', facts: [{ number: 1, source: 1, claim: 'C', quote: 'Q', state: 'found', note: '' }, { number: 2, source: 1, claim: 'C2', quote: 'Q2', state: 'wrong', note: 'old' }],
     sources: [{ number: 1, url: 'https://a.example', title: 'A', published: '2026' }],
     versions: [version('v2', 'text', 'en'), version('d1', 'text', 'de', { sourceId: 'v1' }), version('r1', 'text', 'ru', { sourceId: 'v0' }), version('v1', 'text', 'en'), version('p1', 'plan', 'en')] };
   const shown = JSON.parse(await runCommand(site(now), ['article', 'DOM-1'], undefined, [], kept));
   assert.deepEqual([shown.missing, Object.keys(shown.files)], [['ru'], ['research', 'plan', 'text', 'de', 'ru']]);
-  assert.match(fs.readFileSync(shown.files.text, 'utf8'), /text v1/, 'translations are made from the accepted text');
+  assert.match(fs.readFileSync(shown.files.text, 'utf8'), /coverAlt: "A blue chair"[^]*text v1/, 'translations are made from the accepted text');
   assert.match(fs.readFileSync(shown.files.research, 'utf8'), /\[\^1\] C\n> Q[^]*\[\^2\] WRONG, do not use: C2/);
   assert.equal(shown.knowledge[0].text, 'We have sold chairs since 1990.');
 });
@@ -131,4 +132,49 @@ test('an older site has no articles, and the site’s details reach the agent', 
   const app = Object.assign(new DomovoiApp('https://site.example', 'k'), { slug: 'ws' });
   assert.deepEqual(await app.staged('article', ['Farm']), []);
   await assert.rejects(app.request('POST', '/x', {}), /Too few sources: 4 \/ 5/);
+});
+
+test('free pictures are found and taken by the app, with their author and licence', async (t) => {
+  reachable(true);
+  const calls = [];
+  let busy = 1;
+  const page = (pageid, License, more, meta) => ({ pageid, index: pageid, title: `File:Chair ${pageid}.jpg`, imageinfo: [{ width: 2000, height: 1000, mime: 'image/jpeg', url: '', thumburl: `${base2}/small.jpg`, descriptionurl: `https://commons.example/${pageid}`,
+    extmetadata: { License: { value: License }, LicenseShortName: { value: 'CC BY-SA 4.0' }, LicenseUrl: { value: 'http://cc.example/by-sa' }, Artist: { value: '<a href="/x">Ann &amp; Bob</a><span style="display:none">Ann</span>' }, ...meta }, ...more }] });
+  const pictures = http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://x');
+    calls.push(`${req.method} ${url.pathname}`);
+    const json = (body) => res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
+    if (req.method === 'PUT') return req.resume().on('end', () => res.writeHead(200).end());
+    if (url.pathname.endsWith('.jpg')) return res.writeHead(200, { 'Content-Type': 'image/jpeg' }).end('jpeg');
+    if (url.pathname === '/openverse/') return url.searchParams.get('format') !== 'json' ? res.end('<!DOCTYPE html>') : json({ results: [
+      { id: 'o-1', title: 'Desk', creator: 'Cy', license: 'by', license_version: '2.0', license_url: 'https://cc.example/by', foreign_landing_url: 'https://photos.example/1', url: `${base2}/big.jpg`, thumbnail: `${base2}/small.jpg`, width: 1024, height: 700 },
+      { id: 'o-2', title: 'Shop', creator: 'Cy', license: 'by-nc', foreign_landing_url: 'https://photos.example/2', url: `${base2}/big.jpg`, thumbnail: `${base2}/small.jpg`, width: 1024 }] });
+    if (busy-- > 0) return json({ error: { code: 'cirrussearch-too-busy-error' } });
+    if (url.searchParams.has('pageids')) return json({ query: { pages: [page(1, 'cc-by-sa-4.0')] } });
+    return json({ query: { pages: [page(4, 'cc-by-nc-2.0'), page(3, 'cc-by-4.0', { width: 600 }), page(2, 'cc-by-4.0', {}, { Restrictions: { value: 'personality' } }), page(1, 'cc-by-sa-4.0')] } });
+  });
+  await new Promise((done) => pictures.listen(0, '127.0.0.1', done));
+  const base2 = `http://127.0.0.1:${pictures.address().port}`;
+  const usual = { ...freePictures.hosts };
+  Object.assign(freePictures.hosts, { commons: `${base2}/commons`, openverse: `${base2}/openverse/`, wait: 1 });
+  t.after(() => {
+    Object.assign(freePictures.hosts, usual);
+    pictures.close();
+  });
+
+  const app = site({ ...article, stage: 'pictures', pictures: ['found'] });
+  const usualRequest = app.request;
+  app.request = (method, at, body) => (method === 'POST' && at.endsWith('/attachments') ? { upload: { id: 'u1', partSize: 100, parts: [`${base2}/put`] } } : at.endsWith('/complete') ? { attachment: { id: 'f1' } } : usualRequest(method, at, body));
+  await assert.rejects(runCommand({ ...app, offline: true }, ['pictures-find', 'chair'], undefined, [], kept), /the web is closed/);
+  const found = JSON.parse(await runCommand(app, ['pictures-find', 'office chair'], undefined, [], kept));
+  assert.deepEqual(found.map((p) => [p.id, p.title, p.author, p.license]), [['commons:1', 'Chair 1', 'Ann & Bob', 'CC BY-SA 4.0'], ['openverse:o-1', 'Desk', 'Cy', 'CC BY 2.0']]);
+  assert.equal(fs.readFileSync(found[0].path, 'utf8'), 'jpeg');
+  const taken = JSON.parse(await runCommand(app, ['article-picture', 'DOM-1', '--found', 'commons:1'], undefined, [], kept));
+  assert.equal(taken.markdown, '![what it shows](attachment:f1)');
+  assert.deepEqual(app.calls.at(-1), ['POST', '/articles/DOM-1/credits', { attachmentId: 'f1', title: 'Chair 1', author: 'Ann & Bob', license: 'CC BY-SA 4.0', licenseUrl: 'https://cc.example/by-sa', url: 'https://commons.example/1' }]);
+  assert.ok(calls.includes('PUT /put'));
+  await runCommand(app, ['article-cover', 'DOM-1', '--found', 'commons:1', '--alt', 'A chair'], undefined, [], kept);
+  assert.deepEqual(app.calls.at(-1), ['PUT', '/articles/DOM-1/cover', { attachmentId: 'f1', alt: 'A chair' }]);
+  await assert.rejects(runCommand(site({ ...article, stage: 'pictures', pictures: ['drawn'] }), ['article-picture', 'DOM-1', '--found', 'commons:1'], undefined, [], kept), /does not take found/);
+  await assert.rejects(runCommand(app, ['article-picture', 'DOM-1', '--found', 'https://x.example'], undefined, [], kept), /not an id/);
 });

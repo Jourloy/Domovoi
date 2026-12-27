@@ -4,8 +4,10 @@
 // The sessions the owner starts themselves use the same commands as MCP tools: see mcp.js.
 const { randomUUID } = require('crypto');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { parseArgs } = require('util');
+const freePictures = require('./free-pictures');
 const pages = require('./pages');
 const services = require('./services');
 
@@ -110,7 +112,10 @@ domovoi article-facts <ID> --file -    judge facts as JSON: [{"fact": 2, "wrong"
 domovoi article-version <ID> --file - [--language CODE] [--title TEXT --slug TEXT --description TEXT --tag TEXT ... --cover-alt TEXT]
                                    a new version of the plan (its --title and the text) or of the article in Markdown; with a language
                                    from languages it is the translation into it. [^2] after a sentence names fact 2 behind it
-domovoi article-cover <ID> --alt TEXT --attach PATH    the cover: one picture, and what is on it in words
+domovoi pictures-find "WORDS"      free pictures a blog may show, for a few English words: ids, authors, licences and small copies
+                                   to look at. For articles whose \`pictures\` has "found"
+domovoi article-picture <ID> --found ID    take one of them for the text: gives attachment:… for ![what it shows](attachment:…)
+domovoi article-cover <ID> --alt TEXT --attach PATH | --found ID    the cover: one picture, and what is on it in words
 domovoi article-submit <ID>        hand the article on: your stage is done
 domovoi article-return <ID> --file -    send the article you are checking or planning back with what to change
 domovoi measure <ID>               a measurement: the fixed metrics of the project, the method and numbers of the last one, and the
@@ -217,7 +222,9 @@ const COMMANDS = {
   'article-research': { run: saveResearch, id: true, options: TEXT },
   'article-facts': { run: judgeFacts, id: true, options: TEXT },
   'article-version': { run: addArticleVersion, id: true, attach: true, options: { ...TEXT, language: text, title: text, slug: text, description: text, tag: many, 'cover-alt': text } },
-  'article-cover': { run: addCover, id: true, attach: true, options: { alt: text } },
+  'pictures-find': { run: findPictures, id: true, options: {} },
+  'article-picture': { run: takePicture, id: true, options: { found: text } },
+  'article-cover': { run: addCover, id: true, attach: true, options: { alt: text, found: text } },
   'article-submit': { run: submitArticle, id: true, options: {} },
   'article-return': { run: returnArticle, id: true, options: TEXT },
   build: { run: showBuild, id: true, options: {} },
@@ -554,7 +561,7 @@ async function showArticle(app, _, id, files, keep) {
   const done = {
     research: a.sources.length ? await save('research', researchText(a), a.updatedAt) : undefined,
     plan: plan && await save('plan', articleText(plan), plan.id),
-    text: words && await save(`text-${a.language}`, articleText(words), words.id),
+    text: words && await save(`text-${a.language}`, articleText({ ...words, coverAlt: a.coverAlt }), `${words.id}:${a.coverId}`),
   };
   for (const language of a.languages) {
     const v = newest('text', language);
@@ -575,6 +582,8 @@ async function showArticle(app, _, id, files, keep) {
     minutes: a.minutes,
     words: a.words,
     minSources: a.minSources,
+    showSources: a.showSources,
+    pictures: a.pictures,
     sources: a.sources.length,
     facts: a.facts.length,
     files: done,
@@ -584,7 +593,7 @@ async function showArticle(app, _, id, files, keep) {
       ...(k.kind === 'link' && { url: k.body, ...await openLink(k, keep) }),
       ...(k.kind === 'file' && { path: await keep({ id: k.id, fileName: k.title, downloadUrl: k.downloadUrl }) }),
     }))),
-    attachments: await Promise.all(shown.map(async (f) => ({ attachment: f.id, cover: f.id === a.coverId || undefined, file: f.fileName, path: await keep(f) }))),
+    attachments: await Promise.all(shown.map(async (f) => ({ attachment: f.id, cover: f.id === a.coverId || undefined, author: a.credits.find((c) => c.attachmentId === f.id)?.author, file: f.fileName, path: await keep(f) }))),
     comments: comments.map(remark),
   };
 }
@@ -642,9 +651,41 @@ async function addArticleVersion(app, v, id, files) {
   return { ...articleNow(a), versions: a.versions.map((x) => ({ kind: x.kind, language: x.language, number: x.number })) };
 }
 
+async function findPictures(app, _, words, files, keep) {
+  if (app.offline) throw new Error('This stage works from what has been found already: the web is closed.');
+  const found = await freePictures.find(words);
+  return Promise.all(found.map(async ({ id, title, author, license, url, width, height, small }) => ({
+    id, title, author, license, url, size: `${width} × ${height}`,
+    path: await keep({ id: `small:${id}`, fileName: `picture.${small.kind}`, base64: small.body.toString('base64') }),
+  })));
+}
+
+// Whose the picture is comes from the site it was taken from, not from the agent.
+async function givePicture(app, id, found) {
+  const { article: a } = await call(app, 'GET', at('articles', id));
+  if (a.stage !== 'pictures' || !a.pictures.includes('found')) throw new Error('The article does not take found pictures now.');
+  const { title, author, license, licenseUrl, url, kind, body } = await freePictures.take(found);
+  const folder = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'domovoi-picture-'));
+  try {
+    const file = path.join(folder, `picture.${kind}`);
+    await fs.promises.writeFile(file, body);
+    const { attachment } = await sendFile(app, `${at('issues', id)}/attachments`, file, `${found.replace(/\W+/g, '-')}.${kind}`);
+    await call(app, 'POST', `${at('articles', id)}/credits`, { attachmentId: attachment.id, title, author, license, licenseUrl, url });
+    return { attachment, author, license };
+  } finally {
+    await fs.promises.rm(folder, { recursive: true, force: true });
+  }
+}
+
+async function takePicture(app, v, id) {
+  if (!v.found) throw new Error('Say which picture: --found with its id from `domovoi pictures-find`.');
+  const { attachment, author, license } = await givePicture(app, id, v.found);
+  return { markdown: `![what it shows](attachment:${attachment.id})`, author, license };
+}
+
 async function addCover(app, v, id, files) {
-  if (!v.alt || files.length !== 1) throw new Error('A cover needs one picture (--attach PATH) and what is on it (--alt TEXT).');
-  const { attachment } = await sendFile(app, `${at('issues', id)}/attachments`, files[0].copy, path.basename(files[0].path));
+  if (!v.alt || files.length + (v.found ? 1 : 0) !== 1) throw new Error('A cover needs one picture (--attach PATH or --found ID) and what is on it (--alt TEXT).');
+  const { attachment } = v.found ? await givePicture(app, id, v.found) : await sendFile(app, `${at('issues', id)}/attachments`, files[0].copy, path.basename(files[0].path));
   return articleNow((await call(app, 'PUT', `${at('articles', id)}/cover`, { attachmentId: attachment.id, alt: v.alt })).article);
 }
 

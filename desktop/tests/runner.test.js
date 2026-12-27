@@ -2486,9 +2486,11 @@ test('stopping an order ends the process of its agent', { skip: process.platform
 
 test('each stage of an article is a conversation of its own next to other work, and only some of them see the web', () => {
   const r = runner();
-  const stages = ['research', 'plan', 'writing', 'check', 'cover', 'localization'];
-  const jobs = stages.map((stage) => r.projectJobs(settings, ['claude'], 'Farm', [], [{ ...model, kind: 'article', stage, agent: 'claude' }])[0]);
-  assert.deepEqual(jobs.map((j) => [j.template, j.apart, j.aside, j.web, j.draws]), stages.map((s) => [`article-${s}`, s, true, ['research', 'check', 'localization'].includes(s), s === 'cover']));
+  const stages = ['research', 'plan', 'writing', 'check', 'pictures', 'localization'];
+  const jobs = stages.map((stage) => r.projectJobs(settings, ['claude'], 'Farm', [], [{ ...model, kind: 'article', stage, pictures: ['drawn', 'found'], agent: 'claude' }])[0]);
+  assert.deepEqual(jobs.map((j) => [j.template, j.apart, j.aside, j.web, j.draws]), stages.map((s) => [`article-${s}`, s, true, ['research', 'check', 'pictures', 'localization'].includes(s), s === 'pictures']));
+  const [finds] = r.projectJobs(settings, ['claude'], 'Farm', [], [{ ...model, kind: 'article', stage: 'pictures', pictures: ['found'], agent: 'claude' }]);
+  assert.equal(finds.draws, false, 'nothing is drawn for found pictures');
   for (const job of jobs) assert.match(r.task(job), /domovoi article DOM-1/);
   // A comment is answered with the web only where the stage has it, whoever answers.
   for (const [stage, web] of [['research', true], ['review', false]]) {

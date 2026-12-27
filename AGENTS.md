@@ -185,6 +185,10 @@ keep it so. Each stage is a conversation of its own, its prompt is `desktop/prom
 The API sends articles to blogs by itself (`backend/src/blogs.rs`). The contract of the blog is `backend/src/blog.md`: people's sites
 already follow it, so only add to it. Requests to addresses people have typed go through `backend/src/outside.rs`. The key of a
 blog is shown once and never gets into the issue, a log or an answer.
+A person chooses whether readers see the sources (`show_sources`): agents mark the facts either way, only what goes out has no marks.
+Pictures are asked for too (`pictures`: `drawn`, `found` or both). Whose a found picture is and on what terms the app takes from the
+site itself (`desktop/src/free-pictures.js`), never from an agent, and the credit is shown even when the sources are not: the
+licences require it.
 
 The archive (`backend/src/archive.rs`, "Archive" in `docs/api.md`) is the mark `archived_at` on a project, an issue or an analysis
 report. A new query that shows projects and issues or gives them to agents must leave out both archived issues and everything of

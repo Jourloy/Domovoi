@@ -33,9 +33,9 @@ an article is known by `id` and `language` together, never by the address or the
 | `tags` | A list of words in this language |
 | `minutes` | How long it takes to read |
 | `body` | Markdown (GFM). Headings begin with `##`: the title is not in it. Files are written as `attachment:<id>` |
-| `cover` | `null` or a file with `alt` |
+| `cover` | `null` or a file with `alt` and `credit`: `null`, or whose picture it is, `{"title", "author", "license", "licenseUrl", "url"}` |
 | `files` | The files the body shows: `{"id", "name", "contentType", "size", "url"}` |
-| `sources` | `{"title", "url", "published"}` in the order the body numbers them |
+| `sources` | `{"title", "url", "published"}` in the order the body numbers them. Empty when the owner does not show them: no heading and no list then |
 | `publishedAt`, `updatedAt` | ISO 8601 |
 
 What to do with it:
@@ -46,7 +46,9 @@ What to do with it:
 3. Save the article. If `slug` has changed, keep the old one and redirect it to the new one with `301`. If another article of the
    same language has this `slug`, answer `409`.
 4. Refresh what is cached: the page, its other languages, the list, the sitemap and the feed.
-5. Answer `{"url": "https://example.com/en/blog/how-to-choose-a-chair"}`: the full address of the page.
+5. If the cover has a `credit`, show it next to the cover: the title as a link to `url`, the author, the license as a link to
+   `licenseUrl`, which may be empty. The licenses require it. Under pictures in the body it is there already.
+6. Answer `{"url": "https://example.com/en/blog/how-to-choose-a-chair"}`: the full address of the page.
 
 `body` is text from outside. Turn it into HTML with raw HTML switched off, and let links be only `http`, `https` and `mailto`.
 

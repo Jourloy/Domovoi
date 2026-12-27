@@ -50,7 +50,7 @@ CREATE TABLE blogs (
 CREATE TABLE articles (
     issue_id uuid PRIMARY KEY REFERENCES issues ON DELETE CASCADE,
     stage text NOT NULL DEFAULT 'idea' CHECK (stage IN ('idea', 'research', 'plan', 'plan_review', 'writing', 'check',
-        'cover', 'review', 'localization', 'publication', 'published')),
+        'pictures', 'review', 'localization', 'publication', 'published')),
     stage_at timestamptz NOT NULL DEFAULT now(),
     -- How long it takes to read.
     minutes integer NOT NULL CHECK (minutes BETWEEN 3 AND 60),
@@ -58,6 +58,10 @@ CREATE TABLE articles (
     language text NOT NULL,
     languages text[] NOT NULL DEFAULT '{}',
     review_plan boolean NOT NULL,
+    -- Whether readers see what the text rests on. The facts are kept and checked either way.
+    show_sources boolean NOT NULL DEFAULT true,
+    -- Where agents take pictures from: drawn by the artist, found on sites with free ones. Empty: no pictures.
+    pictures text[] NOT NULL DEFAULT '{}' CHECK (pictures <@ ARRAY['drawn', 'found']),
     -- NULL: a person has not said when. In the past: as soon as it is accepted.
     publish_at timestamptz,
     cover_id uuid REFERENCES attachments ON DELETE SET NULL,
@@ -89,6 +93,8 @@ CREATE TABLE article_versions (
     -- Of a translation: the text it was made from, and what the cover is called in its language.
     source_id uuid REFERENCES article_versions ON DELETE CASCADE,
     cover_alt text NOT NULL DEFAULT '',
+    -- Only pictures were added: the words are of whoever wrote the version before.
+    pictured boolean NOT NULL DEFAULT false,
     created_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (issue_id, kind, language, number)
 );
@@ -122,6 +128,19 @@ CREATE TABLE article_facts (
     FOREIGN KEY (issue_id, source) REFERENCES article_sources ON DELETE CASCADE
 );
 
+-- Whose the found pictures are and on what terms, as the site with free pictures says.
+CREATE TABLE article_credits (
+    attachment_id uuid PRIMARY KEY REFERENCES attachments ON DELETE CASCADE,
+    issue_id uuid NOT NULL REFERENCES articles ON DELETE CASCADE,
+    title text NOT NULL,
+    author text NOT NULL,
+    license text NOT NULL,
+    -- Empty for the public domain.
+    license_url text NOT NULL,
+    -- The page of the picture.
+    url text NOT NULL
+);
+
 -- What the blog has, language by language.
 CREATE TABLE article_publications (
     issue_id uuid NOT NULL REFERENCES articles ON DELETE CASCADE,
@@ -147,10 +166,10 @@ CREATE TABLE article_publications (
 -- Who does a stage of an article: whoever does it already or has written it before, then the agents of the role by turns.
 CREATE FUNCTION article_hand(issue uuid, stage text) RETURNS TABLE (agent uuid, model text, role uuid) LANGUAGE sql STABLE AS $$
     WITH a AS (
-        SELECT i.workspace_id, i.project_id, i.number, CASE WHEN x.stage = $2 THEN x.agent_id END AS now,
+        SELECT i.workspace_id, i.project_id, i.number, x.pictures, CASE WHEN x.stage = $2 THEN x.agent_id END AS now,
                (SELECT v.author_id FROM article_versions v WHERE v.issue_id = $1 AND CASE $2
                     WHEN 'research' THEN v.kind = 'research' WHEN 'plan' THEN v.kind = 'plan'
-                    WHEN 'writing' THEN v.kind = 'text' AND v.source_id IS NULL
+                    WHEN 'writing' THEN v.kind = 'text' AND v.source_id IS NULL AND NOT v.pictured
                     WHEN 'localization' THEN v.kind = 'text' ELSE false END
                 ORDER BY v.created_at DESC LIMIT 1) AS author
         FROM articles x JOIN issues i ON i.id = x.issue_id WHERE x.issue_id = $1
@@ -161,7 +180,9 @@ CREATE FUNCTION article_hand(issue uuid, stage text) RETURNS TABLE (agent uuid, 
             WHEN 'writing' THEN ARRAY['writer', 'lead']
             WHEN 'localization' THEN ARRAY['writer', 'lead']
             WHEN 'check' THEN ARRAY['checker']
-            WHEN 'cover' THEN ARRAY['artist'] ELSE '{}' END) WITH ORDINALITY AS k(skill, n),
+            -- Anybody can look for a picture, only an artist draws.
+            WHEN 'pictures' THEN CASE WHEN 'found' = ANY(a.pictures) THEN ARRAY['artist', 'writer', 'lead']
+                WHEN 'drawn' = ANY(a.pictures) THEN ARRAY['artist'] ELSE '{}' END ELSE '{}' END) WITH ORDINALITY AS k(skill, n),
             skilled_role(a.workspace_id, a.project_id, k.skill) s
         ORDER BY k.n LIMIT 1
     )

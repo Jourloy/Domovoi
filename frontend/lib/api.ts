@@ -198,7 +198,7 @@ export type ArticleStage =
 	| "plan_review"
 	| "writing"
 	| "check"
-	| "cover"
+	| "pictures"
 	| "review"
 	| "localization"
 	| "publication"
@@ -226,6 +226,10 @@ export type ArticleVersion = {
 export type ArticleSource = {number: number; url: string | null; knowledgeId: string | null; title: string; published: string};
 /** `found` — the app has read the quote at the source, `unread` — the page would not open, `wrong` — a check has turned it down. */
 export type ArticleFact = {number: number; source: number; claim: string; quote: string; state: "found" | "unread" | "wrong"; note: string};
+/** `drawn` by the artist, `found` on sites with free pictures. */
+export type PictureWay = "drawn" | "found";
+/** Whose a found picture is and on what terms: readers see it under the picture. */
+export type ArticleCredit = {attachmentId: string; title: string; author: string; license: string; licenseUrl: string; url: string};
 export type BlogCheck = "opens" | "indexed" | "title" | "description" | "canonical" | "data" | "languages" | "sitemap";
 /** The article on the blog in one language. */
 export type ArticlePublication = {
@@ -259,6 +263,10 @@ export type ArticleBrief = {
 	languages: string[];
 	/** A person looks at the outline before the text is written. */
 	reviewPlan: boolean;
+	/** Whether readers see the marks and the list of sources. */
+	showSources: boolean;
+	/** Where agents take pictures from; empty: no pictures. */
+	pictures: PictureWay[];
 	publishAt: string | null;
 	coverId: string | null;
 	coverAlt: string;
@@ -286,12 +294,13 @@ export type Article = ArticleBrief & {
 	versions: ArticleVersion[];
 	sources: ArticleSource[];
 	facts: ArticleFact[];
+	credits: ArticleCredit[];
 	publications: ArticlePublication[];
 	/** `null` — the project has no blog; otherwise whether its address is known. */
 	blog: boolean | null;
 };
 /** What people decide about an article. */
-export type ArticleSettings = {minutes: number; language: string; languages: string[]; reviewPlan: boolean; publishAt: string | null};
+export type ArticleSettings = Pick<ArticleBrief, "minutes" | "language" | "languages" | "reviewPlan" | "showSources" | "pictures" | "publishAt">;
 export type ArticleText = Pick<ArticleVersion, "title" | "slug" | "description" | "tags" | "body" | "coverAlt"> & {language: string};
 
 export type KnowledgeUse = "cite" | "context" | "style";

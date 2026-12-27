@@ -11,7 +11,7 @@ import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
 import {api, errorText, type Article, type ArticleFact, type ArticlePublication, type ArticleVersion} from "@/lib/api";
 import {languageName} from "@/lib/analytics";
-import {blogCheckNames, latestOf, publicationState, readingMinutes, withSources, wordCount, type PublicationState} from "@/lib/articles";
+import {blogCheckNames, latestOf, publicationState, readingMinutes, creditLine, withCredits, withoutSources, withSources, wordCount, type PublicationState} from "@/lib/articles";
 import {ago, count, formatDateTime} from "@/lib/format";
 import {t} from "@/lib/language";
 import type {Run} from "./article-view";
@@ -117,9 +117,9 @@ export function Texts({article, run}: {article: Article; run: Run}) {
 			<div className={styles.article} lang={own}>
 				<Cover article={article} version={shown} run={run} />
 				<h2>{shown.title}</h2>
-				<Markdown text={withSources(shown.body, article.facts, article.sources)} tone="article" />
+				<Markdown text={withCredits(article.showSources ? withSources(shown.body, article.facts, article.sources) : withoutSources(shown.body), article.credits)} tone="article" />
 			</div>
-			{sources.length ? (
+			{article.showSources && sources.length ? (
 				<section className={styles.cited} aria-label={t("Sources")}>
 					<h3 className={app.h3}>{t("Sources")}</h3>
 					<ol>
@@ -156,6 +156,7 @@ function Cover({article, version, run}: {article: Article; version: ArticleVersi
 	const input = useRef<HTMLInputElement>(null);
 	const [busy, setBusy] = useState(false);
 	const file = attachments?.find(item => item.id === article.coverId);
+	const credit = article.credits.find(item => item.attachmentId === article.coverId);
 	const save = (attachmentId: string | null, alt: string) =>
 		run(() => api.setArticleCover(ws.slug, article.identifier, {attachmentId, alt}), t("Could not change the cover."));
 	const upload = async (picture: File) => {
@@ -175,6 +176,7 @@ function Cover({article, version, run}: {article: Article; version: ArticleVersi
 				// eslint-disable-next-line @next/next/no-img-element -- signed storage URL
 				<img src={file.url} alt={version.coverAlt || article.coverAlt} />
 			) : null}
+			{credit ? <Markdown text={creditLine(credit)} tone="article" /> : null}
 			<div className={issueStyles.formActions}>
 				<Button size="sm" variant="ghost" disabled={busy} onClick={() => input.current?.click()}>
 					<ImageIcon aria-hidden="true" strokeWidth={1.5} />

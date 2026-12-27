@@ -1,5 +1,5 @@
 /* The team of a project: who is in it, what each kind of role is for, and the way an issue takes through it. */
-import type {ArticleStage, AskRule, Automation, Model, ModelStage, PathStep, TeamRole, RoleInput, Roles, Skill, User} from "./api";
+import type {ArticleStage, AskRule, Automation, Model, ModelStage, PictureWay, PathStep, TeamRole, RoleInput, Roles, Skill, User} from "./api";
 import {t} from "./language";
 import type {ModelWay} from "./models";
 
@@ -491,14 +491,15 @@ export function modelQuality(team: TeamRole[], kind: ModelKind, performer: User 
 }
 
 /** Who does a stage of an article, like `article_hand` in the database. */
-export function articleRole(team: TeamRole[], stage: ArticleStage): TeamRole | undefined {
+export function articleRole(team: TeamRole[], stage: ArticleStage, pictures: PictureWay[] = ["drawn", "found"]): TeamRole | undefined {
 	const skills: Partial<Record<ArticleStage, Skill[]>> = {
 		research: ["researcher", "lead", "writer"],
 		plan: ["lead", "writer"],
 		writing: ["writer", "lead"],
 		localization: ["writer", "lead"],
 		check: ["checker"],
-		cover: ["artist"],
+		// Anybody can look for a picture, only an artist draws.
+		pictures: pictures.includes("found") ? ["artist", "writer", "lead"] : pictures.includes("drawn") ? ["artist"] : [],
 	};
 	for (const skill of skills[stage] ?? []) {
 		const role = skilled(team, skill);
@@ -507,10 +508,10 @@ export function articleRole(team: TeamRole[], stage: ArticleStage): TeamRole | u
 }
 
 /** The way of an article through the team. */
-export function articleRoute(team: TeamRole[], {reviewPlan = true, translated = true} = {}): Stop[] {
+export function articleRoute(team: TeamRole[], {reviewPlan = true, translated = true, pictures = ["drawn", "found"]}: {reviewPlan?: boolean; translated?: boolean; pictures?: PictureWay[]} = {}): Stop[] {
 	const stops = [you("start", t("Say what to write about"), t("The topic and your wishes in one field. You also choose how long the article takes to read and its languages."), t("Your idea"), t("Topic and wishes"))];
 	const add = (stage: ArticleStage, task: string, stop: Omit<Parameters<typeof by>[4], "key">) =>
-		stops.push(by(articleRole(team, stage), [], t("Nobody yet"), task, {key: stage, ...stop}));
+		stops.push(by(articleRole(team, stage, pictures), [], t("Nobody yet"), task, {key: stage, ...stop}));
 	const slot = (skill: Template["skill"], label: string) =>
 		stops.push({key: skill, who: "slot", skill, faces: [], name: templateOf(skill)!.name, label, about: "", gets: "", gives: "", told: []});
 	add("research", t("Research"), {
@@ -541,9 +542,14 @@ export function articleRoute(team: TeamRole[], {reviewPlan = true, translated = 
 			gives: t("Notes, or a yes"),
 		});
 	} else slot("checker", t("Would check the facts"));
-	if (skilled(team, "artist")) {
-		add("cover", t("Cover"), {label: t("Draws the cover"), about: t("One picture for the page and for links in social networks."), gets: t("An article"), gives: t("A cover")});
-	} else slot("artist", t("Would draw a cover"));
+	const draws = Boolean(skilled(team, "artist")) && pictures.includes("drawn");
+	if (articleRole(team, "pictures", pictures)) add("pictures", t("Pictures"), {
+		label: draws ? (pictures.includes("found") ? t("Draws and finds pictures") : t("Draws pictures")) : t("Finds pictures"),
+		about: t("A cover and pictures for the text, when you ask for them. Found ones come from sites with free pictures, with the author named under each."),
+		gets: t("An article"),
+		gives: t("An article with pictures"),
+	});
+	if (pictures.includes("drawn") && !skilled(team, "artist")) slot("artist", t("Would draw pictures"));
 	stops.push(you("review", t("Read and accept"), t("You see the text with its sources. Correct it yourself or say what to change."), t("An article"), t("Yes, or what to change")));
 	if (translated) add("localization", t("Translations"), {
 		label: t("Translates"),

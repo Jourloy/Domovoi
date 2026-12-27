@@ -82,11 +82,13 @@ const RUN_KINDS = ['check', 'work', 'groom', 'comment', 'council', 'summary', 'v
 const ASIDE = { build: ['analysis', 'references'], article: STAGES.article, model: ['brief', 'references', 'motion_references', 'asset_plan'] };
 
 // The stages whose work is pictures: they wait while the agent's image tool is out of its limit.
-const DRAWS = { build: ['references'], article: ['cover'], model: ['references', 'motion_references'] };
+const DRAWS = { build: ['references'], article: ['pictures'], model: ['references', 'motion_references'] };
+// An article may take only found pictures: then nothing is drawn for it.
+const draws = ({ kind, stage, pictures }) => Boolean(DRAWS[kind]?.includes(stage)) && (kind !== 'article' || pictures.includes('drawn'));
 
 // The stages of an article that read the web. The others know what the owner has told only for the agents' own understanding,
 // and the site keeps it from these (`knowledge.rs`).
-const READS_WEB = ['research', 'check', 'localization'];
+const READS_WEB = ['research', 'check', 'pictures', 'localization'];
 
 // The stages that put an accepted 3D model or animation into the project's repository.
 const savesModel = (v) => v?.kind === 'model' && ['saving', 'saving_animation'].includes(v.stage);
@@ -836,7 +838,7 @@ class Runner extends EventEmitter {
       add('comment', agent, { identifier: id, ...p }, kind ? `${kind}-comment` : 'comment', { id, title: p.title, project, status: p.status, comments, to: workOf(agent)?.to || s.afterTesting || 'the status for review' });
       const now = staged.find((v) => v.identifier === id && v.agent === agent); // the stage may have changed since the comment
       const taskIndex = kind === 'build' ? staged.find((v) => v.identifier === id)?.taskIndex : undefined;
-      Object.assign(jobs.at(-1), { comments: mine, staged: kind, saves: savesModel(now), draws: agent === p[kind]?.agent && Boolean(DRAWS[kind]?.includes(p[kind]?.stage)), stageAt: p[kind]?.stageAt, ...(kind === 'article' && { apart: p.article.stage, web: READS_WEB.includes(p.article.stage) }), ...(agent === p[kind]?.agent && { apart: apart(kind, p[kind].stage, taskIndex), place: placeOf({ stage: p[kind].stage, taskIndex }) }) });
+      Object.assign(jobs.at(-1), { comments: mine, staged: kind, saves: savesModel(now), draws: agent === p[kind]?.agent && draws({ ...p[kind], kind, pictures: now?.pictures ?? [] }), stageAt: p[kind]?.stageAt, ...(kind === 'article' && { apart: p.article.stage, web: READS_WEB.includes(p.article.stage) }), ...(agent === p[kind]?.agent && { apart: apart(kind, p[kind].stage, taskIndex), place: placeOf({ stage: p[kind].stage, taskIndex }) }) });
     }
     // A question waits for an answer. After two failures, editing the issue also requests a retry.
     const open = (i) => {
@@ -882,7 +884,7 @@ class Runner extends EventEmitter {
       const template = v.isSet ? 'model-set' : v.automatic ? 'asset' : v.kind;
       add(v.kind, v.agent, v, `${template}-${v.stage}`, { id: v.identifier, title: v.title, project, part: v.part });
       // A part must not go on in the conversation where the model was built.
-      Object.assign(jobs.at(-1), { staged: v.kind, saves: savesModel(v), draws: Boolean(DRAWS[v.kind]?.includes(v.stage)), stageAt: v.stageAt, place: placeOf(v), part: v.part, runsOn: v.runsOn, role: v.role, web: v.kind === 'article' && READS_WEB.includes(v.stage), aside: Boolean(ASIDE[v.kind]?.includes(v.stage)), apart: v.part ? v.stageAt : apart(v.kind, v.stage, v.taskIndex) });
+      Object.assign(jobs.at(-1), { staged: v.kind, saves: savesModel(v), draws: draws(v), stageAt: v.stageAt, place: placeOf(v), part: v.part, runsOn: v.runsOn, role: v.role, web: v.kind === 'article' && READS_WEB.includes(v.stage), aside: Boolean(ASIDE[v.kind]?.includes(v.stage)), apart: v.part ? v.stageAt : apart(v.kind, v.stage, v.taskIndex) });
     }
     for (const a of agents) {
       for (const step of steps('work').filter((x) => anyone(x) || x.agent === a)) {

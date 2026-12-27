@@ -243,10 +243,10 @@ function NewArticleDialog({projectId, last, onClose}: {projectId: string; last?:
 						/>
 						<DraftFiles drafts={drafts} />
 					</Field>
-					<ArticleFields value={settings} onChange={setSettings} />
+					<ArticleFields value={settings} team={team} onChange={setSettings} />
 					{team ? (
 						<WhoDoesWhat
-							stops={articleRoute(team, {reviewPlan: settings.reviewPlan, translated: settings.languages.length > 0})
+							stops={articleRoute(team, {reviewPlan: settings.reviewPlan, translated: settings.languages.length > 0, pictures: settings.pictures})
 								.filter(stop => stop.who !== "slot" && stop.key !== "start")}
 							quality={articleQuality(team)}
 							projectId={projectId}

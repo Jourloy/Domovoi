@@ -13,7 +13,8 @@ Done when:
 
 Names and types follow the project's habits; what matters is what is unique.
 
-- `articles`: `id` — the UUID from Domovoi, `original_language`, `minutes`, the cover, `published_at`, `updated_at`.
+- `articles`: `id` — the UUID from Domovoi, `original_language`, `minutes`, the cover, `cover_credit`, `published_at`,
+  `updated_at`.
 - `article_translations`: `article_id`, `language`, `slug`, `title`, `description`, `body`, `tags`, `sources`, `cover_alt`,
   `updated_at`, `removed_at`. One row for an article and a language; one `slug` in a language.
 - `article_files`: `id` — the UUID from Domovoi, `article_id`, the key in the storage, the type, the size, the width and the height.

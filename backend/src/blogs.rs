@@ -498,9 +498,9 @@ async fn publish(app: &App, due: &Due) -> R<()> {
 async fn message(app: &App, due: &Due) -> R<Value> {
     let conn = &mut *app.pool.acquire().await?;
     let id = due.issue_id;
-    let (minutes, language, cover, cover_alt, first): (i32, String, Option<Uuid>, String, Option<DateTime<Utc>>) =
+    let (minutes, language, shows, cover, cover_alt, first): (i32, String, bool, Option<Uuid>, String, Option<DateTime<Utc>>) =
         sqlx::query_as(
-            "SELECT a.minutes, a.language, a.cover_id, a.cover_alt,
+            "SELECT a.minutes, a.language, a.show_sources, a.cover_id, a.cover_alt,
                     (SELECT min(first_sent_at) FROM article_publications x WHERE x.issue_id = a.issue_id)
              FROM articles a WHERE a.issue_id = $1",
         )
@@ -514,7 +514,13 @@ async fn message(app: &App, due: &Due) -> R<Value> {
         .ok_or(E::NotFound("Article not found."))?;
     let facts = articles::facts_of(conn, id).await?;
     let sources = articles::sources_of(conn, id).await?;
-    let (body, sources) = articles::cited(&text.body, &facts, &sources);
+    let credits = articles::credits_of(conn, id).await?;
+    let (body, sources) = if shows {
+        articles::cited(&text.body, &facts, &sources)
+    } else {
+        (articles::without_marks(&text.body), vec![])
+    };
+    let body = articles::credited(&body, &credits);
     let mut shown = articles::attachments_in(&body);
     shown.extend(cover.map(|id| id.to_string()));
     let files = articles::files(app, id, shown).await?;
@@ -530,6 +536,7 @@ async fn message(app: &App, due: &Due) -> R<Value> {
                 &text.cover_alt
             };
             picture["alt"] = json!(alt);
+            picture["credit"] = json!(credits.iter().find(|c| Some(c.attachment_id) == cover));
             picture
         });
     let now = Utc::now();

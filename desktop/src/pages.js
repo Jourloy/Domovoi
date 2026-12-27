@@ -101,8 +101,8 @@ function charsetOf(type, body) {
   }
 }
 
-// The text of a page with its title and, where it is given, the day it was published. Rejects when it would not open.
-async function read(address) {
+// Whatever is at a public address, after its redirects.
+async function open(address) {
   let url;
   try {
     url = new URL(address);
@@ -111,16 +111,19 @@ async function read(address) {
   }
   const shut = (why) => new Error(`${url.href} would not open: ${why}.`);
   const signal = AbortSignal.timeout(TIMEOUT);
-  let answer;
   for (let moves = 0; ; moves++) {
-    answer = await get(url, signal).catch((e) => {
+    const answer = await get(url, signal).catch((e) => {
       throw shut(signal.aborted ? 'it took too long' : e.message);
     });
-    if (!answer.to) break;
+    if (!answer.to) return { url, shut, ...answer };
     if (moves === MOVES) throw shut('it sends from address to address');
     url = answer.to;
   }
-  const { status, type, body } = answer;
+}
+
+// The text of a page with its title and, where it is given, the day it was published. Rejects when it would not open.
+async function read(address) {
+  const { url, shut, status, type, body } = await open(address);
   if (status !== 200) throw shut(`the site answered ${status}`);
   if (!/^(text\/|application\/(xhtml|json|xml))/i.test(type || 'text/html')) throw shut(`it is a file (${type.split(';')[0]}), not a page`);
   const source = charsetOf(type, body).decode(body);
@@ -143,4 +146,4 @@ function has(text, quote) {
   });
 }
 
-module.exports = { read, has, parse, isPublic };
+module.exports = { open, read, has, parse, plain, isPublic };

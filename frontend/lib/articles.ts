@@ -1,5 +1,5 @@
 /* Rules and wording of the article screens. */
-import type {Article, ArticleFact, ArticlePublication, ArticleSource, ArticleStage, ArticleVersion, BlogCheck, Comment, KnowledgeUse} from "./api";
+import type {Article, ArticleCredit, ArticleFact, ArticlePublication, ArticleSource, ArticleStage, ArticleVersion, BlogCheck, Comment, KnowledgeUse} from "./api";
 import {t} from "./language";
 
 export const articleStageNames: Record<ArticleStage, string> = {
@@ -9,28 +9,28 @@ export const articleStageNames: Record<ArticleStage, string> = {
 	get plan_review() { return t("Outline review"); },
 	get writing() { return t("Writing"); },
 	get check() { return t("Fact check"); },
-	get cover() { return t("Cover"); },
+	get pictures() { return t("Pictures"); },
 	get review() { return t("Article review"); },
 	get localization() { return t("Translations"); },
 	get publication() { return t("Publication"); },
 	get published() { return t("Published"); },
 };
 export const articleStageOrder: ArticleStage[] = [
-	"idea", "research", "plan", "plan_review", "writing", "check", "cover", "review", "localization", "publication", "published",
+	"idea", "research", "plan", "plan_review", "writing", "check", "pictures", "review", "localization", "publication", "published",
 ];
 
 /** How long an article may take to read. */
 export const readingTimes = [5, 10, 15, 20, 30, 45, 60];
 
 /** The steps shown above an article: what nobody does and what is not asked for is not there. */
-export function articleSteps(article: Pick<Article, "stage" | "reviewPlan" | "languages">, has: {checker: boolean; artist: boolean}) {
+export function articleSteps(article: Pick<Article, "stage" | "reviewPlan" | "languages">, has: {checker: boolean; pictures: boolean}) {
 	const {stage} = article;
 	const steps = articleStageOrder.filter(
 		item =>
 			item !== "published" &&
 			(item !== "plan_review" || article.reviewPlan || stage === item) &&
 			(item !== "check" || has.checker || stage === item) &&
-			(item !== "cover" || has.artist || stage === item) &&
+			(item !== "pictures" || has.pictures || stage === item) &&
 			(item !== "localization" || article.languages.length > 0 || stage === item)
 	);
 	return {steps, current: stage === "published" ? steps.length : steps.indexOf(stage)};
@@ -73,9 +73,23 @@ export function withSources(text: string, facts: ArticleFact[], sources: Article
 	);
 }
 
-/** Words of a text as the API counts them: two signs of a language without spaces are a word. */
+/** The text without the marks, for an article that does not show its sources. */
+export const withoutSources = (text: string) => outsideCode(text, part => part.replace(/\[\^\d+\]/g, ""));
+
+const plain = (text: string) => text.replace(/[\\`*_{}[\]<>#+!|~&$^=@%?]/g, "\\$&");
+/** The line under a found picture, the same as the API gives to the blog. */
+export function creditLine({title, author, license, licenseUrl, url}: ArticleCredit): string {
+	return `*[${plain(title)}](<${url}>) · ${plain(author)} · ${licenseUrl ? `[${plain(license)}](<${licenseUrl}>)` : plain(license)}*`;
+}
+export const withCredits = (text: string, credits: ArticleCredit[]) =>
+	text.split("\n").map(line => {
+		const shown = credits.filter(credit => line.includes(`](attachment:${credit.attachmentId}`));
+		return [line, ...shown.map(credit => `\n${creditLine(credit)}`)].join("\n");
+	}).join("\n");
+
+/** Words of a text as the API counts them, without what is on the pictures: two signs of a language without spaces are a word. */
 export function wordCount(text: string): number {
-	const plain = text.replace(/\[\^\d+\]/g, "");
+	const plain = text.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[\^\d+\]/g, "");
 	const signs = plain.match(/[\u3040-\u30ff\u3400-\u9fff]/g)?.length ?? 0;
 	const words = plain.split(/[\s\u3040-\u30ff\u3400-\u9fff]+/).filter(word => /[\p{L}\p{N}]/u.test(word) && !word.startsWith("http"));
 	return Math.round(words.length + signs / 2);

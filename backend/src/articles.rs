@@ -1,6 +1,6 @@
 //! Articles for the blog of a project: issues that go through fixed stages instead of statuses ("Articles" in
 //! `docs/api.md`). The researcher finds sources, the lead plans, the writer writes by the facts found, the checker compares
-//! the text with the sources, the artist draws a cover, a person accepts, the writer translates, and `blogs.rs` hands the
+//! the text with the sources, pictures are drawn or found, a person accepts, the writer translates, and `blogs.rs` hands the
 //! texts over to the blog. Who does a stage says the team, through `article_hand` in the database.
 
 use crate::{
@@ -23,6 +23,8 @@ use std::collections::BTreeSet;
 use uuid::Uuid;
 
 const MISSING: &str = "Article not found.";
+const PICTURES_ONLY: &str =
+    "Only pictures are added at this stage: the words have to stay as they are.";
 /// How many times in a row agents may send an article back to each other before a person sees it.
 const CHECK_RETURNS: i32 = 2;
 const LIST_LIMIT: i64 = 500;
@@ -107,6 +109,18 @@ pub struct Source {
     published: String,
 }
 
+/// Whose a found picture is: shown under it, whatever the article does with its sources.
+#[derive(Serialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct Credit {
+    pub attachment_id: Uuid,
+    title: String,
+    author: String,
+    license: String,
+    license_url: String,
+    url: String,
+}
+
 #[derive(Serialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 struct Publication {
@@ -140,6 +154,9 @@ pub struct Article {
     language: String,
     languages: Vec<String>,
     review_plan: bool,
+    show_sources: bool,
+    /// `drawn`, `found`, both or none.
+    pictures: Vec<String>,
     publish_at: Option<DateTime<Utc>>,
     cover_id: Option<Uuid>,
     cover_alt: String,
@@ -181,6 +198,7 @@ struct Full {
     versions: Vec<Version>,
     sources: Vec<Source>,
     facts: Vec<Fact>,
+    credits: Vec<Credit>,
     publications: Vec<Publication>,
     knowledge: Vec<Item>,
     /// `None` — the project has no blog; otherwise whether it takes messages.
@@ -192,7 +210,7 @@ fn select(full: bool) -> String {
     format!(
         "SELECT i.id, t.key || '-' || i.number AS identifier, i.title, {} AS description,
                 json_build_object('id', p.id, 'name', p.name) AS project, ar.stage, ar.stage_at, ar.minutes, ar.language,
-                ar.languages, ar.review_plan, ar.publish_at, ar.cover_id, ar.cover_alt, ar.accepted_version_id,
+                ar.languages, ar.review_plan, ar.show_sources, ar.pictures, ar.publish_at, ar.cover_id, ar.cover_alt, ar.accepted_version_id,
                 ({} ->> 'assignee')::json AS assignee, COALESCE(ar.agent_model, '') AS agent_model,
                 CASE WHEN s.id IS NOT NULL THEN json_build_object('id', COALESCE(s.base_id, s.id), 'name', s.name, 'skill', s.skill) END AS role,
                 {} AS instructions, {UNDO} AS undo_to, ar.undone_at,
@@ -244,6 +262,15 @@ pub(crate) async fn facts_of(conn: &mut PgConnection, id: Uuid) -> R<Vec<Fact>> 
     .await?)
 }
 
+pub(crate) async fn credits_of(conn: &mut PgConnection, id: Uuid) -> R<Vec<Credit>> {
+    Ok(
+        sqlx::query_as("SELECT * FROM article_credits WHERE issue_id = $1")
+            .bind(id)
+            .fetch_all(conn)
+            .await?,
+    )
+}
+
 pub(crate) async fn answer(app: &App, ws: &Ws, id: Uuid) -> R<Json<Value>> {
     let conn = &mut *app.pool.acquire().await?;
     let article: Article = sqlx::query_as(&format!("{} AND i.id = $2", select(true)))
@@ -264,10 +291,12 @@ pub(crate) async fn answer(app: &App, ws: &Ws, id: Uuid) -> R<Json<Value>> {
     let versions = versions_of(conn, id).await?;
     let sources = sources_of(conn, id).await?;
     let facts = facts_of(conn, id).await?;
+    let credits = credits_of(conn, id).await?;
     let mut knowledge = knowledge::of_project(app, article.project.id).await?;
     if ws.role == Role::App {
         // What must stay inside does not go to the stages that work with the web.
-        let web = ["research", "check", "localization"].contains(&article.stage.as_str());
+        let web =
+            ["research", "check", "pictures", "localization"].contains(&article.stage.as_str());
         knowledge.retain(|item| !(web && item.is_inner()));
     }
     let aim = f64::from(article.minutes) * PACE;
@@ -277,6 +306,7 @@ pub(crate) async fn answer(app: &App, ws: &Ws, id: Uuid) -> R<Json<Value>> {
         versions,
         sources,
         facts,
+        credits,
         publications,
         knowledge,
         blog,
@@ -350,6 +380,10 @@ pub struct CreateInput {
     languages: Vec<String>,
     /// Whether a person looks at the plan before the text is written.
     review_plan: bool,
+    /// Whether readers see the sources; they do unless a person says otherwise.
+    show_sources: Option<bool>,
+    #[serde(default)]
+    pictures: Vec<String>,
     #[serde(default)]
     publish_at: Option<DateTime<Utc>>,
     /// Agents begin at once; otherwise it stays an idea.
@@ -369,6 +403,18 @@ fn languages(language: &str, mut others: Vec<String>) -> R<Vec<String>> {
         return Err(E::Bad("Choose up to 20 languages."));
     }
     Ok(others)
+}
+
+fn pictures(mut ways: Vec<String>) -> R<Vec<String>> {
+    ways.sort();
+    ways.dedup();
+    if !ways
+        .iter()
+        .all(|way| ["drawn", "found"].contains(&way.as_str()))
+    {
+        return Err(E::Bad("Pictures are drawn or found."));
+    }
+    Ok(ways)
 }
 
 fn length(minutes: i32) -> R<i32> {
@@ -417,8 +463,8 @@ pub async fn create(
     };
     let id = issues::insert_issue(&mut tx, ws.id, viewer.id, changes).await?;
     sqlx::query(
-        "INSERT INTO articles (issue_id, minutes, language, languages, review_plan, publish_at)
-         VALUES ($1, $2, $3, $4, $5, $6)",
+        "INSERT INTO articles (issue_id, minutes, language, languages, review_plan, publish_at, show_sources, pictures)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
     )
     .bind(id)
     .bind(length(input.minutes)?)
@@ -426,6 +472,8 @@ pub async fn create(
     .bind(&others)
     .bind(input.review_plan)
     .bind(input.publish_at)
+    .bind(input.show_sources.unwrap_or(true))
+    .bind(pictures(input.pictures)?)
     .execute(&mut *tx)
     .await?;
     if input.start {
@@ -444,6 +492,8 @@ pub struct PatchInput {
     language: Option<String>,
     languages: Option<Vec<String>>,
     review_plan: Option<bool>,
+    show_sources: Option<bool>,
+    pictures: Option<Vec<String>>,
     #[serde(default, deserialize_with = "present")]
     publish_at: Option<Option<DateTime<Utc>>>,
 }
@@ -485,8 +535,10 @@ pub async fn patch(
         .execute(&mut *tx)
         .await?;
     }
+    let shows = input.show_sources.unwrap_or(article.show_sources);
     sqlx::query(
-        "UPDATE articles SET minutes = $2, language = $3, languages = $4, review_plan = $5, publish_at = $6 WHERE issue_id = $1",
+        "UPDATE articles SET minutes = $2, language = $3, languages = $4, review_plan = $5, publish_at = $6, show_sources = $7,
+                pictures = COALESCE($8, pictures) WHERE issue_id = $1",
     )
     .bind(id)
     .bind(length(input.minutes.unwrap_or(article.minutes))?)
@@ -494,11 +546,26 @@ pub async fn patch(
     .bind(&others)
     .bind(input.review_plan.unwrap_or(article.review_plan))
     .bind(input.publish_at.unwrap_or(article.publish_at))
+    .bind(shows)
+    .bind(input.pictures.map(pictures).transpose()?)
     .execute(&mut *tx)
     .await?;
+    let stage = article.stage.as_str();
+    // The same text looks different now, so the blog gets it again.
+    if shows != article.show_sources
+        && ["localization", "publication", "published"].contains(&stage)
+    {
+        sqlx::query(
+            "UPDATE article_publications SET version_id = NULL, attempts = 0, retry_at = NULL, error = '', details = '',
+                    message = gen_random_uuid() WHERE issue_id = $1 AND NOT removing",
+        )
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    }
     // A language nobody wants any more leaves the blog, one that is wanted again comes back.
     sqlx::query(
-        "DELETE FROM article_publications WHERE issue_id = $1 AND language <> $2 AND language <> ALL($3) AND version_id IS NULL",
+        "DELETE FROM article_publications WHERE issue_id = $1 AND language <> $2 AND language <> ALL($3) AND url = ''",
     )
     .bind(id)
     .bind(&language)
@@ -524,7 +591,6 @@ pub async fn patch(
     .bind(id)
     .fetch_one(&mut *tx)
     .await?;
-    let stage = article.stage.as_str();
     // A language added to an accepted article has to be translated first.
     if ["publication", "published"].contains(&stage) && !untranslated(&mut tx, id).await?.is_empty()
     {
@@ -534,6 +600,8 @@ pub async fn patch(
     } else if stage == "publication" {
         // What has been left out may have been the last thing to send.
         sent(&mut tx, id).await?;
+    } else if stage == "pictures" && !lock(&mut tx, id).await?.pictured {
+        move_to(&mut tx, id, viewer.id, &article, "review").await?;
     }
     tx.commit().await?;
     app.publishing.notify_one();
@@ -552,22 +620,29 @@ struct Locked {
     language: String,
     languages: Vec<String>,
     review_plan: bool,
+    show_sources: bool,
+    pictures: Vec<String>,
     publish_at: Option<DateTime<Utc>>,
     accepted_version_id: Option<Uuid>,
     agent_id: Option<Uuid>,
     check_returns: i32,
     undo_to: Option<String>,
-    /// Whether the team has somebody to check the text, and somebody to draw a cover the article does not have yet.
+    /// Whether the team has somebody to check the text, and somebody to give it pictures if it is to have them.
     checks: bool,
-    draws: bool,
+    pictured: bool,
+    /// Whether it has a cover, and pictures in the text.
+    covered: bool,
+    shown: bool,
 }
 
 async fn lock(conn: &mut PgConnection, id: Uuid) -> R<Locked> {
     sqlx::query_as(&format!(
-        "SELECT i.project_id, ar.stage, ar.stage_at, ar.minutes, ar.language, ar.languages, ar.review_plan, ar.publish_at,
-                ar.accepted_version_id, ar.agent_id, ar.check_returns, {UNDO} AS undo_to,
+        "SELECT i.project_id, ar.stage, ar.stage_at, ar.minutes, ar.language, ar.languages, ar.review_plan, ar.show_sources, ar.pictures,
+                ar.publish_at, ar.accepted_version_id, ar.agent_id, ar.check_returns, {UNDO} AS undo_to,
                 EXISTS (SELECT 1 FROM article_hand(i.id, 'check')) AS checks,
-                ar.cover_id IS NULL AND EXISTS (SELECT 1 FROM article_hand(i.id, 'cover')) AS draws
+                EXISTS (SELECT 1 FROM article_hand(i.id, 'pictures')) AS pictured, ar.cover_id IS NOT NULL AS covered,
+                COALESCE((SELECT v.body LIKE '%](attachment:%' FROM article_versions v WHERE v.issue_id = i.id
+                    AND v.kind = 'text' AND v.source_id IS NULL ORDER BY v.number DESC LIMIT 1), false) AS shown
          FROM articles ar JOIN issues i ON i.id = ar.issue_id WHERE ar.issue_id = $1 FOR UPDATE OF ar"
     ))
     .bind(id)
@@ -589,7 +664,11 @@ impl Locked {
 
     /// After the text has been checked.
     fn checked(&self) -> &'static str {
-        if self.draws { "cover" } else { "review" }
+        if self.pictured && !(self.covered && self.shown) {
+            "pictures"
+        } else {
+            "review"
+        }
     }
 }
 
@@ -652,7 +731,7 @@ pub(crate) async fn rehand(conn: &mut PgConnection, workspace: Uuid, actor: Uuid
              SELECT ar.issue_id, ar.agent_id AS old, h.agent, h.model, h.role
              FROM articles ar JOIN issues i ON i.id = ar.issue_id LEFT JOIN LATERAL article_hand(i.id, ar.stage) h ON true
              WHERE i.workspace_id = $1
-               AND ar.stage IN ('research', 'plan', 'writing', 'check', 'cover', 'localization')
+               AND ar.stage IN ('research', 'plan', 'writing', 'check', 'pictures', 'localization')
                AND (ar.agent_id, ar.agent_model, ar.role_id) IS DISTINCT FROM (h.agent, h.model, h.role)
              ORDER BY i.number FOR UPDATE OF ar)
          UPDATE articles ar SET agent_id = now.agent, agent_model = now.model, role_id = now.role,
@@ -938,6 +1017,7 @@ struct Text {
     tags: Vec<String>,
     body: String,
     cover_alt: String,
+    pictured: bool,
 }
 
 #[derive(Deserialize)]
@@ -967,8 +1047,8 @@ async fn add_version(
 ) -> R<()> {
     let number: i32 = sqlx::query_scalar(
         "INSERT INTO article_versions
-             (issue_id, kind, language, number, author_id, body, title, slug, description, tags, source_id, cover_alt)
-         SELECT $1, $2, $3, COALESCE(max(number), 0) + 1, $4, $5, $6, $7, $8, $9, $10, $11 FROM article_versions
+             (issue_id, kind, language, number, author_id, body, title, slug, description, tags, source_id, cover_alt, pictured)
+         SELECT $1, $2, $3, COALESCE(max(number), 0) + 1, $4, $5, $6, $7, $8, $9, $10, $11, $12 FROM article_versions
          WHERE issue_id = $1 AND kind = $2 AND language = $3 RETURNING number",
     )
     .bind(id)
@@ -982,6 +1062,7 @@ async fn add_version(
     .bind(&text.tags)
     .bind(source)
     .bind(&text.cover_alt)
+    .bind(text.pictured)
     .fetch_one(&mut *conn)
     .await?;
     touch(conn, id).await?;
@@ -998,7 +1079,7 @@ pub(crate) fn marks(body: &str) -> Vec<i32> {
 
 /// How long a text is, in words of a language that has them.
 fn words(body: &str) -> f64 {
-    let text = without_marks(body);
+    let text = without_marks(&without_pictures(body));
     let sign = |c: char| matches!(c, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}');
     let signs = text.chars().filter(|c| sign(*c)).count();
     let words = text
@@ -1010,7 +1091,22 @@ fn words(body: &str) -> f64 {
     words as f64 + signs as f64 / 2.0
 }
 
-fn without_marks(body: &str) -> String {
+fn without_pictures(body: &str) -> String {
+    let mut parts = body.split("![");
+    let mut text = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let rest = part
+            .split_once("](")
+            .and_then(|(_, rest)| rest.split_once(')'));
+        match rest {
+            Some((_, rest)) => text.push_str(rest),
+            None => text.push_str(&format!("![{part}")),
+        }
+    }
+    text
+}
+
+pub(crate) fn without_marks(body: &str) -> String {
     let mut parts = body.split("[^");
     let mut text = parts.next().unwrap_or_default().to_owned();
     for part in parts {
@@ -1208,6 +1304,7 @@ fn clean(input: VersionInput) -> R<Text> {
             "The text takes 1 to 200,000 characters.",
         )?,
         cover_alt: input.cover_alt.trim().chars().take(300).collect(),
+        pictured: false,
     };
     if Shape::of(&text.body).headings.contains(&1) {
         return Err(E::Bad(
@@ -1274,6 +1371,40 @@ pub async fn version_create(
             rename(&mut tx, id, &written.title).await?;
             add_version(&mut tx, id, viewer.id, ("text", &language, None), &written).await?;
         }
+        "pictures" if own && !person => {
+            let before = versions_of(&mut tx, id)
+                .await?
+                .into_iter()
+                .find(|v| v.kind == "text" && v.source_id.is_none())
+                .ok_or(E::Conflict("Upload a new version first."))?;
+            let body = text(
+                &input.body,
+                200_000,
+                "The text takes 1 to 200,000 characters.",
+            )?;
+            let (was, is) = (without_pictures(&before.body), without_pictures(&body));
+            let mut pairs = was.split_whitespace().zip(is.split_whitespace());
+            let changed = pairs.find(|(a, b)| a != b).map(|(_, changed)| changed);
+            let cut = was.split_whitespace().count() != is.split_whitespace().count();
+            if changed.is_some() || cut {
+                return Err(E::Unfit(PICTURES_ONLY, changed.unwrap_or("…").into()));
+            }
+            files_exist(&mut tx, id, &body).await?;
+            let old = attachments_in(&before.body);
+            let mut new = attachments_in(&body);
+            new.retain(|file| !old.contains(file));
+            allowed(&mut tx, id, &article, new).await?;
+            let shown = Text {
+                title: before.title,
+                slug: before.slug,
+                description: before.description,
+                tags: before.tags,
+                body,
+                cover_alt: before.cover_alt,
+                pictured: true,
+            };
+            add_version(&mut tx, id, viewer.id, ("text", &language, None), &shown).await?;
+        }
         "localization" | "publication" if !own && (person || article.stage == "localization") => {
             if !article.languages.contains(&language) {
                 return Err(E::Bad("The article is not translated into this language."));
@@ -1302,6 +1433,76 @@ pub async fn version_create(
         }
         _ => return Err(E::Conflict("This stage does not take versions.")),
     }
+    tx.commit().await?;
+    answer(&app, &ws, id).await
+}
+
+/// Without drawn pictures an agent gives only found ones, whose author and terms are known.
+async fn allowed(conn: &mut PgConnection, id: Uuid, article: &Locked, files: Vec<String>) -> R<()> {
+    if article.pictures.iter().any(|way| way == "drawn") {
+        return Ok(());
+    }
+    let known: Vec<String> = credits_of(conn, id)
+        .await?
+        .iter()
+        .map(|credit| credit.attachment_id.to_string())
+        .collect();
+    match files.into_iter().find(|file| !known.contains(file)) {
+        Some(file) => Err(E::Unfit(
+            "The article takes only found pictures, and nobody knows whose this one is.",
+            file,
+        )),
+        None => Ok(()),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreditInput {
+    attachment_id: Uuid,
+    title: String,
+    author: String,
+    license: String,
+    #[serde(default)]
+    license_url: String,
+    url: String,
+}
+
+/// The tray app has taken a picture from a site with free ones and says what the site has told about it.
+pub async fn credit(
+    viewer: Viewer,
+    State(app): State<App>,
+    P((slug, identifier)): P<(String, String)>,
+    J(input): J<CreditInput>,
+) -> R<Json<Value>> {
+    let ws = access(&app, &viewer, &slug).await?;
+    let id = article_id(&app, &ws, &identifier).await?;
+    let mut tx = app.pool.begin().await?;
+    let article = lock(&mut tx, id).await?;
+    article.worker(&ws, &viewer)?;
+    if article.stage != "pictures" || !article.pictures.iter().any(|way| way == "found") {
+        return Err(E::Conflict("The article does not take found pictures now."));
+    }
+    let bad = "Say whose the picture is, where it is from and on what terms.";
+    let link = |url: &str| url.starts_with("https://") && !url.contains(['<', '>', ' ', '\n']);
+    if !link(&input.url) || !(input.license_url.is_empty() || link(&input.license_url)) {
+        return Err(E::Bad(bad));
+    }
+    files_exist(&mut tx, id, &format!("attachment:{}", input.attachment_id)).await?;
+    sqlx::query(
+        "INSERT INTO article_credits (attachment_id, issue_id, title, author, license, license_url, url)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING",
+    )
+    .bind(input.attachment_id)
+    .bind(id)
+    .bind(text(&input.title, 300, bad)?)
+    .bind(text(&input.author, 300, bad)?)
+    .bind(text(&input.license, 100, bad)?)
+    .bind(&input.license_url)
+    .bind(&input.url)
+    .execute(&mut *tx)
+    .await?;
+    touch(&mut tx, id).await?;
     tx.commit().await?;
     answer(&app, &ws, id).await
 }
@@ -1338,10 +1539,12 @@ pub async fn cover(
     let mut tx = app.pool.begin().await?;
     let article = lock(&mut tx, id).await?;
     if ws.role == Role::App {
-        if article.stage != "cover" {
-            return Err(E::Conflict("The cover is drawn at a stage of its own."));
+        if article.stage != "pictures" {
+            return Err(E::Conflict("Pictures have a stage of their own."));
         }
         article.worker(&ws, &viewer)?;
+        let file = input.attachment_id.map(|file| file.to_string());
+        allowed(&mut tx, id, &article, file.into_iter().collect()).await?;
     }
     let alt = match input.attachment_id {
         None => String::new(),
@@ -1439,8 +1642,8 @@ pub async fn submit(
             }
             article.checked()
         }
-        "cover" => {
-            if article.draws && ws.role == Role::App {
+        "pictures" => {
+            if !article.covered && ws.role == Role::App {
                 return Err(E::Conflict("Put the cover first."));
             }
             "review"
@@ -1547,14 +1750,17 @@ pub async fn send_back(
         "plan" => vec!["research"],
         "check" => vec!["writing"],
         "plan_review" if !by_agent => vec!["plan", "research"],
-        "review" if !by_agent => vec!["writing", "plan", "research"],
+        "review" if !by_agent => vec!["writing", "pictures", "plan", "research"],
         "publication" | "published" if !by_agent => {
-            vec!["localization", "writing", "plan", "research"]
+            vec!["localization", "writing", "pictures", "plan", "research"]
         }
         _ => return Err(E::Conflict("There is nothing to send back at this stage.")),
     };
     if article.languages.is_empty() {
         places.retain(|place| *place != "localization");
+    }
+    if !article.pictured {
+        places.retain(|place| *place != "pictures");
     }
     let next = match &input.to {
         None => places[0],
@@ -1685,7 +1891,7 @@ pub async fn unpublish(
         .execute(&mut *tx)
         .await?;
     sqlx::query(
-        "UPDATE article_publications SET removing = version_id IS NOT NULL, attempts = 0, retry_at = NULL, error = '', details = '',
+        "UPDATE article_publications SET removing = url <> '', attempts = 0, retry_at = NULL, error = '', details = '',
                 message = gen_random_uuid()
          WHERE issue_id = $1",
     )
@@ -1753,6 +1959,47 @@ pub(crate) fn wanted(article: &str) -> String {
          LEFT JOIN article_publications p ON p.issue_id = ar.issue_id AND p.language = v.language
          WHERE ar.issue_id = {article} AND p.version_id IS DISTINCT FROM v.id"
     )
+}
+
+/// Under every found picture stands whose it is.
+pub(crate) fn credited(body: &str, credits: &[Credit]) -> String {
+    let mut out: Vec<String> = Vec::new();
+    for line in body.lines() {
+        out.push(line.to_owned());
+        for file in attachments_in(line) {
+            let found = |credit: &&Credit| credit.attachment_id.to_string() == file;
+            if let Some(credit) = credits.iter().find(found) {
+                out.push(String::new());
+                out.push(credit.line());
+            }
+        }
+    }
+    out.join("\n")
+}
+
+impl Credit {
+    fn line(&self) -> String {
+        let plain = |text: &str| {
+            let mut out = String::new();
+            for sign in text.chars() {
+                if sign.is_ascii_punctuation() && !",.-:;'\"/()".contains(sign) {
+                    out.push('\\');
+                }
+                out.push(if sign.is_control() { ' ' } else { sign });
+            }
+            out
+        };
+        let terms = match self.license_url.as_str() {
+            "" => plain(&self.license),
+            url => format!("[{}](<{url}>)", plain(&self.license)),
+        };
+        format!(
+            "*[{}](<{}>) · {} · {terms}*",
+            plain(&self.title),
+            self.url,
+            plain(&self.author)
+        )
+    }
 }
 
 /// The text as the blog gets it: facts become links to their sources, numbered as they come.

@@ -15458,3 +15458,184 @@ async fn an_article_goes_from_a_topic_to_the_blog() {
         StatusCode::NO_CONTENT
     );
 }
+
+#[tokio::test]
+async fn an_article_gets_pictures_and_may_hide_its_sources() {
+    let (Some(s3), pool) = (minio().await, database().await) else {
+        return;
+    };
+    let mut kept = None;
+    let api = start_with(|app| {
+        app.s3 = Some(s3);
+        app.secrets = Some(Arc::new(Secrets::new(&STANDARD.encode([7; 32])).unwrap()));
+        kept = Some(app.clone());
+    })
+    .await;
+    let (Some(api), Some(app)) = (api, kept) else {
+        return;
+    };
+    use Method as M;
+    let run = Uuid::new_v4().simple().to_string();
+    let owner = format!("human-owner-{run}");
+    let slug = format!("ws-{}", &run[..12]);
+    let ws = format!("/api/v1/workspaces/{slug}");
+    let made = async |path: &str, body: Value| api.ok(M::POST, path, &owner, Some(body)).await;
+    made(
+        "/api/v1/workspaces",
+        json!({"name": "Studio", "slug": slug, "key": "PIC"}),
+    )
+    .await;
+    let mut agents = Vec::new();
+    for name in ["Claude", "Codex"] {
+        let agent = made(&format!("{ws}/agents"), json!({"name": name})).await;
+        let key = agent["key"].as_str().unwrap().to_owned();
+        agents.push((agent["agent"]["id"].clone(), key));
+    }
+    let [(claude, writer), (codex, artist)] = &agents[..] else {
+        unreachable!()
+    };
+    let project =
+        made(&format!("{ws}/projects"), json!({"name": "Chairs"})).await["project"]["id"].clone();
+    role(&api, &ws, &owner, &project, "lead", hands(&[claude])).await;
+    let topic = json!({"projectId": project, "topic": "Chairs", "minutes": 5, "language": "en",
+        "reviewPlan": false, "showSources": false, "pictures": ["found"], "start": true});
+    let article = made(&format!("{ws}/articles"), topic).await["article"].clone();
+    assert_eq!(article["pictures"], json!(["found"]));
+    let it = format!("{ws}/articles/{}", article["identifier"].as_str().unwrap());
+    let send = async |path: &str, key: &str, body: Value| {
+        let method = if path == "cover" { M::PUT } else { M::POST };
+        let (status, value) = api
+            .send(method, &format!("{it}/{path}"), key, Some(body))
+            .await;
+        (status, value)
+    };
+    let ok = async |path: &str, key: &str, body: Value| {
+        let (status, value) = send(path, key, body).await;
+        assert!(status.is_success(), "{path}: {status} {value}");
+        value["article"].clone()
+    };
+    let sources: Vec<Value> = (1..6)
+        .map(|n| {
+            json!({"url": format!("https://source.example/{n}"), "title": "Page",
+            "facts": [{"claim": "Fact", "quote": "Quote", "found": true}]})
+        })
+        .collect();
+    let found = json!({"summary": "All.", "sources": sources});
+    ok("research", writer, found).await;
+    ok("submit", writer, json!({})).await;
+    ok("versions", writer, json!({"title": "Chairs", "body": "1."})).await;
+    ok("submit", writer, json!({})).await;
+    let words = article_text("chair", 1000, "[^1][^2]");
+    let text = json!({"title": "Chairs", "slug": "chairs", "description": "D", "body": words});
+    ok("versions", writer, text).await;
+
+    // Anybody finds pictures, only an artist draws: with nobody to draw the stage is left out.
+    let choose = async |pictures: Value| {
+        let change = json!({"pictures": pictures});
+        api.ok(M::PATCH, &it, &owner, Some(change)).await["article"].clone()
+    };
+    let article = ok("submit", writer, json!({})).await;
+    assert_eq!(article["stage"], "pictures");
+    assert_eq!(article["assignee"]["id"], *claude);
+    assert_eq!(choose(json!(["drawn"])).await["stage"], "review");
+    role(&api, &ws, &owner, &project, "artist", hands(&[codex])).await;
+    choose(json!(["found"])).await;
+    let back = json!({"comment": "With pictures.", "to": "pictures"});
+    let article = ok("return", &owner, back.clone()).await;
+    assert_eq!(article["stage"], "pictures");
+    assert_eq!(article["assignee"]["id"], *codex);
+
+    // A found picture needs its credit, and the words stay as they are.
+    let issue = article["id"].as_str().unwrap();
+    let mut pictures = Vec::new();
+    for _ in 0..2 {
+        let id: Uuid = sqlx::query_scalar(
+            "INSERT INTO attachments (issue_id, author_id, file_name, file_key, content_type, size)
+             VALUES ($1::uuid, $2::uuid, 'a.jpg', gen_random_uuid()::text, 'image/jpeg', 5) RETURNING id",
+        )
+        .bind(issue)
+        .bind(codex.as_str().unwrap())
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        pictures.push(id);
+    }
+    let [cover, inside] = pictures[..] else {
+        unreachable!()
+    };
+    let with = |body: &str| json!({"body": body.replace("\n\n## ", &format!("\n\n![A chair](attachment:{inside})\n\n## "))});
+    let (status, _) = send("versions", artist, with(&words)).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "whose is it?");
+    let put = json!({"attachmentId": cover, "alt": "A chair"});
+    let (status, _) = send("cover", artist, put.clone()).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    for id in [cover, inside] {
+        let credit = json!({"attachmentId": id, "title": "Chair_1", "author": "Ann", "license": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0", "url": "https://photos.example/1"});
+        ok("credits", artist, credit).await;
+    }
+    let (status, error) = send(
+        "versions",
+        artist,
+        with(&words.replacen("chair", "sofa", 1)),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(error["details"], "sofa");
+    ok("versions", artist, with(&words)).await;
+    let (status, _) = send("submit", artist, json!({})).await;
+    assert_eq!(status, StatusCode::CONFLICT, "there is no cover");
+    ok("cover", artist, put).await;
+    let article = ok("submit", artist, json!({})).await;
+    assert_eq!(article["stage"], "review");
+    assert_eq!(article["credits"].as_array().unwrap().len(), 2);
+
+    // The words are still of the writer, and the pictures stay with a new text.
+    let again = json!({"comment": "Shorter.", "to": "writing"});
+    assert_eq!(ok("return", &owner, again).await["assignee"]["id"], *claude);
+    let mut text = with(&article_text("chair", 900, "[^1][^2]"));
+    text["title"] = json!("Chairs");
+    text["slug"] = json!("chairs");
+    text["description"] = json!("D");
+    ok("versions", writer, text).await;
+    let article = ok("submit", writer, json!({})).await;
+    assert_eq!(article["stage"], "review");
+
+    // Readers see whose the pictures are, and the sources only when the owner wants it.
+    let blog = BlogMock::default();
+    let posts = blog.clone();
+    let base = serve(
+        Router::new().fallback(move |headers: HeaderMap, body: String| posts.take(headers, body)),
+    )
+    .await;
+    *blog.base.lock().unwrap() = base.clone();
+    let place = format!("{ws}/projects/{}/blog", project.as_str().unwrap());
+    let secret = made(&place, json!({})).await["secret"].clone();
+    *blog.key.lock().unwrap() = secret.as_str().unwrap().into();
+    let address = json!({"address": format!("{base}/api")});
+    api.ok(M::PUT, &place, &owner, Some(address)).await;
+    let accepted = json!({"versionId": article["versions"][0]["id"]});
+    ok("accept", &owner, accepted).await;
+    ok("publish", &owner, json!({})).await;
+    domovoi::blogs::tend(&app).await.unwrap();
+    let sent = || blog.kept.lock().unwrap().values().next().unwrap().clone();
+    let (article, _) = sent();
+    let body = article["body"].as_str().unwrap();
+    let credit = "*[Chair\\_1](<https://photos.example/1>) · Ann · [CC BY 4.0](<https://creativecommons.org/licenses/by/4.0>)*";
+    assert!(
+        body.contains(&format!("(attachment:{inside})\n\n{credit}\n")),
+        "{body}"
+    );
+    assert!(!body.contains("[^") && !body.contains("source.example"));
+    assert_eq!(article["sources"], json!([]));
+    assert_eq!(article["cover"]["credit"]["author"], "Ann");
+    let change = json!({"showSources": true});
+    let open = api.ok(M::PATCH, &it, &owner, Some(change)).await["article"].clone();
+    assert_eq!(open["stage"], "publication");
+    domovoi::blogs::tend(&app).await.unwrap();
+    let (article, times) = sent();
+    assert_eq!(times, 2);
+    assert_eq!(article["sources"].as_array().unwrap().len(), 2);
+    let now = api.ok(M::GET, &it, &owner, None).await;
+    assert_eq!(now["article"]["stage"], "published");
+}

@@ -798,6 +798,10 @@ pub fn build_router(app: App) -> Router {
             put(ar::cover),
         )
         .route(
+            &format!("{ws}/articles/{{identifier}}/credits"),
+            post(ar::credit),
+        )
+        .route(
             &format!("{ws}/articles/{{identifier}}/submit"),
             post(ar::submit),
         )

@@ -235,7 +235,7 @@ function ArticlePage({state, run, load}: {state: Loaded; run: Run; load: () => P
 					</Button>
 				</p>
 			</div>
-			{settings ? <ArticleSettingsDialog article={article} onSave={patch} onClose={() => setSettings(false)} /> : null}
+			{settings ? <ArticleSettingsDialog article={article} team={team} onSave={patch} onClose={() => setSettings(false)} /> : null}
 			{article.deletesAt ? (
 				<ArchiveNotice what={issueNames.article} kind="issues" id={article.id} name={article.title} deletesAt={article.deletesAt} />
 			) : null}
@@ -318,8 +318,7 @@ function Step({article, team, run, onOpen}: {article: Article; team: TeamRole[];
 	const {stage, assignee, identifier, undoTo} = article;
 	const {steps, current} = articleSteps(article, {
 		checker: Boolean(skilled(team, "checker")),
-		// Whoever has a cover already needs nobody to draw it.
-		artist: Boolean(skilled(team, "artist")) || Boolean(article.coverId),
+		pictures: Boolean(articleRole(team, "pictures", article.pictures)),
 	});
 	const agent = assignee?.name ?? t("The agent");
 	const waiting = articleWaitsFor({...article, questionId: null}, ws.viewer.id);
@@ -363,8 +362,8 @@ function Step({article, team, run, onOpen}: {article: Article; team: TeamRole[];
 			title: t("{agent} is checking the facts", {agent}),
 			text: t("Each statement is compared with its source. A text with mistakes goes back, twice at most, and then you decide."),
 		},
-		cover: {
-			title: t("{agent} is drawing the cover", {agent}),
+		pictures: {
+			title: t("{agent} is working on the pictures", {agent}),
 			text: t("After that the article comes to you."),
 		},
 		review: {
@@ -373,7 +372,7 @@ function Step({article, team, run, onOpen}: {article: Article; team: TeamRole[];
 				? t("You can correct it right here. Once you accept, it is translated into the other languages.")
 				: t("You can correct it right here. Nothing goes to the blog before you accept it."),
 			body: text ? (
-				<ReviewStep key={text.id} article={article} version={text.number} act={act} busy={busy} acceptLabel={t("Accept the article")} places={["writing", "plan", "research"]} onAccept={() => accept(text.id)} />
+				<ReviewStep key={text.id} article={article} version={text.number} act={act} busy={busy} acceptLabel={t("Accept the article")} places={["writing", ...picturesOf(article, team), "plan", "research"]} onAccept={() => accept(text.id)} />
 			) : null,
 		},
 		localization: {
@@ -392,7 +391,7 @@ function Step({article, team, run, onOpen}: {article: Article; team: TeamRole[];
 			body: (
 				<>
 					<PublishStep article={article} act={act} busy={busy} />
-					<SendBack article={article} act={act} busy={busy} />
+					<SendBack article={article} team={team} act={act} busy={busy} />
 				</>
 			),
 		},
@@ -407,7 +406,7 @@ function Step({article, team, run, onOpen}: {article: Article; team: TeamRole[];
 							<Withdraw article={article} act={act} busy={busy} />
 						</>
 					) : null}
-					<SendBack article={article} act={act} busy={busy} />
+					<SendBack article={article} team={team} act={act} busy={busy} />
 				</div>
 			),
 		},
@@ -415,7 +414,7 @@ function Step({article, team, run, onOpen}: {article: Article; team: TeamRole[];
 	const {title, text: about, body} = content[stage];
 	const doer = (step: ArticleStage, place: number) => {
 		if (place === current && assignee) return assignee;
-		const hands = articleRole(team, step)?.hands;
+		const hands = articleRole(team, step, article.pictures)?.hands;
 		if (!hands) return article.creator;
 		return ws.member(hands[Number(identifier.split("-").pop()) % hands.length]?.agentId ?? "") ?? null;
 	};
@@ -501,6 +500,7 @@ function ReviewStep({article, version, places, acceptLabel, busy, act, onAccept}
 	const names: Partial<Record<ArticleStage, string>> = {
 		localization: t("Fix the translations"),
 		writing: t("Rewrite the text"),
+		pictures: t("Change the pictures"),
 		plan: t("Change the outline"),
 		research: t("Find other facts"),
 	};
@@ -523,10 +523,13 @@ function ReviewStep({article, version, places, acceptLabel, busy, act, onAccept}
 	);
 }
 
+/** Whether there is a stage of pictures to go back to. */
+const picturesOf = (article: Article, team: TeamRole[]): ArticleStage[] => (articleRole(team, "pictures", article.pictures) ? ["pictures"] : []);
+
 /** An accepted article can still be sent back: a published one stays in the blog until the new text is ready. */
-function SendBack({article, act, busy}: {article: Article; act: Act; busy: boolean}) {
+function SendBack({article, team, act, busy}: {article: Article; team: TeamRole[]; act: Act; busy: boolean}) {
 	const text = latestOf(article.versions, "text", article.language);
-	const places: ArticleStage[] = [...(article.languages.length ? ["localization" as const] : []), "writing", "plan", "research"];
+	const places: ArticleStage[] = [...(article.languages.length ? ["localization" as const] : []), "writing", ...picturesOf(article, team), "plan", "research"];
 	return text ? <ReviewStep key={text.id} article={article} version={text.number} places={places} act={act} busy={busy} /> : null;
 }
 
