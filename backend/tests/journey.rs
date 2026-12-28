@@ -7509,6 +7509,56 @@ async fn services_share_a_non_renewing_allowance_and_keep_credentials_private() 
         api.status(M::POST, &run, key, rig("DOM-2", "e")).await,
         S::CONFLICT
     );
+    // Without limits the agents spend while the account has credits, and the owner says what for.
+    let mut free = limits(0, 0, 0, 0).unwrap();
+    free["limit"] = json!(0);
+    free["unlimited"] = json!(true);
+    free["purpose"] = json!(" Characters ");
+    api.ok(M::PUT, &mesh, &owner, Some(free.clone())).await;
+    let left = format!("{mesh}/balance");
+    let estimate = async || {
+        let mut body = rig("DOM-2", "f").unwrap();
+        body["preview"] = json!(true);
+        api.ok(M::POST, &run, key, Some(body)).await
+    };
+    balance.store(5, Ordering::SeqCst);
+    let quote = estimate().await;
+    assert_eq!(
+        (&quote["allowed"], &quote["balance"], &quote["remaining"]),
+        (&json!(true), &json!(5), &Value::Null)
+    );
+    api.ok(M::POST, &run, key, rig("DOM-2", "f")).await;
+    balance.store(4, Ordering::SeqCst);
+    assert_eq!(estimate().await["allowed"], false);
+    assert_eq!(
+        api.status(M::POST, &run, key, rig("DOM-2", "g")).await,
+        S::CONFLICT
+    );
+    api.ok(M::POST, &check, &owner, None).await;
+    assert_eq!(api.ok(M::GET, &left, &owner, None).await["balance"], 4);
+    assert_eq!(api.status(M::GET, &left, key, None).await, S::FORBIDDEN);
+    balance.store(0, Ordering::SeqCst);
+    assert_eq!(api.status(M::POST, &check, &owner, None).await, S::CONFLICT);
+    for (service, left) in [("elevenlabs", json!(490)), ("gemini", Value::Null)] {
+        let path = format!("{root}/{service}/balance");
+        assert_eq!(api.ok(M::GET, &path, &owner, None).await["balance"], left);
+    }
+    let seen = api.ok(M::GET, &root, key, None).await;
+    let seen = seen["services"].as_array().unwrap();
+    let seen = seen.iter().find(|s| s["service"] == "meshy").unwrap();
+    assert_eq!(seen["purpose"], "Characters");
+    assert_eq!(seen["unlimited"], true);
+    free["purpose"] = json!("x".repeat(1001));
+    assert_eq!(
+        api.status(M::PUT, &mesh, &owner, Some(free)).await,
+        S::BAD_REQUEST
+    );
+    balance.store(100, Ordering::SeqCst);
+    api.ok(M::PUT, &mesh, &owner, limits(17, 100, 100, 5)).await;
+    assert_eq!(
+        api.status(M::POST, &run, key, rig("DOM-2", "h")).await,
+        S::CONFLICT
+    );
     let tools = api
         .ok(M::POST, &run, key, Some(json!({"tool":"meshy_tools"})))
         .await;

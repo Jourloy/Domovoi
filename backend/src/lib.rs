@@ -600,6 +600,10 @@ pub fn build_router(app: App) -> Router {
             &format!("{ws}/services/{{service}}/check"),
             post(services::check),
         )
+        .route(
+            &format!("{ws}/services/{{service}}/balance"),
+            get(services::balance),
+        )
         .route(&format!("{ws}/services/run"), post(services::run))
         .route(
             &format!("{ws}/services/{{service}}/start"),

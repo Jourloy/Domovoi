@@ -7,6 +7,7 @@ import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/cast/dialog";
 import {Field, FieldDescription, FieldError, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
+import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
 import {sheet} from "@jourloy/00/cast/figures";
 import {
@@ -20,7 +21,7 @@ import {
 } from "@/lib/api";
 import {count} from "@/lib/format";
 import {locale, rich, t} from "@/lib/language";
-import {available, limitProblem, modelShortfall, setupStep} from "@/lib/service-setup";
+import {available, limitProblem, modelShortfall, setupStep, tellsBalance} from "@/lib/service-setup";
 import {Confirm} from "./confirm";
 import {Panel} from "./settings-panel";
 import {useWorkspace} from "./workspace";
@@ -89,7 +90,7 @@ const verified = {
 	get elevenlabs() { return t("The key works. ElevenLabs returned the subscription details. Make sure the key allows speech and sound effects."); },
 	get gemini() { return t("The key works. The Gemini text model supports generation."); },
 	get tripo() { return t("Tripo Studio offers the MCP tools for creating models. Check the balance in Studio before a run."); },
-	get meshy() { return t("Meshy offers the MCP tools for creating models, and the balance covers the remaining budget."); },
+	get meshy() { return t("Meshy offers the MCP tools for creating models, and the balance is enough to work with."); },
 	get scenario() { return t("Scenario accepted the key and the secret. The cost depends on the model and the request."); },
 };
 
@@ -184,12 +185,25 @@ export function AgentServices() {
 	const [error, setError] = useState("");
 	const [checking, setChecking] = useState<ServiceName | null>(null);
 	const [results, setResults] = useState<Partial<Record<ServiceName, Check>>>({});
+	/** Credits left, or why they could not be read. */
+	const [balances, setBalances] = useState<Partial<Record<ServiceName, number | string>>>({});
+	const readBalance = useCallback(async (service: ServiceName) => {
+		setBalances(current => ({...current, [service]: undefined}));
+		let left: number | string;
+		try {
+			left = (await api.serviceBalance(slug, service)).balance ?? "";
+		} catch (cause) {
+			left = errorText(cause, t("Could not read the balance."));
+		}
+		setBalances(current => ({...current, [service]: left}));
+	}, [slug]);
 	const load = useCallback(async (invited?: LoginService) => {
 		setBusy(true);
 		setResults({});
 		try {
 			const result = await api.services(slug);
 			setData(result);
+			for (const {service} of result.services) if (tellsBalance(service)) void readBalance(service);
 			const url = new URL(window.location.href);
 			for (const service of Object.keys(logins) as LoginService[]) {
 				if (!result.services.some(item => item.service === service)) continue;
@@ -206,7 +220,7 @@ export function AgentServices() {
 		} finally {
 			setBusy(false);
 		}
-	}, [slug]);
+	}, [slug, readBalance]);
 	useEffect(() => {
 		setInvite(null);
 		void load();
@@ -320,6 +334,7 @@ export function AgentServices() {
 						const result = testing ? undefined : results[service];
 						const blocked = !data.configured || !signIn;
 						const complete = next.step === 4 && !!result?.ok;
+						const balance = balances[service];
 						return (
 							<li key={service} {...sheet} className={own.card}>
 								<div className={setup.head}>
@@ -337,20 +352,31 @@ export function AgentServices() {
 								{saved ? (
 									<dl className={setup.summary}>
 										<div>
+											<dt>{t("Balance")}</dt>
+											<dd>
+												{!tellsBalance(service) ? t("Only on the service’s site") : balance === undefined ? t("Loading…")
+													: typeof balance === "number" ? `${balance.toLocaleString(locale())} ${units[service]}` : balance}
+											</dd>
+										</div>
+										<div>
 											<dt>{t("Runs")}</dt>
-											<dd>{t("{used} of {limit}", {used: saved.used, limit: saved.limit})}</dd>
+											<dd>{saved.unlimited ? saved.used : t("{used} of {limit}", {used: saved.used, limit: saved.limit})}</dd>
 										</div>
 										<div>
 											<dt>{t("Reserved")}</dt>
-											<dd>{t("{reserved} of {budget} {unit}", {reserved: saved.reserved, budget: saved.budget, unit: units[service]})}</dd>
+											<dd>{saved.unlimited ? `${saved.reserved} ${units[service]}` : t("{reserved} of {budget} {unit}", {reserved: saved.reserved, budget: saved.budget, unit: units[service]})}</dd>
 										</div>
 										<div>
 											<dt>{t("Available")}</dt>
-											<dd>{available(saved.budget, saved.reserved)} {units[service]}</dd>
+											<dd>{saved.unlimited ? t("While there are credits") : `${available(saved.budget, saved.reserved)} ${units[service]}`}</dd>
 										</div>
 										<div>
 											<dt>{t("Agents")}</dt>
 											<dd>{agents || t("No access")}</dd>
+										</div>
+										<div className={setup.wide}>
+											<dt>{t("What to make with it")}</dt>
+											<dd>{saved.purpose || t("Only what an issue or the project asks for")}</dd>
 										</div>
 									</dl>
 								) : null}
@@ -384,6 +410,11 @@ export function AgentServices() {
 									{saved && next.step === 4 ? (
 										<Button size="sm" variant="outline" disabled={busy || blocked} onClick={() => setEditing(service)}>
 											{t("Configure")}
+										</Button>
+									) : null}
+									{saved && tellsBalance(service) ? (
+										<Button size="sm" variant="outline" disabled={busy || balance === undefined} onClick={() => void readBalance(service)}>
+											{t("Refresh balance")}
 										</Button>
 									) : null}
 									{login === "tripo" && signIn && data.configured ? (
@@ -485,6 +516,8 @@ function ServiceDialog({
 		perIssue: saved?.perIssue ?? 0,
 		perCall: saved?.perCall ?? 0,
 	});
+	const [unlimited, setUnlimited] = useState(saved?.unlimited ?? false);
+	const [purpose, setPurpose] = useState(saved?.purpose ?? "");
 	const [agentIds, setAgentIds] = useState(() =>
 		agents.filter(a => saved?.agentIds.includes(a.id)).map(a => a.id)
 	);
@@ -492,7 +525,7 @@ function ServiceDialog({
 	const [error, setError] = useState("");
 	const used = saved?.used ?? 0;
 	const reserved = saved?.reserved ?? 0;
-	const draft = {...limits, service, agentIds, used, reserved};
+	const draft = {...limits, unlimited, purpose, service, agentIds, used, reserved};
 	const problem = limitProblem(draft);
 	const suggestion = modelShortfall(draft);
 	const scenario = service === "scenario";
@@ -515,6 +548,8 @@ function ServiceDialog({
 		try {
 			await api.saveService(slug, service, {
 				...limits,
+				unlimited,
+				purpose: purpose.trim(),
 				agentIds,
 				key: key.trim() ? (scenario ? key.trim() + ":" + secret.trim() : key.trim()) : undefined,
 			});
@@ -590,6 +625,25 @@ function ServiceDialog({
 						</Field>
 					) : null}
 					{step === 2 ? (
+						<label className={styles.check} htmlFor={id + "-unlimited"}>
+							<Checkbox id={id + "-unlimited"} checked={unlimited} onCheckedChange={on => setUnlimited(on === true)} />
+							{t("No limits: spend while there are credits")}
+						</label>
+					) : null}
+					{step === 2 && unlimited ? (
+						<>
+							<p className={setup.hint}>
+								{tellsBalance(service)
+									? t("Before each operation Domovoi reads the balance. When it does not cover the operation, the request is not sent, and agents do the work without the service.")
+									: t("This service does not tell Domovoi its balance: agents spend until the service itself refuses. Set a limit on its site if you need one.")}
+							</p>
+							{service === "gemini" ? (
+								<p className={setup.warning}>{t("Gemini bills for what is used. Without limits here only the limits of your Google account hold.")}</p>
+							) : null}
+							<p className={app.muted}>{t("The limits you have set are kept and work again once you turn this off.")}</p>
+						</>
+					) : null}
+					{step === 2 && !unlimited ? (
 						<>
 							<p className={setup.hint}>
 								{t("{isLogin}Agents can use 80% of the total budget. Limits do not refill automatically.", {isLogin: isLogin(service) && t("The {login} account is connected. ", {login: logins[service]})})}
@@ -643,6 +697,23 @@ function ServiceDialog({
 					) : null}
 					{step === 3 ? (
 						<>
+							<Field>
+								<FieldLabel htmlFor={id + "-purpose"}>{t("What to make with it")}</FieldLabel>
+								<Textarea
+									id={id + "-purpose"}
+									rows={3}
+									maxLength={1000}
+									value={purpose}
+									disabled={busy}
+									placeholder={isLogin(service) ? t("For example: characters") : undefined}
+									onChange={event => setPurpose(event.target.value)}
+								/>
+								<FieldDescription>
+									{isLogin(service)
+										? t("Agents make this with the service on their own, and everything else in Blender. Leave it empty, and they use the service only where an issue or the project asks for it.")
+										: t("Agents make this with the service on their own, and everything else without it. Leave it empty, and they use the service only where an issue or the project asks for it.")}
+								</FieldDescription>
+							</Field>
 							<div role="group" aria-labelledby={id + "-agents"}>
 								<h3 id={id + "-agents"} className={app.h3}>{t("Who has access")}</h3>
 								{!agents.length ? (
@@ -671,7 +742,7 @@ function ServiceDialog({
 							) : (
 								<>
 									<p className={setup.hint}>
-										{rich("For all agents together: {remaining} and {amount} {unit}{br}Agents start operations on their own, up to {perCall} {unit} each.", {remaining, amount, unit: units[service], br: <br />, perCall})}
+										{unlimited ? t("Agents start operations on their own while there are credits.") : rich("For all agents together: {remaining} and {amount} {unit}{br}Agents start operations on their own, up to {perCall} {unit} each.", {remaining, amount, unit: units[service], br: <br />, perCall})}
 									</p>
 									<p className={app.muted}>{t("After saving, Domovoi checks access without generating anything or spending credits.")}</p>
 								</>
@@ -683,7 +754,7 @@ function ServiceDialog({
 							<>
 								<CheckResult result={result} />
 								<p className={app.muted}>
-									{t("Settings saved. The check uses no runs or credits.{ok}", {ok: result.ok && t(" Before each run, Domovoi separately checks the cost and what is left of the project and issue limits.")})}
+									{t("Settings saved. The check uses no runs or credits.{ok}", {ok: result.ok && !unlimited && t(" Before each run, Domovoi separately checks the cost and what is left of the project and issue limits.")})}
 								</p>
 							</>
 						) : null

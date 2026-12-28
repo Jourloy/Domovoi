@@ -1,10 +1,14 @@
 //! A check can read provider metadata, never submit an operation or reserve an attempt.
-use super::{App, E, P, R, State, StatusCode, Viewer, access, oauth, secrets};
+use super::{App, E, P, R, Services, State, StatusCode, Viewer, access, balance, oauth, secrets};
 use reqwest::RequestBuilder;
 use serde_json::Value;
 use std::time::Duration;
 
-const RETRY: E = E::Conflict("The service did not respond to the check. Try again later.");
+pub(super) const RETRY: E =
+    E::Conflict("The service did not respond to the check. Try again later.");
+const SPENT: E = E::Conflict(
+    "The service is out of credits. Top up the balance: agents work without it for now.",
+);
 const ACCESS: E =
     E::Conflict("The service rejected the request. Check the API key and its permissions.");
 
@@ -21,6 +25,16 @@ async fn read(request: RequestBuilder, denied: E) -> R<Value> {
     }
 }
 
+pub(super) async fn subscription(cfg: &Services, key: &str) -> R<Value> {
+    read(
+        cfg.http
+            .get(format!("{}/v1/user/subscription", cfg.elevenlabs))
+            .header("xi-api-key", key),
+        E::Conflict("Check the ElevenLabs key and its permission to read the subscription."),
+    )
+    .await
+}
+
 pub async fn check(
     viewer: Viewer,
     State(app): State<App>,
@@ -29,17 +43,17 @@ pub async fn check(
     let ws = access(&app, &viewer, &slug).await?;
     ws.owner()?;
     let mut tx = app.pool.begin().await?;
-    let (secret, agents_ready, limit, budget, reserved): (Vec<u8>, bool, i32, i32, i64) = sqlx::query_as(
+    let (secret, agents_ready, limit, budget, reserved, unlimited): (Vec<u8>, bool, i32, i32, i64, bool) = sqlx::query_as(
         "SELECT secret, cardinality(agents)>0 AND cardinality(agents)=(
             SELECT count(*) FROM users u WHERE u.workspace_id=$1 AND u.id=ANY(agents)
             AND u.kind='app' AND u.disabled_at IS NULL AND EXISTS (SELECT 1 FROM agent_keys k WHERE k.user_id=u.id)),
             least(max_calls-used,per_project,per_issue,per_call),budget,
-            (SELECT coalesce(sum(cost),0) FROM service_runs WHERE workspace_id=$1 AND service=$2)
+            (SELECT coalesce(sum(cost),0) FROM service_runs WHERE workspace_id=$1 AND service=$2),unlimited
          FROM agent_services WHERE workspace_id=$1 AND service=$2 FOR UPDATE",
     )
     .bind(ws.id).bind(&service).fetch_optional(&mut *tx).await?
     .ok_or(E::Conflict("Connect the service first."))?;
-    if limit <= 0 || i64::from(budget) * 4 / 5 <= reserved {
+    if !unlimited && (limit <= 0 || i64::from(budget) * 4 / 5 <= reserved) {
         return Err(E::Conflict(
             "Check the number of runs, the remaining budget and the spending limits.",
         ));
@@ -60,6 +74,9 @@ pub async fn check(
     };
 
     let cfg = &app.services;
+    if unlimited && balance::read(cfg, &service, &key).await? == Some(0) {
+        return Err(SPENT);
+    }
     match service.as_str() {
         "tripo" => {
             let tools =
@@ -112,22 +129,14 @@ pub async fn check(
                 .await
                 .map_err(|_| RETRY)?
                 .map_err(|_| RETRY)?;
-            if balance < i64::from(budget) - reserved {
+            if !unlimited && balance < i64::from(budget) - reserved {
                 return Err(E::Conflict(
                     "The remaining budget is larger than the Meshy balance. Top up the balance or lower the budget.",
                 ));
             }
         }
         "elevenlabs" => {
-            let data = read(
-                cfg.http
-                    .get(format!("{}/v1/user/subscription", cfg.elevenlabs))
-                    .header("xi-api-key", key),
-                E::Conflict(
-                    "Check the ElevenLabs key and its permission to read the subscription.",
-                ),
-            )
-            .await?;
+            let data = subscription(cfg, &key).await?;
             if data["character_count"].as_i64().ok_or(RETRY)?
                 >= data["character_limit"].as_i64().ok_or(RETRY)?
                 && data["max_credit_limit_extension"] == 0

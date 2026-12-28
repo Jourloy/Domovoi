@@ -93,6 +93,13 @@ test("every limit has to be set, and the reserve leaves a fifth of the budget", 
 	assert.equal(available(10, 100), 0);
 });
 
+test("without limits only the connection and the agents are left to set", () => {
+	const free = {...connected, unlimited: true, limit: 0, budget: 0, perProject: 0, perIssue: 0, perCall: 0};
+	assert.equal(setupStep(free, ["a"]).step, 4);
+	assert.equal(setupStep({...free, agentIds: []}, ["a"]).step, 3);
+	assert.equal(modelShortfall(free), "");
+});
+
 test("model checks account for every cap and distinguish smaller operations", () => {
 	for (const [service, cost] of [["tripo", 200], ["meshy", 50]]) {
 		const saved = {...connected, service};

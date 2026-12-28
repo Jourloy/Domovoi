@@ -3,7 +3,7 @@
 const { randomUUID } = require('crypto');
 const fs = require('fs');
 
-const usage = `domovoi services                   enabled services, used and total attempts shared by all agents
+const usage = `domovoi services                   enabled services, what the owner wants made with each (purpose), attempts and limits shared by all agents
 domovoi gemini-image --file -      one 1K picture, up to 2000 characters
 domovoi gemini-text --file -       text or translation, up to 2000 characters
 domovoi elevenlabs-speech --voice VOICE_ID --file -    spoken line up to 500 characters
@@ -110,7 +110,7 @@ const commands = {
 };
 
 const tools = {
-  get_services: { command: 'services', reads: true, about: 'Check access, used attempts and absolute limits before generating. No automatic refills.' },
+  get_services: { command: 'services', reads: true, about: 'Check access, what the owner wants made with each service (purpose), used attempts and limits before generating. unlimited: the limits are off, spend while the balance covers the estimate.' },
   gemini_image: { command: 'gemini-image', needs: ['text'], about: 'Generate a 1K reference or texture from a prompt up to 2000 characters. Returns a local path. Costs one attempt.' },
   gemini_text: { command: 'gemini-text', needs: ['text'], about: 'Generate or translate game text. Up to 2000 input characters and 1024 output tokens. Costs one attempt.' },
   elevenlabs_sound: { command: 'elevenlabs-sound', needs: ['text', 'seconds'], about: 'Generate an MP3 sound effect. Describe it in up to 450 characters. Returns a local path. Costs one attempt.' },

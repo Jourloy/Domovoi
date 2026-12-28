@@ -1210,6 +1210,10 @@ export type ServiceBudget = {
 	perProject: number;
 	perIssue: number;
 	perCall: number;
+	/** The limits are off: agents spend while the account has credits. */
+	unlimited: boolean;
+	/** What the owner wants made with the service; the rest agents make without it. */
+	purpose: string;
 };
 export type ServiceRun = {
 	id: string;
@@ -1938,6 +1942,9 @@ export const api = {
 	services: (ws: string) => request<ServiceList>(`/workspaces/${enc(ws)}/services`),
 	checkService: (ws: string, service: ServiceName) =>
 		request<void>(`/workspaces/${enc(ws)}/services/${service}/check`, send("POST")),
+	/** `null` for a service that does not tell its balance. */
+	serviceBalance: (ws: string, service: ServiceName) =>
+		request<{balance: number | null}>(`/workspaces/${enc(ws)}/services/${service}/balance`),
 	saveService: (ws: string, service: ServiceName, settings: ServiceBudget & {key?: string; limit: number; agentIds: string[]}) =>
 		request<void>(`/workspaces/${enc(ws)}/services/${service}`, send("PUT", settings)),
 	removeService: (ws: string, service: ServiceName) =>

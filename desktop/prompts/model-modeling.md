@@ -22,6 +22,7 @@ Work in a new folder from `mktemp -d`, not in the repository. Build with Python 
 
 `domovoi heavy -- blender --background --factory-startup --python-exit-code 1 --python build.py`
 
+- If the `purpose` of a 3D service in `domovoi services` names what this model is and the estimate is allowed, let that service make the mesh from the accepted pictures. Then open it in Blender and go on from there: everything below about the look, the limits, the checks and the files holds for it as well. Otherwise build it in Blender from the start.
 - Blender needs the graphics card, which a command sandbox closes: it crashes at the start there. Run the whole `domovoi heavy` command outside the sandbox from the first try, asking for that if your tool wants a reason. If `blender` is not in PATH, look where programs are usually installed (`/Applications/Blender.app/Contents/MacOS/Blender` on a Mac). If it cannot be started at all, say so with `domovoi comment {{id}} --question --file -` and finish.
 - Ask the installed Blender for names that change between versions (the render engine, the inputs of Principled BSDF) instead of guessing.
 - Set the view transform of the scene to Standard: the default one (AgX, Filmic) washes the colours out, and neither you nor the owner can compare them with the references then.
@@ -53,7 +54,7 @@ The finished model:
 - shades cleanly: no dark stains on flat faces, no broken edges;
 - keeps its textures packed in the `.blend`, and has UVs wherever the engine needs them.
 
-Use only what you have made yourself or what the project already has. Take no models and textures from the web unless the owner told you to.
+Use only what you have made yourself, what such a service has made for you or what the project already has. Take no models and textures from the web unless the owner told you to.
 
 ## Animate
 

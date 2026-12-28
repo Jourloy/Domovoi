@@ -162,8 +162,12 @@ agent named in the URL. Use a trusted machine.
   set limits at the provider as well. Separate workspaces and direct connections have separate counters.
 - Set a cumulative budget and per-project, per-issue and per-call ceilings. They default to zero, including
   on upgrade. The server protects 20% of that budget. Gemini uses US cents, Scenario uses CU, the others
-  use provider credits. Only Meshy also checks live funds, through its free `get_balance` tool. A reservation is an estimate and stays on the
+  use provider credits. With limits only Meshy also checks live funds, through its free `get_balance` tool. A reservation is an estimate and stays on the
   ledger after errors and disconnects.
+- **No limits** turns all of that off: agents spend while the account has credits. Meshy and ElevenLabs tell their balance:
+  the site shows it, and an operation it does not cover is not sent. The others refuse by themselves, so set limits there.
+- Say in **What to make with it** what the service is for, such as characters. Agents make that with it and everything else
+  in Blender. When the credits are not enough, they work in Blender too.
 - Pass the issue ID and `preview: true` to estimate first (`domovoi_issue` and `domovoi_preview` on native
   Tripo and Meshy tools, `--preview` in the CLI). The chosen agents spend within these limits without asking.
 

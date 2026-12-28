@@ -22,6 +22,9 @@
 	padding: 12px 0;
 	border-block: 1px solid var(--a00-border);
 }
+.summary .wide {
+	grid-column: 1 / -1;
+}
 .summary dt {
 	color: var(--a00-muted);
 	font-size: 12px;

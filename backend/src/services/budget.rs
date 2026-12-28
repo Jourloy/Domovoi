@@ -1,5 +1,5 @@
 //! Quotes never come from the agent. The account row serializes all reservations.
-use super::{DENIED, jobs::Job, oauth, secrets};
+use super::{DENIED, balance, jobs::Job, oauth, secrets};
 use crate::{App, E, R, issues};
 use axum::Json;
 use serde::Deserialize;
@@ -36,6 +36,7 @@ struct Account {
     per_project: i32,
     per_issue: i32,
     per_call: i32,
+    unlimited: bool,
 }
 
 const LIMIT: E = E::Conflict(
@@ -79,7 +80,7 @@ impl Request {
             tx.commit().await?;
             return Ok(Permit::Key(key));
         }
-        if account.used >= account.max_calls && !self.preview {
+        if !account.unlimited && account.used >= account.max_calls && !self.preview {
             return Err(DENIED);
         }
         let issue = issues::find_id(&mut *tx, ws, self.issue.as_deref().unwrap_or(""))
@@ -130,31 +131,40 @@ impl Request {
         let remaining = (i64::from(account.budget) - floor - total)
             .min(i64::from(account.per_project) - group)
             .min(i64::from(account.per_issue) - task);
-        let fits = account.used < account.max_calls
-            && cost <= account.per_call
-            && i64::from(cost) <= remaining;
+        let fits = account.unlimited
+            || (account.used < account.max_calls
+                && cost <= account.per_call
+                && i64::from(cost) <= remaining);
         if !fits && !self.preview {
             return Err(LIMIT);
         }
-        let balance = if service == "meshy" {
-            let live = oauth::balance(&app.services, key.clone());
-            let live = tokio::time::timeout(Duration::from_secs(8), live).await;
-            Some(live.map_err(|_| PRICE)?.map_err(|_| PRICE)?)
+        let balance = if account.unlimited || service == "meshy" {
+            balance::read(&app.services, service, &key)
+                .await
+                .map_err(|_| PRICE)?
         } else {
             None
         };
         // A second job may see the balance before the first debit. The local allowance
         // (including the floor) must be fully backed, even when the provider is behind.
-        let funded = balance.is_none_or(|n| n >= i64::from(account.budget) - total);
+        // Without limits only this operation has to be.
+        let backed = if account.unlimited {
+            i64::from(cost)
+        } else {
+            i64::from(account.budget) - total
+        };
+        let funded = balance.is_none_or(|n| n >= backed);
         if !funded && !self.preview {
-            return Err(E::Conflict(
-                "The remaining budget is larger than the Meshy balance. Check the balance and lower the budget.",
-            ));
+            return Err(E::Conflict(if account.unlimited {
+                "The service has too few credits left for this operation. Do the work without it."
+            } else {
+                "The remaining budget is larger than the Meshy balance. Check the balance and lower the budget."
+            }));
         }
         if self.preview {
             return Ok(Permit::Notice(Json(
                 json!({"status":"estimate","service":service,"operation":operation,"cost":cost,
-                "remaining":remaining.max(0),"balance":balance,"allowed":fits && funded}),
+                "remaining":(!account.unlimited).then_some(remaining.max(0)),"balance":balance,"allowed":fits && funded}),
             )));
         }
         sqlx::query("INSERT INTO service_runs(workspace_id,service,agent_id,issue_id,identifier,project_id,operation,cost)

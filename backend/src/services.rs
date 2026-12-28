@@ -1,9 +1,11 @@
 //! Paid tools are opt-in. The owner sets a cumulative ceiling, shared across computers, sessions and keys.
 //! Only the API holds credentials and decides which requests consume an attempt.
+mod balance;
 mod budget;
 mod check;
 mod jobs;
 mod oauth;
+pub use balance::balance;
 use budget::{Cost, Permit, Request};
 pub use check::check;
 
@@ -74,7 +76,7 @@ pub async fn list(viewer: Viewer, State(app): State<App>, P(slug): P<String>) ->
     }
     let services: Vec<Value> = sqlx::query_scalar(
         "SELECT json_build_object('service', service, 'limit', max_calls, 'used', used,
-            'budget',budget,'perProject',per_project,'perIssue',per_issue,'perCall',per_call,
+            'unlimited',unlimited,'purpose',purpose,'budget',budget,'perProject',per_project,'perIssue',per_issue,'perCall',per_call,
             'reserved',(SELECT coalesce(sum(cost),0) FROM service_runs r WHERE r.workspace_id=$1 AND r.service=agent_services.service),
             'agentIds', CASE WHEN $2 THEN '{}'::uuid[] ELSE agents END)
          FROM agent_services WHERE workspace_id = $1 AND (NOT $2 OR $3 = ANY(agents)) ORDER BY service"
@@ -103,6 +105,10 @@ pub struct Settings {
     per_issue: i32,
     #[serde(default)]
     per_call: i32,
+    #[serde(default)]
+    unlimited: bool,
+    #[serde(default)]
+    purpose: String,
     agent_ids: Vec<Uuid>,
 }
 
@@ -129,6 +135,12 @@ pub async fn save(
         || !(0..=1_000_000).contains(&input.limit)
     {
         return Err(E::Bad("Check the service, budget and limits."));
+    }
+    let purpose = input.purpose.trim();
+    if purpose.chars().count() > 1000 {
+        return Err(E::Bad(
+            "What to make with the service takes up to 1,000 characters.",
+        ));
     }
     let count: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM users WHERE workspace_id=$1 AND kind='app' AND disabled_at IS NULL AND id=ANY($2)",
@@ -181,7 +193,7 @@ pub async fn save(
         }
     }
     sqlx::query(
-        "UPDATE agent_services SET budget=$3,per_project=$4,per_issue=$5,per_call=$6
+        "UPDATE agent_services SET budget=$3,per_project=$4,per_issue=$5,per_call=$6,unlimited=$7,purpose=$8
         WHERE workspace_id=$1 AND service=$2",
     )
     .bind(ws.id)
@@ -190,6 +202,8 @@ pub async fn save(
     .bind(input.per_project)
     .bind(input.per_issue)
     .bind(input.per_call)
+    .bind(input.unlimited)
+    .bind(purpose)
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;

@@ -2452,7 +2452,8 @@ the agent immediately does anything that fits the limits.
 | Method and path | Body | Response |
 | --- | --- | --- |
 | `GET /` | | `{ configured, tripoConfigured, meshyConfigured, services, history }`. An agent sees only its own connections, with empty `agentIds` and `history` |
-| `PUT /{service}` | `{ key?, agentIds, limit, budget, perProject, perIssue, perCall }` | 204 |
+| `PUT /{service}` | `{ key?, agentIds, limit, budget, perProject, perIssue, perCall, unlimited, purpose }` | 204 |
+| `GET /{service}/balance` | | `{ balance }`: the credits left on the account, read from the provider at that moment. `null` for a service that does not tell. Owner only |
 | `DELETE /{service}` | | 204 |
 | `POST /{service}/check` | | 204 if the check passed. Incomplete settings or a service error give 409 with a hint |
 | `POST /{tripo\|meshy}/start` | | `{ url, state }` |
@@ -2476,7 +2477,8 @@ Authorized apps.
 
 ### Checking access without generating
 
-The owner starts the check. The API verifies the number of attempts, the available budget, positive project, issue and
+The owner starts the check. Without limits the API looks only at the agents and, where the service tells it, at the balance:
+it must not be empty. Otherwise it verifies the number of attempts, the available budget, positive project, issue and
 operation limits, and that each selected agent has a valid key. For Tripo and Meshy the API refreshes the token if
 needed and requests the list of MCP tools (`tools/list`). It must contain at least one tool that creates a model. For
 Meshy the API also calls the free `get_balance`: the balance must cover the rest of the budget. For the other services
@@ -2515,6 +2517,17 @@ over all time. Disconnecting deletes the key and the attempt counter; the histor
 1,000,000,000, and missing values are zero. The unit is a US cent for Gemini, a CU for Scenario and
 the service's own credit for the rest.
 
+`unlimited: true` turns all the limits off: agents spend while the account has credits. The limits are kept and work again
+when it is turned off; the counters and the history go on. Before each paid operation the API reads the balance of Meshy
+(`get_balance`) or ElevenLabs (what is left of the subscription, without usage-based billing) and answers 409 if it does
+not cover the operation. Tripo, Scenario and Gemini do not tell a balance: there only the service itself refuses, and
+Gemini bills for what is used.
+
+`purpose` is what the owner wants made with the service, up to 1,000 characters, for example "characters". Agents make that
+with the service without being asked again and everything else without it, 3D in Blender. While it is empty, they use the
+service only where an issue or the project asks for it. This is a rule for agents: the API does not compare requests with it.
+When an estimate is not `allowed`, they do the work without the service.
+
 - Agents together can use 80% of `budget`, rounded down. The budget is cumulative. For example, with `budget=100` and
   `reserved=30` another 50 can be reserved. For Meshy it is also checked that the account balance (`get_balance` in MCP)
   covers the rest of the budget including the untouchable 20%. Other external balances are not read at run time.
@@ -2526,8 +2539,8 @@ the service's own credit for the rest.
   In the native Tripo and Meshy tools use `domovoi_issue` and `domovoi_preview`. The tray app removes them before
   passing the request to the service.
 - `preview: true` only asks for an estimate. The response contains `status: "estimate"`, `service`, `operation`,
-  `cost`, `remaining` (the smallest remainder across the workspace, project and issue), `balance` (for Meshy)
-  and `allowed`. In the CLI use `--preview`. An unknown Scenario price blocks the run.
+  `cost`, `remaining` (the smallest remainder across the workspace, project and issue; `null` without limits), `balance`
+  (for Meshy, without limits also for ElevenLabs) and `allowed`. In the CLI use `--preview`. An unknown Scenario price blocks the run.
 - The server reserves the attempt and the amount under a lock on the connection before sending the operation. Exceeding
   the limits gives 409. An error or a timeout does not return the reservation: the request may already have gone through
   at the provider. Check the charges with the provider and limit spending on its side.

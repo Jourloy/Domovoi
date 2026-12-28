@@ -1,11 +1,17 @@
-import type {AgentService} from "./api";
+import type {AgentService, ServiceName} from "./api";
 import {t} from "./language";
 
 export function available(budget: number, reserved: number) {
 	return Math.max(0, Math.floor(budget * 4 / 5) - reserved);
 }
 
+/** The services that tell what is left on the account. */
+export function tellsBalance(service: ServiceName) {
+	return service === "meshy" || service === "elevenlabs";
+}
+
 export function limitProblem(item: AgentService) {
+	if (item.unlimited) return "";
 	if (!item.limit) return t("Set the number of runs and the spending limits.");
 	if (item.used >= item.limit) return t("No runs left. Raise the run limit.");
 	if (!available(item.budget, item.reserved)) return t("Raise the total budget: it has to cover the reserve and a 20% margin.");
@@ -27,7 +33,7 @@ export function setupStep(saved: AgentService | undefined, agents: string[]) {
 
 export function modelShortfall(item: AgentService) {
 	const cost = item.service === "tripo" ? 200 : item.service === "meshy" ? 50 : 0;
-	if (!cost) return "";
+	if (!cost || item.unlimited) return "";
 	const budget = Math.ceil((item.reserved + cost) * 5 / 4);
 	if (item.budget >= budget && Math.min(item.perProject, item.perIssue, item.perCall) >= cost) return "";
 	return t("Making a model takes a total budget of at least {budget} credits. Allow at least {cost} credits per project, issue and operation.", {budget, cost});
