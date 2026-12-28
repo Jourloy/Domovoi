@@ -1,170 +1,224 @@
-/* The tint of waiting is the product's signature everywhere. */
-.map,
-.list {
-	--tone: var(--a00-ink);
-}
-:is(.way, .mark, .legend > li)[data-tone="working"] {
-	--tone: var(--a00-success);
-}
-:is(.way, .mark, .legend > li)[data-tone="waiting"] {
-	--tone: var(--a00-signature);
-}
-:is(.way, .mark, .legend > li):is([data-tone="merged"], [data-tone="quiet"]) {
-	--tone: var(--a00-control-border);
-}
-.map {
+/* The tree: the main branch is the trunk on the left, everything else grows out of it to the right. */
+.tree {
+	--trunk: 28px;
+	--twig: 160px;
+	/* Where the commits of an unfolded branch stand. */
+	--lane: 24px;
+	position: relative;
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 32px;
 	min-width: 0;
-	padding: 12px;
+	padding: 24px 24px 32px var(--trunk);
 }
-.scroller {
+/* A window into the one field of colour under the page (00.md §20.17). */
+.trunk {
+	position: absolute;
+	inset-block: 24px;
+	inset-inline-start: calc(var(--trunk) - 8px);
+	width: 8px;
+}
+.top,
+.release {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+.flag {
+	--cast-reach: 0 0 0 4px;
+	flex-shrink: 0;
+	padding: 6px 12px 6px 8px;
+	font: 600 14px/20px var(--a00-font-code);
+}
+.day {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 8px;
 	min-width: 0;
-	overflow-x: auto;
 }
-/* A short history stands at the right, by the words of its lines. */
-.scroller > svg {
-	display: block;
-	margin-inline-start: auto;
-}
-.scroller text {
-	fill: var(--a00-ink);
-	font: 400 13px var(--a00-font-ui);
-}
-.axis text {
-	fill: var(--a00-muted);
-	font-size: 12px;
-}
-.axis line {
-	stroke: var(--a00-border);
-}
-.axis .now {
-	stroke: var(--a00-control-border);
-	stroke-dasharray: 3 3;
-}
-.way {
-	cursor: pointer;
-	outline: none;
-}
-.touch {
-	fill: none;
-	stroke: transparent;
-	stroke-width: 22px;
-}
-.line,
-.rest {
-	fill: none;
-	stroke: var(--tone);
-	stroke-width: 2px;
-}
-.rest {
-	stroke-dasharray: 2 7;
-}
-.way circle {
-	fill: var(--a00-sheet);
-	stroke: var(--tone);
-	stroke-width: 2px;
-}
-.way :is(.end, circle[data-tag]) {
-	fill: var(--tone);
-}
-.way:is(:hover, :focus-visible, [aria-pressed="true"]) :is(.line, .rest) {
-	stroke-width: 4px;
-}
-.way:focus-visible text {
-	text-decoration: underline;
-}
-.scroller .tag {
-	font-size: 12px;
-	text-anchor: middle;
-}
-.scroller .name,
-.way[aria-pressed="true"] .label {
-	font-weight: 600;
-}
-.scroller .label {
-	/* Lines that pass behind do not run through the words. */
-	paint-order: stroke;
-	stroke: var(--a00-sheet);
-	stroke-width: 4px;
-}
-.label[data-end] {
-	text-anchor: end;
-}
-.scroller [data-tone="merged"] .label,
-.scroller .state {
-	fill: var(--a00-muted);
-}
-.legend {
+.h2 {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 4px 20px;
+	align-items: baseline;
+	gap: 4px 12px;
 	margin: 0;
-	padding: 8px 4px 0;
+	padding-inline-start: 20px;
+	font-size: 18px;
+	font-weight: 600;
+	line-height: 1.3;
+}
+.h2 > span {
+	font-weight: 400;
+}
+.h2 > time::first-letter {
+	text-transform: uppercase;
+}
+.none {
+	margin: 0;
+	padding-inline-start: 20px;
+	color: var(--a00-muted);
+	font-size: 14px;
+}
+.entries {
+	margin: 0;
+	padding: 0;
 	list-style: none;
+}
+.more {
+	justify-self: start;
+	margin-inline-start: 20px;
+}
+.work {
+	--tone: var(--a00-control-border);
+	position: relative;
+}
+.work[data-tone="open"] {
+	--tone: var(--a00-ink);
+}
+.work[data-tone="working"] {
+	--tone: var(--a00-success);
+}
+.work[data-tone="waiting"] {
+	--tone: var(--a00-signature);
+}
+.line {
+	display: grid;
+	grid-template-columns: var(--twig) minmax(0, 1fr) auto;
+	align-items: center;
+	width: 100%;
+	min-height: 48px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--a00-ink);
+	font: 400 14px/1.5 var(--a00-font-ui);
+	text-align: start;
+	cursor: pointer;
+}
+.line:hover {
+	background: linear-gradient(90deg, transparent calc(var(--twig) - 12px), var(--a00-soft) 0);
+}
+.line:focus-visible {
+	outline: 2px solid var(--a00-ink);
+	outline-offset: -2px;
+}
+.title {
+	min-width: 0;
+	overflow: hidden;
+	font-size: 14px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.number {
+	margin-inline-end: 10px;
+	color: var(--a00-muted);
+	font: 500 13px var(--a00-font-code);
+}
+.meta {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	gap: 16px;
+	padding-inline: 16px 12px;
 	color: var(--a00-muted);
 	font-size: 13px;
+	font-variant-numeric: tabular-nums;
 }
-.legend > li {
+.release > .meta {
+	margin-inline-start: auto;
+}
+.release {
+	min-height: 48px;
+}
+.twig {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: 48px;
+}
+.twig i {
+	width: 4px;
+	background: var(--tone);
+}
+.grown,
+.way {
 	display: flex;
 	align-items: center;
 	gap: 8px;
 }
-.legend > li::before {
-	width: 16px;
-	height: 3px;
-	background: var(--tone);
+.grown {
+	--cast-reach: 0 0 0 4px;
+	height: 12px;
+	padding-inline: 20px 8px;
+}
+.grown > i {
+	height: 4px;
+	background: var(--a00-ink);
+}
+.way {
+	height: 8px;
+	margin-inline-start: 20px;
+	padding-inline: 4px 8px;
+	background: linear-gradient(var(--tone), var(--tone)) center / 100% 2px no-repeat;
+}
+.way > i {
+	height: 8px;
+}
+/* Someone is at work there: the marks light up one after another. */
+@media (prefers-reduced-motion: no-preference) {
+	.work[data-tone="working"] .way > i {
+		animation: work 1.6s steps(2, jump-none) infinite;
+	}
+	.way > i:nth-child(2n) {
+		animation-delay: 400ms;
+	}
+	.way > i:nth-child(3n) {
+		animation-delay: 800ms;
+	}
+	:global([data-a00-motion="paused"]) .way > i {
+		animation-play-state: paused;
+	}
+}
+@keyframes work {
+	50% {
+		opacity: 0.3;
+	}
+}
+.bend {
+	position: absolute;
+	top: 22px;
+	left: 0;
+	fill: none;
+	stroke: var(--tone);
+	stroke-width: 2px;
+}
+/* A commit made right in the main branch is a mark on the trunk itself. */
+.knot {
+	width: 4px;
+	height: 12px;
+	margin-inline-start: -6px;
+	background: var(--a00-ground);
+}
+.inside {
+	display: grid;
+	gap: 8px;
+	padding: 4px 12px 24px var(--twig);
+}
+/* The way of an unfolded branch: from the trunk at the bottom, past its commits, up to its line. */
+.work[data-open]::before {
+	position: absolute;
+	inset-block: 30px 12px;
+	inset-inline-start: 0;
+	width: var(--lane);
+	border: solid var(--tone);
+	border-width: 0 2px 2px 0;
 	content: "";
+	pointer-events: none;
 }
-.list {
+.work[data-open]:not([data-tone="merged"]) .bend,
+.work[data-tone="direct"]::before {
 	display: none;
-	margin: 0;
-	padding: 6px;
-	list-style: none;
-}
-.list button {
-	display: grid;
-	grid-template-columns: auto minmax(0, 1fr) auto;
-	align-items: center;
-	gap: 10px;
-	width: 100%;
-	min-height: 48px;
-	padding: 6px 10px;
-	border: 0;
-	background: none;
-	color: var(--a00-ink);
-	font-size: 14px;
-	text-align: start;
-}
-.mark {
-	width: 10px;
-	height: 10px;
-	background: var(--tone);
-}
-.title {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.details {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: 12px;
-	min-width: 0;
-	padding: 20px;
-}
-.head {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px 12px;
-}
-.h2 {
-	min-width: 0;
-	margin: 0;
-	font-size: 18px;
-	font-weight: 600;
-	line-height: 1.3;
-	overflow-wrap: anywhere;
 }
 .facts {
 	display: flex;
@@ -184,13 +238,30 @@
 	font-size: 14px;
 }
 .commits > li {
+	position: relative;
 	display: flex;
 	align-items: baseline;
 	justify-content: space-between;
 	gap: 4px 16px;
-	padding: 9px 0;
-	border-top: 1px solid var(--a00-border);
+	padding: 7px 0;
 	line-height: 1.5;
+}
+.commits > li::before {
+	position: absolute;
+	top: 14px;
+	left: calc(var(--lane) - var(--twig) - 5px);
+	width: 8px;
+	height: 8px;
+	background: var(--tone);
+	content: "";
+}
+/* They are on the trunk itself. */
+.work[data-tone="direct"] .commits > li::before {
+	top: 12px;
+	left: calc(var(--twig) * -1 - 6px);
+	width: 4px;
+	height: 12px;
+	background: var(--a00-ground);
 }
 .commits > li > span {
 	min-width: 0;
@@ -199,31 +270,46 @@
 .commits time {
 	flex-shrink: 0;
 }
-.from {
-	max-width: 240px;
-	overflow: hidden;
-	padding: 0;
-	border: 0;
-	background: none;
-	color: var(--a00-muted);
-	font-size: 13px;
-	text-decoration: underline;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	vertical-align: bottom;
-}
 @media (max-width: 699px) {
-	.map,
-	.scale.scale {
+	.tree {
+		--trunk: 20px;
+		--twig: 72px;
+		padding-inline-end: 12px;
+	}
+	/* The words tell how many commits there are. */
+	.twig i:nth-child(n + 2) {
 		display: none;
 	}
-	.list {
-		display: block;
+	.line {
+		grid-template-columns: var(--twig) minmax(0, 1fr);
+		padding-block: 12px;
 	}
-	.details {
-		padding: 16px;
+	.twig {
+		height: 24px;
+		align-self: start;
+	}
+	.bend {
+		top: 10px;
+	}
+	.knot {
+		align-self: start;
+		margin-top: 6px;
+	}
+	.line > .title {
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	.line > .meta {
+		grid-column: 2;
+		flex-wrap: wrap;
+		gap: 4px 12px;
+		padding-inline: 0;
+	}
+	.inside {
+		padding-inline-end: 0;
 	}
 	.commits > li {
 		flex-direction: column;
+		gap: 0;
 	}
 }
