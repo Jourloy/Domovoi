@@ -292,6 +292,8 @@ struct AssetSummary {
     title: String,
     stage: String,
     question_id: Option<Uuid>,
+    /// The version that waits for a person's decision.
+    review_id: Option<Uuid>,
 }
 
 fn select(full: bool) -> String {
@@ -362,7 +364,10 @@ async fn answer(app: &App, ws: &Ws, id: Uuid) -> R<Json<Value>> {
     .await?;
     if model.is_set {
         model.assets = sqlx::query_as(
-            "SELECT t.key || '-' || i.number AS identifier, i.title, m.stage, i.question_id
+            "SELECT t.key || '-' || i.number AS identifier, i.title, m.stage, i.question_id,
+                    (SELECT v.id FROM model_versions v WHERE v.issue_id = i.id AND v.stage = CASE m.stage
+                         WHEN 'references_review' THEN 'references' WHEN 'model_review' THEN 'modeling' END
+                     ORDER BY v.number DESC LIMIT 1) AS review_id
              FROM models m JOIN issues i ON i.id = m.issue_id JOIN workspaces t ON t.id = i.workspace_id
              WHERE m.set_id = $1 ORDER BY i.number",
         )

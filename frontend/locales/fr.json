@@ -218,6 +218,7 @@
 	"Accept the model, and the same agent saves it in the repository of the project.": "Acceptez le modèle, et le même agent l’enregistre dans le dépôt du projet.",
 	"Accept the pictures": "Acceptez les images",
 	"Accept the references or send them back with remarks.": "Acceptez les références ou renvoyez-les avec vos remarques.",
+	"Accept the references “{title}”": "Accepter les références « {title} »",
 	"Accept the result": "Acceptez le résultat",
 	"Accept the style and choose the assets": "Acceptez le style et choisissez les assets",
 	"Accept the video first.": "Acceptez d’abord la vidéo.",

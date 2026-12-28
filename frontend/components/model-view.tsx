@@ -4,6 +4,7 @@ import {CheckIcon, ChevronDownIcon, EllipsisIcon, PencilIcon, Trash2Icon, Undo2I
 import {useCallback, useEffect, useEffectEvent, useId, useRef, useState, type ReactNode} from "react";
 import {AtmosphereCast} from "@jourloy/00/components/AtmosphereCast";
 import {Button} from "@jourloy/00/cast/button";
+import {sheet} from "@jourloy/00/cast/figures";
 import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@jourloy/00/ui/collapsible";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle} from "@jourloy/00/cast/empty";
@@ -353,7 +354,7 @@ function ModelPage({state, run, load}: {state: Loaded; run: Run; load: () => Pro
 						<TabsContent value="assets" keepMounted>
 							<div className={page.assets}>
 								{model.assets.map(asset => (
-									<AssetCard key={asset.identifier} asset={asset} />
+									<AssetCard key={asset.identifier} asset={asset} load={load} />
 								))}
 							</div>
 						</TabsContent>
@@ -403,51 +404,47 @@ function ModelPage({state, run, load}: {state: Loaded; run: Run; load: () => Pro
 	);
 }
 
-/** An asset of a set as it looks now, accepted right here. Its number and stage are there only until it is ready. */
-function AssetCard({asset}: {asset: Model["assets"][number]}) {
+/** An asset of a set as it looks now, accepted right here whenever it waits for that. Its number and stage are there only
+    until it is ready. */
+function AssetCard({asset, load}: {asset: Model["assets"][number]; load: () => Promise<void>}) {
 	const ws = useWorkspace();
-	const {identifier, title, stage, questionId} = asset;
-	const [picture, setPicture] = useState<ReturnType<typeof modelPicture> | "loading">("loading");
-	/** The version in the picture, while it waits for a decision. */
-	const [reviewId, setReviewId] = useState<string>();
+	const {identifier, title, stage, questionId, reviewId} = asset;
+	/** `of` is the version it was loaded for: a newer one is not accepted before its own picture is here. */
+	const [shown, setShown] = useState<{of: string | null; picture: ReturnType<typeof modelPicture>}>();
 	const [busy, setBusy] = useState(false);
-	const [refusals, setRefusals] = useState(0);
+	const picture = shown ? shown.picture : "loading";
 	// An agent adds a version before it hands the asset on, so a new picture comes with a new stage.
 	useEffect(() => {
 		let stale = false;
 		Promise.all([api.model(ws.slug, identifier), api.attachments(ws.slug, identifier)])
-			.then(([{model}, {attachments}]) => ({
-				picture: modelPicture(model.versions, attachments),
-				reviewId: model.stage === "model_review" ? modelReviewVersion(model)?.id : undefined,
-			}))
-			// The asset opens from its card without the picture too.
+			.then(([{model}, {attachments}]) =>
+				modelPicture(reviewId ? model.versions.filter(version => version.id === reviewId) : model.versions, attachments)
+			)
+			// The asset opens from its card and is accepted there without the picture too.
 			.catch(() => undefined)
-			.then(found => {
-				if (stale) return;
-				setPicture(found?.picture);
-				setReviewId(found?.reviewId);
+			.then(picture => {
+				if (!stale) setShown({of: reviewId, picture});
 			});
 		return () => {
 			stale = true;
 		};
-	}, [ws.slug, identifier, stage, refusals]);
+	}, [ws.slug, identifier, stage, reviewId]);
 
 	const accept = async (versionId: string) => {
 		setBusy(true);
 		try {
 			await api.acceptModel(ws.slug, identifier, versionId);
-			setReviewId(undefined);
 		} catch (cause) {
 			toast.add({title: errorText(cause, t("Could not accept the model.")), type: "error"});
-			// The agent may have shown a newer version meanwhile.
-			setRefusals(current => current + 1);
 		}
-		setBusy(false);
 		announceIssuesChanged();
+		// The button goes with the stage. After a refusal the agent may have shown a newer version.
+		await load();
+		setBusy(false);
 	};
 
 	return (
-		<div className={page.asset}>
+		<div {...sheet} className={page.asset}>
 			<Link className={page.assetLink} href={`/w/${ws.slug}/model/${identifier}`}>
 				<span className={page.assetPicture}>
 					{picture === "loading" ? (
@@ -468,8 +465,13 @@ function AssetCard({asset}: {asset: Model["assets"][number]}) {
 					</span>
 				) : null}
 			</Link>
-			{stage === "model_review" && reviewId && !questionId ? (
-				<Button size="sm" disabled={busy} aria-label={t("Accept the model “{title}”", {title})} onClick={() => void accept(reviewId)}>
+			{reviewId ? (
+				<Button
+					size="sm"
+					disabled={busy || shown?.of !== reviewId}
+					aria-label={stage === "references_review" ? t("Accept the references “{title}”", {title}) : t("Accept the model “{title}”", {title})}
+					onClick={() => void accept(reviewId)}
+				>
 					<CheckIcon aria-hidden="true" strokeWidth={1.5} />
 					{t("Accept")}
 				</Button>

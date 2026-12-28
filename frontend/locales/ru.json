@@ -218,6 +218,7 @@
 	"Accept the model, and the same agent saves it in the repository of the project.": "Примите модель, и тот же агент сохранит её в репозитории проекта.",
 	"Accept the pictures": "Примите картинки",
 	"Accept the references or send them back with remarks.": "Примите референсы или верните их с замечаниями.",
+	"Accept the references “{title}”": "Принять референсы «{title}»",
 	"Accept the result": "Примите результат",
 	"Accept the style and choose the assets": "Примите стиль и выберите ассеты",
 	"Accept the video first.": "Сначала примите видео.",

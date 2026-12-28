@@ -637,7 +637,8 @@ export type Model = {
 	variantOf?: string | null;
 	assetCount: number | null;
 	requestedAssets: string[];
-	assets: Build["models"];
+	/** `reviewId` is the version that waits for a person's decision. */
+	assets: (Build["models"][number] & {reviewId: string | null})[];
 	id: string;
 	identifier: string;
 	title: string;

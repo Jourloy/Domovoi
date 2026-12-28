@@ -1737,7 +1737,10 @@ type Model = {
   isSet: boolean; assetCount: number | null; requestedAssets: string[];
   setIdentifier: string | null; // for a model from a set
   variantOf: string | null; // for a variant, the original set; for its model, the original model; see "Set variants"
-  assets: {identifier: string; title: string; stage: ModelStage; questionId: string | null}[];
+  assets: {
+    identifier: string; title: string; stage: ModelStage; questionId: string | null;
+    reviewId: string | null; // the version that waits for a person's decision, the `versionId` for `accept`
+  }[];
   id: string; identifier: string; title: string; description: string; // Markdown
   project: { id: string; name: string };
   stage: ModelStage; stageAt: string;

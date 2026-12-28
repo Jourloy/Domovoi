@@ -66,34 +66,28 @@
 }
 .assets {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
-	gap: 12px;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+	gap: 20px;
+	padding-top: 8px;
 }
 .asset {
 	display: flex;
 	flex-direction: column;
-	border: 1px solid var(--a00-border);
-	background: var(--a00-surface);
+	gap: 12px;
+	padding: 12px;
 }
-.asset:has(.assetLink:hover),
-.asset:has(.assetLink:focus-visible) {
-	border-color: var(--a00-signature);
-}
-.asset > button {
-	margin: 0 12px 12px;
+.assetLink:is(:hover, :focus-visible) strong {
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
 }
 .assetLink {
 	flex: 1;
 	display: grid;
 	align-content: start;
 	gap: 4px;
-	padding-bottom: 12px;
 	font-size: 14px;
 	text-decoration: none;
 	overflow-wrap: anywhere;
-}
-.assetLink > :not(.assetPicture) {
-	padding-inline: 12px;
 }
 .assetPicture {
 	display: grid;
@@ -388,7 +382,7 @@
 @container (max-width: 519px) {
 	.assets {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 8px;
+		gap: 16px;
 	}
 	.segments,
 	.decisions svg {

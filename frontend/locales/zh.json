@@ -218,6 +218,7 @@
 	"Accept the model, and the same agent saves it in the repository of the project.": "通过模型后，同一个智能体会把它保存到项目仓库中。",
 	"Accept the pictures": "验收图片",
 	"Accept the references or send them back with remarks.": "通过参考图，或写明意见并退回。",
+	"Accept the references “{title}”": "通过参考图“{title}”",
 	"Accept the result": "验收结果",
 	"Accept the style and choose the assets": "验收风格并选择资产",
 	"Accept the video first.": "请先通过视频。",

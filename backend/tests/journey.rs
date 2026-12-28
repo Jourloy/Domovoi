@@ -6374,6 +6374,13 @@ async fn description_to_saved_model() {
         api.status(M::DELETE, &parent, &owner, None).await,
         StatusCode::CONFLICT
     );
+    // The card of an asset offers to accept exactly what waits for a person.
+    let on_card = async |name: &str| {
+        let set = get_set().await;
+        let assets = set["assets"].as_array().unwrap();
+        let card = assets.iter().find(|a| a["identifier"] == name).unwrap();
+        card["reviewId"].clone()
+    };
     for name in ["GAM-4", "GAM-5"] {
         let child = format!("{models}/{name}");
         let issue = format!("{ws}/issues/{name}");
@@ -6423,9 +6430,11 @@ async fn description_to_saved_model() {
                 .await;
             let version = takes(&made["model"]["versions"][0]);
             api.ok(M::POST, &submit, claude, None).await;
+            assert_eq!(on_card(name).await, Value::Null, "the checker comes first");
             let review = api.ok(M::POST, &accept, codex, version.clone()).await["model"].clone();
             assert_eq!(review["assignee"]["id"], person);
             assert_eq!(review["undoTo"], "references_review");
+            assert_eq!(on_card(name).await, made["model"]["versions"][0]["id"]);
             version
         };
         show().await;
@@ -6441,8 +6450,10 @@ async fn description_to_saved_model() {
         assert_eq!(fix["model"]["stage"], "references");
         let sheet = draw().await;
         assert_eq!(sheet["stage"], "references_review");
+        assert_eq!(on_card(name).await, sheet["versions"][0]["id"]);
         let version = takes(&sheet["versions"][0]);
         let model = api.ok(M::POST, &accept, &owner, version).await["model"].clone();
+        assert_eq!(on_card(name).await, Value::Null);
         assert_eq!(model["stage"], "modeling");
         assert_eq!(model["undoTo"], "references_review");
         show().await;
