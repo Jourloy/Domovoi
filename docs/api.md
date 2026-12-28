@@ -2883,6 +2883,7 @@ type Role = Omit<Required<RoleInput>, "files"> & {
   id: string; skill: Skill;
   projectId: string | null;       // null: a role of the whole workspace
   baseId: string | null;          // the role of the workspace this is the project's version of
+  createdAt: string;              // of roles with one skill the project's own goes first, then the older one
 };
 ```
 

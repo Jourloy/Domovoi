@@ -7,7 +7,7 @@ import {
 
 const role = (id, skill, extra = {}) => ({
 	id, skill, name: id, projectId: null, baseId: null, summary: "", craft: null, instructions: "", enabled: true, hands: [{agentId: "claude", model: ""}],
-	autoAccept: null, files: [], ...extra,
+	autoAccept: null, files: [], createdAt: "2026-12-01T00:00:00Z", ...extra,
 });
 const lead = role("lead", "lead", {name: "Lead"});
 const artist = role("artist", "artist", {hands: [{agentId: "codex", model: ""}, {agentId: "claude", model: ""}], instructions: "Warm."});
@@ -26,6 +26,15 @@ test("a project has its own roles and versions next to those of the workspace", 
 	assert.deepEqual(teamOf(roles, "farm").map(item => item.id), ["lead", "version", "checker", "own"]);
 	assert.deepEqual(teamOf([...roles, second], "farm")[0].id, "second", "a project has one lead");
 	assert.deepEqual(givable(teamOf(roles, "farm")).map(item => item.id), ["own"], "nobody gives work to the lead, the checker or a role that is off");
+});
+
+test("the project's own role goes before that of the workspace, as in the database", () => {
+	const always = {rule: "always", threshold: null};
+	const own = role("own", "modeller", {projectId: "farm", createdAt: "2026-12-02T00:00:00Z", autoAccept: always});
+	const version = role("version", "modeller", {projectId: "farm", baseId: "modeller", createdAt: "2026-12-03T00:00:00Z"});
+	assert.equal(modelsAcceptedBy(teamOf([lead, modeller, own], "farm")), "nobody");
+	assert.equal(modelsAcceptedBy(teamOf([lead, modeller, own], null)), "you");
+	assert.equal(stageRole(teamOf([lead, modeller, own, version], "farm"), "modeling").id, "own", "the older one of the project");
 });
 
 test("the way of an issue goes by the path and shows who is missing", () => {

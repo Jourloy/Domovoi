@@ -112,9 +112,14 @@ export function teamOf(roles: TeamRole[], projectId: string | null): TeamRole[] 
 	);
 }
 
-/** The role with the skill that gets the work of this kind; one that is off or has no agents gets none. */
-export const skilled = (team: TeamRole[], skill: Skill) =>
-	team.find(role => role.skill === skill && role.enabled && role.hands.length > 0);
+/**
+ * The role with the skill that gets the work of this kind; one that is off or has no agents gets none.
+ * Like `skilled` in the database: the project's own goes before that of the workspace, then the older one.
+ */
+export const skilled = (team: TeamRole[], skill: Skill): TeamRole | undefined =>
+	team
+		.filter(role => role.skill === skill && role.enabled && role.hands.length > 0)
+		.sort((a, b) => Number(!a.projectId) - Number(!b.projectId) || (a.createdAt < b.createdAt ? -1 : 1))[0];
 
 /** The agent that writes up an issue created in this status of the project, title and description, if there is one. */
 export function writerOf(team: TeamRole[], automation: Pick<Automation, "agents" | "path" | "projects"> | null | undefined, projectId: string | null, statusId: string | undefined): string | null {

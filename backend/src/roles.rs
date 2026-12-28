@@ -11,6 +11,7 @@ use crate::{
     storage, text, unique,
 };
 use axum::{Json, extract::State, http::StatusCode};
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::{FromRow, PgConnection};
@@ -81,6 +82,7 @@ struct Role {
     /// Whom it may ask, where the owner has changed the standard (`requests.rs`).
     #[sqlx(json)]
     asks: Vec<requests::Rule>,
+    created_at: DateTime<Utc>,
     /// What it has to take into account in its work on 3D models.
     #[sqlx(skip)]
     files: Vec<StageFile>,
@@ -96,7 +98,7 @@ pub struct AutoAccept {
 }
 
 const COLUMNS: &str =
-    "id, project_id, base_id, skill, name, summary, craft, instructions, enabled, hands, asks,
+    "id, project_id, base_id, skill, name, summary, craft, instructions, enabled, hands, asks, created_at,
      CASE WHEN auto_accept IS NOT NULL THEN json_build_object('rule', auto_accept, 'threshold', auto_threshold) END AS auto_accept";
 
 /// Those of the workspace and of all its projects.

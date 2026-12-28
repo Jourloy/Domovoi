@@ -1346,7 +1346,7 @@ export type RoleRequest = {
 	issues: (IssueBrief & {model: boolean})[];
 };
 /** A role of the workspace, or of one project: its own one, or its version of the workspace's role `baseId`. */
-export type TeamRole = Omit<RoleInput, "files"> & {files: StageFile[]; id: string; projectId: string | null; baseId: string | null; skill: Skill};
+export type TeamRole = Omit<RoleInput, "files"> & {files: StageFile[]; id: string; projectId: string | null; baseId: string | null; skill: Skill; createdAt: string};
 export type Roles = {
 	roles: TeamRole[];
 	standards: Record<Skill, string>;
