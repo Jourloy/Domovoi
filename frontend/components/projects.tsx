@@ -42,7 +42,9 @@ import {t} from "@/lib/language";
 import {isMeasured} from "@/lib/measurements";
 import {showProjectSections} from "@/lib/routes";
 import {engineNames, frameworkNames, languageNames, type Framework, type GameEngine, type Language} from "@/lib/stack";
+import {PauseButton, PauseList} from "./agent-pauses";
 import {ProjectRulesDialog} from "./agent-rules";
+import {useAutomation} from "./automation";
 import {BugIntakeDialog} from "./bug-intake";
 import {RequestFormDialog} from "./request-form";
 import {ProjectBuild} from "./project-build";
@@ -461,6 +463,7 @@ export function ProjectPage({id}: {id: string}) {
 	useFreshProjects();
 	const project = ws.projects.find(item => item.id === id);
 	usePageProject(project?.id);
+	const [agents, reloadAgents] = useAutomation();
 	const [editing, setEditing] = useState(false);
 	const [integration, setIntegration] = useState(false);
 	const [intake, setIntake] = useState(false);
@@ -503,6 +506,10 @@ export function ProjectPage({id}: {id: string}) {
 	};
 
 	const ready = showProjectSections(project);
+	const automation = agents?.automation;
+	// The pause of all agent work holds the project too.
+	const pauses = automation?.pauses.filter(pause => (pause.projectId ? pause.projectId === project.id : !pause.work && !pause.issue)) ?? [];
+	const pausable = ws.isOwner && automation?.projects.includes(project.id) && !pauses.some(pause => pause.projectId);
 	return (
 		<>
 			<title>{`${project.name} · Domovoi`}</title>
@@ -517,6 +524,7 @@ export function ProjectPage({id}: {id: string}) {
 				}
 				actions={
 					<>
+						{pausable ? <PauseButton project={project} onPaused={reloadAgents} /> : null}
 						<Button variant="ghost" size="icon" aria-label={t("Edit project")} title={t("Edit")} onClick={() => setEditing(true)}>
 							<PencilIcon aria-hidden="true" strokeWidth={1.5} />
 						</Button>
@@ -571,6 +579,7 @@ export function ProjectPage({id}: {id: string}) {
 					</>
 				}
 			/>
+			<PauseList pauses={pauses} onChange={reloadAgents} />
 			{ready ? (
 				<div className={own.summary}>
 					<div className={own.badges} role="group" aria-label={t("Project properties")}>

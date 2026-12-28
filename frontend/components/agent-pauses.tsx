@@ -17,7 +17,7 @@ import {Field, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@jourloy/00/cast/select";
 import {toast} from "@jourloy/00/ui/toast";
-import {api, errorText, type Pause, type PauseInput, type PauseWork} from "@/lib/api";
+import {api, errorText, type Pause, type PauseInput, type PauseWork, type Project} from "@/lib/api";
 import {perLanguage, rich, t} from "@/lib/language";
 import {announceIssuesChanged} from "./create-issue";
 import {useWorkspace} from "./workspace";
@@ -120,24 +120,26 @@ export function PauseList({pauses, onChange}: {pauses: Pause[]; onChange: () => 
 							{pause.stop ? t("runs in progress were stopped") : t("runs in progress will finish")}
 						</span>
 					</div>
-					<Button
-						variant="outline"
-						size="sm"
-						disabled={busy === pause.id}
-						aria-busy={busy === pause.id || undefined}
-						onClick={() => void resume(pause)}
-					>
-						<PlayIcon aria-hidden="true" strokeWidth={1.5} />
-						{t("Resume")}
-					</Button>
+					{ws.isOwner ? (
+						<Button
+							variant="outline"
+							size="sm"
+							disabled={busy === pause.id}
+							aria-busy={busy === pause.id || undefined}
+							onClick={() => void resume(pause)}
+						>
+							<PlayIcon aria-hidden="true" strokeWidth={1.5} />
+							{t("Resume")}
+						</Button>
+					) : null}
 				</li>
 			))}
 		</ul>
 	);
 }
 
-/** The button that opens the dialog of a new pause; `issue` sets it up for one issue. */
-export function PauseButton({issue, onPaused}: {issue?: string; onPaused?: () => Promise<void> | void}) {
+/** The button that opens the dialog of a new pause; `project` sets it up for one project. */
+export function PauseButton({project, onPaused}: {project?: Project; onPaused?: () => Promise<void> | void}) {
 	const [open, setOpen] = useState(false);
 	return (
 		<>
@@ -145,7 +147,7 @@ export function PauseButton({issue, onPaused}: {issue?: string; onPaused?: () =>
 				<PauseIcon aria-hidden="true" strokeWidth={1.5} />
 				{t("Pause agents")}
 			</Button>
-			<PauseDialog open={open} issue={issue} onClose={() => setOpen(false)} onPaused={onPaused} />
+			<PauseDialog open={open} project={project} onClose={() => setOpen(false)} onPaused={onPaused} />
 		</>
 	);
 }
@@ -154,19 +156,21 @@ export function PauseButton({issue, onPaused}: {issue?: string; onPaused?: () =>
 export function PauseDialog({
 	open,
 	issue,
+	project,
 	onClose,
 	onPaused,
 }: {
 	open: boolean;
-	/** The identifier of the issue to pause; without it the owner chooses what to pause. */
+	/** The identifier of the issue to pause, or the project; without them the owner chooses what to pause. */
 	issue?: string;
+	project?: Project;
 	onClose: () => void;
 	onPaused?: () => Promise<void> | void;
 }) {
 	const ws = useWorkspace();
 	const id = useId();
-	const [target, setTarget] = useState<Target>(issue ? "issue" : "all");
-	const [projectId, setProjectId] = useState(ws.projects[0]?.id ?? "");
+	const [target, setTarget] = useState<Target>(issue ? "issue" : project ? "project" : "all");
+	const [projectId, setProjectId] = useState(project?.id ?? ws.projects[0]?.id ?? "");
 	const [work, setWork] = useState<PauseWork>("assets");
 	const [identifier, setIdentifier] = useState(issue ?? "");
 	const [term, setTerm] = useState<Term>("none");
@@ -202,13 +206,13 @@ export function PauseDialog({
 		<Dialog open={open} onOpenChange={next => (next ? null : onClose())}>
 			<DialogContent closeLabel={t("Close")}>
 				<DialogHeader>
-					<DialogTitle>{issue ? t("Pause agents on {issue}", {issue}) : t("Pause agents")}</DialogTitle>
+					<DialogTitle>{issue ? t("Pause agents on {issue}", {issue}) : project ? t("Pause agents in “{name}”", {name: project.name}) : t("Pause agents")}</DialogTitle>
 					<DialogDescription>
-						{t("Agents do not pick up paused work, but you can still start it by hand from the queue in the app.")}
+						{t("Agents do not pick up paused work, but you can still start it by hand on the “Now” page.")}
 					</DialogDescription>
 				</DialogHeader>
 				<form id={`${id}-form`} className={styles.form} onSubmit={submit}>
-					{issue ? null : (
+					{issue || project ? null : (
 						<Field>
 							<FieldLabel htmlFor={`${id}-target`}>{t("What to pause")}</FieldLabel>
 							<Select
@@ -229,7 +233,7 @@ export function PauseDialog({
 							</Select>
 						</Field>
 					)}
-					{target === "project" ? (
+					{target === "project" && !project ? (
 						<Field>
 							<FieldLabel htmlFor={`${id}-project`}>{t("Project")}</FieldLabel>
 							<Select
