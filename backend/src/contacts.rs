@@ -80,18 +80,19 @@ pub struct Contact {
 const SELECT: &str = "SELECT k.id, k.name, k.organization, k.email, k.links, k.note,
         json_build_object('id', u.id, 'name', u.name, 'kind', u.kind) AS creator,
         k.created_at, k.updated_at,
-        (SELECT count(*) FROM conversations c WHERE c.contact_id = k.id AND ($2::uuid IS NULL OR c.project_id = $2)) AS conversation_count,
+        (SELECT count(*) FROM conversations c WHERE c.contact_id = k.id AND ($2::uuid[] = '{}' OR c.project_id = ANY($2))) AS conversation_count,
         (SELECT max(m.sent_at) FROM messages m JOIN conversations c ON c.id = m.conversation_id
-         WHERE c.contact_id = k.id AND ($2::uuid IS NULL OR c.project_id = $2)) AS last_message_at
+         WHERE c.contact_id = k.id AND ($2::uuid[] = '{}' OR c.project_id = ANY($2))) AS last_message_at
     FROM contacts k JOIN users u ON u.id = k.creator_id";
 
-const SCOPE: &str = "k.workspace_id = $1 AND ($2::uuid IS NULL OR EXISTS
-    (SELECT 1 FROM project_contacts pc WHERE pc.contact_id = k.id AND pc.project_id = $2))";
+const SCOPE: &str = "k.workspace_id = $1 AND ($2::uuid[] = '{}' OR EXISTS
+    (SELECT 1 FROM project_contacts pc WHERE pc.contact_id = k.id AND pc.project_id = ANY($2)))";
 
-async fn one(pool: &PgPool, workspace: Uuid, project: Option<Uuid>, id: Uuid) -> R<Contact> {
+/// `projects`: only what they have of it; none are named, everything.
+async fn one(pool: &PgPool, workspace: Uuid, projects: &[Uuid], id: Uuid) -> R<Contact> {
     sqlx::query_as(&format!("{SELECT} WHERE {SCOPE} AND k.id = $3"))
         .bind(workspace)
-        .bind(project)
+        .bind(projects)
         .bind(id)
         .fetch_optional(pool)
         .await?
@@ -109,7 +110,8 @@ pub fn search(q: &str) -> R<String> {
 
 #[derive(Deserialize)]
 pub struct Filter {
-    project: Option<Uuid>,
+    #[serde(default)]
+    project: Vec<Uuid>,
     #[serde(default)]
     q: String,
     #[serde(default)]
@@ -133,7 +135,7 @@ pub async fn list(
         "SELECT count(*) FROM contacts k WHERE {SCOPE} AND {FOUND}"
     ))
     .bind(ws.id)
-    .bind(filter.project)
+    .bind(&filter.project)
     .bind(&q)
     .fetch_one(&app.pool)
     .await?;
@@ -141,7 +143,7 @@ pub async fn list(
         "{SELECT} WHERE {SCOPE} AND {FOUND} ORDER BY lower(k.name), k.id LIMIT {PAGE} OFFSET $4"
     ))
     .bind(ws.id)
-    .bind(filter.project)
+    .bind(&filter.project)
     .bind(&q)
     .bind(i64::from(filter.offset))
     .fetch_all(&app.pool)
@@ -157,7 +159,7 @@ pub async fn get(
 ) -> R<Json<Value>> {
     let ws = access(&app, &viewer, &slug).await?;
     Ok(Json(
-        json!({"contact": one(&app.pool, ws.id, filter.project, id).await?}),
+        json!({"contact": one(&app.pool, ws.id, &filter.project, id).await?}),
     ))
 }
 
@@ -266,7 +268,9 @@ pub async fn create(
         "INSERT INTO contacts (workspace_id, name, organization, email, links, note, creator_id)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (workspace_id, lower(email)) DO UPDATE SET updated_at = now()
-         WHERE $8::uuid IS NOT NULL RETURNING id",
+         WHERE $8::uuid IS NOT NULL AND ($9::uuid[] IS NULL OR EXISTS (
+             SELECT 1 FROM project_contacts pc WHERE pc.contact_id = contacts.id AND pc.project_id = ANY($9)))
+         RETURNING id",
     )
     .bind(ws.id)
     .bind(input.name.ok_or(E::Bad(NAME_ERROR))?)
@@ -276,6 +280,8 @@ pub async fn create(
     .bind(input.note.unwrap_or_default())
     .bind(viewer.id)
     .bind(new.project_id)
+    // An assistant does not get at the card of a project it does not work with.
+    .bind(&viewer.projects)
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(E::Conflict(TAKEN))?;
@@ -296,7 +302,7 @@ pub async fn create(
     }
     tx.commit().await?;
     Ok(Json(
-        json!({"contact": one(&app.pool, ws.id, new.project_id, id).await?}),
+        json!({"contact": one(&app.pool, ws.id, new.project_id.as_slice(), id).await?}),
     ))
 }
 
@@ -326,7 +332,7 @@ pub async fn patch(
     .await
     .map_err(|e| unique(e, TAKEN))?;
     Ok(Json(
-        json!({"contact": one(&app.pool, ws.id, None, id).await?}),
+        json!({"contact": one(&app.pool, ws.id, viewer.projects.as_deref().unwrap_or_default(), id).await?}),
     ))
 }
 

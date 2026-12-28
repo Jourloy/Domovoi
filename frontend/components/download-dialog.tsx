@@ -12,6 +12,7 @@ import {
 import {t} from "@/lib/language";
 import {loadRelease} from "@/lib/release-action";
 import type {Release} from "@/lib/releases";
+import {CopyPrompt} from "./assistant-prompt";
 import styles from "./download.module.css";
 
 /** The desktop app's installers, read when the dialog opens. */
@@ -72,6 +73,15 @@ export function DownloadDialog({open, onClose}: {open: boolean; onClose: () => v
 						<p className={styles.note}>
 							{t("The macOS app is not notarized by Apple. If macOS does not let you open it the first time, go to System Settings → Privacy & Security and allow Domovoi in the Security section.")}
 						</p>
+						{release.assistant ? (
+							<section className={styles.assistant} aria-labelledby="assistant-title">
+								<h3 id="assistant-title">{t("For your AI assistant")}</h3>
+								<p>
+									{t("ChatGPT with a computer of its own can work with your projects too. Send it this prompt: it will install its app and ask you for an invite. You make one in Settings → Assistants.")}
+								</p>
+								<CopyPrompt script={release.assistant} variant="outline" />
+							</section>
+						) : null}
 					</>
 				)}
 			</DialogContent>

@@ -26,6 +26,7 @@ import {ProjectsSettings} from "./agent-projects";
 import {RulesSettings} from "./agent-rules";
 import {AgentServices} from "./agent-services";
 import {AppearanceSettings} from "./appearance-settings";
+import {AssistantsSettings} from "./assistants";
 import {Confirm} from "./confirm";
 import {setSystemCursor, useSystemCursor} from "./cursor";
 import {copy, failed} from "./feedback";
@@ -487,6 +488,7 @@ function sectionsFor({owner, selfHosted, admin}: {owner: boolean; selfHosted: bo
 		{
 			title: t("Connections"),
 			items: [
+				...item("assistants", t("Assistants"), t("Your AI assistants, such as ChatGPT, and the projects they see."), () => <AssistantsSettings />, owner),
 				...item("channels", t("Channels"), owner ? t("Where videos come from and where posts go.") : t("Where posts go."), () => (
 					<>
 						{owner ? <YoutubeChannels /> : null}

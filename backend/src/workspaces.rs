@@ -162,6 +162,10 @@ pub async fn bootstrap(
     .await?;
     workspace["key"] = key.into();
     workspace["archive"] = archive;
+    let mut projects = projects::load(&app.pool, ws.id, None).await?;
+    if let Some(reach) = &viewer.projects {
+        projects.retain(|project| reach.contains(&project.id));
+    }
     Ok(Json(json!({
         "workspace": workspace,
         "role": ws.role,
@@ -173,7 +177,7 @@ pub async fn bootstrap(
             Kind::App(_) => json!({}),
         },
         "labels": labels::load(&app.pool, ws.id).await?,
-        "projects": projects::load(&app.pool, ws.id, None).await?,
+        "projects": projects,
         "pinned": projects::pinned(&app.pool, ws.id, viewer.id).await?,
     })))
 }

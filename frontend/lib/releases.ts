@@ -5,7 +5,11 @@ export const SERVER_GUIDE = `${REPOSITORY}/blob/main/selfhost/README.md`;
 const RELEASES = `${REPOSITORY}/releases`;
 
 export type Download = {name: string; hint: string; href: string; size: number};
-export type Release = {version: string; downloads: Download[]};
+/** `assistant`: the script that installs the app for AI assistants, in releases that have it. */
+export type Release = {version: string; downloads: Download[]; assistant?: string};
+
+/** By it the app for AI assistants updates, see desktop/scripts/assistant.sh. */
+const ASSISTANT = "assistant.json";
 
 const targets = [
 	{name: "Windows", hint: "x64", manifest: "latest.yml", file: /\.exe$/},
@@ -29,16 +33,20 @@ export function releaseFrom(manifests: Record<string, string>, base = releaseUrl
 		if (!version || !found || !text.startsWith(`version: ${version}\n`)) return null;
 		downloads.push({name, hint, href: new URL(found[1], `${base}/`).href, size: Number(found[2])});
 	}
-	return version ? {version, downloads} : null;
+	if (!version) return null;
+	const assistant = manifests[ASSISTANT]?.includes(`"version":"${version}"`) ? `${base}/assistant.sh` : undefined;
+	return {version, downloads, assistant};
 }
 
 export async function getRelease(): Promise<Release | null> {
 	const base = releaseUrl(process.env.DOMOVOI_VERSION);
 	try {
-		const names = [...new Set(targets.map(target => target.manifest))];
+		const names = [...new Set(targets.map(target => target.manifest)), ASSISTANT];
 		const texts = await Promise.all(
 			names.map(async name => {
 				const response = await fetch(`${base}/${name}`, {next: {revalidate: 300}, signal: AbortSignal.timeout(10_000)});
+				// Releases before it have no app for assistants.
+				if (response.status === 404 && name === ASSISTANT) return [name, ""] as const;
 				if (!response.ok) throw new Error(`${name}: ${response.status}`);
 				return [name, await response.text()] as const;
 			}),

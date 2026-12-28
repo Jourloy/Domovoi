@@ -3,7 +3,7 @@
 A Linear-like issue tracker and a tray agent that hands issues to local agents.
 
 - `backend/` — the API in Rust (axum, sqlx, PostgreSQL) and the MCP server (`backend/src/mcp.rs`).
-- `desktop/` — the tray app, Electron.
+- `desktop/` — the tray app, Electron, and in `desktop/assistant/` the app for AI assistants.
 - `frontend/` — the site, Next.js.
 - `telegram/` — the service that publishes posts to Telegram.
 - `frontend/packages/00` — a copy of the design system `@jourloy/00` from `~/coding/jourloy/design-system/packages/00`
@@ -141,6 +141,15 @@ Sessions a person starts themselves (Claude Code, Codex, Antigravity) get the sa
 `desktop/` checks that. The default port is written in the settings of people's programs, do not change it; the owner turns the
 server off, changes the port and copies the prompt for an agent in the app's settings (`mcp` in `desktop/src/store.js`). The server
 rejects requests with an `Origin` header or a foreign `Host`: otherwise any page open in the browser could run the tracker.
+
+An AI assistant with a computer of its own (a ChatGPT dot) has a separate app, `desktop/assistant` ("Assistants" in `docs/api.md`):
+an MCP server on `http://127.0.0.1:13037/mcp` and nothing else, no runner and no leases, so it cannot take an issue. It runs on plain
+Node without packages and takes `commands.js`, `mcp.js` and a few more files of `desktop/src` as they are: they must not need Electron,
+and a new file they need goes to `SHARED` in `desktop/scripts/assistant.sh`. Its tools are chosen in `desktop/assistant/tools.js`: a new
+command is not given to it by itself. The owner invites it on the site with a one-time code, its key `dma_…` works only for the projects
+chosen there. That is decided only by `guard` in `backend/src/assistants.rs`: a route is closed until it is in `OPEN`, and a new kind of
+id in requests goes to `PLACES`. An assistant (`kind = 'assistant'`) is neither a member nor an agent and must not appear in lists of
+them. What to send to an assistant is `frontend/lib/assistant.ts`: change it together with the commands of `desktop/assistant/main.js`.
 
 Whom `@name` in a comment calls is decided only by `backend/src/mentions.rs`: the site and the tray app take the ready `mentions` and
 do not parse the text themselves. The rules are in "Mentions" in `docs/api.md`.

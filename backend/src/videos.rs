@@ -3,7 +3,7 @@
 //! by a person or by the agent the project trusts with checking briefs.
 
 use crate::{
-    App, E, J, P, Q, R, User,
+    App, E, J, P, Q, R, User, assistants,
     auth::{Role, Viewer, Ws, access},
     billing,
     comments::{self, Ask},
@@ -599,7 +599,9 @@ pub async fn create(
     J(input): J<CreateInput>,
 ) -> R<Json<Value>> {
     let ws = access(&app, &viewer, &slug).await?;
-    ws.human()?;
+    if !viewer.assistant() {
+        ws.human()?;
+    }
     let mut tx = app.pool.begin().await?;
     let workflow: Option<Vec<String>> = sqlx::query_scalar(
         "SELECT w.platforms FROM video_workflows w JOIN projects p ON p.id = w.project_id
@@ -638,7 +640,8 @@ pub async fn create(
     let id = if input.youtube.is_some() {
         issues::insert_imported(&mut tx, ws.id, viewer.id, changes).await?
     } else {
-        issues::insert_issue(&mut tx, ws.id, viewer.id, changes).await?
+        let author = assistants::author(&mut tx, &viewer).await?;
+        issues::insert_issue(&mut tx, ws.id, author, changes).await?
     };
     sqlx::query(
         "INSERT INTO videos (issue_id, publish_at, format, imported) VALUES ($1, $2, $3, $4)",

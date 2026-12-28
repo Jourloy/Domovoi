@@ -55,3 +55,21 @@
 		grid-area: 1 / 2;
 	}
 }
+.assistant {
+	display: grid;
+	justify-items: start;
+	gap: 12px;
+	margin-top: 32px;
+	padding-top: 24px;
+	border-top: 1px solid var(--a00-border);
+}
+.assistant h3 {
+	margin: 0;
+	font-size: 18px;
+	font-weight: 600;
+}
+.assistant p {
+	max-width: 62ch;
+	margin: 0 0 4px;
+	line-height: 1.6;
+}

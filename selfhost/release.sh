@@ -15,8 +15,8 @@ version="$(node -p 'require("./desktop/package.json").version')"
 commit="$(git rev-parse HEAD)"
 gh api "repos/$REPO/commits/$commit" --silent || { echo "Push the commit to $REPO first" >&2; exit 1; }
 # The app and the server are one version, so they come out together, from one commit.
-case "$(gh release view "v$version" -R "$REPO" --json isDraft,targetCommitish,assets --jq '"\(.isDraft) \(.targetCommitish) \([.assets[].name | select(test("^latest.*\\.yml$"))] | length)"' 2>/dev/null)" in
-  "true $commit 3") ;;
+case "$(gh release view "v$version" -R "$REPO" --json isDraft,targetCommitish,assets --jq '"\(.isDraft) \(.targetCommitish) \([.assets[].name | select(test("^(latest.*\\.yml|assistant\\.json)$"))] | length)"' 2>/dev/null)" in
+  "true $commit 4") ;;
   false*) echo "$version is already published: bump the version in desktop/package.json" >&2; exit 1 ;;
   *) echo "Run npm run release in desktop/ on this commit first: there is no draft release with the installers" >&2; exit 1 ;;
 esac
@@ -54,5 +54,9 @@ for manifest in latest.yml latest-mac.yml latest-linux.yml; do
   for file in $(curl -fsSL "https://github.com/$REPO/releases/latest/download/$manifest" | sed -n 's/^  - url: //p'); do
     curl -fsSLI -o /dev/null "https://github.com/$REPO/releases/download/v$version/$file"
   done
+done
+# assistant.sh names the same archives as assistant.json.
+for file in assistant.sh $(curl -fsSL "https://github.com/$REPO/releases/latest/download/assistant.json" | grep -o 'domovoi-assistant-[^"]*'); do
+  curl -fsSLI -o /dev/null "https://github.com/$REPO/releases/download/v$version/$file"
 done
 echo "Published $version to https://github.com/$REPO/releases/tag/v$version"

@@ -375,6 +375,9 @@ fn taken(error: sqlx::Error) -> E {
 pub async fn list(viewer: Viewer, State(app): State<App>, P(slug): P<String>) -> R<Json<Value>> {
     let ws = access(&app, &viewer, &slug).await?;
     let mut roles = load(&mut *app.pool.acquire().await?, ws.id).await?;
+    if let Some(reach) = &viewer.projects {
+        roles.retain(|r| r.project_id.is_none_or(|id| reach.contains(&id)));
+    }
     for file in stage_files::of_roles(&app, ws.id).await? {
         if let Some(role) = roles.iter_mut().find(|r| Some(r.id) == file.role_id) {
             role.files.push(file);

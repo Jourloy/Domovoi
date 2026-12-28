@@ -127,6 +127,15 @@ agy mcp add domovoi http://127.0.0.1:13036/antigravity
 
 Then ask in the chat: "Take DOM-12 from Domovoi". The app has to be running and signed in, with that agent connected. Without a token, any program on this computer can use the server; web pages and other computers cannot.
 
+### For your AI assistant
+
+An assistant with a computer of its own, such as a ChatGPT dot, can work with your projects too: write issues, blog articles and Telegram posts, keep clients and the correspondence with them. It gets a small app for Linux and macOS with an MCP server and nothing else: it never takes issues to do.
+
+1. On the site open **Settings → Assistants**, click **Invite an assistant** and choose the projects it may see.
+2. Click **Copy prompt** and send it to the assistant. It installs the app, connects with the one-time invite from the prompt and adds the MCP server `http://127.0.0.1:13037/mcp`.
+
+The same prompt without an invite is next to the downloads of the app: then the assistant asks you for one. The app updates by itself; `~/.domovoi-assistant/domovoi-assistant updates off` turns that off. You can change the projects or disconnect the assistant on the same page at any time.
+
 ## Game assets and spending limits
 
 Use **Settings → Services** on the site. The API needs `SECRETS_KEY` and, for Tripo and Meshy,
@@ -225,7 +234,7 @@ npm run dist       # build the Windows, macOS and Linux installers into dist/ (o
 npm run release    # build them into a draft release on GitHub
 ```
 
-To release, bump `version` in `desktop/package.json`, commit, push and run `npm run release` on a Mac, then `selfhost/release.sh` (they need `gh`, the second one also `docker login ghcr.io`). The first puts the installers and the `latest*.yml` manifests into a draft [release on GitHub](https://github.com/Jourloy/Domovoi/releases), the second adds the images and the files of the installation and publishes it. Installed copies update from there, and the site takes its download links from the same manifests. Copies up to 0.7.15 look in the old place: `desktop/scripts/bridge.sh` sends them to GitHub.
+To release, bump `version` in `desktop/package.json`, commit, push and run `npm run release` on a Mac, then `selfhost/release.sh` (they need `gh`, the second one also `docker login ghcr.io`). The first puts the installers with the `latest*.yml` manifests and the app for AI assistants (`desktop/scripts/assistant.sh`) into a draft [release on GitHub](https://github.com/Jourloy/Domovoi/releases), the second adds the images and the files of the installation and publishes it. Installed copies update from there, and the site takes its download links from the same manifests. Copies up to 0.7.15 look in the old place: `desktop/scripts/bridge.sh` sends them to GitHub.
 
 The storage bucket keeps the files of videos under `videos/` and the files of issues under `attachments/`. Browsers and the tray app send them there directly by signed links, so `MINIO_ENDPOINT` has to be the storage's public address, and the storage has to allow `GET` and `PUT` from the site's origin (`MINIO_API_CORS_ALLOW_ORIGIN` in MinIO, one setting for the whole server). Without the CORS setting videos still play and agents still upload; only uploading from a browser fails.
 

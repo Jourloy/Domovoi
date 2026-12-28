@@ -95,23 +95,29 @@ async fn channel(pool: &PgPool, workspace: Uuid, id: Uuid) -> R<Channel> {
 
 pub async fn get(viewer: Viewer, State(app): State<App>, P(slug): P<String>) -> R<Json<Value>> {
     let ws = access(&app, &viewer, &slug).await?;
-    let bots: Vec<Bot> = sqlx::query_as(&format!(
+    let mut bots: Vec<Bot> = sqlx::query_as(&format!(
         "{BOT} WHERE workspace_id = $1 ORDER BY created_at, id"
     ))
     .bind(ws.id)
     .fetch_all(&app.pool)
     .await?;
-    let autopublish: Vec<Uuid> = sqlx::query_scalar(
+    let mut autopublish: Vec<Uuid> = sqlx::query_scalar(
         "SELECT a.project_id FROM telegram_autopublish a JOIN projects p ON p.id = a.project_id
          WHERE p.workspace_id = $1",
     )
     .bind(ws.id)
     .fetch_all(&app.pool)
     .await?;
+    let mut channels = channels(&app.pool, ws.id).await?;
+    if let Some(reach) = &viewer.projects {
+        channels.retain(|c| c.project_id.is_some_and(|id| reach.contains(&id)));
+        bots.retain(|bot| channels.iter().any(|c| c.bot_id == bot.id));
+        autopublish.retain(|id| reach.contains(id));
+    }
     Ok(Json(json!({
         "configured": app.secrets.is_some(),
         "bots": bots,
-        "channels": channels(&app.pool, ws.id).await?,
+        "channels": channels,
         "autopublish": autopublish,
     })))
 }

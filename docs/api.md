@@ -27,6 +27,9 @@ email. `name` is empty at first: the site asks for the name at the first sign-in
 An agent is a `users` row with `kind = "app"` and belongs to one workspace. Its key gives access to that workspace only,
 without managing members, invites, agents and statuses (403).
 
+An AI assistant of the owner, such as a ChatGPT dot, has a key of its own kind, `dma_…`, and sees only the projects chosen
+for it: "Assistants".
+
 People have two roles in a workspace: `owner` and `member`. An owner can also change the workspace, members, invites and
 agents. The last owner can be neither removed nor demoted.
 
@@ -3377,6 +3380,55 @@ A code lives for 5 minutes and is spent by the first attempt to exchange it, eve
 An unknown, expired or spent code and a wrong `verifier` give 401; if the person who confirmed is
 no longer an owner, 403. An active agent with such a name (ignoring case) gets one more
 key, the API creates the rest. The exchange does not revoke earlier keys: the app does that.
+
+## Assistants
+
+An assistant with a computer of its own (a ChatGPT dot) works through the app `desktop/assistant`: it is installed there with
+the script `assistant.sh` of the release and gives the assistant an MCP server without keys, `http://127.0.0.1:13037/mcp`. An
+owner chooses the projects on the site and gives the assistant a one-time code, the app exchanges the code for a key.
+
+An assistant is a `users` row with `kind = "assistant"`, neither a member nor an agent: it is not among `members` and
+`agents`, and no issue, stage or run can be given to it. It works for whoever has invited it: articles and videos it creates
+have that person as the author, so their reviews wait for them. The key works only while that person is an owner of the
+workspace.
+
+| Method and path | Body | Response | Who |
+| --- | --- | --- | --- |
+| `GET /workspaces/{slug}/assistants` | | `{ assistants: Assistant[] }` | owner |
+| `POST /workspaces/{slug}/assistants` | `{ name, projectIds }` | `{ assistant, code }`; 409 if there are 20 already | owner |
+| `PUT /workspaces/{slug}/assistants/{id}` | `{ name, projectIds }` | `{ assistant }`, the projects change at once | owner |
+| `POST /workspaces/{slug}/assistants/{id}/code` | | `{ assistant, code }`; the key given before works until the new code is used | owner |
+| `DELETE /workspaces/{slug}/assistants/{id}` | | 204, the key stops working, what the assistant has written stays | owner |
+| `POST /connections/assistant` | the code in `Authorization: Bearer` | `{ key, assistant: {name}, workspace: {slug, name} }` | the app with a code |
+| `DELETE /me/key` | | 204, the app forgets its key | the assistant |
+
+```
+Assistant = {
+  id, name, projects: id[],      // without archived ones
+  connected: boolean,            // its app has a key that works
+  codeExpiresAt: string | null,  // until when the last code can be used
+  lastUsedAt: string | null, createdAt
+}
+```
+
+A code looks like `ABCD-EFGH-JKLM`, is read in any case and with any spaces or hyphens, lives for an hour and works once. Only
+its SHA-256 and that of the key are stored.
+
+A key `dma_…` gets only through `guard` in `backend/src/assistants.rs`. Everything that is not in its list `OPEN` answers 403:
+members, settings, statuses, projects themselves, runs, leases, releases, paid services, the event stream, MCP, deleting
+issues and contacts. For the rest:
+
+- everything the address, the parameters and the body name (projects, issues, comments, files, contacts, conversations,
+  messages, channels) must be in the projects of the assistant, otherwise 404;
+- lists show only its projects, whether a project is named or not;
+- what is created needs a project; if the assistant has only one, that one is taken. An issue cannot be left without a
+  project (400).
+
+The title and the number of an issue from another project may still be seen where an issue of its own is linked to it: as the
+parent or in dependencies.
+
+An assistant writes issues, comments, contacts, deals and conversations, starts videos and 3D models, writes articles and
+Telegram posts. Accepting stays with people, as with agents.
 
 ## MCP
 

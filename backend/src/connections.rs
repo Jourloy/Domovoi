@@ -125,6 +125,10 @@ pub async fn key_revoke(
     if viewer.human().is_ok() {
         return Err(E::Forbidden);
     }
+    if viewer.assistant() {
+        crate::assistants::sign_out(&app, bearer(&headers)?).await?;
+        return Ok(StatusCode::NO_CONTENT);
+    }
     sqlx::query("DELETE FROM agent_keys WHERE key_hash = $1")
         .bind(auth::sha256_hex(bearer(&headers)?))
         .execute(&app.pool)

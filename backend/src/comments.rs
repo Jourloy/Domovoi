@@ -121,7 +121,8 @@ pub async fn add(
     let mut tx = app.pool.begin().await?;
     let id = insert(&mut tx, issue, author, body, parent, ask).await?;
     let comment = one(&mut tx, workspace, id).await?;
-    if comment.author.kind == "human" {
+    // An assistant speaks for the owner.
+    if comment.author.kind != "app" {
         sqlx::query(
             "UPDATE issues SET updated_at = now(), question_id = NULL
              WHERE id = $1 AND ($2 OR EXISTS (

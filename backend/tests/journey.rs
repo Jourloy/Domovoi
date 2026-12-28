@@ -16088,3 +16088,412 @@ async fn a_request_form_takes_sixty_requests_an_hour() {
     api.ok(Method::POST, &link, "", Some(json!({"title": "Bug"})))
         .await;
 }
+
+#[tokio::test]
+async fn an_assistant_works_only_in_its_projects_and_takes_no_work() {
+    let mut state = None;
+    let Some(api) = start_with(|app| {
+        app.secrets = Some(Arc::new(Secrets::new(&STANDARD.encode([9; 32])).unwrap()));
+        state = Some(app.clone());
+    })
+    .await
+    else {
+        return;
+    };
+    let pool = state.unwrap().pool;
+    use Method as M;
+    let run = Uuid::new_v4().simple().to_string();
+    let owner = format!("human-owner-{run}");
+    let slug = format!("dot-{}", &run[..12]);
+    let ws = format!("/api/v1/workspaces/{slug}");
+    let made = async |path: &str, body: Value| api.ok(M::POST, path, &owner, Some(body)).await;
+    made(
+        "/api/v1/workspaces",
+        json!({"name": "Studio", "slug": slug, "key": "DOT"}),
+    )
+    .await;
+    let project = async |name: &str| {
+        made(&format!("{ws}/projects"), json!({ "name": name })).await["project"]["id"].clone()
+    };
+    let (site, game) = (project("Site").await, project("Game").await);
+
+    // The owner gives a code, which works once and however it is typed.
+    let list = format!("{ws}/assistants");
+    assert_eq!(
+        api.status(
+            M::POST,
+            &list,
+            &owner,
+            Some(json!({"name": "Dot", "projectIds": []}))
+        )
+        .await,
+        StatusCode::BAD_REQUEST
+    );
+    let invited = made(&list, json!({"name": "Dot", "projectIds": [site]})).await;
+    let code = invited["code"].as_str().unwrap().to_owned();
+    let it = format!("{list}/{}", invited["assistant"]["id"].as_str().unwrap());
+    assert_eq!(invited["assistant"]["connected"], false);
+    let exchange = "/api/v1/connections/assistant";
+    assert_eq!(
+        api.status(M::POST, exchange, "WRONG-CODE", None).await,
+        StatusCode::BAD_REQUEST
+    );
+    let paired = api
+        .ok(
+            M::POST,
+            exchange,
+            &code.to_lowercase().replace('-', ""),
+            None,
+        )
+        .await;
+    assert_eq!(paired["workspace"]["slug"], json!(slug));
+    let dot = paired["key"].as_str().unwrap().to_owned();
+    assert!(dot.starts_with("dma_"));
+    assert_eq!(
+        api.status(M::POST, exchange, &code, None).await,
+        StatusCode::BAD_REQUEST
+    );
+    let me = api.ok(M::GET, "/api/v1/me", &dot, None).await;
+    assert_eq!(me["user"]["kind"], "assistant");
+    let shown = api.ok(M::GET, &list, &owner, None).await["assistants"][0].clone();
+    assert_eq!(shown["connected"], true);
+    assert_eq!(shown["codeExpiresAt"], Value::Null);
+
+    // It sees its project and nothing of the other one.
+    let seen = api.ok(M::GET, &ws, &dot, None).await;
+    assert_eq!(seen["projects"].as_array().unwrap().len(), 1);
+    assert_eq!(seen["projects"][0]["id"], site);
+    let member = |m: &Value| m["id"] == me["user"]["id"];
+    assert!(!seen["members"].as_array().unwrap().iter().any(member));
+    let issues = format!("{ws}/issues");
+    made(&issues, json!({"title": "Secret", "projectId": game})).await;
+    made(&issues, json!({"title": "Nowhere"})).await;
+    let mine = api
+        .ok(M::POST, &issues, &dot, Some(json!({"title": "Ours"})))
+        .await["issue"]
+        .clone();
+    assert_eq!(mine["project"]["id"], site, "the only project is meant");
+    assert_eq!(mine["creator"]["kind"], "assistant");
+    let titles = async |query: &str| -> Vec<String> {
+        api.ok(M::GET, &format!("{issues}{query}"), &dot, None)
+            .await["issues"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["title"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(titles("").await, ["Ours"]);
+    assert_eq!(titles("?project=site").await, ["Ours"]);
+    assert!(titles("?q=Secret").await.is_empty());
+    let game_id = game.as_str().unwrap();
+    for (method, path, body, status) in [
+        (M::GET, format!("{issues}/DOT-1"), None, 404),
+        (M::GET, format!("{issues}/dot-2"), None, 404),
+        (M::GET, format!("{issues}/DOT-1/comments"), None, 404),
+        (M::GET, format!("{issues}?project={game_id}"), None, 404),
+        (M::GET, format!("{issues}?project=none"), None, 404),
+        (
+            M::GET,
+            format!("{ws}/rules/text?project={game_id}"),
+            None,
+            404,
+        ),
+        (
+            M::POST,
+            issues.clone(),
+            Some(json!({"title": "x", "projectId": game})),
+            404,
+        ),
+        (
+            M::POST,
+            issues.clone(),
+            Some(json!({"title": "x", "projectId": null})),
+            400,
+        ),
+        (
+            M::PATCH,
+            format!("{issues}/DOT-3"),
+            Some(json!({"projectId": game})),
+            404,
+        ),
+        (
+            M::PATCH,
+            format!("{issues}/DOT-3"),
+            Some(json!({"projectId": null})),
+            400,
+        ),
+        (
+            M::PATCH,
+            format!("{issues}/DOT-3"),
+            Some(json!({"blockedByIds": ["DOT-1"]})),
+            404,
+        ),
+        (
+            M::PATCH,
+            format!("{issues}/DOT-3"),
+            Some(json!({"parentId": "DOT-1"})),
+            404,
+        ),
+        // What is not listed is closed, whatever an agent may do there.
+        (M::DELETE, format!("{issues}/DOT-3"), None, 403),
+        (M::GET, format!("{ws}/comments"), None, 403),
+        (M::GET, format!("{ws}/leases"), None, 403),
+        (M::GET, format!("{ws}/events"), None, 403),
+        (M::GET, list.clone(), None, 403),
+        (
+            M::POST,
+            "/api/v1/mcp".into(),
+            Some(json!({"jsonrpc": "2.0"})),
+            403,
+        ),
+        (M::GET, format!("{ws}/nothing"), None, 404),
+    ] {
+        let got = api.status(method.clone(), &path, &dot, body.clone()).await;
+        assert_eq!(got.as_u16(), status, "{method} {path} {body:?}");
+    }
+    assert_eq!(
+        api.ok(M::GET, &format!("{ws}/automation"), &dot, None)
+            .await["automation"],
+        Value::Null
+    );
+
+    // Nobody can give it an issue, itself included.
+    for who in [&owner, &dot] {
+        let give = json!({"assigneeId": me["user"]["id"]});
+        assert!(
+            api.status(M::PATCH, &format!("{issues}/DOT-3"), who, Some(give))
+                .await
+                .is_client_error()
+        );
+    }
+
+    // A client, a deal and the letters. A card of another project stays hidden, also by its address.
+    let contacts = format!("{ws}/contacts");
+    let bob = json!({"name": "Bob", "email": "bob@example.com", "projectId": game});
+    let bob = made(&contacts, bob).await["contact"]["id"].clone();
+    let anna = json!({"name": "Anna", "email": "anna@example.com", "projectId": site});
+    let anna = api.ok(M::POST, &contacts, &dot, Some(anna)).await["contact"]["id"].clone();
+    let again = json!({"name": "B", "email": "BOB@example.com"});
+    assert_eq!(
+        api.status(M::POST, &contacts, &dot, Some(again)).await,
+        StatusCode::CONFLICT
+    );
+    let known = api.ok(M::GET, &contacts, &dot, None).await;
+    assert_eq!(known["total"], 1);
+    let bobs = format!("{contacts}/{}", bob.as_str().unwrap());
+    assert_eq!(
+        api.status(M::GET, &bobs, &dot, None).await,
+        StatusCode::NOT_FOUND
+    );
+    let letter = json!({"direction": "out", "body": "Hello", "sentAt": "2026-12-01T10:00:00Z"});
+    let talks = format!("{ws}/conversations");
+    let talk = json!({"contactId": anna, "channel": "email", "projectId": site, "message": letter});
+    let talk = api.ok(M::POST, &talks, &dot, Some(talk)).await["conversation"]["id"].clone();
+    let talk = format!("{talks}/{}", talk.as_str().unwrap());
+    let reply = json!({"direction": "in", "body": "Hi"});
+    api.ok(M::POST, &format!("{talk}/messages"), &dot, Some(reply))
+        .await;
+    // What the same person writes about another project is not for it.
+    let other =
+        json!({"contactId": anna, "channel": "email", "projectId": game, "message": letter});
+    let other = made(&talks, other).await["conversation"]["id"].clone();
+    let other = format!("{talks}/{}", other.as_str().unwrap());
+    assert_eq!(
+        api.status(M::GET, &other, &dot, None).await,
+        StatusCode::NOT_FOUND
+    );
+    let annas = format!("{contacts}/{}", anna.as_str().unwrap());
+    let card = api.ok(M::GET, &annas, &dot, None).await["contact"].clone();
+    assert_eq!(card["conversationCount"], 1);
+    let card = api
+        .ok(M::PATCH, &annas, &dot, Some(json!({"note": "Kind"})))
+        .await["contact"]
+        .clone();
+    assert_eq!(card["conversationCount"], 1);
+    assert_eq!(api.ok(M::GET, &talks, &dot, None).await["total"], 1);
+    let deal = json!({"title": "A shop", "contactId": anna});
+    let deal = api
+        .ok(M::POST, &format!("{ws}/deals"), &dot, Some(deal))
+        .await["deal"]
+        .clone();
+    assert_eq!(deal["stage"], "sorted");
+
+    // A post for the channel of its project; the other channel is not there for it.
+    let number = 100_000_000 + u32::from_str_radix(&run[..6], 16).unwrap() as i64;
+    let bot = json!({"token": format!("{number}:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw")});
+    let bot = made(&format!("{ws}/telegram/bots"), bot).await["id"].clone();
+    let mut channels = Vec::new();
+    for (n, (handle, project)) in [("@our_news", &site), ("@game_news", &game)]
+        .into_iter()
+        .enumerate()
+    {
+        let made = made(
+            &format!("{ws}/telegram/channels"),
+            json!({"botId": bot, "handle": handle}),
+        )
+        .await;
+        sqlx::query(
+            "UPDATE telegram_channels SET state = 'ok', chat_id = $3, title = $4, project_id = $2::uuid,
+                 rights = '{\"post\": true}' WHERE id = $1::uuid",
+        )
+        .bind(made["id"].as_str())
+        .bind(project.as_str())
+        .bind(-1_000_000_000_000 - number * 10 - n as i64)
+        .bind(handle)
+        .execute(&pool)
+        .await
+        .unwrap();
+        channels.push(made["id"].clone());
+    }
+    let telegram = api.ok(M::GET, &format!("{ws}/telegram"), &dot, None).await;
+    assert_eq!(telegram["channels"].as_array().unwrap().len(), 1);
+    let posts = format!("{ws}/posts");
+    let post = |channel: &Value| json!({"content": {"text": "News"}, "channelIds": [channel]});
+    let created = api
+        .ok(M::POST, &posts, &dot, Some(post(&channels[0])))
+        .await;
+    assert_eq!(created["post"]["project"]["id"], site);
+    assert_eq!(
+        api.status(M::POST, &posts, &dot, Some(post(&channels[1])))
+            .await,
+        StatusCode::NOT_FOUND
+    );
+    made(&posts, post(&channels[1])).await;
+    let seen = api.ok(M::GET, &posts, &dot, None).await;
+    assert_eq!(seen["posts"].as_array().unwrap().len(), 1);
+    let post = format!("{issues}/{}/post", created["identifier"].as_str().unwrap());
+    let sent = api.ok(M::POST, &format!("{post}/submit"), &dot, None).await;
+    assert_eq!(sent["stage"], "review", "a person looks at it");
+    assert_eq!(
+        api.status(M::POST, &format!("{post}/approve"), &dot, None)
+            .await,
+        StatusCode::FORBIDDEN
+    );
+
+    // An article it writes by itself waits for the owner; only the owner accepts it.
+    let articles = format!("{ws}/articles");
+    let idea = json!({"topic": "Chairs", "minutes": 5, "language": "en", "reviewPlan": false});
+    let article = api.ok(M::POST, &articles, &dot, Some(idea.clone())).await["article"].clone();
+    assert_eq!(article["stage"], "idea");
+    let article = format!("{articles}/{}", article["identifier"].as_str().unwrap());
+    let text = |body: &str| json!({"title": "How to choose a chair", "slug": "chair", "description": "Chairs.", "body": body});
+    let versions = format!("{article}/versions");
+    assert_eq!(
+        api.status(M::POST, &versions, &owner, Some(text("Mine")))
+            .await,
+        StatusCode::CONFLICT
+    );
+    api.ok(M::POST, &versions, &dot, Some(text("Sit down first.")))
+        .await;
+    let submitted = api
+        .ok(M::POST, &format!("{article}/submit"), &dot, None)
+        .await["article"]
+        .clone();
+    let person = api.ok(M::GET, "/api/v1/me", &owner, None).await;
+    assert_eq!(submitted["assignee"]["id"], person["user"]["id"]);
+    assert_eq!(submitted["stage"], "review");
+    let fixed = api
+        .ok(
+            M::POST,
+            &versions,
+            &dot,
+            Some(text("Sit down, then think.")),
+        )
+        .await["article"]
+        .clone();
+    let version = |article: &Value| {
+        let versions = article["versions"].as_array().unwrap();
+        let newest = versions
+            .iter()
+            .max_by_key(|v| v["number"].as_i64())
+            .unwrap();
+        json!({"versionId": newest["id"]})
+    };
+    let accept = format!("{article}/accept");
+    assert_eq!(
+        api.status(M::POST, &accept, &dot, Some(version(&fixed)))
+            .await,
+        StatusCode::FORBIDDEN
+    );
+    let accepted = api
+        .ok(M::POST, &accept, &owner, Some(version(&fixed)))
+        .await["article"]
+        .clone();
+    assert_eq!(accepted["stage"], "publication");
+    for (path, method, body) in [
+        (&versions, M::POST, text("Changed after all")),
+        (
+            &format!("{article}/cover"),
+            M::PUT,
+            json!({"attachmentId": null}),
+        ),
+    ] {
+        assert_eq!(
+            api.status(method, path, &dot, Some(body)).await,
+            StatusCode::CONFLICT,
+            "what is accepted stays as it is"
+        );
+    }
+
+    // Its models wait for whoever has invited it.
+    let agent = made(&format!("{ws}/agents"), json!({"name": "Claude"})).await["agent"].clone();
+    let modeller = hands(&[&agent["id"]]);
+    role(&api, &ws, &owner, &Value::Null, "modeller", modeller).await;
+    let model = json!({"title": "Chair", "description": "A wooden chair."});
+    let model = api
+        .ok(M::POST, &format!("{ws}/models"), &dot, Some(model))
+        .await["model"]
+        .clone();
+    let found = api
+        .ok(
+            M::GET,
+            &format!("{issues}/{}", model["identifier"].as_str().unwrap()),
+            &owner,
+            None,
+        )
+        .await;
+    assert_eq!(found["issue"]["creator"]["kind"], "human");
+
+    // With two projects it has to say which. The one in the archive is out of reach.
+    let both = json!({"name": "ChatGPT", "projectIds": [site, game]});
+    let renamed = api.ok(M::PUT, &it, &owner, Some(both)).await;
+    assert_eq!(renamed["assistant"]["name"], "ChatGPT");
+    let unsaid = Some(json!({"title": "Where?"}));
+    assert_eq!(
+        api.status(M::POST, &issues, &dot, unsaid.clone()).await,
+        StatusCode::BAD_REQUEST
+    );
+    api.ok(M::GET, &format!("{issues}/DOT-1"), &dot, None).await;
+    let archive = format!("{ws}/projects/{game_id}/archive");
+    api.ok(M::PUT, &archive, &owner, None).await;
+    assert_eq!(
+        api.status(M::GET, &format!("{issues}/DOT-1"), &dot, None)
+            .await,
+        StatusCode::NOT_FOUND
+    );
+
+    // A new code replaces the key only once it is used. A disconnected assistant is out, its words stay.
+    let code = made(&format!("{it}/code"), json!({})).await["code"].clone();
+    api.ok(M::GET, "/api/v1/me", &dot, None).await;
+    let next = api
+        .ok(M::POST, exchange, code.as_str().unwrap(), None)
+        .await["key"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(
+        api.status(M::GET, "/api/v1/me", &dot, None).await,
+        StatusCode::UNAUTHORIZED
+    );
+    api.ok(M::DELETE, "/api/v1/me/key", &next, None).await;
+    let shown = api.ok(M::GET, &list, &owner, None).await["assistants"][0].clone();
+    assert_eq!(shown["connected"], false);
+    api.ok(M::DELETE, &it, &owner, None).await;
+    let left = api.ok(M::GET, &list, &owner, None).await;
+    assert_eq!(left["assistants"], json!([]));
+    let kept = api
+        .ok(M::GET, &format!("{issues}/DOT-3"), &owner, None)
+        .await;
+    assert_eq!(kept["issue"]["creator"]["name"], "ChatGPT");
+}

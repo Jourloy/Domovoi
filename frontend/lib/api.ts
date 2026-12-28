@@ -12,7 +12,7 @@ import type {Schedule} from "./recurrences";
 import type {Framework, GameEngine, Language} from "./stack";
 
 /** `intake` — "Intake", the author of bugs and requests that came by a project's link. */
-export type User = {id: string; name: string; kind: "human" | "app" | "intake"};
+export type User = {id: string; name: string; kind: "human" | "app" | "intake" | "assistant"};
 export type Role = "owner" | "member" | "app";
 export type Member = User & {role: Role; joinedAt: string};
 
@@ -1592,6 +1592,19 @@ export class ApiError extends Error {
 export type Integration = {name: string; origin: string; agentId: string};
 
 /** Text for the interface: the API's own words for a rejected input, a neutral line otherwise. */
+/** An AI assistant of the owner with an app of its own (`desktop/assistant`): neither a member nor an agent. */
+export type Assistant = {
+	id: string;
+	name: string;
+	projects: string[];
+	connected: boolean;
+	/** Until when the last invite can be used; `null` without one. */
+	codeExpiresAt: string | null;
+	lastUsedAt: string | null;
+	createdAt: string;
+};
+export type AssistantInput = {name: string; projectIds: string[]};
+
 /** Where the bugs from a project's game or site go: the app that sends them chooses nothing. */
 export type BugIntake = {statusId: string; labelIds: string[]; issuedAt: string};
 
@@ -2356,6 +2369,16 @@ export const api = {
 
 	createConnection: (ws: string, input: {agents: string[]; challenge: string}) =>
 		request<{code: string}>(`/workspaces/${enc(ws)}/connections`, send("POST", input)),
+	assistants: (ws: string) => request<{assistants: Assistant[]}>(`/workspaces/${enc(ws)}/assistants`),
+	/** The code of an invite comes only here and from `inviteAssistant`. */
+	createAssistant: (ws: string, input: AssistantInput) =>
+		request<{assistant: Assistant; code: string}>(`/workspaces/${enc(ws)}/assistants`, send("POST", input)),
+	saveAssistant: (ws: string, id: string, input: AssistantInput) =>
+		request<{assistant: Assistant}>(`/workspaces/${enc(ws)}/assistants/${enc(id)}`, send("PUT", input)),
+	inviteAssistant: (ws: string, id: string) =>
+		request<{assistant: Assistant; code: string}>(`/workspaces/${enc(ws)}/assistants/${enc(id)}/code`, send("POST")),
+	removeAssistant: (ws: string, id: string) => request<void>(`/workspaces/${enc(ws)}/assistants/${enc(id)}`, send("DELETE")),
+
 	agents: (ws: string) => request<{agents: Agent[]}>(`/workspaces/${enc(ws)}/agents`),
 	createAgent: (ws: string, name: string) =>
 		request<{agent: User; key: string}>(`/workspaces/${enc(ws)}/agents`, send("POST", {name})),

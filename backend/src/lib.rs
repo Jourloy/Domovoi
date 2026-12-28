@@ -8,6 +8,7 @@ pub mod analyses;
 mod appearance;
 pub mod archive;
 pub mod articles;
+pub mod assistants;
 pub mod attachments;
 pub mod auth;
 pub mod automation;
@@ -369,6 +370,7 @@ pub fn build_router(app: App) -> Router {
                 .delete(billing::cancel),
         )
         .route("/api/v1/connections/exchange", post(connections::exchange))
+        .route("/api/v1/connections/assistant", post(assistants::exchange))
         .route("/api/v1/workspaces", post(w::create))
         .route(ws, get(w::bootstrap).patch(w::patch))
         .route(
@@ -996,6 +998,18 @@ pub fn build_router(app: App) -> Router {
         .route(&format!("{ws}/runs/stats"), get(runs::stats))
         .route(&format!("{ws}/runs/models"), get(runs::models))
         .route(&format!("{ws}/connections"), post(connections::create))
+        .route(
+            &format!("{ws}/assistants"),
+            get(assistants::list).post(assistants::create),
+        )
+        .route(
+            &format!("{ws}/assistants/{{id}}"),
+            put(assistants::put).delete(assistants::remove),
+        )
+        .route(
+            &format!("{ws}/assistants/{{id}}/code"),
+            post(assistants::code),
+        )
         .route("/api/v1/admin/overview", get(admin::overview))
         .route("/api/v1/admin/people", get(admin::people))
         .route("/api/v1/admin/workspaces", get(admin::workspaces))
@@ -1008,6 +1022,10 @@ pub fn build_router(app: App) -> Router {
                 .route("/api/v1/requests/{token}", post(deal_forms::receive))
                 .layer(DefaultBodyLimit::max(intake::MAX_BODY)),
         )
+        .layer(middleware::from_fn_with_state(
+            app.clone(),
+            assistants::guard,
+        ))
         .layer(middleware::from_fn(private_headers))
         .layer(DefaultBodyLimit::max(256 * 1024))
         .layer(TimeoutLayer::with_status_code(

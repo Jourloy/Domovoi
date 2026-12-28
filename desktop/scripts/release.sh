@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Builds the Windows, macOS and Linux installers on this Mac and puts them into a draft release on GitHub, where installed
-# copies look for updates and the site takes its download links. selfhost/release.sh adds the server and publishes the draft.
-# Needs `gh auth login`.
+# Builds the Windows, macOS and Linux installers and the app for AI assistants on this Mac and puts them into a draft release on
+# GitHub, where installed copies look for updates and the site takes its download links. selfhost/release.sh adds the server
+# and publishes the draft. Needs `gh auth login`.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -22,6 +22,7 @@ fi
 rm -rf dist
 npm ci
 npm run dist
+scripts/assistant.sh
 
 # Load the packaged updater before offering any of the builds to installed copies.
 app=dist/mac/Domovoi.app
@@ -47,5 +48,5 @@ if [[ -z "$draft" ]]; then
 else
   gh release edit "v$version" -R "$REPO" --draft --target "$commit"
 fi
-gh release upload "v$version" "dist/Domovoi-$version-"* dist/latest*.yml -R "$REPO" --clobber
+gh release upload "v$version" "dist/Domovoi-$version-"* dist/latest*.yml dist/assistant/* -R "$REPO" --clobber
 echo "The installers of $version are in a draft release. Publish it with selfhost/release.sh"

@@ -687,7 +687,8 @@ async function findPictures(app, _, words, files, keep) {
 // Whose the picture is comes from the site it was taken from, not from the agent.
 async function givePicture(app, id, found) {
   const { article: a } = await call(app, 'GET', at('articles', id));
-  if (a.stage !== 'pictures' || !a.pictures.includes('found')) throw new Error('The article does not take found pictures now.');
+  // An assistant (assistant/) puts pictures into a text of its own, at whatever stage it writes it.
+  if (!app.assistant && (a.stage !== 'pictures' || !a.pictures.includes('found'))) throw new Error('The article does not take found pictures now.');
   const { title, author, license, licenseUrl, url, kind, body } = await freePictures.take(found);
   const folder = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'domovoi-picture-'));
   try {

@@ -1525,7 +1525,7 @@ pub async fn list(
     Q(mut filter): Q<Filter>,
 ) -> R<Json<Value>> {
     let ws = access(&app, &viewer, &slug).await?;
-    filter.include_board_items = ws.role != Role::App;
+    filter.include_board_items = ws.role != Role::App || viewer.assistant();
     let issues = query_issues(&app.pool, ws.id, viewer.id, &filter).await?;
     Ok(Json(json!({"issues": issues})))
 }

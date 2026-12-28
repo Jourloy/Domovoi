@@ -228,6 +228,7 @@ pub async fn viewer(app: &App, token: &str) -> R<Viewer> {
         name,
         kind: Kind::Human,
         computer: None,
+        projects: None,
         admin,
     })
 }

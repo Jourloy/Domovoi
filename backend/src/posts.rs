@@ -98,7 +98,8 @@ pub async fn load(pool: &PgPool, workspace: Uuid, issue: Uuid) -> R<Post> {
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Filter {
-    pub project_id: Option<Uuid>,
+    #[serde(default)]
+    pub project_id: Vec<Uuid>,
     pub stage: Option<String>,
     pub from: Option<DateTime<Utc>>,
     pub to: Option<DateTime<Utc>>,
@@ -115,14 +116,14 @@ pub async fn query(pool: &PgPool, workspace: Uuid, filter: &Filter) -> R<Vec<Pos
     }
     Ok(sqlx::query_as(&format!(
         "{} WHERE p.workspace_id = $1 AND i.archived_at IS NULL AND (pr.id IS NULL OR pr.archived_at IS NULL)
-           AND ($2::uuid IS NULL OR i.project_id = $2) AND ($3::text IS NULL OR p.stage = $3)
+           AND ($2::uuid[] = '{{}}' OR i.project_id = ANY($2)) AND ($3::text IS NULL OR p.stage = $3)
            AND ($4::timestamptz IS NULL OR p.publish_at >= $4) AND ($5::timestamptz IS NULL OR p.publish_at < $5)
          ORDER BY p.publish_at NULLS LAST, p.created_at, p.issue_id
          LIMIT 500",
         select()
     ))
     .bind(workspace)
-    .bind(filter.project_id)
+    .bind(&filter.project_id)
     .bind(&filter.stage)
     .bind(filter.from)
     .bind(filter.to)

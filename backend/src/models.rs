@@ -476,7 +476,10 @@ async fn approver(
     let Some(comment) = approval else {
         return sqlx::query_scalar(
             "SELECT m.user_id FROM agent_keys k JOIN members m ON m.user_id = k.created_by AND m.workspace_id = $2
-             WHERE k.key_hash = $1",
+             WHERE k.key_hash = $1
+             UNION ALL
+             SELECT m.user_id FROM assistants a JOIN members m ON m.user_id = a.invited_by AND m.workspace_id = $2
+             WHERE a.key_hash = $1",
         )
         .bind(sha256_hex(bearer(headers)?))
         .bind(ws.id)

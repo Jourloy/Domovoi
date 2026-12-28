@@ -194,22 +194,23 @@ const TOOLS = {
   update_conversation: { command: 'update-conversation', args: CONVERSATION, about: 'Change how a conversation ended, its subject or project.' },
 };
 
-function schema({ command, args = {}, needs = [] }) {
-  const { options, id, attach } = COMMANDS[command];
+// without: arguments that are not for whoever gets the tool.
+function schema({ args = {}, needs = [], without = [] }, { options, id, attach }) {
   const properties = {};
   const add = (name, base) => (properties[name] = { ...base, ...ARGS[name], ...args[name] });
   if (id) add('id', { type: 'string' });
-  for (const [option, { type, multiple }] of Object.entries(options)) add(option.replaceAll('-', '_'), multiple ? { type: 'array', items: { type } } : { type });
+  for (const [option, { type, multiple }] of Object.entries(options)) if (!without.includes(option)) add(option.replaceAll('-', '_'), multiple ? { type: 'array', items: { type } } : { type });
   if (attach) add('attach');
   return { type: 'object', properties, required: [...(id ? ['id'] : []), ...needs], additionalProperties: false };
 }
 
-const LIST = Object.entries(TOOLS).map(([name, tool]) => ({
+const describe = (name, tool, command) => ({
   name,
   description: tool.about,
-  inputSchema: schema(tool),
+  inputSchema: schema(tool, command),
   annotations: tool.reads ? { readOnlyHint: true } : { readOnlyHint: false, destructiveHint: false },
-}));
+});
+const LIST = Object.entries(TOOLS).map(([name, tool]) => describe(name, tool, COMMANDS[tool.command]));
 
 // Headless file uploads must go through cli.js so the sandbox, not the tray, reads the file.
 const RUN_TOOLS = LIST.filter((t) => Object.hasOwn(services.tools, t.name) && !COMMANDS[TOOLS[t.name].command].attach);
@@ -234,7 +235,7 @@ async function tracker(runner, agent) {
   return (await runner.tracker(s, agent)).app;
 }
 
-async function callTool(getApp, keep, { name, inputSchema }, given) {
+async function callTool(getApp, keep, { inputSchema }, command, given) {
   const { id, attach = [], ...args } = check(inputSchema, given);
   // The app does not know the folder the session works in.
   for (const file of [...attach, args.movie].filter(Boolean)) {
@@ -243,7 +244,7 @@ async function callTool(getApp, keep, { name, inputSchema }, given) {
   }
   const app = await getApp();
   const values = Object.fromEntries(Object.entries(args).map(([arg, value]) => [arg.replaceAll('_', '-'), value]));
-  return COMMANDS[TOOLS[name].command].run(app, values, id, attach.map((file) => ({ path: file, copy: file })), keep);
+  return command.run(app, values, id, attach.map((file) => ({ path: file, copy: file })), keep);
 }
 
 // The site is asked as a session begins; without it the session starts all the same, and its tools say what is wrong.
@@ -314,7 +315,7 @@ async function answer(runner, agent, keep, message, run) {
       return result(await services.native(await getApp(), params.name, args, keep, { issue, preview }));
     }
     if (!tool) return error(-32602, `There is no tool "${params?.name}"`);
-    return result({ content: [{ type: 'text', text: JSON.stringify(await callTool(getApp, keep, tool, params.arguments), null, 2) }] });
+    return result({ content: [{ type: 'text', text: JSON.stringify(await callTool(getApp, keep, tool, COMMANDS[TOOLS[tool.name].command], params.arguments), null, 2) }] });
   } catch (e) {
     return result({ content: [{ type: 'text', text: e.message }], isError: true });
   }
@@ -333,6 +334,22 @@ function forRun(agent, app, dir) {
   return { url: `http://127.0.0.1:${listening.address().port}/${id}`, close: () => runs.delete(id) };
 }
 
+// There is no token, so web pages are kept out: a browser names the page's origin, and a page that has pointed its own
+// domain at this computer comes with that domain as the host.
+const local = (req, own) => req.headers.origin === undefined && [`127.0.0.1:${own}`, `localhost:${own}`].includes(req.headers.host);
+
+// The JSON of a request; undefined when it is not.
+async function read(req) {
+  try {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    return undefined;
+  }
+}
+const UNREAD = { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } };
+
 // dir: where the files of the site are put for the agents. Resolves to the server once it listens.
 async function start(runner, dir, chosen = PORT) {
   port = chosen;
@@ -341,10 +358,7 @@ async function start(runner, dir, chosen = PORT) {
   const keep = keeper(dir);
   const server = http.createServer(async (req, res) => {
     const say = (status, body) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(body && JSON.stringify(body));
-    // There is no token, so web pages are kept out: a browser names the page's origin, and a page that has pointed its
-    // own domain at this computer comes with that domain as the host.
-    const own = server.address().port;
-    if (req.headers.origin !== undefined || ![`127.0.0.1:${own}`, `localhost:${own}`].includes(req.headers.host)) return say(403, { error: 'Only for programs on this computer' });
+    if (!local(req, server.address().port)) return say(403, { error: 'Only for programs on this computer' });
     // Meshy lets apps sign in only with a return address on this computer (MESHY_REDIRECT_URI of the API): the browser
     // comes back here and goes on to the site, which finishes the sign-in in the tab that started it.
     const address = new URL(req.url, 'http://127.0.0.1');
@@ -360,14 +374,8 @@ async function start(runner, dir, chosen = PORT) {
     const agent = run?.agent ?? route;
     if (!Object.hasOwn(AGENTS, agent)) return say(404, { error: `Name the agent in the address: ${Object.keys(AGENTS).map(url).join(', ')}` });
     if (req.method !== 'POST') return res.writeHead(405, { Allow: 'POST' }).end();
-    let message;
-    try {
-      const chunks = [];
-      for await (const chunk of req) chunks.push(chunk);
-      message = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    } catch {
-      return say(400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } });
-    }
+    const message = await read(req);
+    if (message === undefined) return say(400, UNREAD);
     const reply = await answer(runner, agent, run?.keep ?? keep, message, run);
     say(reply ? 200 : 202, reply);
   });
@@ -394,4 +402,4 @@ async function stop() {
 
 const url = (agent) => `http://127.0.0.1:${listening?.address().port ?? port}/${agent}`;
 
-module.exports = { start, stop, url, forRun, running: () => Boolean(listening?.listening), error: () => failure, TOOLS };
+module.exports = { start, stop, url, forRun, running: () => Boolean(listening?.listening), error: () => failure, TOOLS, PROTOCOL, UNREAD, describe, callTool, local, read };

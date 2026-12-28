@@ -6,7 +6,7 @@
 use crate::{
     App, E, J, P, Q, R, User,
     archive::ISSUE_DELETES,
-    attachments,
+    assistants, attachments,
     auth::{Role, Viewer, Ws, access},
     comments::{self, Ask},
     issues::{self, BLOCKED_JSON, Changes, IssueBrief, ProjectRef, choice, record},
@@ -446,7 +446,9 @@ pub async fn create(
     J(input): J<CreateInput>,
 ) -> R<Json<Value>> {
     let ws = access(&app, &viewer, &slug).await?;
-    ws.human()?;
+    if !viewer.assistant() {
+        ws.human()?;
+    }
     let topic = text(
         &input.topic,
         50_000,
@@ -461,7 +463,8 @@ pub async fn create(
         project_id: Some(Some(input.project_id)),
         ..Changes::default()
     };
-    let id = issues::insert_issue(&mut tx, ws.id, viewer.id, changes).await?;
+    let author = assistants::author(&mut tx, &viewer).await?;
+    let id = issues::insert_issue(&mut tx, ws.id, author, changes).await?;
     sqlx::query(
         "INSERT INTO articles (issue_id, minutes, language, languages, review_plan, publish_at, show_sources, pictures)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
@@ -654,6 +657,16 @@ async fn lock(conn: &mut PgConnection, id: Uuid) -> R<Locked> {
 impl Locked {
     /// An agent works on an article only while the stage is its own; people are not held to that.
     fn worker(&self, ws: &Ws, viewer: &Viewer) -> R<()> {
+        // An assistant writes an idea up by itself and corrects what waits for a person: that person accepts it anyway.
+        // Other stages are open to it while no agent has them. What has been accepted it does not touch.
+        let open = match self.stage.as_str() {
+            "idea" | "review" => true,
+            "plan" | "writing" | "localization" => self.agent_id.is_none(),
+            _ => false,
+        };
+        if viewer.assistant() && open {
+            return Ok(());
+        }
         if ws.role == Role::App && self.agent_id != Some(viewer.id) {
             return Err(E::Conflict(
                 "Another assignee does this stage of the article.",
@@ -1327,7 +1340,8 @@ pub async fn version_create(
     let mut tx = app.pool.begin().await?;
     let article = lock(&mut tx, id).await?;
     article.worker(&ws, &viewer)?;
-    let person = ws.role != Role::App;
+    // It writes for the owner, who knows how long they want it.
+    let person = ws.role != Role::App || viewer.assistant();
     let language = input
         .language
         .clone()
@@ -1356,7 +1370,11 @@ pub async fn version_create(
             )
             .await?;
         }
-        "writing" | "review" if own && (person || article.stage == "writing") => {
+        "idea" | "writing" | "review"
+            if own
+                && (person || article.stage == "writing")
+                && (article.stage != "idea" || viewer.assistant()) =>
+        {
             let written = clean(input)?;
             grounded(&mut tx, id, &written.body).await?;
             files_exist(&mut tx, id, &written.body).await?;
@@ -1480,7 +1498,8 @@ pub async fn credit(
     let mut tx = app.pool.begin().await?;
     let article = lock(&mut tx, id).await?;
     article.worker(&ws, &viewer)?;
-    if article.stage != "pictures" || !article.pictures.iter().any(|way| way == "found") {
+    let found = article.pictures.iter().any(|way| way == "found");
+    if !viewer.assistant() && (article.stage != "pictures" || !found) {
         return Err(E::Conflict("The article does not take found pictures now."));
     }
     let bad = "Say whose the picture is, where it is from and on what terms.";
@@ -1538,7 +1557,9 @@ pub async fn cover(
     let id = article_id(&app, &ws, &identifier).await?;
     let mut tx = app.pool.begin().await?;
     let article = lock(&mut tx, id).await?;
-    if ws.role == Role::App {
+    if viewer.assistant() {
+        article.worker(&ws, &viewer)?;
+    } else if ws.role == Role::App {
         if article.stage != "pictures" {
             return Err(E::Conflict("Pictures have a stage of their own."));
         }
@@ -1590,8 +1611,15 @@ pub async fn submit(
     let id = article_id(&app, &ws, &identifier).await?;
     let mut tx = app.pool.begin().await?;
     let article = lock(&mut tx, id).await?;
-    if article.stage == "idea" {
-        ws.human()?;
+    // What an assistant has written itself goes straight to the owner.
+    let written = viewer.assistant()
+        && latest(&mut tx, id, "text", &article.language)
+            .await?
+            .is_some();
+    if article.stage == "idea" && !written {
+        if !viewer.assistant() {
+            ws.human()?;
+        }
         begin(&mut tx, id, viewer.id).await?;
         tx.commit().await?;
         return answer(&app, &ws, id).await;
@@ -1603,6 +1631,10 @@ pub async fn submit(
             .ok_or(E::Conflict("Upload a new version first."))
     };
     let next = match article.stage.as_str() {
+        "idea" => {
+            decide(&mut tx, id, "idea").await?;
+            "review"
+        }
         "research" => {
             fresh(latest(&mut tx, id, "research", &article.language).await?)?;
             let sources: i64 = sqlx::query_scalar(

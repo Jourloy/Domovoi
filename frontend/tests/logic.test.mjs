@@ -3,6 +3,7 @@ import test, {mock} from "node:test";
 import {issueQuery} from "../lib/api.ts";
 import {buildActivity, buildAgents, buildDefaults, buildRoles, buildScopes, buildSteps, plannedStages, scopeText} from "../lib/builds.ts";
 import {ableComputers, agentTrouble, backText, commonReport, computerOf, inputOf, limitOf, requirementsOf, specsText} from "../lib/automation.ts";
+import {assistantPrompt} from "../lib/assistant.ts";
 import {readyAgents} from "../lib/analyses.ts";
 import {billingPeriods, largerPlans, planPrice} from "../lib/billing.ts";
 import {channelGrids, channelHref, channelNames, channelText, linkChannels} from "../lib/channels.ts";
@@ -208,11 +209,25 @@ test("downloads come from the update manifests, and only when every platform has
 	assert.equal(release.downloads[0].size, 120348040);
 	assert.equal(releaseFrom({...manifests, "latest-linux.yml": manifest("0.2.4", "Domovoi-0.2.4-linux-x86_64.AppImage")}), null);
 	assert.equal(releaseFrom({}), null);
+	// The app for AI assistants comes with the release, but earlier ones do not have it.
+	assert.equal(release.assistant, undefined);
+	assert.equal(releaseFrom({...manifests, "assistant.json": '{"version":"0.2.4","files":{}}'}).assistant, undefined);
+	assert.equal(releaseFrom({...manifests, "assistant.json": '{"version":"0.3.0","files":{}}'}).assistant, `${releaseUrl(undefined)}/assistant.sh`);
 	// A server of one's own takes the files from the release of its version.
 	assert.equal(
 		releaseFrom(manifests, releaseUrl("0.3.0")).downloads[0].href,
 		"https://github.com/Jourloy/Domovoi/releases/download/v0.3.0/Domovoi-0.3.0-win-x64.exe",
 	);
+});
+
+test("the prompt for an assistant names this server and asks for an invite only without one", () => {
+	const place = {script: "https://example.com/assistant.sh", site: "https://domovoi.example"};
+	const asks = assistantPrompt(place);
+	assert.match(asks, /curl -fsSL https:\/\/example\.com\/assistant\.sh \| sh -s -- --site https:\/\/domovoi\.example\n/);
+	assert.match(asks, /Ask me for an invite/);
+	const has = assistantPrompt({...place, invite: "ABCD-EFGH-JKLM"});
+	assert.match(has, /connect ABCD-EFGH-JKLM\n/);
+	assert.doesNotMatch(has, /Ask me for an invite/);
 });
 
 test("agents are suggested for the @ being typed", () => {

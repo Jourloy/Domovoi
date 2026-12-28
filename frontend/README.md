@@ -602,5 +602,8 @@ The formats of the report and of the API responses are described in "YouTube cha
 - Claude Code, Codex and Antigravity that a person starts on a computer with the tray app connect to its local MCP
   server without a key: `http://127.0.0.1:13036/<claude|codex|antigravity>` ("In your own sessions" in the project's
   README).
+- An AI assistant with a computer of its own is invited in "Settings → Assistants" (`components/assistants.tsx`): an owner
+  chooses its projects and gets a one-time code and the prompt to send (`lib/assistant.ts`). The prompt without a code is
+  next to the downloads, if the release has `assistant.json`. The rules are in "Assistants" in `docs/api.md`.
 - For other programs an owner adds agents in the settings; the MCP address is `<origin>/api/v1/mcp` with the agent's key
   in `Authorization: Bearer`.

@@ -726,11 +726,11 @@ async fn list_telegram_posts(ctx: &Ctx<'_>, input: Value) -> Tool {
     let input: ListPostsArgs = args(input)?;
     let pool = &ctx.app.pool;
     let project_id = match input.project {
-        Some(reference) => Some(find_project(
+        Some(reference) => vec![find_project(
             &projects::load(pool, ctx.ws.id, None).await?,
             &reference,
-        )?),
-        None => None,
+        )?],
+        None => Vec::new(),
     };
     let filter = posts::Filter {
         project_id,

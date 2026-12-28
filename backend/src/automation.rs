@@ -261,6 +261,12 @@ async fn load(conn: &mut PgConnection, workspace: Uuid) -> sqlx::Result<Option<V
 
 pub async fn get(viewer: Viewer, State(app): State<App>, P(slug): P<String>) -> R<Json<Value>> {
     let ws = access(&app, &viewer, &slug).await?;
+    // It runs nothing, and the settings name every project there is.
+    if viewer.assistant() {
+        return Ok(Json(
+            json!({"automation": null, "computer": null, "computers": []}),
+        ));
+    }
     let mut conn = app.pool.acquire().await?;
     let mut automation = load(&mut conn, ws.id).await?;
     let computers = computers::list(&mut conn, ws.id).await?;

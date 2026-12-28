@@ -32,12 +32,15 @@ pub enum Kind {
     App(Uuid),
 }
 
+#[derive(Clone)]
 pub struct Viewer {
     pub id: Uuid,
     pub name: String,
     pub kind: Kind,
     /// The computer whose app holds the agent key (`computers.rs`).
     pub computer: Option<Uuid>,
+    /// Only of an assistant (`assistants.rs`): all it may see and change. For the rest it is held to what an agent is.
+    pub projects: Option<Vec<Uuid>>,
     /// Runs the whole server: the first account, on the hosted site the role `admin` in its sign-in service. Nothing to do with workspaces.
     pub admin: bool,
 }
@@ -49,10 +52,15 @@ impl Viewer {
             name: self.name.clone(),
             kind: match self.kind {
                 Kind::Human => "human",
+                Kind::App(_) if self.assistant() => "assistant",
                 Kind::App(_) => "app",
             }
             .into(),
         }
+    }
+
+    pub fn assistant(&self) -> bool {
+        self.projects.is_some()
     }
 
     pub fn human(&self) -> R<()> {
@@ -84,6 +92,10 @@ pub fn bearer(headers: &HeaderMap) -> R<&str> {
 impl FromRequestParts<App> for Viewer {
     type Rejection = E;
     async fn from_request_parts(parts: &mut Parts, app: &App) -> R<Self> {
+        // Only `assistants::guard` lets an assistant in, where it has checked the request.
+        if let Some(assistant) = parts.extensions.get::<Viewer>() {
+            return Ok(assistant.clone());
+        }
         viewer(app, bearer(&parts.headers)?).await
     }
 }
@@ -92,6 +104,9 @@ pub async fn viewer(app: &App, token: &str) -> R<Viewer> {
     // An agent key never leaves this service.
     if token.starts_with(KEY_PREFIX) {
         return agent(app, token).await;
+    }
+    if token.starts_with(crate::assistants::KEY_PREFIX) {
+        return Err(E::Unauth);
     }
     if app.cfg.self_hosted {
         return crate::accounts::viewer(app, token).await;
@@ -185,6 +200,7 @@ async fn human(app: &App, account: &Account) -> R<Viewer> {
         name,
         kind: Kind::Human,
         computer: None,
+        projects: None,
         admin: account.admin,
     })
 }
@@ -217,6 +233,7 @@ async fn agent(app: &App, token: &str) -> R<Viewer> {
         name: key.name,
         kind: Kind::App(key.workspace_id),
         computer: key.computer_id,
+        projects: None,
         admin: false,
     })
 }
@@ -239,12 +256,16 @@ pub fn key_shape(token: &str) -> bool {
 
 /// `dmv_` and 43 base62 characters.
 pub fn new_key() -> String {
+    key_with(KEY_PREFIX)
+}
+
+pub fn key_with(prefix: &str) -> String {
     let body: String = rand::rng()
         .sample_iter(rand::distr::Alphanumeric)
         .take(KEY_BODY)
         .map(char::from)
         .collect();
-    format!("{KEY_PREFIX}{body}")
+    format!("{prefix}{body}")
 }
 
 /// 32 random bytes, base64url without padding.
