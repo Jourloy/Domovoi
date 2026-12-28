@@ -2825,8 +2825,8 @@ type ComputerSpecs = { osVersion: string; arch: string; cpu: string; cores: numb
   and answering a comment do not change the assignee.
 - The app reports on every change and once a minute. Only a report that differs from the last one or came after a break
   gives an event in the stream. There is no event for a computer that has disappeared.
-- A pause: the app does not start the runs it covers but shows them in the queue, and a person can start any of them by
-  hand. With `stop` it stops the runs started before the pause's `createdAt`. After the pause a stopped run continues
+- A pause: the app does not start the runs it covers. They stay in the queue the app sends to the site, where a person can
+  start any of them by hand, but the app's own window lists only what its computer is going to take. With `stop` it stops the runs started before the pause's `createdAt`. After the pause a stopped run continues
   the same agent session. A run of a 3D model part (`DOM-12#2`) is covered by a pause of the issue `DOM-12`.
 - Pauses add up: a project may be paused while all work is, and stays paused when the rest is resumed. A run is stopped
   if any of the pauses that cover it says `stop`.

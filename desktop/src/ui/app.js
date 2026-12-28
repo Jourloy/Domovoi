@@ -301,19 +301,21 @@ let queueHtml = '';
 let dragged = null; // the row being dragged; the queue is not drawn again meanwhile
 
 // What an issue waits for, as the runner worked it out.
-const QUEUE_STATE = { next: [t('next'), 'success'], home: ['', ''], unfit: ['', ''], no_folder: [t('no folder'), 'warning'], paused: [t('paused'), 'warning'], blocked: ['', ''], agent_limit: [t('limit'), 'warning'], daily_limit: [t('daily limit'), 'warning'], project_limit: [t('project limit'), 'warning'], memory: [t('low memory'), 'warning'], waits: [t('waits'), ''] };
+const QUEUE_STATE = { next: [t('next'), 'success'], no_folder: [t('no folder'), 'warning'], blocked: ['', ''], agent_limit: [t('limit'), 'warning'], daily_limit: [t('daily limit'), 'warning'], project_limit: [t('project limit'), 'warning'], memory: [t('low memory'), 'warning'], waits: [t('waits'), ''] };
+// Only what this computer is going to take: paused issues and those another computer has to do are on the site.
+const queueHere = () => snap.runner.queue.filter((j) => !j.paused && !j.home && !j.lacks);
 function renderQueue() {
   if (dragged) return;
   const s = snap.settings;
-  const rows = snap.runner.queue.map((j, i) => {
+  const rows = queueHere().map((j, i) => {
     const [label, tone] = QUEUE_STATE[j.state];
-    const text = j.state === 'blocked' ? t('after {issues}', { issues: esc(j.blockedBy.join(', ')) }) : j.state === 'home' ? t('waits for {computer}', { computer: esc(j.home) }) : j.state === 'unfit' ? t('needs {what}', { what: esc(j.lacks) }) : label;
+    const text = j.state === 'blocked' ? t('after {issues}', { issues: esc(j.blockedBy.join(', ')) }) : label;
     return `<div class="queue-row" draggable="true" tabindex="0" data-id="${esc(j.id)}" aria-label="${i + 1}. ${esc(j.id)} ${esc(j.title)}">
       <svg class="grip" width="10" height="16" viewBox="0 0 5 8" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h1v1H0zM3 0h1v1H3zM0 3h1v1H0zM3 3h1v1H3zM0 6h1v1H0zM3 6h1v1H3z"/></svg><span class="num" aria-hidden="true">${i + 1}</span><strong>${esc(j.id)}</strong><span class="queue-text"><span class="title">${esc(j.title)}</span>
       <span class="queue-about">${esc(j.project)} · ${agentLabel(j.agent)} · ${esc(KIND[j.kind] ?? j.kind)}${j.light && j.kind !== 'check' ? ` · ${t('light')}` : ''}</span></span>
-      <span class="badge" data-tone="${tone}">${text}</span>${j.noFolder ? `<button class="text-button" data-folder="${esc(s.projects[j.project]?.id ?? '')}">${t('Set folder')}</button>` : j.lacks ? '' : `<button class="text-button" data-start="${esc(j.id)}">${t('Start now')}</button>`}</div>`;
+      <span class="badge" data-tone="${tone}">${text}</span>${j.noFolder ? `<button class="text-button" data-folder="${esc(s.projects[j.project]?.id ?? '')}">${t('Set folder')}</button>` : `<button class="text-button" data-start="${esc(j.id)}">${t('Start now')}</button>`}</div>`;
   });
-  const html = rows.length ? rows.join('') : empty(t('The queue is empty'), t('Issues waiting for an agent show up here, in the order they will be taken.'));
+  const html = rows.length ? rows.join('') : empty(t('The queue is empty'), snap.runner.queue.length ? t('The other issues are paused or wait for another computer.') : t('Issues waiting for an agent show up here, in the order they will be taken.'));
   if (html === queueHtml) return;
   const focused = document.activeElement?.closest?.('.queue-row')?.dataset.id;
   $('#queue').innerHTML = queueHtml = html;
@@ -324,12 +326,12 @@ function renderQueue() {
 // How to move rows: with the mouse, or with the arrows once a row is selected.
 function queueHint() {
   const row = document.activeElement;
-  $('#queue-hint').textContent = row.matches('.queue-row') ? t('↑ ↓ move {issue}', { issue: row.dataset.id }) : snap.runner.queue.length > 1 ? t('drag to reorder') : '';
+  $('#queue-hint').textContent = row.matches('.queue-row') ? t('↑ ↓ move {issue}', { issue: row.dataset.id }) : queueHere().length > 1 ? t('drag to reorder') : '';
 }
 
 function saveQueueOrder() {
   const ids = [...document.querySelectorAll('.queue-row')].map((row) => row.dataset.id);
-  if (ids.join() !== snap.runner.queue.map((j) => j.id).join()) api.reorderQueue(ids);
+  if (ids.join() !== queueHere().map((j) => j.id).join()) api.reorderQueue(ids);
 }
 
 $('#queue').addEventListener('click', (e) => {
@@ -930,7 +932,7 @@ const TOUR = [
   ['[aria-labelledby=w-load]', t('Load'), t('How loaded the processor, graphics and memory of this computer have been over the last minute.')],
   ['[aria-labelledby=w-heavy]', t('Heavy slots'), t('Game engines, Blender and builds share these slots. One program can take several slots. Builds in the same checkout wait for each other even when a slot is free. Connect your own sessions in Settings → Local agents to share this queue.')],
   ['[aria-labelledby=w-running]', t('Working now'), t('Each issue an agent is on right now. Show log unfolds its live log, Stop ends the run, Domovoi ↗ opens the issue.')],
-  ['[aria-labelledby=w-queue]', t('Queue'), t('Issues waiting for an agent, in the order they will be taken. Computers that share a project take them from one queue: an issue leaves it as soon as one of them starts. Drag a row to change the order, or click it and press ↑ or ↓. Start now takes an issue at once, past the pause and the limits. A project that agents create waits until you choose its folder.')],
+  ['[aria-labelledby=w-queue]', t('Queue'), t('Issues waiting for an agent, in the order they will be taken. Computers that share a project take them from one queue: an issue leaves it as soon as one of them starts. Paused issues and those only another computer can do are not here. Drag a row to change the order, or click it and press ↑ or ↓. Start now takes an issue at once, past the pause and the limits. A project that agents create waits until you choose its folder.')],
   ['#pause', t('Pause'), t('This computer takes no new issues while paused; runs already started finish, and your other computers go on. The tray menu has it too. On the site you can pause all computers, one project, one kind of work or one issue.')],
   ['.sidebar nav a[href="#history"]', t('History'), t('Every run there was, done or failed. Click one to read its full log.')],
   ['.sidebar nav a[href="#projects"]', t('Projects'), t('Where each project is on this computer, and whether agents work in it.')],

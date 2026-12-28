@@ -928,13 +928,16 @@ class Runner extends EventEmitter {
     return [...jobs].sort((a, b) => rank.get(a) - rank.get(b));
   }
 
-  // ids: the whole queue in the owner's new order, which is the same for all computers.
+  // ids: the rows of the window in the owner's new order. What it does not show keeps its place: the order is the same for
+  // all computers.
   async reorder(ids) {
-    this.state.queueOrder = ids;
+    const rows = [...ids];
+    const order = this.queue.map((j) => (ids.includes(j.id) ? rows.shift() : j.id)).concat(rows);
+    this.state.queueOrder = order;
     this.save();
     this.queue = this.ordered(this.queue);
     this.emit('status');
-    await this.site?.reorder(ids);
+    await this.site?.reorder(order);
   }
 
   // Started by hand: past the pause, the blockers, the agent's limit and the parallel and daily limits, but not without the folder a new project needs or what the issue requires of a computer.

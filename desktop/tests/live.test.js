@@ -40,6 +40,14 @@ test('the queue says what each issue waits for, as the limits are spent in order
   assert.deepEqual(r.queued().map((j) => j.state), ['next', 'next']);
 });
 
+test('issues the window does not show keep their places when the owner moves the others', async () => {
+  const r = runner();
+  r.queue = [job('DOM-1'), job('DOM-2', { paused: true }), job('DOM-3'), job('DOM-4')];
+  await r.reorder(['DOM-4', 'DOM-1', 'DOM-3']);
+  assert.deepEqual(r.state.queueOrder, ['DOM-4', 'DOM-2', 'DOM-1', 'DOM-3']);
+  assert.deepEqual(r.queue.map((j) => j.id), r.state.queueOrder);
+});
+
 test('the site is told of the runs, the last lines of their logs, the heavy programs and the queue', () => {
   const r = runner();
   const now = Date.now();
