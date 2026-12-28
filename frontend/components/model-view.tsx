@@ -563,9 +563,9 @@ function Step({
 	const agent = assignee?.name ?? t("The agent");
 	const accept = (id: string, order?: AssetOrder) =>
 		void act(() => api.acceptModel(ws.slug, model.identifier, id, order), t("Could not accept the version."));
-	/** What is being saved can still be sent back, only there is nothing left to accept. */
-	const accepted = stage === "saving" || stage === "saving_animation"
-		? model.versions.find(item => item.stage === (stage === "saving" ? "modeling" : "animating"))
+	/** What is being saved or is in the project already can still be sent back, only there is nothing left to accept. */
+	const accepted = stage === "saving" || stage === "saving_animation" || (stage === "saved" && !model.deletesAt)
+		? model.versions.find(item => item.stage === (model.isAnimation ? "animating" : "modeling"))
 		: undefined;
 	const shown = version ?? accepted;
 	const review = shown ? (
@@ -715,8 +715,16 @@ function Step({
 			body: model.deletesAt ? null : <ReferenceTurn model={model} team={team} onTurned={load} />,
 		} : {
 			title: model.isAnimation ? t("The animation is saved in the project") : t("The model is saved in the project"),
-			text: model.automatic ? t("The file path is in the model version.") : t("In the discussion, the agent gave the file path and explained how to use the files."),
-			body: model.automatic ? null : <Button size="sm" variant="outline" onClick={onShowHistory}>{t("Open discussion")}</Button>,
+			text: [
+				model.automatic ? t("The file path is in the model version.") : t("In the discussion, the agent gave the file path and explained how to use the files."),
+				review ? t("If something is wrong, send it back: the agent will make a new version and replace the files in the project.") : "",
+			].filter(Boolean).join(" "),
+			body: (
+				<div className={styles.verdict}>
+					{model.automatic ? null : <Button size="sm" variant="outline" onClick={onShowHistory}>{t("Open discussion")}</Button>}
+					{review}
+				</div>
+			),
 		},
 	};
 	const {title, text, body} = content[stage];

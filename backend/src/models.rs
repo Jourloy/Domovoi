@@ -1727,7 +1727,8 @@ pub struct ReturnInput {
 }
 
 /// The references or the model go back with what to change. A check by an agent does it only so many times in a row. Whoever
-/// saves an accepted model can send it back too: what is wrong with it may show only in the project.
+/// saves an accepted model can send it back too: what is wrong with it may show only in the project. A person can do so after
+/// it is saved as well, above all when nobody has looked at it: its role or the build of the project took it at once.
 pub async fn send_back(
     viewer: Viewer,
     State(app): State<App>,
@@ -1745,7 +1746,11 @@ pub async fn send_back(
     } else {
         ws.human()?;
     }
+    let saved = model.stage == "saved" && !model.is_set && !model.is_reference;
     let next = match model.stage.as_str() {
+        "saved" if saved && model.is_animation => "animating",
+        "saved" if saved && model.build_id.is_some() => "modeling",
+        "saved" if saved => model.building(),
         "source_review" => "finding",
         "motion_review" => "motion_references",
         "animation_review" | "saving_animation" => "animating",
@@ -1761,17 +1766,19 @@ pub async fn send_back(
             ));
         }
         count_return(&mut tx, id).await?;
-    } else if !check {
+    } else if !check && model.build_id.is_none() {
         // Undo leads to a review, where a person can accept the same version again.
         let review = match model.stage.as_str() {
             "saving" => "model_review",
             "saving_animation" => "animation_review",
+            "saved" if model.is_animation => "animation_review",
+            "saved" => "model_review",
             stage => stage,
         };
         decide(&mut tx, id, review).await?;
     }
-    if saving && ws.role != Role::App {
-        // The agent must not go on saving what the person no longer wants.
+    if (saving || saved) && ws.role != Role::App {
+        // The agent must not go on saving what the person no longer wants, nor finish the run that has saved it.
         sqlx::query("UPDATE models SET undone_at = now() WHERE issue_id = $1")
             .bind(id)
             .execute(&mut *tx)

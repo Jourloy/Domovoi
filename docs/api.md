@@ -1705,7 +1705,7 @@ The stages are done by the team of the project (see "Team"), and what the team h
 | `model_check` | the checker checks the model against seven criteria | `accept` → `model_review`, `return` → `modeling` |
 | `model_review` | a person looks at the model | `accept` → `saving`, `return` → `planning` or `modeling`; with `autoAccept` of the role, straight to `saving` |
 | `saving` | the same agent puts the model into the project's repository, with `pushMain` into the server's main branch | `submit` → `saved`, `return` → `planning` or `modeling` |
-| `saved` | | |
+| `saved` | | a person can still `return` it → `planning` or `modeling` |
 
 For an animation of an existing model, `isAnimation: true` is sent on creation. Such an issue has its own path from
 `idea` to `saved`. Splitting into sub-issues and a review by an agent are not needed here. Without an artist
@@ -1719,7 +1719,7 @@ For an animation of an existing model, `isAnimation: true` is sent on creation. 
 | `motion_review` | A person checks the motion references | `accept` → `animating`, `return` → `motion_references` |
 | `animating` | The agent animates a copy of the confirmed model and shows a video | `submit` → `animation_review` |
 | `animation_review` | A person checks the result | `accept` → `saving_animation`, `return` → `animating` |
-| `saving_animation` | The agent saves the accepted animation in the project | `submit` → `saved`, `return` → `animating` |
+| `saving_animation` | The agent saves the accepted animation in the project | `submit` → `saved`, `return` → `animating`, for a person from `saved` too |
 
 ```ts
 type ModelStage = "idea" | "brief" | "references" | "references_review" | "asset_plan" | "assets" | "planning" | "parts" | "modeling" | "model_check"
@@ -1814,6 +1814,10 @@ type Model = {
   work. The number of such returns is not limited: the next version is accepted by a person again. `undoTo` after a
   return is the review where the same version can be accepted once more. A return by a person updates `undoneAt`, so the
   desktop app interrupts the saving.
+- A person can send a saved model, asset or animation back too (409 for a set and a reference): the issue opens again, a
+  set returns to `assets`, and the new version goes the usual way, with `autoAccept` straight to saving. It takes the
+  place of the old one in the project when it is saved. An asset ordered by a project's build goes to `modeling` and is
+  saved right after, without `undoTo`; the build itself does not go back.
 - At `model_check` an agent can send a model back twice after a person's decision, after that 409: a person settles the
   dispute between agents.
 - `autoAccept` of a role accepts its work instead of a person. The artist and the animator have only `always`; the modeler also

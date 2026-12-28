@@ -374,6 +374,10 @@
 	.decisions {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
+	/* What has been accepted can only be sent back. */
+	.decisions > :only-child {
+		grid-column: 1 / -1;
+	}
 	.tabs {
 		gap: 8px;
 	}

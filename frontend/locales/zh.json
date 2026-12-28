@@ -1916,6 +1916,7 @@
 	"If a month has no such day, the issue appears on its last day. ": "如果某个月没有这一天，任务会在当月最后一天创建。 ",
 	"If any score is below the threshold, the issue goes back to whoever did it. After three returns you decide.": "只要有一项评分低于及格线，任务就退回给执行者。退回三次后由你决定。",
 	"If several channels are selected, the text for this channel will be deleted too.": "如果选择了多个频道，此频道的文案也会被删除。",
+	"If something is wrong, send it back: the agent will make a new version and replace the files in the project.": "如果有问题，请退回：智能体会制作新版本并替换项目中的文件。",
 	"If the average score is below the threshold, the issue goes back to whoever did it. After three returns you decide.": "如果平均分低于及格线，任务就退回给执行者。退回三次后由你决定。",
 	"If the client comes back, bring it back to talks.": "如果客户回来，可将交易移回沟通阶段。",
 	"If the scores reach the threshold, the model is saved in the project at once. If not, it goes back, and after two returns you decide.": "如果分数达到及格线，模型会立即保存到项目中。否则会被退回，退回两次后由你决定。",

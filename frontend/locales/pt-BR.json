@@ -1916,6 +1916,7 @@
 	"If a month has no such day, the issue appears on its last day. ": "Se um mês não tiver esse dia, a tarefa aparece no último dia dele. ",
 	"If any score is below the threshold, the issue goes back to whoever did it. After three returns you decide.": "Se alguma nota ficar abaixo da nota mínima, a tarefa volta para quem a fez. Depois de três devoluções, você decide.",
 	"If several channels are selected, the text for this channel will be deleted too.": "Se vários canais estiverem selecionados, o texto para este canal também será excluído.",
+	"If something is wrong, send it back: the agent will make a new version and replace the files in the project.": "Se algo não estiver certo, devolva: o agente vai fazer uma nova versão e substituir os arquivos no projeto.",
 	"If the average score is below the threshold, the issue goes back to whoever did it. After three returns you decide.": "Se a nota média ficar abaixo da nota mínima, a tarefa volta para quem a fez. Depois de três devoluções, você decide.",
 	"If the client comes back, bring it back to talks.": "Se o cliente voltar, retome a negociação.",
 	"If the scores reach the threshold, the model is saved in the project at once. If not, it goes back, and after two returns you decide.": "Se as notas atingirem a nota mínima, o modelo é salvo no projeto na hora. Se não, ele volta, e depois de duas devoluções você decide.",

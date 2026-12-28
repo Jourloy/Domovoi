@@ -1916,6 +1916,7 @@
 	"If a month has no such day, the issue appears on its last day. ": "Hat ein Monat diesen Tag nicht, erscheint das Issue an seinem letzten Tag. ",
 	"If any score is below the threshold, the issue goes back to whoever did it. After three returns you decide.": "Liegt eine Bewertung unter dem Schwellenwert, geht das Issue an den Bearbeiter zurück. Nach drei Rückgaben entscheiden Sie.",
 	"If several channels are selected, the text for this channel will be deleted too.": "Sind mehrere Kanäle ausgewählt, wird auch der Text für diesen Kanal gelöscht.",
+	"If something is wrong, send it back: the agent will make a new version and replace the files in the project.": "Stimmt etwas nicht, gib es zurück: Der Agent erstellt eine neue Version und ersetzt die Dateien im Projekt.",
 	"If the average score is below the threshold, the issue goes back to whoever did it. After three returns you decide.": "Liegt die Durchschnittsbewertung unter dem Schwellenwert, geht das Issue an den Bearbeiter zurück. Nach drei Rückgaben entscheiden Sie.",
 	"If the client comes back, bring it back to talks.": "Wenn der Kunde zurückkommt, hole den Deal zurück ins Gespräch.",
 	"If the scores reach the threshold, the model is saved in the project at once. If not, it goes back, and after two returns you decide.": "Erreichen die Noten den Schwellenwert, wird das Modell sofort im Projekt gespeichert. Wenn nicht, geht es zurück, und nach zwei Rückgaben entscheidest du.",

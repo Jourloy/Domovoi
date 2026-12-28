@@ -1916,6 +1916,7 @@
 	"If a month has no such day, the issue appears on its last day. ": "Если в месяце нет такого дня, задача появится в последний. ",
 	"If any score is below the threshold, the issue goes back to whoever did it. After three returns you decide.": "Если хоть одна оценка ниже порога, задача вернётся к исполнителю. После трёх возвратов решаете вы.",
 	"If several channels are selected, the text for this channel will be deleted too.": "Если каналов выбрано несколько, удалится и текст для этого канала.",
+	"If something is wrong, send it back: the agent will make a new version and replace the files in the project.": "Если что-то не так, верните на доработку: агент сделает новую версию и заменит файлы в проекте.",
 	"If the average score is below the threshold, the issue goes back to whoever did it. After three returns you decide.": "Если средняя оценка ниже порога, задача вернётся к исполнителю. После трёх возвратов решаете вы.",
 	"If the client comes back, bring it back to talks.": "Если клиент вернётся, верните сделку в переговоры.",
 	"If the scores reach the threshold, the model is saved in the project at once. If not, it goes back, and after two returns you decide.": "Если оценки не ниже порога, модель сразу сохраняется в проект. Если ниже, она возвращается, а после двух возвратов решаете вы.",

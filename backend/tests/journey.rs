@@ -5889,6 +5889,28 @@ async fn description_to_saved_model() {
     let opened = api.ok(M::GET, &issue, &owner, None).await["issue"].clone();
     assert_ne!(opened["status"]["type"], "completed", "{opened}");
 
+    // Or says right away what to change in the saved model: its maker starts anew, and only a person may do so.
+    api.ok(M::POST, &accept, &owner, takes(&built[0])).await;
+    api.ok(M::POST, &submit, claude, None).await;
+    let fix = || Some(json!({"comment": "Thinner hoops."}));
+    assert_eq!(
+        api.status(M::POST, &back, claude, fix()).await,
+        StatusCode::FORBIDDEN
+    );
+    let reworked = api.ok(M::POST, &back, &owner, fix()).await["model"].clone();
+    assert_eq!(reworked["stage"], "modeling");
+    assert_eq!(reworked["assignee"]["id"], *claude_id);
+    assert_eq!(reworked["undoTo"], "model_review");
+    assert_eq!(reworked["undoneAt"], reworked["stageAt"]);
+    let opened = api.ok(M::GET, &issue, &owner, None).await["issue"].clone();
+    assert_ne!(opened["status"]["type"], "completed", "{opened}");
+    assert_eq!(
+        api.status(M::POST, &submit, claude, None).await,
+        StatusCode::CONFLICT
+    );
+    let again = api.ok(M::POST, &undo, &owner, to("model_review")).await["model"].clone();
+    assert_eq!(again["undoTo"], "references_review");
+
     // Now the lead splits the work, two of the role on one agent make the parts, and another agent checks the model.
     let two = |accept: Value| {
         json!({"instructions": "Under 2000 triangles.", "autoAccept": accept,
@@ -6234,6 +6256,9 @@ async fn description_to_saved_model() {
     api.ok(M::POST, &accept, &owner, takes(&version)).await;
     let done = api.ok(M::POST, &submit, claude, None).await;
     assert_eq!(done["model"]["stage"], "saved");
+    let slower = Some(json!({"comment": "Slower."}));
+    let reworked = api.ok(M::POST, &back, &owner, slower).await;
+    assert_eq!(reworked["model"]["stage"], "animating");
     for stage in ["animation_review", "motion_review", "source_review", "idea"] {
         let taken_back = api.ok(M::POST, &undo, &owner, to(stage)).await;
         assert_eq!(taken_back["model"]["stage"], stage);
@@ -6496,13 +6521,18 @@ async fn description_to_saved_model() {
     }
     assert_eq!(get_set().await["stage"], "saved");
 
-    api.ok(
-        M::POST,
-        &format!("{models}/GAM-5/undo"),
-        &owner,
-        to("model_review"),
-    )
-    .await;
+    // A set has nothing to redo by itself: its assets are sent back one by one, and the set goes on with them.
+    let fix = || Some(json!({"comment": "Chipped rim."}));
+    assert_eq!(
+        api.status(M::POST, &format!("{set}/return"), &owner, fix())
+            .await,
+        StatusCode::CONFLICT
+    );
+    let reworked = api
+        .ok(M::POST, &format!("{models}/GAM-5/return"), &owner, fix())
+        .await["model"]
+        .clone();
+    assert_eq!(reworked["stage"], "modeling");
     assert_eq!(get_set().await["stage"], "assets");
     api.ok(M::DELETE, &format!("{ws}/issues/GAM-5"), &owner, None)
         .await;
@@ -6823,6 +6853,21 @@ async fn project_from_references_to_playable_demo() {
             api.ok(M::GET, &build, codex, None).await["build"]["stage"],
             stage
         );
+        if issue == "GAM-2" {
+            // Nobody has accepted it, so there is no review to undo to; made anew, it is saved at once again.
+            let fix = Some(json!({"comment": "A curlier tail."}));
+            let reworked = api
+                .ok(M::POST, &format!("{path}/return"), &owner, fix)
+                .await["model"]
+                .clone();
+            assert_eq!(reworked["stage"], "modeling");
+            assert_eq!(reworked["assignee"]["id"], *a);
+            assert_eq!(reworked["undoTo"], Value::Null);
+            let links =
+                [&source, &preview].map(|id| format!("attachment:{}", id.as_str().unwrap()));
+            version(codex, links.join(" ")).await;
+            assert_eq!(submit(codex).await["stage"], "saved");
+        }
     }
     let part = |revision| json!({"action":"part","revision":revision,"note":"Checked."});
     assert_eq!(
