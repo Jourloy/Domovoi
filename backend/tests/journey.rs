@@ -11843,10 +11843,11 @@ async fn the_archive_keeps_finished_issues_and_projects_until_their_term() {
         .execute(&app.pool)
         .await
         .unwrap();
-    let file: Uuid = sqlx::query_scalar(
+    // The key is longer than a storage takes, so the sweep of another test cannot remove the file and leaves it listed.
+    let file: String = sqlx::query_scalar(
         "INSERT INTO attachments (issue_id, author_id, file_name, file_key, content_type, size)
-         SELECT id, creator_id, 'a.png', 'attachments/' || id, 'image/png', 1 FROM issues WHERE id = $1
-         RETURNING issue_id",
+         SELECT id, creator_id, 'a.png', 'attachments/' || id || repeat('x', 1024), 'image/png', 1
+         FROM issues WHERE id = $1 RETURNING file_key",
     )
     .bind(old)
     .fetch_one(&app.pool)
@@ -11929,12 +11930,12 @@ async fn the_archive_keeps_finished_issues_and_projects_until_their_term() {
     aged("issues", old, 11).await;
     assert_eq!(listed().await, ["Fresh", "Open", "Trailer"]);
     assert!(!exists(old).await);
-    let (files,): (i64,) = sqlx::query_as("SELECT count(*) FROM removed_files WHERE key = $1")
-        .bind(format!("attachments/{file}"))
-        .fetch_one(&app.pool)
+    let queued = sqlx::query("DELETE FROM removed_files WHERE key = $1")
+        .bind(&file)
+        .execute(&app.pool)
         .await
         .unwrap();
-    assert_eq!(files, 1);
+    assert_eq!(queued.rows_affected(), 1);
 
     // A project takes everything in it out of sight. Its name stays taken, and nothing new gets in.
     let today = chrono::Utc::now().date_naive();
