@@ -89,6 +89,10 @@
 	align-items: start;
 	gap: 20px 24px;
 }
+/* The name has no field next to it: the rest stand in the same columns as in the other roles. */
+.wide {
+	grid-column: 1 / -1;
+}
 .hands {
 	display: grid;
 	justify-items: start;
