@@ -5712,6 +5712,153 @@ async fn an_issue_is_for_a_contact_or_a_deal_of_it() {
 }
 
 #[tokio::test]
+async fn a_letter_keeps_the_files_sent_with_it() {
+    let Some(s3) = minio().await else { return };
+    let Some(api) = start(Some(s3.clone())).await else {
+        return;
+    };
+    use Method as M;
+    let run = Uuid::new_v4().simple().to_string();
+    let owner = format!("human-owner-{run}");
+    let slug = format!("lt-{}", &run[..12]);
+    let ws = format!("/api/v1/workspaces/{slug}");
+    let made = async |path: &str, body: Value| api.ok(M::POST, path, &owner, Some(body)).await;
+    let input = json!({"name": "Studio", "slug": slug, "key": "LET"});
+    made("/api/v1/workspaces", input).await;
+    let agent = made(&format!("{ws}/agents"), json!({"name": "Codex"})).await;
+    let agent = agent["key"].as_str().unwrap().to_owned();
+    let project =
+        made(&format!("{ws}/projects"), json!({"name": "Sales"})).await["project"]["id"].clone();
+    let anna = json!({"name": "Anna", "projectId": project});
+    let anna = made(&format!("{ws}/contacts"), anna).await["contact"]["id"].clone();
+    let demo = json!({"title": "Demo", "contactId": anna, "projectId": project});
+    made(&format!("{ws}/issues"), demo).await;
+    let upload = async |who: &str, at: &str, name: &str| {
+        let files = format!("{ws}{at}/attachments");
+        let input = json!({"fileName": name, "size": 4});
+        let upload = api.ok(M::POST, &files, who, Some(input)).await["upload"].clone();
+        let link = upload["parts"][0].as_str().unwrap();
+        let sent = api.http.put(link).body("demo").send().await.unwrap();
+        assert!(sent.status().is_success());
+        let finish = format!("{files}/{}/complete", upload["id"].as_str().unwrap());
+        api.ok(M::POST, &finish, who, None).await["attachment"]["id"].clone()
+    };
+    let fetched = async |file: &Value| {
+        let link = file["downloadUrl"].as_str().unwrap();
+        api.http
+            .get(link)
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap()
+    };
+
+    // The agent has made the demo in the issue; the letter takes it and a file sent for the letter itself.
+    let zip = upload(&agent, "/issues/LET-1", "demo.zip").await;
+    let offer = upload(&owner, "", "offer.pdf").await;
+    let letters = format!("{ws}/conversations");
+    let letter = |files: Value| {
+        json!({"contactId": anna, "channel": "email", "projectId": project,
+            "message": {"direction": "out", "status": "draft", "body": "Hello", "files": files}})
+    };
+    let foreign = upload(&agent, "", "secret.txt").await;
+    for wrong in [json!([foreign]), json!([Uuid::new_v4()])] {
+        assert_eq!(
+            api.status(M::POST, &letters, &owner, Some(letter(wrong)))
+                .await,
+            StatusCode::NOT_FOUND
+        );
+    }
+    let many: Vec<_> = (0..21).map(|_| Uuid::new_v4()).collect();
+    assert_eq!(
+        api.status(M::POST, &letters, &owner, Some(letter(json!(many))))
+            .await,
+        StatusCode::BAD_REQUEST
+    );
+    let talk = made(&letters, letter(json!([zip, offer]))).await["conversation"]["id"].clone();
+    let talk = format!("{letters}/{}", talk.as_str().unwrap());
+    let message = async || api.ok(M::GET, &talk, &owner, None).await["messages"][0].clone();
+    let sent = message().await;
+    let mut sent_names = names(&sent["files"], "fileName");
+    sent_names.sort();
+    assert_eq!(sent_names, ["demo.zip", "offer.pdf"]);
+    let file = |message: &Value, name: &str| {
+        let files = message["files"].as_array().unwrap();
+        files
+            .iter()
+            .find(|f| f["fileName"] == name)
+            .unwrap()
+            .clone()
+    };
+    assert_ne!(file(&sent, "demo.zip")["id"], zip, "a copy");
+    assert_eq!(file(&sent, "offer.pdf")["id"], offer);
+
+    // An assistant of another project gets neither the file of the issue nor the one of the letter.
+    let other =
+        made(&format!("{ws}/projects"), json!({"name": "Other"})).await["project"]["id"].clone();
+    let invited = json!({"name": "Dot", "projectIds": [other]});
+    let code = made(&format!("{ws}/assistants"), invited).await["code"].clone();
+    let exchange = "/api/v1/connections/assistant";
+    let dot = api
+        .ok(M::POST, exchange, code.as_str().unwrap(), None)
+        .await["key"]
+        .clone();
+    let boris = json!({"name": "Boris", "projectId": other});
+    let boris = made(&format!("{ws}/contacts"), boris).await["contact"]["id"].clone();
+    let take = async |files: Value| {
+        let input = json!({"contactId": boris, "channel": "email", "projectId": other,
+            "message": {"direction": "out", "body": "Hello", "files": files}});
+        api.status(M::POST, &letters, dot.as_str().unwrap(), Some(input))
+            .await
+    };
+    let sent_zip = &file(&sent, "demo.zip")["id"];
+    assert_eq!(take(json!([zip])).await, StatusCode::NOT_FOUND);
+    assert_eq!(take(json!([sent_zip])).await, StatusCode::NOT_FOUND);
+    assert_eq!(take(json!([])).await, StatusCode::OK);
+
+    // The issue goes with its file, the letter keeps what was sent.
+    api.ok(M::DELETE, &format!("{ws}/issues/LET-1"), &owner, None)
+        .await;
+    assert_eq!(fetched(&file(&message().await, "demo.zip")).await, "demo");
+    // Two files of the letter and the agent's draft, 4 bytes each.
+    let billing = api.ok(M::GET, "/api/v1/me/billing", &owner, None).await;
+    assert_eq!(billing["usage"]["storage"], 12);
+
+    // Another change leaves the files alone; the list replaces them.
+    let at = format!("{ws}/messages/{}", sent["id"].as_str().unwrap());
+    let patch =
+        async |body: Value| api.ok(M::PATCH, &at, &owner, Some(body)).await["message"].clone();
+    let marked = patch(json!({"status": "sent"})).await;
+    assert_eq!(marked["files"].as_array().unwrap().len(), 2);
+    assert_eq!(marked["editedAt"], Value::Null);
+    let kept = patch(json!({"files": [file(&sent, "demo.zip")["id"]]})).await;
+    assert_eq!(names(&kept["files"], "fileName"), ["demo.zip"]);
+    assert!(kept["editedAt"].is_string());
+
+    // A file of one letter is not taken by another.
+    let other = json!({"direction": "out", "body": "Again", "files": [kept["files"][0]["id"]]});
+    assert_eq!(
+        api.status(M::POST, &format!("{talk}/messages"), &owner, Some(other))
+            .await,
+        StatusCode::NOT_FOUND
+    );
+    let pool = database().await;
+    let left = async |id: &Value| {
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM attachments WHERE id = $1::uuid")
+            .bind(id.as_str())
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+    };
+    assert_eq!(left(&offer).await, 0);
+    assert_eq!(left(&kept["files"][0]["id"]).await, 1);
+    api.ok(M::DELETE, &talk, &owner, None).await;
+    assert_eq!(left(&kept["files"][0]["id"]).await, 0);
+}
+
+#[tokio::test]
 async fn description_to_saved_model() {
     let s3 = minio().await;
     let files = s3.is_some();

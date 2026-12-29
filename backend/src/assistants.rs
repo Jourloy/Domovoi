@@ -381,6 +381,8 @@ const PLACES: &str = "
         WHERE m.id = ANY($1)
     UNION ALL SELECT a.id, COALESCE(i.project_id = ANY($2), false) FROM attachments a JOIN issues i ON i.id = a.issue_id
         WHERE a.id = ANY($1)
+    UNION ALL SELECT a.id, COALESCE(c.project_id = ANY($2), false) FROM attachments a JOIN messages m ON m.id = a.message_id
+        JOIN conversations c ON c.id = m.conversation_id WHERE a.id = ANY($1)
     UNION ALL SELECT k.id, EXISTS (SELECT 1 FROM project_contacts pc WHERE pc.contact_id = k.id AND pc.project_id = ANY($2))
         FROM contacts k WHERE k.id = ANY($1)
     UNION ALL SELECT id, COALESCE(project_id = ANY($2), false) FROM conversations WHERE id = ANY($1)

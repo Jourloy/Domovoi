@@ -191,7 +191,10 @@ domovoi start-conversation --contact CONTACT_ID|--deal ID --channel CHANNEL [--s
 domovoi add-message <CONVERSATION_ID> [message] --file -
     message: --from us|contact (us when absent) --status draft|sent|delivered|read|failed (of our message, sent when absent)
              --at 2026-12-01T10:00:00Z  when it was sent or received, now when absent
-domovoi update-message <MESSAGE_ID> [--status STATUS] [--at TIME] [--file -]
+             --attach PATH  a file sent with it, repeat for more; --attachment ID  a file some issue has, by its id in
+             \`domovoi issue\`: a demo made there, for example
+domovoi update-message <MESSAGE_ID> [--status STATUS] [--at TIME] [--attach PATH] [--attachment ID|none] [--file -]
+                                   --attach and --attachment replace the list of files: name by --attachment ID the ones to keep
 domovoi update-conversation <CONVERSATION_ID> [--result agreed|declined|no_reply|none] [--subject TEXT] [--project NAME|none]
 domovoi heavy [--build] [--slots N | --exclusive] [--limit MIN] -- PROGRAM [ARGS...]    run a heavy program once this computer has
                                    room for it: anything that loads it for minutes: a game engine in batch mode, Blender, a build,
@@ -212,7 +215,7 @@ const many = { type: 'string', multiple: true };
 const TEXT = { text };
 const FIELDS = { ...TEXT, title: text, status: text, priority: text, light: text, assignee: text, role: text, project: text, parent: text, 'blocked-by': many, requires: many, contact: text, deal: text, due: text, 'add-label': many, 'remove-label': many };
 const CONTACT = { ...TEXT, name: text, organization: text, email: text, 'add-link': many, 'remove-link': many };
-const MESSAGE = { ...TEXT, from: text, status: text, at: text };
+const MESSAGE = { ...TEXT, from: text, status: text, at: text, attachment: many };
 const POST = { ...TEXT, channel: many, media: many, spoiler: many, poll: text, buttons: text, silent: text, protect: text, pin: text, 'caption-above': text, 'link-preview': text, 'publish-at': text };
 const COMMANDS = {
   ...services.commands,
@@ -280,9 +283,9 @@ const COMMANDS = {
   'deal-submit': { run: submitDeal, id: true, options: {} },
   conversations: { run: listConversations, options: { contact: text, deal: text, project: text, channel: text, state: text, query: text, offset: text } },
   conversation: { run: showConversation, id: true, options: {} },
-  'start-conversation': { run: startConversation, options: { ...MESSAGE, contact: text, deal: text, channel: text, subject: text, project: text } },
-  'add-message': { run: addMessage, id: true, options: MESSAGE },
-  'update-message': { run: updateMessage, id: true, options: { ...TEXT, status: text, at: text } },
+  'start-conversation': { run: startConversation, attach: true, options: { ...MESSAGE, contact: text, deal: text, channel: text, subject: text, project: text } },
+  'add-message': { run: addMessage, id: true, attach: true, options: MESSAGE },
+  'update-message': { run: updateMessage, id: true, attach: true, options: { ...TEXT, status: text, at: text, attachment: many } },
   'update-conversation': { run: updateConversation, id: true, options: { result: text, subject: text, project: text } },
 };
 
@@ -1064,7 +1067,7 @@ const conversationNow = (c) => ({
   repliedAt: c.repliedAt,
   messages: c.messageCount,
 });
-const messageNow = (m) => ({ id: m.id, from: m.direction === 'in' ? 'contact' : 'us', status: m.status, at: m.sentAt, recordedBy: m.author.name, text: m.body });
+const messageNow = (m) => ({ id: m.id, from: m.direction === 'in' ? 'contact' : 'us', status: m.status, at: m.sentAt, recordedBy: m.author.name, text: m.body, ...(m.files?.length && { files: m.files.map(attached) }) });
 
 async function listContacts(app, v) {
   const query = new URLSearchParams({ q: v.query ?? '', offset: v.offset ?? '0' });
@@ -1184,7 +1187,9 @@ async function listConversations(app, v) {
 
 async function showConversation(app, _, id) {
   const { conversation, messages } = await call(app, 'GET', at('conversations', id));
-  return { ...conversationNow(conversation), messages: messages.map(messageNow) };
+  // A client may have sent the files, so a run that sorts requests out only learns that they are there.
+  const seen = app.sorts ? messages.map((m) => ({ ...m, files: m.files?.map((f) => ({ ...f, downloadUrl: undefined })) })) : messages;
+  return { ...conversationNow(conversation), messages: seen.map(messageNow) };
 }
 
 function messageFields(v) {
@@ -1199,22 +1204,35 @@ function moment(at, option = '--at') {
   return at;
 }
 
-async function startConversation(app, v) {
+// The files of a message: new ones go to the site first, the others it has already. Undefined leaves them as they are.
+async function messageFiles(app, given, files) {
+  if (!given && !files.length) return undefined;
+  const ids = (given ?? []).filter((id) => id !== 'none');
+  for (const { path: name, copy } of files) ids.push((await sendFile(app, '/attachments', copy, path.basename(name))).attachment.id);
+  return ids;
+}
+
+async function startConversation(app, v, _, files) {
   if (!(v.contact || v.deal) || !v.channel) throw new Error('A conversation needs --contact or --deal, and --channel.');
   const message = messageFields(v);
   const deal = v.deal && (await call(app, 'GET', at('deals', v.deal))).deal;
   if (deal && !v.contact && !deal.contact) throw new Error(`${v.deal} has no contact yet: give it one with update-deal --contact.`);
+  message.files = await messageFiles(app, v.attachment, files);
   const body = { contactId: v.contact ?? deal.contact.id, dealId: deal?.id, channel: v.channel, subject: v.subject, projectId: v.project && (await projectId(app, v.project)), message };
   return conversationNow((await call(app, 'POST', '/conversations', body)).conversation);
 }
 
-async function addMessage(app, v, id) {
-  return messageNow((await call(app, 'POST', `${at('conversations', id)}/messages`, messageFields(v))).message);
+async function addMessage(app, v, id, files) {
+  const message = messageFields(v);
+  message.files = await messageFiles(app, v.attachment, files);
+  return messageNow((await call(app, 'POST', `${at('conversations', id)}/messages`, message)).message);
 }
 
-async function updateMessage(app, v, id) {
-  if (!Object.keys(v).length) throw new Error('Nothing to change: give --status, --at or the text.');
-  return messageNow((await call(app, 'PATCH', at('messages', id), { status: v.status, sentAt: moment(v.at), body: v.text })).message);
+async function updateMessage(app, v, id, files) {
+  if (!Object.keys(v).length && !files.length) throw new Error('Nothing to change: give --status, --at, files or the text.');
+  const change = { status: v.status, sentAt: moment(v.at), body: v.text };
+  change.files = await messageFiles(app, v.attachment, files);
+  return messageNow((await call(app, 'PATCH', at('messages', id), change)).message);
 }
 
 async function updateConversation(app, v, id) {

@@ -130,6 +130,8 @@ async fn storage_of(conn: &mut PgConnection, person: Uuid) -> R<i64> {
              SELECT size FROM attachments WHERE workspace_id IN (SELECT * FROM paid)
              UNION ALL SELECT a.size FROM attachments a JOIN issues i ON i.id = a.issue_id
                  WHERE i.workspace_id IN (SELECT * FROM paid)
+             UNION ALL SELECT a.size FROM attachments a JOIN messages m ON m.id = a.message_id
+                 JOIN conversations c ON c.id = m.conversation_id WHERE c.workspace_id IN (SELECT * FROM paid)
              UNION ALL SELECT a.size FROM attachments a JOIN idea_analyses n ON n.id = a.analysis_id
                  WHERE n.workspace_id IN (SELECT * FROM paid)
              UNION ALL SELECT v.size FROM video_versions v JOIN issues i ON i.id = v.issue_id

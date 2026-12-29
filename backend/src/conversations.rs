@@ -3,9 +3,10 @@
 
 use crate::{
     App, E, J, P, Q, R, User,
+    attachments::{self, Attachment},
     auth::{Viewer, access},
     contacts::{self, CHANNELS, PAGE},
-    deals, present,
+    deals, present, storage,
 };
 use axum::{Json, extract::State, http::StatusCode};
 use chrono::{DateTime, Utc};
@@ -103,18 +104,22 @@ pub struct Message {
     author: User,
     created_at: DateTime<Utc>,
     edited_at: Option<DateTime<Utc>>,
+    #[sqlx(skip)]
+    files: Vec<Attachment>,
 }
 
 const MESSAGE_SELECT: &str = "SELECT m.id, m.conversation_id, m.direction, m.status, m.body, m.sent_at,
         json_build_object('id', u.id, 'name', u.name, 'kind', u.kind) AS author, m.created_at, m.edited_at
     FROM messages m JOIN users u ON u.id = m.author_id";
 
-async fn message(pool: &PgPool, id: Uuid) -> R<Message> {
-    sqlx::query_as(&format!("{MESSAGE_SELECT} WHERE m.id = $1"))
+async fn message(app: &App, id: Uuid) -> R<Message> {
+    let mut message: Message = sqlx::query_as(&format!("{MESSAGE_SELECT} WHERE m.id = $1"))
         .bind(id)
-        .fetch_optional(pool)
+        .fetch_optional(&app.pool)
         .await?
-        .ok_or(E::NotFound(MISSING_MESSAGE))
+        .ok_or(E::NotFound(MISSING_MESSAGE))?;
+    message.files = attachments::of_messages(app, &[id]).await?;
+    Ok(message)
 }
 
 #[derive(Deserialize)]
@@ -187,12 +192,18 @@ pub async fn get(
 ) -> R<Json<Value>> {
     let ws = access(&app, &viewer, &slug).await?;
     let conversation = one(&app.pool, ws.id, id).await?;
-    let messages: Vec<Message> = sqlx::query_as(&format!(
+    let mut messages: Vec<Message> = sqlx::query_as(&format!(
         "{MESSAGE_SELECT} WHERE m.conversation_id = $1 ORDER BY m.sent_at NULLS LAST, m.created_at, m.id"
     ))
     .bind(id)
     .fetch_all(&app.pool)
     .await?;
+    let ids: Vec<Uuid> = messages.iter().map(|message| message.id).collect();
+    for file in attachments::of_messages(&app, &ids).await? {
+        if let Some(message) = messages.iter_mut().find(|m| Some(m.id) == file.message_id) {
+            message.files.push(file);
+        }
+    }
     Ok(Json(
         json!({"conversation": conversation, "messages": messages}),
     ))
@@ -205,6 +216,9 @@ pub struct MessageInput {
     status: Option<String>,
     body: String,
     sent_at: Option<DateTime<Utc>>,
+    /// Files the author has uploaded for it, and files of issues.
+    #[serde(default)]
+    files: Vec<Uuid>,
 }
 
 fn clean_body(body: &str) -> R<String> {
@@ -235,6 +249,7 @@ fn sending(
 
 /// An answer reopens a conversation that was closed for want of one.
 async fn insert_message(
+    app: &App,
     conn: &mut PgConnection,
     workspace: Uuid,
     conversation: Uuid,
@@ -268,6 +283,7 @@ async fn insert_message(
     .bind(author)
     .fetch_one(&mut *conn)
     .await?;
+    attachments::set_message_files(app, conn, workspace, id, author, &input.files).await?;
     deals::written(conn, id).await?;
     Ok(id)
 }
@@ -352,7 +368,7 @@ pub async fn create(
     .fetch_optional(&mut *tx)
     .await?;
     let (id,) = row.ok_or(E::NotFound(contacts::MISSING))?;
-    insert_message(&mut tx, ws.id, id, viewer.id, input.message).await?;
+    insert_message(&app, &mut tx, ws.id, id, viewer.id, input.message).await?;
     tx.commit().await?;
     Ok(Json(
         json!({"conversation": one(&app.pool, ws.id, id).await?}),
@@ -419,6 +435,7 @@ pub async fn remove(
     if done.rows_affected() == 0 {
         return Err(E::NotFound(MISSING));
     }
+    tokio::spawn(storage::sweep(app));
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -430,9 +447,9 @@ pub async fn message_create(
 ) -> R<Json<Value>> {
     let ws = access(&app, &viewer, &slug).await?;
     let mut tx = app.pool.begin().await?;
-    let id = insert_message(&mut tx, ws.id, id, viewer.id, input).await?;
+    let id = insert_message(&app, &mut tx, ws.id, id, viewer.id, input).await?;
     tx.commit().await?;
-    Ok(Json(json!({"message": message(&app.pool, id).await?})))
+    Ok(Json(json!({"message": message(&app, id).await?})))
 }
 
 #[derive(Deserialize)]
@@ -441,6 +458,8 @@ pub struct MessagePatch {
     status: Option<String>,
     body: Option<String>,
     sent_at: Option<DateTime<Utc>>,
+    /// Replaces the whole list; the files the message keeps are named by their ids.
+    files: Option<Vec<Uuid>>,
 }
 
 /// Locks the conversation of the message, which changes with it.
@@ -480,20 +499,30 @@ pub async fn message_patch(
         input.status.or(status),
         input.sent_at.or(sent_at),
     )?;
+    let other_files = match &input.files {
+        Some(files) => {
+            attachments::set_message_files(&app, &mut tx, ws.id, id, viewer.id, files).await?
+        }
+        None => false,
+    };
     sqlx::query(
         "UPDATE messages SET status = $2, sent_at = $3, body = COALESCE($4, body),
-                edited_at = CASE WHEN $4 <> body THEN now() ELSE edited_at END
+                edited_at = CASE WHEN $4 <> body OR $5 THEN now() ELSE edited_at END
          WHERE id = $1",
     )
     .bind(id)
     .bind(status)
     .bind(sent_at)
     .bind(body)
+    .bind(other_files)
     .execute(&mut *tx)
     .await?;
     deals::written(&mut tx, id).await?;
     tx.commit().await?;
-    Ok(Json(json!({"message": message(&app.pool, id).await?})))
+    if other_files {
+        tokio::spawn(storage::sweep(app.clone())); // the files taken off
+    }
+    Ok(Json(json!({"message": message(&app, id).await?})))
 }
 
 pub async fn message_remove(
@@ -509,6 +538,7 @@ pub async fn message_remove(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
+    tokio::spawn(storage::sweep(app));
     Ok(StatusCode::NO_CONTENT)
 }
 

@@ -217,7 +217,8 @@ an archived project.
 Files of issues (`backend/src/attachments.rs`) are in the bucket under `attachments/`, texts link to them as `attachment:<id>`
 ("Attachments" in `docs/api.md`). A file is deleted from the storage only through `removed_files`: a new table with files needs the same
 trigger as in `0008_attachments.sql`. A file uploaded before its issue exists belongs to the workspace instead;
-`attachments::take_drafts` gives it to the issue by the text of the description. The command `domovoi` takes files for `--attach` only
+`attachments::take_drafts` gives it to the issue by the text of the description. A message of a conversation has files of its own
+(`set_message_files`), a file of an issue is copied for it: what was sent stays. The command `domovoi` takes files for `--attach` only
 from the folder of the run, where `cli.js` copies them with the agent's rights.
 
 Plans and payment, only on the hosted site, are `backend/src/billing.rs` ("Plans and payment" in `docs/api.md`). A new

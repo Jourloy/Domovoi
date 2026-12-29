@@ -726,7 +726,7 @@ export type StoppedIssue = {
 	at: string;
 };
 
-/** A file of an issue. Its texts show it where they say `attachment:<id>`; the links are signed and expire. */
+/** A file of an issue or a message. The texts of an issue show it where they say `attachment:<id>`; the links are signed and expire. */
 export type Attachment = {
 	id: string;
 	fileName: string;
@@ -852,9 +852,12 @@ export type Message = {
 	author: User;
 	createdAt: string;
 	editedAt: string | null;
+	/** An API older than this page gives none. */
+	files?: Attachment[];
 };
 /** Without `sentAt` it is now. */
-export type MessageInput = {direction: Direction; status?: MessageStatus; body: string; sentAt?: string};
+/** `files`: ids of files sent without an issue and of files of issues; a change replaces the whole list. */
+export type MessageInput = {direction: Direction; status?: MessageStatus; body: string; sentAt?: string; files?: string[]};
 export type ConversationFilter = {
 	contact?: string;
 	deal?: string;
@@ -2150,7 +2153,7 @@ export const api = {
 
 	attachments: (ws: string, identifier: string) =>
 		request<{attachments: Attachment[]}>(`/workspaces/${enc(ws)}/issues/${enc(identifier)}/attachments`),
-	/** Without an issue the file waits for a new issue or analysis. */
+	/** Without an issue the file waits for a new issue, analysis or message. */
 	uploadAttachment: (
 		ws: string,
 		identifier: string | null,

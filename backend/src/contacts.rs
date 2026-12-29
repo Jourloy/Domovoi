@@ -4,7 +4,7 @@
 use crate::{
     App, E, J, P, Q, R, User,
     auth::{Viewer, access},
-    present, text, unique,
+    present, storage, text, unique,
 };
 use axum::{Json, extract::State, http::StatusCode};
 use chrono::{DateTime, Utc};
@@ -383,6 +383,7 @@ pub async fn unlink(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
+    tokio::spawn(storage::sweep(app)); // the files of the letters
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -401,6 +402,7 @@ pub async fn remove(
     if done.rows_affected() == 0 {
         return Err(E::NotFound(MISSING));
     }
+    tokio::spawn(storage::sweep(app)); // the files of the letters
     Ok(StatusCode::NO_CONTENT)
 }
 

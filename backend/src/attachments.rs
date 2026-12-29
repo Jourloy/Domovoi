@@ -1,6 +1,7 @@
 //! Files of issues. A file belongs to the issue, and the description or a comment shows it where its Markdown says
 //! `attachment:<id>`. It goes straight to the storage in parts, like a version of a video, and leaves it with the issue.
 //! People add files while they write a new issue: such a draft has no issue until `take_drafts` gives it one.
+//! A message of a conversation has files of its own, see `set_message_files`.
 
 use crate::{
     App, E, J, P, R, User,
@@ -12,9 +13,11 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::{FromRow, PgConnection};
+use std::collections::BTreeSet;
 use uuid::Uuid;
 
 pub const MAX_SIZE: i64 = 500 * 1024 * 1024;
+const MESSAGE_FILES: usize = 20;
 /// A file that pages only offer to save.
 const OTHER: &str = "application/octet-stream";
 
@@ -25,6 +28,8 @@ pub struct Attachment {
     pub file_name: String,
     #[serde(skip)]
     file_key: String,
+    #[serde(skip)]
+    pub message_id: Option<Uuid>,
     pub content_type: String,
     pub size: i64,
     #[sqlx(json)]
@@ -40,7 +45,8 @@ pub struct Attachment {
     pub download_url: Option<String>,
 }
 
-const SELECT: &str = "SELECT a.id, a.file_name, a.file_key, a.content_type, a.size, a.created_at,
+const SELECT: &str =
+    "SELECT a.id, a.file_name, a.file_key, a.message_id, a.content_type, a.size, a.created_at,
         json_build_object('id', u.id, 'name', u.name, 'kind', u.kind) AS author
     FROM attachments a JOIN users u ON u.id = a.author_id";
 
@@ -107,6 +113,17 @@ pub async fn of_analysis(app: &App, analysis: Uuid) -> R<Vec<Attachment>> {
         "{SELECT} WHERE a.analysis_id = $1 ORDER BY a.created_at, a.id"
     ))
     .bind(analysis)
+    .fetch_all(&app.pool)
+    .await?;
+    linked(app, files).await
+}
+
+/// The files of the messages, each with its `message_id`.
+pub async fn of_messages(app: &App, messages: &[Uuid]) -> R<Vec<Attachment>> {
+    let files = sqlx::query_as(&format!(
+        "{SELECT} WHERE a.message_id = ANY($1) ORDER BY a.created_at, a.id"
+    ))
+    .bind(messages)
     .fetch_all(&app.pool)
     .await?;
     linked(app, files).await
@@ -257,6 +274,88 @@ pub async fn take_drafts(
     .execute(conn)
     .await?;
     Ok(())
+}
+
+/// Makes `files` the files of a message and says whether they have changed. A draft of the author becomes the message's, a
+/// file of an issue is copied, so that what was sent stays when the issue goes, and one the message has stays with it.
+pub async fn set_message_files(
+    app: &App,
+    conn: &mut PgConnection,
+    workspace: Uuid,
+    message: Uuid,
+    author: Uuid,
+    files: &[Uuid],
+) -> R<bool> {
+    let files: BTreeSet<Uuid> = files.iter().copied().collect();
+    if files.len() > MESSAGE_FILES {
+        return Err(E::Bad("A message takes up to 20 files."));
+    }
+    let removed = sqlx::query("DELETE FROM attachments WHERE message_id = $1 AND id <> ALL($2)")
+        .bind(message)
+        .bind(files.iter().copied().collect::<Vec<_>>())
+        .execute(&mut *conn)
+        .await?;
+    let mut changed = removed.rows_affected() > 0;
+    for id in files {
+        let source: Option<Source> = sqlx::query_as(
+            "SELECT a.message_id IS NOT NULL AS own, a.issue_id IS NOT NULL AS of_issue, a.file_name, a.file_key,
+                    a.content_type, a.size
+             FROM attachments a LEFT JOIN issues i ON i.id = a.issue_id
+             WHERE a.id = $1 AND a.upload_id IS NULL
+               AND (a.message_id = $2 OR i.workspace_id = $3 OR (a.workspace_id = $3 AND a.author_id = $4))",
+        )
+        .bind(id)
+        .bind(message)
+        .bind(workspace)
+        .bind(author)
+        .fetch_optional(&mut *conn)
+        .await?;
+        let source = source.ok_or(E::NotFound("File not found."))?;
+        if source.own {
+            continue;
+        }
+        changed = true;
+        if !source.of_issue {
+            sqlx::query(
+                "UPDATE attachments SET message_id = $2, workspace_id = NULL WHERE id = $1",
+            )
+            .bind(id)
+            .bind(message)
+            .execute(&mut *conn)
+            .await?;
+            continue;
+        }
+        let s3 = app.storage()?;
+        let id = Uuid::new_v4();
+        let key = format!("attachments/{workspace}/messages/{id}");
+        billing::allow_file(conn, workspace, source.size).await?;
+        sqlx::query(
+            "INSERT INTO attachments (id, message_id, author_id, file_name, file_key, content_type, size)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)",
+        )
+        .bind(id)
+        .bind(message)
+        .bind(author)
+        .bind(&source.file_name)
+        .bind(&key)
+        .bind(&source.content_type)
+        .bind(source.size)
+        .execute(&mut *conn)
+        .await?;
+        storage::copy(s3, &source.file_key, &key).await?;
+    }
+    Ok(changed)
+}
+
+#[derive(FromRow)]
+struct Source {
+    /// The message has it already.
+    own: bool,
+    of_issue: bool,
+    file_name: String,
+    file_key: String,
+    content_type: String,
+    size: i64,
 }
 
 /* ---------- Handlers ---------- */

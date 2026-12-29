@@ -90,6 +90,34 @@ test('an issue says whom it is for, and is made for a contact or a deal', async 
   assert.match(app.calls.at(-1)[1], /[?&]deal=uuid-1/);
 });
 
+test('a letter goes with files: new ones and those an issue has', async () => {
+  const app = site();
+  const { request } = app;
+  const link = 'data:,';
+  app.request = async (method, at, body) => {
+    if (at.endsWith('/attachments')) return { upload: { id: 'u1', partSize: 10, parts: [] } };
+    if (at.endsWith('/u1/complete')) return { attachment: { id: 'new' } };
+    if (at.includes('/messages')) {
+      app.calls.push([method, at.split('/ws')[1], body]);
+      const files = (body.files ?? []).map((id) => ({ id, fileName: 'demo.zip', contentType: 'application/octet-stream', size: 5, author: { name: 'Ann' }, downloadUrl: link }));
+      return { message: { id: 'm1', direction: 'out', status: 'draft', author: { name: 'Claude' }, body: 'Hello', files } };
+    }
+    return request(method, at, body);
+  };
+  const demo = path.join(dir, 'demo.zip');
+  fs.writeFileSync(demo, 'demo');
+  const attach = (args) => runCommand(app, args, undefined, [{ path: 'build/demo.zip', copy: demo }]).then(JSON.parse);
+  const added = await attach(['add-message', 'v1', '--status', 'draft', '--text', 'Hello', '--attachment', 'old']);
+  assert.deepEqual(app.calls.at(-1)[2].files, ['old', 'new']);
+  assert.deepEqual(added.files.map((f) => [f.id, f.file, f.download]), [['old', 'demo.zip', link], ['new', 'demo.zip', link]]);
+  await attach(['update-message', 'm1']);
+  assert.deepEqual(app.calls.at(-1)[2], { status: undefined, sentAt: undefined, body: undefined, files: ['new'] });
+  await run(app, ['update-message', 'm1', '--attachment', 'none']);
+  assert.deepEqual(app.calls.at(-1)[2].files, []);
+  await run(app, ['update-message', 'm1', '--status', 'sent']);
+  assert.equal(app.calls.at(-1)[2].files, undefined, 'the files stay');
+});
+
 test('a run that sorts a request out can do nothing else', async () => {
   const app = Object.assign(site(), { sorts: 'DOM-7' });
   await run(app, ['update-deal', 'DOM-7', '--title', 'A site for Acme'], 'They want a site.');
@@ -97,6 +125,17 @@ test('a run that sorts a request out can do nothing else', async () => {
   assert.deepEqual(app.calls.map(([method, , body]) => [method, body]), [['PATCH', { title: 'A site for Acme', description: 'They want a site.', contactId: undefined, amount: undefined, remindAt: undefined }], ['PATCH', { stage: 'sorted' }]]);
   await assert.rejects(runCommand(app, ['update-deal', 'DOM-8', '--title', 'x'], undefined, []), /only sorts out DOM-7/);
   for (const args of [['create', '--title', 'x'], ['update', 'DOM-7', '--status', 'Done'], ['start-conversation', '--deal', 'DOM-7']]) await assert.rejects(runCommand(app, args, undefined, []), /only sorts out DOM-7/, args[0]);
+});
+
+test('a run that sorts a request out gets no links to the files of letters', async () => {
+  const app = site();
+  const file = { id: 'f1', fileName: 'brief.pdf', contentType: 'application/pdf', size: 5, author: { name: 'Ann' }, downloadUrl: 'data:,' };
+  const message = { id: 'm1', direction: 'in', status: null, author: { name: 'Ann' }, body: 'See the file', files: [file] };
+  app.request = async () => ({ conversation: { id: 'v1', contact, channel: 'email', subject: '', project: null, deal: null, state: 'answered', messageCount: 1 }, messages: [message] });
+  const shown = async () => (await run(app, ['conversation', 'v1'])).messages[0].files[0];
+  assert.equal((await shown()).download, 'data:,');
+  app.sorts = 'DOM-7';
+  assert.deepEqual([(await shown()).file, (await shown()).download], ['brief.pdf', undefined]);
 });
 
 test('no program is started through the queue of heavy programs either', async (t) => {

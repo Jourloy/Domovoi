@@ -113,7 +113,12 @@ const VIDEO = { id: { description: 'Video ID, like DOM-12.' } };
 const ARTICLE = { id: { description: 'Article ID, like DOM-12.' } };
 const MODEL = { id: { description: '3D model ID, like DOM-12.' } };
 const CONTACT = { text: { description: 'Note about the contact.' } };
-const MESSAGE = { text: { description: 'The message.' }, status: { ...MESSAGE_STATUS, description: 'Of our message, sent when absent.' } };
+// The files of a message are not in its text.
+const MESSAGE_FILES = {
+  attach: { type: 'array', items: { type: 'string' }, description: 'Absolute paths of files sent with the message.' },
+  attachment: { description: 'Files the site has already, by ID: attachments of get_issue, such as a demo made in an issue.' },
+};
+const MESSAGE = { ...MESSAGE_FILES, text: { description: 'The message.' }, status: { ...MESSAGE_STATUS, description: 'Of our message, sent when absent.' } };
 const DEAL = { id: { description: 'Deal ID, like DOM-12.' }, contact: { description: 'Contact ID, or none.' }, amount: { description: 'What the deal is worth, only as the owner has named it: a number with a currency code, like "1500 USD", or none.' }, remind: { description: 'The day to write to the client again, YYYY-MM-DD, or none; only in talks and with an offer.' }, project: { description: 'Project name.' }, stage: { enum: ['new', 'sorted', 'talks', 'offer', 'won', 'lost'], description: 'Stage of the deal; new is a request nobody has sorted out yet.' }, text: { description: 'Description, Markdown: what the client wants, what is known and what is still to be asked.' } };
 const CONVERSATION = { id: { description: 'Conversation ID.' } };
 const POST = { id: { description: 'ID of the issue with the post, like DOM-12.' } };
@@ -189,10 +194,10 @@ const TOOLS = {
   update_deal: { command: 'update-deal', args: DEAL, about: "Change a deal's title, contact, description, amount or the day to write to the client again. The request itself stays as it came." },
   submit_deal: { command: 'deal-submit', args: DEAL, about: 'Hand on a new request you were given to sort out. The other stages only a person changes.' },
   list_conversations: { command: 'conversations', reads: true, about: 'The correspondence with contacts, the latest first, 50 at a time.' },
-  get_conversation: { command: 'conversation', reads: true, args: CONVERSATION, about: 'A conversation with all its messages.' },
+  get_conversation: { command: 'conversation', reads: true, args: CONVERSATION, about: 'A conversation with all its messages and their files.' },
   start_conversation: { command: 'start-conversation', needs: ['channel', 'text'], args: MESSAGE, about: 'Record a new conversation with its first message, with a contact or about a deal. Domovoi sends nothing.' },
   add_message: { command: 'add-message', needs: ['text'], args: { ...MESSAGE, ...CONVERSATION }, about: 'Record one more message of a conversation, ours or theirs. Domovoi sends nothing.' },
-  update_message: { command: 'update-message', args: { id: { description: 'Message ID.' }, text: { description: 'New text of the message.' }, status: { ...MESSAGE_STATUS, description: 'Of our message.' }, at: { description: 'When it was sent or received, like 2026-12-01T10:00:00Z.' } }, about: 'Correct a recorded message: its text (an email draft, for one), status or time.' },
+  update_message: { command: 'update-message', args: { ...MESSAGE_FILES, attachment: { description: 'Files of the message by ID: those of it to keep, and attachments of get_issue. Together with attach replaces the whole list; ["none"] clears it.' }, id: { description: 'Message ID.' }, text: { description: 'New text of the message.' }, status: { ...MESSAGE_STATUS, description: 'Of our message.' }, at: { description: 'When it was sent or received, like 2026-12-01T10:00:00Z.' } }, about: 'Correct a recorded message: its text (an email draft, for one), files, status or time.' },
   update_conversation: { command: 'update-conversation', args: CONVERSATION, about: 'Change how a conversation ended, its subject or project.' },
 };
 
@@ -202,7 +207,7 @@ function schema({ args = {}, needs = [], without = [] }, { options, id, attach }
   const add = (name, base) => (properties[name] = { ...base, ...ARGS[name], ...args[name] });
   if (id) add('id', { type: 'string' });
   for (const [option, { type, multiple }] of Object.entries(options)) if (!without.includes(option)) add(option.replaceAll('-', '_'), multiple ? { type: 'array', items: { type } } : { type });
-  if (attach) add('attach');
+  if (attach && !without.includes('attach')) add('attach');
   return { type: 'object', properties, required: [...(id ? ['id'] : []), ...needs], additionalProperties: false };
 }
 

@@ -38,6 +38,7 @@ import {ClientIssues} from "./client-issues";
 import {Confirm} from "./confirm";
 import {announceIssuesChanged, useIssuesChanged} from "./create-issue";
 import {TitleEditor} from "./issue-view";
+import {MessageFileList, MessageFilesField, useMessageFiles} from "./message-files";
 import {PageHeader} from "./page-header";
 import {PagedList, SearchField, useSearch} from "./paged-list";
 import {usePageProject, useWorkspace} from "./workspace";
@@ -211,11 +212,16 @@ function messageOf({direction, status, body, at}: Draft) {
 function MessageFields({
 	value,
 	onChange,
+	files,
+	contactId,
 	stored = false,
 	invalid = false,
 }: {
 	value: Draft;
 	onChange: (value: Draft) => void;
+	files: ReturnType<typeof useMessageFiles>;
+	/** Whose issues may have a file for it. */
+	contactId?: string;
 	/** The message is written down already: whose it is does not change. */
 	stored?: boolean;
 	invalid?: boolean;
@@ -257,6 +263,7 @@ function MessageFields({
 					onChange={event => set({body: event.target.value})}
 				/>
 			</Field>
+			<MessageFilesField files={files} contactId={contactId} />
 			<div className={styles.pair}>
 				{out ? (
 					<Field>
@@ -377,6 +384,7 @@ function NewConversationForm({contact: fixed, dealId, projectId, onClose}: {cont
 	const [channel, setChannel] = useState<Channel>(firstChannel(contact));
 	const [subject, setSubject] = useState("");
 	const [message, setMessage] = useState(newDraft);
+	const files = useMessageFiles();
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
@@ -390,6 +398,10 @@ function NewConversationForm({contact: fixed, dealId, projectId, onClose}: {cont
 			setError(t("Enter the message text."));
 			return;
 		}
+		if (files.drafts.trouble) {
+			setError(files.drafts.trouble);
+			return;
+		}
 		setBusy(true);
 		setError(null);
 		try {
@@ -399,7 +411,7 @@ function NewConversationForm({contact: fixed, dealId, projectId, onClose}: {cont
 				channel,
 				subject,
 				projectId,
-				message: messageOf(message),
+				message: {...messageOf(message), files: files.ids()},
 			});
 			announceIssuesChanged();
 			onClose();
@@ -446,14 +458,14 @@ function NewConversationForm({contact: fixed, dealId, projectId, onClose}: {cont
 				<FieldLabel htmlFor={`${id}-subject`}>{t("Subject")}</FieldLabel>
 				<Input id={`${id}-subject`} value={subject} maxLength={255} onChange={event => setSubject(event.target.value)} />
 			</Field>
-			<MessageFields value={message} onChange={setMessage} invalid={Boolean(error) && !message.body.trim()} />
+			<MessageFields value={message} onChange={setMessage} files={files} contactId={contact?.id} invalid={Boolean(error) && !message.body.trim()} />
 			{error ? <FieldError>{error}</FieldError> : null}
 			<DialogFooter>
 				<Button type="button" variant="outline" onClick={onClose}>
 					{t("Cancel")}
 				</Button>
-				<Button type="submit" disabled={busy} aria-busy={busy || undefined}>
-					{t("Save conversation")}
+				<Button type="submit" disabled={busy || files.drafts.uploading} aria-busy={busy || undefined}>
+					{files.drafts.uploading ? t("Uploading files") : t("Save conversation")}
 				</Button>
 			</DialogFooter>
 		</form>
@@ -562,7 +574,7 @@ export function ConversationPage({id}: {id: string}) {
 				) : (
 					<p className={issue.muted}>{t("No messages.")}</p>
 				)}
-				<NewMessage conversationId={conversation.id} onChanged={load} />
+				<NewMessage conversationId={conversation.id} contactId={contact.id} onChanged={load} />
 				<ClientIssues client={{contact, deal: conversation.deal ?? null}} projectId={projectId ?? null} />
 			</article>
 
@@ -641,9 +653,10 @@ export function ConversationPage({id}: {id: string}) {
 	);
 }
 
-function NewMessage({conversationId, onChanged}: {conversationId: string; onChanged: () => Promise<void>}) {
+function NewMessage({conversationId, contactId, onChanged}: {conversationId: string; contactId: string; onChanged: () => Promise<void>}) {
 	const ws = useWorkspace();
 	const [message, setMessage] = useState(newDraft);
+	const files = useMessageFiles();
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
@@ -653,11 +666,16 @@ function NewMessage({conversationId, onChanged}: {conversationId: string; onChan
 			setError(t("Enter the message text."));
 			return;
 		}
+		if (files.drafts.trouble) {
+			setError(files.drafts.trouble);
+			return;
+		}
 		setBusy(true);
 		setError(null);
 		try {
-			await api.addMessage(ws.slug, conversationId, messageOf(message));
+			await api.addMessage(ws.slug, conversationId, {...messageOf(message), files: files.ids()});
 			setMessage(newDraft);
+			files.clear();
 			await onChanged();
 		} catch (cause) {
 			setError(errorText(cause, t("Could not save the message. Try again.")));
@@ -672,11 +690,11 @@ function NewMessage({conversationId, onChanged}: {conversationId: string; onChan
 				{t("Log a message")}
 			</h2>
 			<form onSubmit={submit} className={styles.newMessage} noValidate>
-				<MessageFields value={message} onChange={setMessage} invalid={Boolean(error) && !message.body.trim()} />
+				<MessageFields value={message} onChange={setMessage} files={files} contactId={contactId} invalid={Boolean(error) && !message.body.trim()} />
 				{error ? <FieldError>{error}</FieldError> : null}
 				<div className={issue.formActions}>
-					<Button type="submit" disabled={busy} aria-busy={busy || undefined}>
-						{t("Save message")}
+					<Button type="submit" disabled={busy || files.drafts.uploading} aria-busy={busy || undefined}>
+						{files.drafts.uploading ? t("Uploading files") : t("Save message")}
 					</Button>
 				</div>
 			</form>
@@ -686,15 +704,13 @@ function NewMessage({conversationId, onChanged}: {conversationId: string; onChan
 
 function MessageItem({message, contact, onChanged}: {message: Message; contact: Contact; onChanged: () => Promise<void>}) {
 	const ws = useWorkspace();
-	const [draft, setDraft] = useState<Draft | null>(null);
+	const [editing, setEditing] = useState(false);
 	const out = message.direction === "out";
 	const unsent = message.status === "draft";
-	const savedAt = toLocalInput(message.sentAt);
-
 	const change = async (patch: Parameters<typeof api.updateMessage>[2]) => {
 		try {
 			await api.updateMessage(ws.slug, message.id, patch);
-			setDraft(null);
+			setEditing(false);
 			await onChanged();
 		} catch (cause) {
 			toast.add({title: errorText(cause, t("Could not change the message.")), type: "error"});
@@ -717,27 +733,10 @@ function MessageItem({message, contact, onChanged}: {message: Message; contact: 
 		}
 	};
 
-	if (draft) {
+	if (editing) {
 		return (
 			<li {...sheet} className={`${styles.message} ${out ? styles.out : styles.in}`}>
-				<form
-					className={styles.newMessage}
-					noValidate
-					onSubmit={event => {
-						event.preventDefault();
-						const {body, status, sentAt} = messageOf(draft);
-						// The field knows no seconds: a time nobody touched stays as it was.
-						void change({body, status, ...(draft.at === savedAt ? {} : {sentAt})});
-					}}
-				>
-					<MessageFields stored value={draft} onChange={setDraft} />
-					<div className={issue.formActions}>
-						<Button type="submit">{t("Save")}</Button>
-						<Button type="button" variant="outline" onClick={() => setDraft(null)}>
-							{t("Cancel")}
-						</Button>
-					</div>
-				</form>
+				<MessageEditor message={message} contactId={contact.id} onSave={change} onCancel={() => setEditing(false)} />
 			</li>
 		);
 	}
@@ -753,6 +752,7 @@ function MessageItem({message, contact, onChanged}: {message: Message; contact: 
 				</span>
 			</div>
 			<p className={styles.body}>{message.body}</p>
+			{message.files?.length ? <MessageFileList files={message.files} /> : null}
 			<div className={styles.messageFoot}>
 				{unsent ? (
 					<>
@@ -784,9 +784,7 @@ function MessageItem({message, contact, onChanged}: {message: Message; contact: 
 				<Button
 					variant="ghost"
 					size="sm"
-					onClick={() =>
-						setDraft({direction: message.direction, status: message.status ?? "sent", body: message.body, at: savedAt})
-					}
+					onClick={() => setEditing(true)}
 				>
 					{t("Edit")}
 				</Button>
@@ -803,5 +801,38 @@ function MessageItem({message, contact, onChanged}: {message: Message; contact: 
 				/>
 			</div>
 		</li>
+	);
+}
+
+function MessageEditor({message, contactId, onSave, onCancel}: {
+	message: Message;
+	contactId: string;
+	onSave: (patch: Parameters<typeof api.updateMessage>[2]) => Promise<void>;
+	onCancel: () => void;
+}) {
+	const savedAt = toLocalInput(message.sentAt);
+	const [draft, setDraft] = useState<Draft>({direction: message.direction, status: message.status ?? "sent", body: message.body, at: savedAt});
+	const files = useMessageFiles(message.files);
+	const {uploading, trouble} = files.drafts;
+	return (
+		<form
+			className={styles.newMessage}
+			noValidate
+			onSubmit={event => {
+				event.preventDefault();
+				const {body, status, sentAt} = messageOf(draft);
+				// The field knows no seconds: a time nobody touched stays as it was.
+				void onSave({body, status, ...(draft.at === savedAt ? {} : {sentAt}), files: files.ids()});
+			}}
+		>
+			<MessageFields stored value={draft} onChange={setDraft} files={files} contactId={contactId} />
+			{trouble ? <FieldError>{trouble}</FieldError> : null}
+			<div className={issue.formActions}>
+				<Button type="submit" disabled={uploading || Boolean(trouble)}>{uploading ? t("Uploading files") : t("Save")}</Button>
+				<Button type="button" variant="outline" onClick={onCancel}>
+					{t("Cancel")}
+				</Button>
+			</div>
+		</form>
 	);
 }

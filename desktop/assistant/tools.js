@@ -119,9 +119,10 @@ const THEIRS = {
   update_deal: {},
   list_conversations: {},
   get_conversation: {},
-  start_conversation: {},
-  add_message: {},
-  update_message: {},
+  // A file of its own it puts into an issue first: until a message has it, an upload is in none of its projects.
+  start_conversation: { without: ['attach'] },
+  add_message: { without: ['attach'] },
+  update_message: { without: ['attach'] },
   update_conversation: {},
 };
 

@@ -1413,7 +1413,7 @@ joined the workspace.
 
 ## Attachments
 
-An attachment belongs to an issue or an analysis. In an issue it is shown by text: a description or a comment with an
+An attachment belongs to an issue, an analysis or a message of a conversation. In an issue it is shown by text: a description or a comment with an
 `attachment:<id>` link in Markdown. `![caption](attachment:<id>)` and `[caption](attachment:<id>)` are equivalent: the
 site shows an image, video or audio in place of the link and offers other files for download.
 
@@ -1422,7 +1422,7 @@ site shows an image, video or audio in place of the link and offers other files 
 | `GET /workspaces/{slug}/issues/{identifier}/attachments` | | `{ attachments: Attachment[] }` by time |
 | `POST /workspaces/{slug}/issues/{identifier}/attachments` | `{ fileName, size }` | `{ upload: {id, partSize, parts: string[]} }` |
 | `POST /workspaces/{slug}/issues/{identifier}/attachments/{uploadId}/complete` | | `{ attachment: Attachment }`; only whoever uploaded it |
-| `POST /workspaces/{slug}/attachments` | `{ fileName, size }` | `{ upload: {id, partSize, parts: string[]} }`; a file for a new issue or analysis |
+| `POST /workspaces/{slug}/attachments` | `{ fileName, size }` | `{ upload: {id, partSize, parts: string[]} }`; a file for a new issue, analysis or message |
 | `POST /workspaces/{slug}/attachments/{uploadId}/complete` | | `{ attachment: Attachment }`; only whoever uploaded it |
 
 - Members and agents can upload any file from 1 byte to 500 MB. The order is the same as for a video version: parts of
@@ -1435,8 +1435,8 @@ site shows an image, video or audio in place of the link and offers other files 
   does.
 - Files for a new issue are uploaded before it is created, while the description is being written. `POST …/issues` gives
   the issue those of them that its author uploaded and named in the description as `attachment:<id>`: the issue appears
-  with its files right away, and an agent does not start work without them. A draft that has not made it into an issue
-  or analysis within two days is deleted.
+  with its files right away, and an agent does not start work without them. A draft that has not made it into an issue,
+  analysis or message within two days is deleted.
 - A file lives as long as its issue. If you remove the link from the text or delete the comment, the file stays in the
   list.
 
@@ -2187,7 +2187,7 @@ Conversation = { id, contact: { id, name }, project: { id, name } | null,
                  messageCount, lastMessage: { direction, status, text } | null,
                  sentAt: string | null, repliedAt: string | null, createdAt, updatedAt }
 Message      = { id, conversationId, direction: "out" | "in", status: string | null, body, sentAt: string | null,
-                 author: User, createdAt, editedAt: string | null }
+                 author: User, createdAt, editedAt: string | null, files: Attachment[] }
 ```
 
 | Method and path | Body | Response |
@@ -2203,8 +2203,8 @@ Message      = { id, conversationId, direction: "out" | "in", status: string | n
 | `GET /workspaces/{slug}/conversations/{id}` | | `{ conversation, messages }` |
 | `PATCH /workspaces/{slug}/conversations/{id}` | `{ subject?, projectId? \| null, result? \| null }` | `{ conversation }` |
 | `DELETE /workspaces/{slug}/conversations/{id}` | | 204 |
-| `POST /workspaces/{slug}/conversations/{id}/messages` | `{ direction, status?, body, sentAt? }` | `{ message }` |
-| `PATCH /workspaces/{slug}/messages/{id}` | `{ status?, body?, sentAt? }` | `{ message }` |
+| `POST /workspaces/{slug}/conversations/{id}/messages` | `{ direction, status?, body, sentAt?, files? }` | `{ message }` |
+| `PATCH /workspaces/{slug}/messages/{id}` | `{ status?, body?, sentAt?, files? }` | `{ message }` |
 | `DELETE /workspaces/{slug}/messages/{id}` | | 204 |
 
 - A contact has one card per workspace. With the `project` parameter the list and the card show only the project's
@@ -2229,6 +2229,10 @@ Message      = { id, conversationId, direction: "out" | "in", status: string | n
 - `lastMessage.text` is cut to 300 characters. Name and organization are up to 120 characters, subject up to 255, note
   up to 10,000, message up to 50,000, `links` up to 30 of 300 characters each.
 - Any member or agent can edit a message: an agent prepares a draft, a person sends it and changes the status.
+- `files` are ids of attachments, up to 20: of files the author has uploaded with `POST /workspaces/{slug}/attachments`, and of
+  files of issues, a demo made in an issue for example. A file of an issue is copied and the copy takes room in the plan: what was
+  sent stays with the message when the issue is deleted. In `PATCH` the list replaces the whole one, so it names the files to keep
+  too. The files go with the message. In the CLI it is `--attach PATH` and `--attachment ID`.
 
 ## Telegram posts
 
