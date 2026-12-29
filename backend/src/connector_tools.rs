@@ -17,6 +17,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::{collections::BTreeMap, sync::LazyLock, time::Duration};
 use tower::ServiceExt;
+use uuid::Uuid;
 
 /// What an answer of the API may take before a tool shortens it.
 const MAX_ANSWER: usize = 16 * 1024 * 1024;
@@ -412,10 +413,7 @@ impl Reach<'_> {
         let files = self
             .get(&format!("/issues/{}/attachments", part(id)))
             .await?;
-        let shown = items(&files["attachments"]).map(
-            |f| json!({"attachment": f["id"], "file": f["fileName"], "type": f["contentType"], "size": f["size"], "by": f["author"]["name"]}),
-        );
-        Ok(shown.collect())
+        Ok(items(&files["attachments"]).map(file_now).collect())
     }
 }
 
@@ -467,10 +465,19 @@ fn without_nulls(value: Value) -> Value {
 
 /* ---------- What an answer shows ---------- */
 
+fn file_now(f: &Value) -> Value {
+    json!({"attachment": f["id"], "file": f["fileName"], "type": f["contentType"], "size": f["size"], "by": f["author"]["name"]})
+}
+
 fn brief(reach: &Reach, i: &Value) -> Value {
     let blocked: Vec<Value> = items(&i["blockedBy"])
         .map(|b| json!({"id": b["identifier"], "title": b["title"], "status": b["status"]["name"]}))
         .collect();
+    let deal = &i["client"]["deal"];
+    let client = json!({
+        "contact": i["client"]["contact"],
+        "deal": deal.is_object().then(|| json!({"id": deal["identifier"], "title": deal["title"]})),
+    });
     json!({
         "id": i["identifier"],
         "url": reach.url(&i["identifier"]),
@@ -483,6 +490,7 @@ fn brief(reach: &Reach, i: &Value) -> Value {
         "labels": names(&i["labels"]),
         "project": i["project"]["name"],
         "parent": i["parent"]["identifier"],
+        "client": i["client"].is_object().then_some(client),
         "blockedBy": (!blocked.is_empty()).then_some(blocked),
         "dueDate": i["dueDate"],
     })
@@ -551,7 +559,9 @@ fn message_now(m: &Value) -> Value {
     } else {
         "us"
     };
-    json!({"id": m["id"], "from": from, "status": m["status"], "at": m["sentAt"], "recordedBy": m["author"]["name"], "text": m["body"]})
+    let files: Vec<Value> = items(&m["files"]).map(file_now).collect();
+    json!({"id": m["id"], "from": from, "status": m["status"], "at": m["sentAt"], "recordedBy": m["author"]["name"], "text": m["body"],
+        "attachments": (!files.is_empty()).then_some(files)})
 }
 
 fn deal_now(reach: &Reach, d: &Value) -> Value {
@@ -753,6 +763,7 @@ async fn list_issues(reach: &Reach<'_>, args: &Args) -> Result<Value, Fail> {
             .map(str::to_owned),
         None => None,
     };
+    let deal = deal_of(reach, args).await?;
     let given = |name: &str| args.text(name).map(str::to_owned);
     let number = |name: &str| args.value(name).map(|value| value.to_string());
     let path = with_query(
@@ -762,6 +773,11 @@ async fn list_issues(reach: &Reach<'_>, args: &Args) -> Result<Value, Fail> {
             ("status", given("status")),
             ("assignee", assignee),
             ("label", given("label")),
+            ("contact", given("contact")),
+            (
+                "deal",
+                deal.and_then(|deal| deal["id"].as_str().map(str::to_owned)),
+            ),
             ("q", given("query")),
             ("limit", number("limit").or(Some("50".into()))),
             ("offset", number("offset")),
@@ -820,6 +836,8 @@ async fn changes(reach: &Reach<'_>, args: &Args) -> Result<Map<String, Value>, F
         ("priority", args.value("priority")),
         ("role", args.or_none("role")),
         ("parentId", args.or_none("parent")),
+        ("contactId", args.or_none("contact")),
+        ("dealId", args.or_none("deal")),
         ("blockedByIds", args.value("blocked_by")),
         ("dueDate", args.or_none("due")),
     ]))
@@ -895,13 +913,30 @@ const TEXTS: &[&str] = &[
     "ts", "py", "rs", "log", "srt", "vtt", "ini", "sql", "sh", "svg",
 ];
 
+/// The id alone, also when it is written like in a text.
+fn attachment_id(given: &str) -> &str {
+    let given = given.trim();
+    given.strip_prefix("attachment:").unwrap_or(given)
+}
+
 async fn open_file(reach: &Reach<'_>, args: &Args) -> Result<Vec<Value>, Fail> {
-    let files = reach
-        .get(&format!("/issues/{}/attachments", part(args.need("id"))))
-        .await?;
-    let asked = args.need("attachment").trim();
-    let asked = asked.strip_prefix("attachment:").unwrap_or(asked);
-    let file = items(&files["attachments"])
+    let id = args.need("id");
+    // Issues are shown by their numbers, only a conversation by its id.
+    let files: Vec<Value> = if Uuid::parse_str(id.trim()).is_ok() {
+        let found = reach.get(&format!("/conversations/{}", part(id))).await?;
+        items(&found["messages"])
+            .flat_map(|message| items(&message["files"]))
+            .cloned()
+            .collect()
+    } else {
+        let found = reach
+            .get(&format!("/issues/{}/attachments", part(id)))
+            .await?;
+        items(&found["attachments"]).cloned().collect()
+    };
+    let asked = attachment_id(args.need("attachment"));
+    let file = files
+        .iter()
         .find(|file| same(file["id"].as_str(), asked))
         .ok_or(fail("There is no such file there."))?;
     let link = file["downloadUrl"].as_str().ok_or(fail(
@@ -1652,7 +1687,14 @@ fn message_fields(args: &Args) -> Result<Map<String, Value>, Fail> {
         ("status", args.value("message_status")),
         ("sentAt", args.moment("at")?),
         ("body", args.value("message")),
+        ("files", message_files(args)),
     ]))
+}
+
+/// The files of a message by their ids: the site copies the ones of issues.
+fn message_files(args: &Args) -> Option<Value> {
+    let ids = args.list("attachments")?;
+    Some(ids.into_iter().map(attachment_id).collect())
 }
 
 async fn start_conversation(reach: &Reach<'_>, args: &Args) -> Result<Value, Fail> {
@@ -1693,6 +1735,7 @@ async fn update_message(reach: &Reach<'_>, args: &Args) -> Result<Value, Fail> {
         ("status", args.value("message_status")),
         ("sentAt", args.moment("at")?),
         ("body", args.value("message")),
+        ("files", message_files(args)),
     ]))?;
     Ok(message_now(&reach.patch(&path, body).await?["message"]))
 }

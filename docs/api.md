@@ -948,7 +948,7 @@ Work for a client, a demo for example, names the client: a contact, or a deal, a
 The site shows such issues on the pages of the contact, the deal and its conversations.
 
 - `contactId` is the id of a contact, `dealId` the id or the number of a deal; both at once give 400. `null` in either takes the
-  client off. The CLI has `domovoi create --contact ID` and `--deal ID`, `none` clears.
+  client off. The CLI has `domovoi create --contact ID` and `--deal ID`, the connector `contact` and `deal`, `none` clears.
 - A new issue with `dealId` and without `projectId` goes to the project of the deal.
 - The contact gets into the project of its issue. A contact removed from a project leaves its issues there, and after a contact
   or a deal is deleted its issues stay without a client.
@@ -2232,7 +2232,7 @@ Message      = { id, conversationId, direction: "out" | "in", status: string | n
 - `files` are ids of attachments, up to 20: of files the author has uploaded with `POST /workspaces/{slug}/attachments`, and of
   files of issues, a demo made in an issue for example. A file of an issue is copied and the copy takes room in the plan: what was
   sent stays with the message when the issue is deleted. In `PATCH` the list replaces the whole one, so it names the files to keep
-  too. The files go with the message. In the CLI it is `--attach PATH` and `--attachment ID`.
+  too. The files go with the message. In the CLI it is `--attach PATH` and `--attachment ID`, in the connector `attachments`.
 
 ## Telegram posts
 
@@ -3526,8 +3526,8 @@ The server speaks both ways of Streamable HTTP, without sessions and with JSON r
 (`2025-03-26`, `2025-06-18`, `2025-11-25`) and without it (`2026-07-28`, `server/discover`, the version in `_meta` and in the headers).
 A request takes up to 1 MiB. The tools are in `backend/src/connector.json`, what they do in `connector_tools.rs`: they ask the
 routes of the API, so the rules above hold for them. With `readOnly` only the tools that read are listed. Files come by an address, as a
-text or, in ChatGPT, from the chat, up to 25 MB; larger ones go by the links of `prepare_upload` straight to the storage. Results
-longer than 100,000 characters are cut.
+text or, in ChatGPT, from the chat, up to 25 MB; larger ones go by the links of `prepare_upload` straight to the storage. A message
+takes only files of issues, `open_file` opens its files by the id of the conversation. Results longer than 100,000 characters are cut.
 
 ## MCP
 

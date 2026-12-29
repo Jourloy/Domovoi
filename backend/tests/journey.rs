@@ -17270,6 +17270,24 @@ async fn a_connector_signs_in_by_oauth_and_works_only_where_the_owner_lets_it() 
         .await;
     let ended = json!({"id": talk["id"], "result": "agreed"});
     chat.does("update_conversation", ended).await;
+    // Work for the client says whose it is.
+    let demo = json!({"title": "A demo", "deal": deal});
+    let demo = chat.does("create_issue", demo).await;
+    assert_eq!(demo["client"]["deal"]["id"], deal);
+    assert_eq!(demo["client"]["contact"]["name"], "Anna");
+    let demo = demo["id"].clone();
+    for theirs in [json!({ "deal": deal }), json!({ "contact": contact })] {
+        let listed = chat.does("list_issues", theirs).await;
+        assert_eq!(names(&listed, "title"), ["A demo"]);
+    }
+    let direct = json!({"id": demo, "contact": contact});
+    let direct = chat.does("update_issue", direct).await["client"].clone();
+    assert_eq!(direct, json!({"contact": {"id": contact, "name": "Anna"}}));
+    let nobody = json!({"id": demo, "contact": "none"});
+    let nobody = chat.does("update_issue", nobody).await;
+    assert_eq!(nobody["client"], Value::Null);
+    let both = json!({"id": demo, "contact": contact, "deal": deal});
+    assert!(chat.call("update_issue", both).await.is_err());
     let links = json!({"id": contact, "add_link": ["x=anna"], "remove_link": ["telegram=@anna"]});
     let links = chat.does("update_contact", links).await["links"].clone();
     assert_eq!(links.as_array().unwrap().len(), 1);
@@ -17334,6 +17352,47 @@ async fn a_connector_signs_in_by_oauth_and_works_only_where_the_owner_lets_it() 
         let look = chat.rpc("tools/call", look).await["result"]["content"][0].clone();
         assert_eq!(look["mimeType"], "image/png");
         assert_eq!(look["data"], STANDARD.encode(&dot));
+        // A letter takes copies of the files of issues, and they are opened by its conversation.
+        let ids = [
+            note["attachment"].clone(),
+            json!(format!(
+                "attachment:{}",
+                file["attachment"].as_str().unwrap()
+            )),
+        ];
+        let letter = json!({"id": talk["id"], "message": "The demo", "message_status": "draft", "attachments": ids});
+        let letter = chat.does("add_message", letter).await;
+        let mut sent = names(&letter["attachments"], "file");
+        sent.sort();
+        assert_eq!(sent, ["dot.png", "plan.md"]);
+        let talk = chat
+            .does("get_conversation", json!({ "id": talk["id"] }))
+            .await;
+        let copies = talk["messages"][2]["attachments"].as_array().unwrap();
+        let copy = copies.iter().find(|file| file["file"] == "plan.md");
+        let copy = copy.unwrap()["attachment"].clone();
+        assert_ne!(copy, note["attachment"]);
+        let shown = json!({"id": talk["id"], "attachment": copy});
+        assert_eq!(chat.does("open_file", shown).await, "# Plan");
+        let fewer = json!({"id": letter["id"], "attachments": [copy]});
+        let fewer = chat.does("update_message", fewer).await;
+        assert_eq!(names(&fewer["attachments"], "file"), ["plan.md"]);
+        let text = json!({"id": letter["id"], "message": "Our demo"});
+        let kept = chat.does("update_message", text).await;
+        assert_eq!(kept["attachments"], fewer["attachments"]);
+        let none = json!({"id": letter["id"], "attachments": []});
+        let none = chat.does("update_message", none).await;
+        assert_eq!(none["attachments"], Value::Null);
+        // Nothing of a project it does not work with.
+        let theirs = format!("{issues}/MCP-1/attachments");
+        let upload = made(&theirs, json!({"fileName": "secret.txt", "size": 3})).await;
+        let upload = upload["upload"].clone();
+        let link = upload["parts"][0].as_str().unwrap();
+        api.http.put(link).body("abc").send().await.unwrap();
+        let finish = format!("{theirs}/{}/complete", upload["id"].as_str().unwrap());
+        let foreign = made(&finish, json!({})).await["attachment"]["id"].clone();
+        let foreign = json!({"id": talk["id"], "message": "x", "attachments": [foreign]});
+        assert!(chat.call("add_message", foreign).await.is_err());
         let cover = json!({"id": article, "text": "x", "file_name": "x.txt"});
         chat.does("add_file", cover).await;
         let upload = json!({"id": id, "file_name": "a.bin", "size": 3});
