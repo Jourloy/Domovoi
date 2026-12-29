@@ -1597,18 +1597,35 @@ export class ApiError extends Error {
 export type Integration = {name: string; origin: string; agentId: string};
 
 /** Text for the interface: the API's own words for a rejected input, a neutral line otherwise. */
-/** An AI assistant of the owner with an app of its own (`desktop/assistant`): neither a member nor an agent. */
+/** An AI assistant of the owner, connected through an app of its own (`desktop/assistant`) or from where it lives: neither a member
+ * nor an agent. */
 export type Assistant = {
 	id: string;
 	name: string;
 	projects: string[];
+	/** The site a connector lives at, "" for a program on a computer; `null` when it has the app. */
+	connector: string | null;
+	readOnly: boolean;
 	connected: boolean;
 	/** Until when the last invite can be used; `null` without one. */
 	codeExpiresAt: string | null;
 	lastUsedAt: string | null;
 	createdAt: string;
 };
-export type AssistantInput = {name: string; projectIds: string[]};
+export type AssistantInput = {name: string; projectIds: string[]; readOnly: boolean};
+
+/** Who asks to connect at `/oauth/authorize`; `redirect` when there is nothing to ask the person about. */
+export type ConnectorRequest =
+	| {redirect: string}
+	| {
+			client: {name: string; host: string};
+			/** It asks for no more than reading. */
+			readOnly: boolean;
+			/** What the same client was allowed before. */
+			before: {workspace: string; name: string; projectIds: string[]; readOnly: boolean}[];
+			/** Where to go when the person says no. */
+			back: string;
+	  };
 
 /** Where the bugs from a project's game or site go: the app that sends them chooses nothing. */
 export type BugIntake = {statusId: string; labelIds: string[]; issuedAt: string};
@@ -2377,7 +2394,12 @@ export const api = {
 
 	createConnection: (ws: string, input: {agents: string[]; challenge: string}) =>
 		request<{code: string}>(`/workspaces/${enc(ws)}/connections`, send("POST", input)),
-	assistants: (ws: string) => request<{assistants: Assistant[]}>(`/workspaces/${enc(ws)}/assistants`),
+	/** `query` is what the client has come with, exactly as it was. */
+	connectorRequest: (query: string) => request<ConnectorRequest>(`/connections/oauth?${query}`),
+	allowConnector: (input: AssistantInput & {request: string; workspace: string}) =>
+		request<{redirect: string}>("/connections/oauth", send("POST", input)),
+	/** `connector`: the address to connect at without an app; `null` when the server does not know its own. */
+	assistants: (ws: string) => request<{assistants: Assistant[]; connector: string | null}>(`/workspaces/${enc(ws)}/assistants`),
 	/** The code of an invite comes only here and from `inviteAssistant`. */
 	createAssistant: (ws: string, input: AssistantInput) =>
 		request<{assistant: Assistant; code: string}>(`/workspaces/${enc(ws)}/assistants`, send("POST", input)),

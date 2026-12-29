@@ -7,6 +7,7 @@
 use crate::{
     App, E, J, P, Q, R, User,
     archive::ISSUE_DELETES,
+    assistants,
     auth::{Role, Viewer, Ws, access, bearer, sha256_hex},
     comments::{self, Ask},
     evaluations::Report,
@@ -475,16 +476,17 @@ pub struct CreateInput {
 async fn approver(
     conn: &mut PgConnection,
     ws: &Ws,
+    viewer: &Viewer,
     headers: &HeaderMap,
     approval: Option<Uuid>,
 ) -> R<Uuid> {
     let Some(comment) = approval else {
+        if viewer.assistant() {
+            return assistants::author(conn, viewer).await;
+        }
         return sqlx::query_scalar(
             "SELECT m.user_id FROM agent_keys k JOIN members m ON m.user_id = k.created_by AND m.workspace_id = $2
-             WHERE k.key_hash = $1
-             UNION ALL
-             SELECT m.user_id FROM assistants a JOIN members m ON m.user_id = a.invited_by AND m.workspace_id = $2
-             WHERE a.key_hash = $1",
+             WHERE k.key_hash = $1",
         )
         .bind(sha256_hex(bearer(headers)?))
         .bind(ws.id)
@@ -558,7 +560,7 @@ pub async fn create(
     performs(&mut tx, ws.id, input.performer_id, input.is_reference).await?;
     let creator = if by_agent {
         described(&input.description, input.is_animation, input.is_reference)?;
-        approver(&mut tx, &ws, &headers, input.approval_id).await?
+        approver(&mut tx, &ws, &viewer, &headers, input.approval_id).await?
     } else {
         viewer.id
     };

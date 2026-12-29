@@ -105,7 +105,13 @@ pub async fn viewer(app: &App, token: &str) -> R<Viewer> {
     if token.starts_with(KEY_PREFIX) {
         return agent(app, token).await;
     }
-    if token.starts_with(crate::assistants::KEY_PREFIX) {
+    // Nor does what an assistant comes with: `assistants::guard` and `connector.rs` have let it in already.
+    let assistants = [
+        crate::assistants::KEY_PREFIX,
+        crate::oauth::ACCESS_PREFIX,
+        crate::oauth::REFRESH_PREFIX,
+    ];
+    if assistants.iter().any(|prefix| token.starts_with(prefix)) {
         return Err(E::Unauth);
     }
     if app.cfg.self_hosted {

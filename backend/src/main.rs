@@ -94,6 +94,7 @@ async fn main() -> anyhow::Result<()> {
     migrate(&pool).await?;
     let mut app = App::new(pool, cfg)?;
     app.s3 = storage;
+    app.site = optional("SITE_URL").map(|site| site.trim_end_matches('/').into());
     app.services.tripo.redirect = optional("TRIPO_REDIRECT_URI");
     app.services.meshy.redirect = optional("MESHY_REDIRECT_URI");
     app.secrets = optional("SECRETS_KEY")

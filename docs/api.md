@@ -27,8 +27,8 @@ email. `name` is empty at first: the site asks for the name at the first sign-in
 An agent is a `users` row with `kind = "app"` and belongs to one workspace. Its key gives access to that workspace only,
 without managing members, invites, agents and statuses (403).
 
-An AI assistant of the owner, such as a ChatGPT dot, has a key of its own kind, `dma_…`, and sees only the projects chosen
-for it: "Assistants".
+An AI assistant of the owner has a key of its own kind, `dma_…`, or, connected without an app, tokens `dmo_…` that work only at
+`/mcp`. It sees only the projects chosen for it: "Assistants" and "Connector".
 
 People have two roles in a workspace: `owner` and `member`. An owner can also change the workspace, members, invites and
 agents. The last owner can be neither removed nor demoted.
@@ -3405,6 +3405,7 @@ key, the API creates the rest. The exchange does not revoke earlier keys: the ap
 
 ## Assistants
 
+An assistant in a browser, such as Claude or ChatGPT, or a program that can sign in by itself connects without an app: "Connector".
 An assistant with a computer of its own (a ChatGPT dot) works through the app `desktop/assistant`: it is installed there with
 the script `assistant.sh` of the release and gives the assistant an MCP server without keys, `http://127.0.0.1:13037/mcp`. An
 owner chooses the projects on the site and gives the assistant a one-time code, the app exchanges the code for a key.
@@ -3416,18 +3417,20 @@ workspace.
 
 | Method and path | Body | Response | Who |
 | --- | --- | --- | --- |
-| `GET /workspaces/{slug}/assistants` | | `{ assistants: Assistant[] }` | owner |
-| `POST /workspaces/{slug}/assistants` | `{ name, projectIds }` | `{ assistant, code }`; 409 if there are 20 already | owner |
-| `PUT /workspaces/{slug}/assistants/{id}` | `{ name, projectIds }` | `{ assistant }`, the projects change at once | owner |
-| `POST /workspaces/{slug}/assistants/{id}/code` | | `{ assistant, code }`; the key given before works until the new code is used | owner |
-| `DELETE /workspaces/{slug}/assistants/{id}` | | 204, the key stops working, what the assistant has written stays | owner |
+| `GET /workspaces/{slug}/assistants` | | `{ assistants: Assistant[], connector: string \| null }`, `connector` is the address to connect at without an app, `null` without `SITE_URL` | owner |
+| `POST /workspaces/{slug}/assistants` | `{ name, projectIds, readOnly? }` | `{ assistant, code }`; 409 if there are 20 already | owner |
+| `PUT /workspaces/{slug}/assistants/{id}` | `{ name, projectIds, readOnly? }` | `{ assistant }`, the projects and the access change at once | owner |
+| `POST /workspaces/{slug}/assistants/{id}/code` | | `{ assistant, code }`; the key given before works until the new code is used; 409 for a connector | owner |
+| `DELETE /workspaces/{slug}/assistants/{id}` | | 204, the key and the tokens stop working, what the assistant has written stays | owner |
 | `POST /connections/assistant` | the code in `Authorization: Bearer` | `{ key, assistant: {name}, workspace: {slug, name} }` | the app with a code |
 | `DELETE /me/key` | | 204, the app forgets its key | the assistant |
 
 ```
 Assistant = {
   id, name, projects: id[],      // without archived ones
-  connected: boolean,            // its app has a key that works
+  connector: string | null,      // the site a connector lives at, "" for a program on a computer; null — it has the app
+  readOnly: boolean,
+  connected: boolean,            // its app has a key that works, or the connector is signed in
   codeExpiresAt: string | null,  // until when the last code can be used
   lastUsedAt: string | null, createdAt
 }
@@ -3446,11 +3449,61 @@ issues and contacts. For the rest:
 - what is created needs a project; if the assistant has only one, that one is taken. An issue cannot be left without a
   project (400).
 
+With `readOnly` every request that changes something is refused with 409.
+
 The title and the number of an issue from another project may still be seen where an issue of its own is linked to it: as the
 parent or in dependencies.
 
 An assistant writes issues, comments, contacts, deals and conversations, starts videos and 3D models, writes articles and
 Telegram posts. Accepting stays with people, as with agents.
+
+## Connector
+
+An MCP server for assistants that connect by themselves, `backend/src/connector.rs`: Claude, ChatGPT and others in a browser, and
+programs such as Claude Code or Cursor. The person gives them only the address `<SITE_URL>/mcp` and signs in with OAuth. It is on
+when the API has `SITE_URL`, the public address of the site; without it all the addresses below answer 404.
+
+What signs in is an assistant like the others: the same rules, the same 20 for a workspace, the same page of the settings. The same
+client that signs in again for the same person and workspace stays the same assistant.
+
+These addresses stand at the site itself, not under `/api/v1`, need no `Origin` and are open to any one (CORS):
+
+| Method and path | What it is |
+| --- | --- |
+| `POST /mcp` | the MCP server; other methods answer 405 |
+| `GET /.well-known/oauth-protected-resource`, the same with `/mcp` | the metadata of the server, RFC 9728 |
+| `GET /.well-known/oauth-authorization-server` | the metadata of the sign-in, RFC 8414 |
+| `POST /oauth/register` | registration of a client, RFC 7591. Nothing is stored: `client_id` holds what the client has said |
+| `/oauth/authorize` | a page of the site, where the owner chooses a workspace, projects and access |
+| `POST /oauth/token` | `authorization_code` with PKCE (S256 only) and `refresh_token` |
+| `POST /oauth/revoke` | RFC 7009: ends the sign-in the token belongs to |
+
+A client may also have its description at an https address, which is then its `client_id` (Client ID Metadata Documents). Clients
+have no secrets. An address for the answer is https, `http` on the computer itself with any port, or a scheme of a program. The
+scopes are `read` and `write`; who asks only for `read` gets no more, and the owner may give less than was asked for.
+
+The page works through two routes of the API, for people only:
+
+| Method and path | Body | Response |
+| --- | --- | --- |
+| `GET /connections/oauth?<the parameters of the client>` | | `{ client: {name, host}, readOnly, before: {workspace, name, projectIds, readOnly}[], back }` or `{ redirect }` when the client gets an error at once; 400 when the client or its address is not known: nothing is sent there |
+| `POST /connections/oauth` | `{ request, workspace, name, projectIds, readOnly }`, `request` is the parameters as they were | `{ redirect }` with a one-time code; 404 for who is not an owner |
+
+`host` is where the answer goes, `""` for a program on this computer. The name of a client is what it says of itself, so the page
+shows the host next to it.
+
+A code lives for 5 minutes and works once: a second or a wrong attempt ends the sign-in. An access token `dmo_…` lives for an hour, a
+refresh token `dmr_…` for 90 days and is replaced with every use. The one before works for 2 more minutes, in case the answer was
+lost; later its use means that somebody has copied it, and the whole sign-in ends. Only SHA-256 of all of them is stored. The
+tokens work only at `/mcp`: any other route of the API answers 401. Without a valid token `/mcp` answers 401 with
+`WWW-Authenticate`, from which a client learns where to sign in.
+
+The server speaks both ways of Streamable HTTP, without sessions and with JSON responses only: with `initialize`
+(`2025-03-26`, `2025-06-18`, `2025-11-25`) and without it (`2026-07-28`, `server/discover`, the version in `_meta` and in the headers).
+A request takes up to 1 MiB. The tools are in `backend/src/connector.json`, what they do in `connector_tools.rs`: they ask the
+routes of the API, so the rules above hold for them. With `readOnly` only the tools that read are listed. Files come by an address, as a
+text or, in ChatGPT, from the chat, up to 25 MB; larger ones go by the links of `prepare_upload` straight to the storage. Results
+longer than 100,000 characters are cut.
 
 ## MCP
 

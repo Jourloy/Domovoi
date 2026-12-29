@@ -86,3 +86,5 @@ Turn it off at the installation, or later in **Settings → Server**, where the 
 - A Telegram bot that writes when an issue waits for a person: `TELEGRAM_BOT_TOKEN` in `.env`.
 - Statistics of YouTube channels: `YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET` of your OAuth client, with the redirect
   address `https://domovoi.example.com/youtube/callback`.
+- Claude, ChatGPT and other assistants in a browser, with the address from **Settings → Assistants**: nothing to set up, but they come
+  from the internet, so the server has to be reachable from there over https on port 443.

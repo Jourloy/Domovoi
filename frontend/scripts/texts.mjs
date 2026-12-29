@@ -50,13 +50,13 @@ function inSite(add) {
 /** What the API and the app say in words of their own: refusals (`E` in lib.rs), notes, the lists of metrics and criteria. */
 function inApi(add) {
 	const api = path.join(root, "..", "backend", "src");
-	const silent = new Set(["main.rs", "mcp.rs", "rules.rs", "secrets.rs", "telegram.rs", "waiting.rs"]);
+	const silent = new Set(["connector.rs", "connector_tools.rs", "main.rs", "mcp.rs", "oauth.rs", "rules.rs", "secrets.rs", "telegram.rs", "waiting.rs"]);
 	for (const file of sources(api, /\.rs$/)) {
 		const code = fs.readFileSync(file, "utf8").split("#[cfg(test)]")[0].replace(/^\s*\/\/.*$/gm, "");
 		const place = `backend/src/${path.relative(api, file)}`;
 		for (const [, prefix, raw] of code.matchAll(/(E::(?:Bad|Conflict|NotFound|Limit)\(\s*|)"((?:[^"\\]|\\[\s\S])*)"/g)) {
 			const text = raw.replace(/\\\n\s*/g, "").replace(/\\"/g, '"');
-			if (prefix || (!silent.has(path.basename(file)) && /^[A-Z][^{}<>]* [^{}<>]*[.!?]$/.test(text))) add(text, place);
+			if (prefix || (!silent.has(path.relative(api, file)) && /^[A-Z][^{}<>]* [^{}<>]*[.!?]$/.test(text))) add(text, place);
 		}
 	}
 	// Releases and test builds carry notes of the app.

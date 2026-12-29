@@ -48,7 +48,7 @@ export function homePath(me: Me, next?: string | null): string {
 	const asked = safeNext(next);
 	if (!me.user.name.trim() || me.workspaces.length === 0) {
 		// These pages ask for the name and the workspace themselves.
-		return asked?.startsWith("/invite/") || asked?.startsWith("/connect?") ? asked : "/onboarding";
+		return ["/invite/", "/connect?", "/oauth/authorize?"].some(page => asked?.startsWith(page)) ? asked! : "/onboarding";
 	}
 	if (asked) return asked;
 	const last = lastWorkspace();

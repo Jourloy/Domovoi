@@ -4,7 +4,6 @@ import {CopyIcon, PlusIcon} from "lucide-react";
 import {useCallback, useEffect, useId, useState, type FormEvent} from "react";
 import {Button} from "@jourloy/00/cast/button";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@jourloy/00/cast/dialog";
-import {Checkbox} from "@jourloy/00/ui/checkbox";
 import {Field, FieldDescription, FieldLabel} from "@jourloy/00/ui/field";
 import {Input} from "@jourloy/00/ui/input";
 import {Spinner} from "@jourloy/00/ui/spinner";
@@ -13,10 +12,10 @@ import {api, type Assistant} from "@/lib/api";
 import {ago, formatDateTime} from "@/lib/format";
 import {rich, t} from "@/lib/language";
 import {loadRelease} from "@/lib/release-action";
+import {AssistantAccess} from "./assistant-access";
 import {CopyPrompt} from "./assistant-prompt";
 import {Confirm} from "./confirm";
 import {copy, failed} from "./feedback";
-import {LabelMark} from "./label";
 import {Panel} from "./settings-panel";
 import {useWorkspace} from "./workspace";
 import app from "./app.module.css";
@@ -24,10 +23,11 @@ import own from "./settings.module.css";
 
 type Invited = {assistant: Assistant; code: string};
 
-/** AI assistants with computers of their own: which projects each of them sees, and the invites they connect with. */
+/** AI assistants, connected from where they live or with an app: which projects each of them sees, and how to connect one more. */
 export function AssistantsSettings() {
 	const ws = useWorkspace();
 	const [assistants, setAssistants] = useState<Assistant[] | null>(null);
+	const [connector, setConnector] = useState<string | null>(null);
 	/** `null` while there is no release with the app for assistants. */
 	const [script, setScript] = useState<string | null>(null);
 	const [editing, setEditing] = useState<Assistant | "new" | null>(null);
@@ -35,7 +35,9 @@ export function AssistantsSettings() {
 
 	const load = useCallback(async () => {
 		try {
-			setAssistants((await api.assistants(ws.slug)).assistants);
+			const found = await api.assistants(ws.slug);
+			setAssistants(found.assistants);
+			setConnector(found.connector);
 		} catch (cause) {
 			failed(cause, t("Could not load the assistants."));
 			setAssistants([]);
@@ -57,17 +59,19 @@ export function AssistantsSettings() {
 	const state = (assistant: Assistant) => {
 		const names = ws.projects.filter(project => assistant.projects.includes(project.id)).map(project => project.name);
 		return [
+			assistant.connector === "" ? t("a program on a computer") : assistant.connector,
 			names.join(", ") || t("no projects"),
+			assistant.readOnly ? t("only reads") : null,
 			assistant.connected
 				? assistant.lastUsedAt ? t("active {ago}", {ago: ago(assistant.lastUsedAt)}) : t("connected")
 				: assistant.codeExpiresAt ? t("invite until {dateTime}", {dateTime: formatDateTime(assistant.codeExpiresAt)}) : t("not connected"),
-		].join(" · ");
+		].filter(Boolean).join(" · ");
 	};
 
 	return (
 		<>
 			<Panel
-				note={t("An assistant with a computer of its own, such as a ChatGPT dot, installs a small app there and works with your projects through MCP: writes issues, articles and posts, keeps contacts and correspondence. It never takes issues to do, and articles still wait for you to accept them.")}
+				note={t("An assistant works with the projects you choose for it: writes issues, articles and posts, keeps contacts and correspondence. It never takes issues to do, and articles still wait for you to accept them.")}
 			>
 				{assistants === null ? (
 					<p className={app.muted} role="status">
@@ -85,9 +89,11 @@ export function AssistantsSettings() {
 									<Button variant="outline" size="sm" aria-label={t("Set up “{name}”", {name: assistant.name})} onClick={() => setEditing(assistant)}>
 										{t("Set up")}
 									</Button>
-									<Button variant="outline" size="sm" onClick={() => void invite(assistant)}>
-										{t("New invite")}
-									</Button>
+									{assistant.connector === null ? (
+										<Button variant="outline" size="sm" onClick={() => void invite(assistant)}>
+											{t("New invite")}
+										</Button>
+									) : null}
 									<Confirm
 										trigger={<Button variant="ghost" size="sm">{t("Disconnect")}</Button>}
 										title={t("Disconnect {name}?", {name: assistant.name})}
@@ -105,6 +111,12 @@ export function AssistantsSettings() {
 						))}
 					</ul>
 				) : null}
+			</Panel>
+			{assistants && connector ? <ConnectorPanel address={connector} /> : null}
+			<Panel
+				title={t("With a computer of its own")}
+				note={t("Such an assistant, a ChatGPT dot for example, installs a small app there and connects with an invite.")}
+			>
 				{ws.projects.length ? (
 					<div>
 						<Button onClick={() => setEditing("new")}>
@@ -143,7 +155,53 @@ export function AssistantsSettings() {
 	);
 }
 
-/** Its name and projects; a new one gets an invite next. */
+/** For assistants in a browser and programs that can sign in by themselves. */
+function ConnectorPanel({address}: {address: string}) {
+	const command = `claude mcp add --transport http domovoi ${address}`;
+	const button = (text: string, what: string) => (
+		<Button variant="outline" size="sm" onClick={() => void copy(text, what)}>
+			<CopyIcon aria-hidden="true" strokeWidth={1.5} />
+			{t("Copy")}
+		</Button>
+	);
+	return (
+		<Panel
+			title={t("In a browser: Claude, ChatGPT and others")}
+			note={t("Add Domovoi as a connector where you talk to the assistant. It needs only this address: then a page opens here, where you choose the projects.")}
+		>
+			<div className={app.inline}>
+				<code className={app.secret}>{address}</code>
+				{button(address, t("Address"))}
+			</div>
+			{address.startsWith("https://") ? null : (
+				<p className={app.muted}>{t("Assistants in a browser come from the internet and need an address with https. Only programs on your own network can use this one.")}</p>
+			)}
+			<dl className={app.stack}>
+				<div>
+					<dt className={app.rowName}>Claude</dt>
+					<dd className={app.muted}>{t("Customize → Connectors → Add custom connector: paste the address and press Connect.")}</dd>
+				</div>
+				<div>
+					<dt className={app.rowName}>ChatGPT</dt>
+					<dd className={app.muted}>{t("Plugins → + → Add custom MCP server: paste the address and choose OAuth.")}</dd>
+				</div>
+				<div>
+					<dt className={app.rowName}>Claude Code</dt>
+					<dd className={app.inline}>
+						<code className={app.secret}>{command}</code>
+						{button(command, t("Command"))}
+					</dd>
+				</div>
+				<div>
+					<dt className={app.rowName}>{t("Other programs")}</dt>
+					<dd className={app.muted}>{t("Any that connects to MCP servers over HTTP and signs in with OAuth, such as Cursor or VS Code.")}</dd>
+				</div>
+			</dl>
+		</Panel>
+	);
+}
+
+/** Its name, projects and access; a new one gets an invite next. */
 function AssistantDialog({
 	assistant,
 	onClose,
@@ -155,16 +213,17 @@ function AssistantDialog({
 }) {
 	const ws = useWorkspace();
 	const id = useId();
-	const projects = [...ws.projects].sort((a, b) => a.name.localeCompare(b.name, "en"));
+	const {projects} = ws;
 	const [name, setName] = useState(assistant?.name ?? "ChatGPT");
 	const [chosen, setChosen] = useState(assistant ? projects.filter(project => assistant.projects.includes(project.id)).map(project => project.id) : projects.length === 1 ? [projects[0].id] : []);
+	const [readOnly, setReadOnly] = useState(assistant?.readOnly ?? false);
 	const [busy, setBusy] = useState(false);
 
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
 		setBusy(true);
 		try {
-			const input = {name: name.trim(), projectIds: chosen};
+			const input = {name: name.trim(), projectIds: chosen, readOnly};
 			await onSaved(assistant ? await api.saveAssistant(ws.slug, assistant.id, input) : await api.createAssistant(ws.slug, input));
 		} catch (cause) {
 			failed(cause, t("Could not save. Try again."));
@@ -184,20 +243,7 @@ function AssistantDialog({
 						<FieldLabel htmlFor={`${id}-name`}>{t("Name")}</FieldLabel>
 						<Input id={`${id}-name`} value={name} maxLength={80} required onChange={event => setName(event.target.value)} />
 					</Field>
-					<fieldset className={own.checks}>
-						<legend>{t("Projects")}</legend>
-						{projects.map(project => (
-							<label key={project.id} className={own.check} htmlFor={`${id}-${project.id}`}>
-								<Checkbox
-									id={`${id}-${project.id}`}
-									checked={chosen.includes(project.id)}
-									onCheckedChange={value => setChosen(value === true ? [...chosen, project.id] : chosen.filter(item => item !== project.id))}
-								/>
-								<LabelMark color={project.color} icon={project.icon} />
-								{project.name}
-							</label>
-						))}
-					</fieldset>
+					<AssistantAccess projects={ws.projects} chosen={chosen} onChosen={setChosen} readOnly={readOnly} onReadOnly={setReadOnly} />
 					<DialogFooter>
 						<Button type="button" variant="outline" disabled={busy} onClick={onClose}>{t("Cancel")}</Button>
 						<Button type="submit" disabled={busy || !name.trim() || !chosen.length} aria-busy={busy || undefined}>

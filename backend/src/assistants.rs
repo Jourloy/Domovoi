@@ -1,20 +1,21 @@
 //! AI assistants of the owner, such as a ChatGPT dot. One works through an app of its own (`desktop/assistant`): the owner
 //! gives it a one-time code from the site, the app trades the code for a key. It is neither a member nor an agent, so
-//! nothing can be assigned to it, and it sees only the projects chosen for it.
+//! nothing can be assigned to it, and it sees only the projects chosen for it. One that lives in a browser, such as Claude,
+//! connects without an app (`oauth.rs`) and comes through `connector.rs`.
 //!
-//! `guard` is the only way in for its key. It lets through what `OPEN` lists and nothing else, checks every id of a request
+//! `guard` is the only way in for both. It lets through what `OPEN` lists and nothing else, checks every id of a request
 //! against the projects, and narrows lists down to them. A new route is closed until it is added there.
 
 use crate::{
     App, E, J, P, R,
     auth::{self, Kind, Viewer, access, bearer},
-    issues, text,
+    issues, oauth, text,
 };
 use axum::{
     Json, RequestExt,
     body::{Body, to_bytes},
     extract::{MatchedPath, RawPathParams, Request, State},
-    http::{HeaderMap, StatusCode, Uri, header::CONTENT_LENGTH},
+    http::{HeaderMap, Method, StatusCode, Uri, header::CONTENT_LENGTH},
     middleware::Next,
     response::{IntoResponse, Response},
 };
@@ -31,8 +32,9 @@ pub const KEY_PREFIX: &str = "dma_";
 const MAX_BODY: usize = 256 * 1024;
 const MAX_ASSISTANTS: i64 = 20;
 const MISSING: &str = "Assistant not found.";
-const NAME_ERROR: &str = "Enter a name, up to 80 characters.";
+pub(crate) const NAME_ERROR: &str = "Enter a name, up to 80 characters.";
 const OUTSIDE: &str = "Not found in the projects this assistant works with.";
+pub(crate) const ONLY_READS: &str = "The owner lets this assistant read and change nothing.";
 
 /* ---------- What it may do ---------- */
 
@@ -124,28 +126,59 @@ fn rule(method: &str, route: &str) -> Option<&'static Rule> {
         .map(|(_, _, rule)| rule)
 }
 
-pub async fn guard(State(app): State<App>, request: Request, next: Next) -> Response {
-    match bearer(request.headers()) {
-        Ok(token) if token.starts_with(KEY_PREFIX) => {
-            let token = token.to_owned();
-            match admit(&app, &token, request).await {
-                Ok(request) => next.run(request).await,
-                Err(error) => error.into_response(),
+/// An assistant that was let in: who it is, its projects and whether it only reads.
+#[derive(Clone)]
+pub(crate) struct Pass {
+    pub viewer: Viewer,
+    projects: Vec<(Uuid, String)>,
+    pub read_only: bool,
+}
+
+/// How an assistant is found by the hash of what it came with: the key of its app, or a token of a connector.
+const BY_KEY: &str = "SELECT user_id FROM assistants WHERE key_hash = $1";
+pub(crate) const BY_TOKEN: &str =
+    "SELECT g.assistant_id FROM oauth_tokens t JOIN oauth_grants g ON g.id = t.grant_id
+    WHERE t.token_hash = $1 AND t.kind = 'access' AND t.expires_at > now()";
+
+pub async fn guard(State(app): State<App>, mut request: Request, next: Next) -> Response {
+    // `connector.rs` asks in the name of an assistant it has let in; nobody can send this from outside.
+    let pass = match request.extensions_mut().remove::<Pass>() {
+        Some(pass) => Ok(pass),
+        None => match bearer(request.headers()) {
+            Ok(token) if token.starts_with(KEY_PREFIX) => {
+                let token = token.to_owned();
+                known(&app, BY_KEY, &token).await
             }
-        }
-        _ => next.run(request).await,
+            _ => return next.run(request).await,
+        },
+    };
+    let admitted = match pass {
+        Ok(pass) => admit(&app, pass, request).await,
+        Err(error) => Err(error),
+    };
+    match admitted {
+        Ok(request) => next.run(request).await,
+        Err(error) => error.into_response(),
     }
 }
 
 /// The request as the handler may have it, with the assistant as its viewer.
-async fn admit(app: &App, token: &str, mut request: Request) -> R<Request> {
-    let (viewer, projects) = known(app, token).await?;
+async fn admit(app: &App, pass: Pass, mut request: Request) -> R<Request> {
+    let Pass {
+        viewer,
+        projects,
+        read_only,
+    } = pass;
     let route = request
         .extensions()
         .get::<MatchedPath>()
         .map(|path| path.as_str().to_owned())
         .ok_or(E::NotFound("Not found."))?;
     let rule = rule(request.method().as_str(), &route).ok_or(E::Forbidden)?;
+    // Signing out is for everybody.
+    if read_only && request.method() != Method::GET && route != "/api/v1/me/key" {
+        return Err(E::Conflict(ONLY_READS));
+    }
     let Kind::App(workspace) = viewer.kind else {
         return Err(E::Forbidden);
     };
@@ -196,22 +229,37 @@ async fn admit(app: &App, token: &str, mut request: Request) -> R<Request> {
     Ok(Request::from_parts(parts, body))
 }
 
-/// The assistant of a key and its projects that are not in the archive. It works only while whoever invited it owns the
-/// workspace.
-async fn known(app: &App, token: &str) -> R<(Viewer, Vec<(Uuid, String)>)> {
-    let hash = auth::sha256_hex(token);
-    let row: Option<(Uuid, String, Uuid, Option<DateTime<Utc>>)> = sqlx::query_as(
-        "SELECT u.id, u.name, u.workspace_id, a.last_used_at FROM assistants a JOIN users u ON u.id = a.user_id
+#[derive(FromRow)]
+struct Known {
+    id: Uuid,
+    name: String,
+    workspace_id: Uuid,
+    last_used_at: Option<DateTime<Utc>>,
+    read_only: bool,
+}
+
+/// The assistant of a key or a token (`by`) and its projects that are not in the archive. It works only while whoever invited
+/// it owns the workspace.
+pub(crate) async fn known(app: &App, by: &str, token: &str) -> R<Pass> {
+    let row: Option<Known> = sqlx::query_as(&format!(
+        "SELECT u.id, u.name, u.workspace_id, a.last_used_at, a.read_only
+         FROM assistants a JOIN users u ON u.id = a.user_id
          JOIN members m ON m.user_id = a.invited_by AND m.workspace_id = u.workspace_id AND m.role = 'owner'
-         WHERE a.key_hash = $1 AND u.disabled_at IS NULL",
-    )
-    .bind(&hash)
+         WHERE a.user_id = ({by}) AND u.disabled_at IS NULL"
+    ))
+    .bind(auth::sha256_hex(token))
     .fetch_optional(&app.pool)
     .await?;
-    let (id, name, workspace, used) = row.ok_or(E::Unauth)?;
+    let Known {
+        id,
+        name,
+        workspace_id: workspace,
+        last_used_at: used,
+        read_only,
+    } = row.ok_or(E::Unauth)?;
     if used.is_none_or(|at| Utc::now() - at >= chrono::Duration::minutes(1)) {
-        sqlx::query("UPDATE assistants SET last_used_at = now() WHERE key_hash = $1")
-            .bind(&hash)
+        sqlx::query("UPDATE assistants SET last_used_at = now() WHERE user_id = $1")
+            .bind(id)
             .execute(&app.pool)
             .await?;
     }
@@ -231,7 +279,11 @@ async fn known(app: &App, token: &str) -> R<(Viewer, Vec<(Uuid, String)>)> {
         projects: Some(projects.iter().map(|(id, _)| *id).collect()),
         admin: false,
     };
-    Ok((viewer, projects))
+    Ok(Pass {
+        viewer,
+        projects,
+        read_only,
+    })
 }
 
 /// The parameters with the projects of a list as ids: the ones asked for, or all there are.
@@ -416,7 +468,11 @@ struct Assistant {
     id: Uuid,
     name: String,
     projects: Vec<Uuid>,
-    /// Whether it can work now: its app has used a code, and whoever gave the code still owns the workspace.
+    /// Where a connector lives, '' for a program on a computer; null: it has an app of its own.
+    connector: Option<String>,
+    read_only: bool,
+    /// Whether it can work now: its app has used a code or the connector is signed in, and whoever let it in still owns the
+    /// workspace.
     connected: bool,
     /// Until when the last code can be used.
     code_expires_at: Option<DateTime<Utc>>,
@@ -424,8 +480,9 @@ struct Assistant {
     created_at: DateTime<Utc>,
 }
 
-const SELECT: &str = "SELECT u.id, u.name, a.last_used_at, u.created_at,
-        a.key_hash IS NOT NULL AND EXISTS (SELECT 1 FROM members m
+const SELECT: &str = "SELECT u.id, u.name, a.last_used_at, u.created_at, a.client_host AS connector, a.read_only,
+        (a.key_hash IS NOT NULL OR EXISTS (SELECT 1 FROM oauth_grants g JOIN oauth_tokens t ON t.grant_id = g.id
+            WHERE g.assistant_id = a.user_id AND t.expires_at > now())) AND EXISTS (SELECT 1 FROM members m
             WHERE m.user_id = a.invited_by AND m.workspace_id = u.workspace_id AND m.role = 'owner') AS connected,
         CASE WHEN a.code_expires_at > now() THEN a.code_expires_at END AS code_expires_at,
         COALESCE((SELECT array_agg(p.id ORDER BY lower(p.name)) FROM assistant_projects x JOIN projects p ON p.id = x.project_id
@@ -449,10 +506,13 @@ pub async fn list(viewer: Viewer, State(app): State<App>, P(slug): P<String>) ->
             .bind(ws.id)
             .fetch_all(&app.pool)
             .await?;
-    Ok(Json(json!({"assistants": assistants})))
+    let connector = app.site.as_deref().map(oauth::address);
+    Ok(Json(
+        json!({"assistants": assistants, "connector": connector}),
+    ))
 }
 
-async fn set_projects(
+pub(crate) async fn set_projects(
     conn: &mut PgConnection,
     workspace: Uuid,
     id: Uuid,
@@ -523,6 +583,43 @@ async fn give_code(conn: &mut PgConnection, id: Uuid, owner: Uuid) -> R<String> 
 pub struct Input {
     name: String,
     project_ids: Vec<Uuid>,
+    #[serde(default)]
+    read_only: bool,
+}
+
+/// The user of a new assistant.
+pub(crate) async fn insert(conn: &mut PgConnection, workspace: Uuid, name: &str) -> R<Uuid> {
+    sqlx::query_scalar(
+        "INSERT INTO users (kind, name, workspace_id) SELECT 'assistant', $1, $2
+         WHERE (SELECT count(*) FROM assistants a JOIN users u ON u.id = a.user_id WHERE u.workspace_id = $2) < $3
+         RETURNING id",
+    )
+    .bind(name)
+    .bind(workspace)
+    .bind(MAX_ASSISTANTS)
+    .fetch_optional(conn)
+    .await?
+    .ok_or(E::Conflict(
+        "A workspace can have up to 20 assistants. Disconnect one you no longer use.",
+    ))
+}
+
+pub(crate) async fn rename(conn: &mut PgConnection, id: Uuid, name: &str) -> R<()> {
+    sqlx::query("UPDATE users SET name = $2 WHERE id = $1")
+        .bind(id)
+        .bind(name)
+        .execute(conn)
+        .await?;
+    Ok(())
+}
+
+async fn set_access(conn: &mut PgConnection, workspace: Uuid, id: Uuid, input: &Input) -> R<()> {
+    sqlx::query("UPDATE assistants SET read_only = $2 WHERE user_id = $1")
+        .bind(id)
+        .bind(input.read_only)
+        .execute(&mut *conn)
+        .await?;
+    set_projects(conn, workspace, id, &input.project_ids).await
 }
 
 pub async fn create(
@@ -535,21 +632,9 @@ pub async fn create(
     ws.owner()?;
     let name = text(&input.name, 80, NAME_ERROR)?;
     let mut tx = app.pool.begin().await?;
-    let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO users (kind, name, workspace_id) SELECT 'assistant', $1, $2
-         WHERE (SELECT count(*) FROM assistants a JOIN users u ON u.id = a.user_id WHERE u.workspace_id = $2) < $3
-         RETURNING id",
-    )
-    .bind(name)
-    .bind(ws.id)
-    .bind(MAX_ASSISTANTS)
-    .fetch_optional(&mut *tx)
-    .await?
-    .ok_or(E::Conflict(
-        "A workspace can have up to 20 assistants. Disconnect one you no longer use.",
-    ))?;
+    let id = insert(&mut tx, ws.id, &name).await?;
     let code = give_code(&mut tx, id, viewer.id).await?;
-    set_projects(&mut tx, ws.id, id, &input.project_ids).await?;
+    set_access(&mut tx, ws.id, id, &input).await?;
     let assistant = one(&mut tx, ws.id, id).await?;
     tx.commit().await?;
     Ok(Json(json!({"assistant": assistant, "code": code})))
@@ -566,12 +651,8 @@ pub async fn put(
     let name = text(&input.name, 80, NAME_ERROR)?;
     let mut tx = app.pool.begin().await?;
     one(&mut tx, ws.id, id).await?;
-    sqlx::query("UPDATE users SET name = $2 WHERE id = $1")
-        .bind(id)
-        .bind(name)
-        .execute(&mut *tx)
-        .await?;
-    set_projects(&mut tx, ws.id, id, &input.project_ids).await?;
+    rename(&mut tx, id, &name).await?;
+    set_access(&mut tx, ws.id, id, &input).await?;
     let assistant = one(&mut tx, ws.id, id).await?;
     tx.commit().await?;
     Ok(Json(json!({"assistant": assistant})))
@@ -586,7 +667,11 @@ pub async fn code(
     let ws = access(&app, &viewer, &slug).await?;
     ws.owner()?;
     let mut tx = app.pool.begin().await?;
-    one(&mut tx, ws.id, id).await?;
+    if one(&mut tx, ws.id, id).await?.connector.is_some() {
+        return Err(E::Conflict(
+            "It connects without an app: sign it in again from where it lives.",
+        ));
+    }
     let code = give_code(&mut tx, id, viewer.id).await?;
     // It works for whoever has invited it last: the one before may be an owner no more.
     sqlx::query("UPDATE assistants SET invited_by = $2 WHERE user_id = $1")

@@ -49,6 +49,21 @@ export function isServerReport(parts: string[], method: string): boolean {
 	return method === "POST" && parts.length === 1 && parts[0] === "telemetry";
 }
 
+const connectorRoutes: Record<string, string[]> = {
+	"/mcp": ["GET", "POST", "DELETE"],
+	"/oauth/token": ["POST"],
+	"/oauth/register": ["POST"],
+	"/oauth/revoke": ["POST"],
+	"/.well-known/oauth-protected-resource": ["GET"],
+	"/.well-known/oauth-protected-resource/mcp": ["GET"],
+	"/.well-known/oauth-authorization-server": ["GET"],
+};
+
+/** What an assistant connected without an app asks at the site itself (`connector-route.ts`). */
+export function connectorTarget(path: string, method: string): boolean {
+	return Object.hasOwn(connectorRoutes, path) && connectorRoutes[path].includes(method);
+}
+
 /** The stream of changes: it is passed on as it comes and has no time limit. */
 export function isEventStream(parts: string[], method: string): boolean {
 	return method === "GET" && parts.length === 3 && parts[0] === "workspaces" && parts[2] === "events";

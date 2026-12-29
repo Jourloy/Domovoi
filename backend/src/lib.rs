@@ -20,6 +20,8 @@ pub mod builds;
 pub mod comments;
 pub mod computers;
 pub mod connections;
+pub mod connector;
+mod connector_tools;
 pub mod contacts;
 pub mod conversations;
 pub mod deal_forms;
@@ -37,6 +39,7 @@ pub mod mcp;
 pub mod measurements;
 pub mod mentions;
 pub mod models;
+pub mod oauth;
 mod outside;
 pub mod pauses;
 pub mod post_content;
@@ -110,6 +113,8 @@ pub struct App {
     pub telemetry: Option<Arc<telemetry::Telemetry>>,
     /// Only on a server of one's own.
     pub updates: Option<Arc<updates::Updates>>,
+    /// The address of the site, without a slash at the end: assistants in a browser connect to it (`oauth.rs`).
+    pub site: Option<Arc<str>>,
 }
 
 pub struct Cfg {
@@ -143,6 +148,7 @@ impl App {
             publishing: Arc::default(),
             telemetry: None,
             updates: None,
+            site: None,
         })
     }
 
@@ -350,7 +356,7 @@ pub fn build_router(app: App) -> Router {
             )
             .route("/api/v1/admin/servers", get(telemetry::servers))
     };
-    Router::new()
+    let api = Router::new()
         .merge(own)
         .route("/healthz", get(|| async { "ok" }))
         .route("/api/v1/me", get(w::me).patch(w::me_patch))
@@ -371,6 +377,10 @@ pub fn build_router(app: App) -> Router {
         )
         .route("/api/v1/connections/exchange", post(connections::exchange))
         .route("/api/v1/connections/assistant", post(assistants::exchange))
+        .route(
+            "/api/v1/connections/oauth",
+            get(oauth::ask).post(oauth::allow),
+        )
         .route("/api/v1/workspaces", post(w::create))
         .route(ws, get(w::bootstrap).patch(w::patch))
         .route(
@@ -1036,7 +1046,9 @@ pub fn build_router(app: App) -> Router {
             StatusCode::REQUEST_TIMEOUT,
             Duration::from_secs(60),
         ))
-        .with_state(app)
+        .with_state(app.clone());
+    // A connector does its work through the routes above.
+    connector::router(app, api.clone()).merge(api)
 }
 
 #[cfg(test)]

@@ -13,7 +13,7 @@ import {ISSUE_KEY_PATTERN, SLUG_PATTERN, count, fileSize, formatDay, issueKeyFro
 import {labelGrids, labelIcons} from "../lib/labels.ts";
 import {mentionAt, remarkMentions} from "../lib/mentions.ts";
 import {clothes, doubled, face, hairstyles, headOf, lookOf, shoulders, skins} from "../lib/portraits.ts";
-import {allowedTarget, hasSafeOrigin, isIntake, isEventStream, safeRefreshCookie} from "../lib/proxy-policy.ts";
+import {allowedTarget, connectorTarget, hasSafeOrigin, isIntake, isEventStream, safeRefreshCookie} from "../lib/proxy-policy.ts";
 import {releaseFrom, releaseUrl} from "../lib/releases.ts";
 import {connectRequest, homePath, inviteOf, safeNext} from "../lib/routes.ts";
 import {collects, everyDay, formatValue, platformMetrics, shiftDay, summary} from "../lib/stats.ts";
@@ -40,6 +40,17 @@ import {assetList, canDraw, modelConversation, modelList, modelPicture, modelRev
 /** Whom the team of a project has for its models. */
 const DRAWN = {drawn: true};
 const FULL = {drawn: true, checked: true};
+
+test("the addresses of the connector are open and nothing next to them is", () => {
+	assert.equal(connectorTarget("/mcp", "POST"), true);
+	assert.equal(connectorTarget("/oauth/token", "POST"), true);
+	assert.equal(connectorTarget("/oauth/token", "GET"), false);
+	assert.equal(connectorTarget("/oauth/authorize", "POST"), false);
+	assert.equal(connectorTarget("/.well-known/oauth-protected-resource/mcp", "GET"), true);
+	assert.equal(connectorTarget("/.well-known/openid-configuration", "GET"), false);
+	assert.equal(connectorTarget("/oauth/../api/v1/admin", "POST"), false);
+	assert.equal(connectorTarget("constructor", "GET"), false);
+});
 
 test("the proxy passes the session routes of Auth and the Domovoi API only", () => {
 	assert.equal(allowedTarget(["auth", "oauth", "exchange"], "POST"), "auth");
@@ -165,6 +176,7 @@ test("sign-in returns only to pages of this site", () => {
 	assert.equal(homePath(fresh, "/w/acme"), "/onboarding");
 	assert.equal(homePath(fresh, "/invite/abc"), "/invite/abc");
 	assert.equal(homePath(fresh, "/connect?port=5000"), "/connect?port=5000");
+	assert.equal(homePath(fresh, "/oauth/authorize?client_id=x"), "/oauth/authorize?client_id=x");
 	const member = {user: {id: "1", name: "Anna", kind: "human"}, workspaces: [{id: "w", slug: "acme", name: "Acme", role: "member"}]};
 	assert.equal(homePath(member, null), "/w/acme");
 	assert.equal(homePath(member, "/w/acme/my"), "/w/acme/my");

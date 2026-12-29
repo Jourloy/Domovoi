@@ -129,7 +129,15 @@ Then ask in the chat: "Take DOM-12 from Domovoi". The app has to be running and 
 
 ### For your AI assistant
 
-An assistant with a computer of its own, such as a ChatGPT dot, can work with your projects too: write issues, blog articles and Telegram posts, keep clients and the correspondence with them. It gets a small app for Linux and macOS with an MCP server and nothing else: it never takes issues to do.
+Claude, ChatGPT and other assistants can work with your projects too: write issues, blog articles and Telegram posts, keep clients and the correspondence with them. They never take issues to do.
+
+An assistant in a browser connects without installing anything. Copy the address from **Settings → Assistants**, `https://<your site>/mcp`, and add it as a custom connector: in Claude under **Customize → Connectors**, in ChatGPT under **Plugins → + → Add custom MCP server** with OAuth. A page of Domovoi opens, where you sign in and choose the projects and whether the assistant may change anything. Programs that support remote MCP servers with OAuth connect the same way:
+
+```bash
+claude mcp add --transport http domovoi https://domovoi.jourloy.com/mcp
+```
+
+An assistant with a computer of its own, such as a ChatGPT dot, gets a small app for Linux and macOS with an MCP server and nothing else.
 
 1. On the site open **Settings → Assistants**, click **Invite an assistant** and choose the projects it may see.
 2. Click **Copy prompt** and send it to the assistant. It installs the app, connects with the one-time invite from the prompt and adds the MCP server `http://127.0.0.1:13037/mcp`.

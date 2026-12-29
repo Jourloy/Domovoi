@@ -16592,3 +16592,595 @@ async fn an_assistant_works_only_in_its_projects_and_takes_no_work() {
         .await;
     assert_eq!(kept["issue"]["creator"]["name"], "ChatGPT");
 }
+
+/// A client that signs in through OAuth and speaks to the MCP server like one with a handshake.
+struct Connector<'a> {
+    api: &'a Api,
+    token: String,
+}
+
+impl Connector<'_> {
+    async fn rpc(&self, method: &str, params: Value) -> Value {
+        let message = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
+        self.api
+            .ok(Method::POST, "/mcp", &self.token, Some(message))
+            .await
+    }
+
+    /// The answer of a tool, or what it says when it fails.
+    async fn call(&self, name: &str, arguments: Value) -> Result<Value, String> {
+        let done = self
+            .rpc("tools/call", json!({"name": name, "arguments": arguments}))
+            .await;
+        let text = done["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{name}: {done}"))
+            .to_owned();
+        if done["result"]["isError"] == true {
+            return Err(text);
+        }
+        Ok(serde_json::from_str(&text).unwrap_or(Value::String(text)))
+    }
+
+    async fn does(&self, name: &str, arguments: Value) -> Value {
+        self.call(name, arguments.clone())
+            .await
+            .unwrap_or_else(|error| panic!("{name} {arguments}: {error}"))
+    }
+}
+
+/// Posts a form to an address of OAuth.
+async fn form(api: &Api, path: &str, fields: &[(&str, &str)]) -> (StatusCode, Value) {
+    let url = reqwest::Url::parse_with_params("http://localhost", fields).unwrap();
+    let response = api
+        .http
+        .post(format!("{}{path}", api.base))
+        .header("content-type", "application/x-www-form-urlencoded")
+        .body(url.query().unwrap_or_default().to_owned())
+        .send()
+        .await
+        .unwrap();
+    let status = response.status();
+    (status, response.json().await.unwrap_or_default())
+}
+
+/// What an address has in its parameters.
+fn parameters(url: &Value) -> std::collections::HashMap<String, String> {
+    reqwest::Url::parse(url.as_str().unwrap())
+        .unwrap()
+        .query_pairs()
+        .into_owned()
+        .collect()
+}
+
+const SITE: &str = "https://domovoi.test";
+/// The pair of RFC 7636.
+const VERIFIER: &str = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+const CHALLENGE: &str = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+
+#[tokio::test]
+async fn a_connector_signs_in_by_oauth_and_works_only_where_the_owner_lets_it() {
+    use Method as M;
+    let s3 = std::env::var("MINIO_ENDPOINT_TEST")
+        .ok()
+        .map(|endpoint| storage::client(&endpoint, "minioadmin", "minioadmin"));
+    if let Some(s3) = &s3 {
+        storage::ensure_bucket(s3).await.unwrap();
+    }
+    let mut state = None;
+    let Some(api) = start_with(|app| {
+        app.s3 = s3.clone();
+        app.site = Some(SITE.into());
+        state = Some(app.clone());
+    })
+    .await
+    else {
+        return;
+    };
+    let pool = state.unwrap().pool;
+    let run = Uuid::new_v4().simple().to_string();
+    let owner = format!("human-owner-{run}");
+    let slug = format!("mcp-{}", &run[..12]);
+    let ws = format!("/api/v1/workspaces/{slug}");
+    let made = async |path: &str, body: Value| api.ok(M::POST, path, &owner, Some(body)).await;
+    made(
+        "/api/v1/workspaces",
+        json!({"name": "Studio", "slug": slug, "key": "MCP"}),
+    )
+    .await;
+    let project = async |name: &str| {
+        made(&format!("{ws}/projects"), json!({ "name": name })).await["project"]["id"].clone()
+    };
+    let (site, game) = (project("Site").await, project("Game").await);
+
+    // Without a token it is told where to learn how to sign in.
+    let ping = json!({"jsonrpc": "2.0", "id": 1, "method": "ping"});
+    let closed = async |token: &str| {
+        let request = api.http.post(format!("{}/mcp", api.base)).json(&ping);
+        let answer = request.bearer_auth(token).send().await.unwrap();
+        let told = answer.headers()["www-authenticate"].to_str().unwrap();
+        (answer.status(), told.to_owned())
+    };
+    let (status, told) = closed("dmo_wrong").await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert!(told.contains(&format!(
+        "resource_metadata=\"{SITE}/.well-known/oauth-protected-resource/mcp\""
+    )));
+    assert!(told.contains("error=\"invalid_token\""));
+    let about = "/.well-known/oauth-protected-resource/mcp";
+    let about = api.ok(M::GET, about, "", None).await;
+    assert_eq!(about["resource"], format!("{SITE}/mcp"));
+    assert_eq!(about["authorization_servers"], json!([SITE]));
+    let server = "/.well-known/oauth-authorization-server";
+    let server = api.ok(M::GET, server, "", None).await;
+    assert_eq!(server["issuer"], SITE);
+    assert_eq!(server["code_challenge_methods_supported"], json!(["S256"]));
+
+    // A client registers. The same one always gets the same id, whatever port it listens on.
+    let register = async |uris: Value| {
+        let body = json!({"client_name": "Test chat", "redirect_uris": uris});
+        api.send(M::POST, "/oauth/register", "", Some(body)).await
+    };
+    let back = "https://chat.test/callback";
+    let (status, client) = register(json!([back])).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let client = client["client_id"].as_str().unwrap().to_owned();
+    let (one, two) = (
+        register(json!(["http://localhost:1111/cb"])).await.1,
+        register(json!(["http://localhost:2222/cb"])).await.1,
+    );
+    assert_eq!(one["client_id"], two["client_id"]);
+    let (status, refused) = register(json!(["http://chat.test/callback"])).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(refused["error"], "invalid_redirect_uri");
+
+    // The owner sees who asks. What is wrong goes back to the client, but never to a strange address.
+    let request = |changed: &[(&str, &str)]| {
+        let resource = format!("{SITE}/mcp");
+        let mut fields = vec![
+            ("response_type", "code"),
+            ("client_id", &client),
+            ("redirect_uri", back),
+            ("code_challenge", CHALLENGE),
+            ("code_challenge_method", "S256"),
+            ("state", "a b"),
+            ("resource", &resource),
+        ];
+        for (name, value) in changed {
+            fields.retain(|(known, _)| known != name);
+            fields.push((name, value));
+        }
+        let url = reqwest::Url::parse_with_params("http://localhost", &fields).unwrap();
+        url.query().unwrap().to_owned()
+    };
+    const CONNECT: &str = "/api/v1/connections/oauth";
+    let ask = async |query: String| {
+        api.send(M::GET, &format!("{CONNECT}?{query}"), &owner, None)
+            .await
+    };
+    let (_, asked) = ask(request(&[])).await;
+    assert_eq!(
+        asked["client"],
+        json!({"name": "Test chat", "host": "chat.test"})
+    );
+    assert_eq!(asked["before"], json!([]));
+    let no = parameters(&asked["back"]);
+    assert_eq!(no["error"], "access_denied");
+    assert_eq!(no["state"], "a b");
+    assert_eq!(no["iss"], SITE);
+    for (changed, error) in [
+        (("code_challenge_method", "plain"), "invalid_request"),
+        (("code_challenge", "short"), "invalid_request"),
+        (("response_type", "token"), "unsupported_response_type"),
+        (("resource", "https://other.test/mcp"), "invalid_target"),
+    ] {
+        let (_, wrong) = ask(request(&[changed])).await;
+        assert_eq!(parameters(&wrong["redirect"])["error"], error);
+    }
+    for changed in [
+        ("redirect_uri", "https://evil.test/callback"),
+        ("client_id", "dmc_nothing"),
+        ("client_id", ""),
+    ] {
+        assert_eq!(ask(request(&[changed])).await.0, StatusCode::BAD_REQUEST);
+    }
+
+    // Only an owner allows it, and chooses the projects.
+    let allow = async |who: &str, query: String, projects: &[&Value], read_only: bool| {
+        let body = json!({"request": query, "workspace": slug, "name": "Chat", "projectIds": projects, "readOnly": read_only});
+        api.send(M::POST, CONNECT, who, Some(body)).await
+    };
+    let stranger = format!("human-stranger-{run}");
+    let (status, _) = allow(&stranger, request(&[]), &[&site], false).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = allow(&owner, request(&[]), &[], false).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let code = async |read_only: bool| {
+        let (_, allowed) = allow(&owner, request(&[]), &[&site], read_only).await;
+        let back = parameters(&allowed["redirect"]);
+        assert_eq!(back["iss"], SITE);
+        assert_eq!(back["state"], "a b");
+        back["code"].clone()
+    };
+    let trade = async |code: &str, verifier: &str| {
+        let fields = [
+            ("grant_type", "authorization_code"),
+            ("client_id", &client),
+            ("redirect_uri", back),
+            ("code", code),
+            ("code_verifier", verifier),
+        ];
+        form(&api, "/oauth/token", &fields).await
+    };
+    // A code without its verifier is spent.
+    let stolen = code(false).await;
+    for verifier in ["wrong", VERIFIER] {
+        let (status, refused) = trade(&stolen, verifier).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(refused["error"], "invalid_grant");
+    }
+    let (status, tokens) = trade(&code(false).await, VERIFIER).await;
+    assert_eq!(status, StatusCode::OK, "{tokens}");
+    assert_eq!(tokens["token_type"], "Bearer");
+    assert_eq!(tokens["scope"], "read write");
+    let list = format!("{ws}/assistants");
+    let shown = api.ok(M::GET, &list, &owner, None).await;
+    assert_eq!(shown["connector"], format!("{SITE}/mcp"));
+    assert_eq!(shown["assistants"].as_array().unwrap().len(), 1);
+    assert_eq!(shown["assistants"][0]["connector"], "chat.test");
+    assert_eq!(shown["assistants"][0]["connected"], true);
+    let it = format!("{list}/{}", shown["assistants"][0]["id"].as_str().unwrap());
+    assert_eq!(
+        api.status(M::POST, &format!("{it}/code"), &owner, None)
+            .await,
+        StatusCode::CONFLICT
+    );
+
+    // The token opens the MCP server and nothing else.
+    let token = tokens["access_token"].as_str().unwrap().to_owned();
+    for path in [ws.as_str(), "/api/v1/me"] {
+        assert_eq!(
+            api.status(M::GET, path, &token, None).await,
+            StatusCode::UNAUTHORIZED
+        );
+    }
+    assert_eq!(
+        api.status(M::POST, "/api/v1/mcp", &token, Some(ping.clone()))
+            .await,
+        StatusCode::UNAUTHORIZED
+    );
+    let chat = Connector { api: &api, token };
+    let hello = chat
+        .rpc("initialize", json!({"protocolVersion": "2025-06-18"}))
+        .await;
+    assert_eq!(hello["result"]["protocolVersion"], "2025-06-18");
+    let said = hello["result"]["instructions"].as_str().unwrap();
+    assert!(said.contains("Chat, an assistant of the owner in the workspace Studio"));
+    let started = json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
+    assert_eq!(
+        api.status(M::POST, "/mcp", &chat.token, Some(started))
+            .await,
+        StatusCode::ACCEPTED
+    );
+    assert_eq!(
+        api.status(M::GET, "/mcp", &chat.token, None).await,
+        StatusCode::METHOD_NOT_ALLOWED
+    );
+    let tools = chat.rpc("tools/list", json!({})).await["result"]["tools"].clone();
+    assert!(names(&tools, "name").contains(&"create_issue".to_owned()));
+
+    // Without a handshake each request says all by itself.
+    let modern = async |name: &str, method: &str| {
+        let meta = json!({"io.modelcontextprotocol/protocolVersion": "2026-07-28"});
+        let message =
+            json!({"jsonrpc": "2.0", "id": 7, "method": method, "params": {"_meta": meta}});
+        let answer = api
+            .http
+            .post(format!("{}/mcp", api.base))
+            .bearer_auth(&chat.token)
+            .header("mcp-protocol-version", "2026-07-28")
+            .header("mcp-method", name)
+            .json(&message)
+            .send()
+            .await
+            .unwrap();
+        (answer.status(), answer.json::<Value>().await.unwrap())
+    };
+    let (_, found) = modern("server/discover", "server/discover").await;
+    assert_eq!(found["result"]["supportedVersions"], json!(["2026-07-28"]));
+    assert_eq!(found["result"]["resultType"], "complete");
+    let (_, listed) = modern("tools/list", "tools/list").await;
+    assert_eq!(listed["result"]["cacheScope"], "private");
+    let (status, wrong) = modern("ping", "tools/list").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(wrong["error"]["code"], -32020);
+    assert_eq!(
+        modern("prompts/list", "prompts/list").await.0,
+        StatusCode::NOT_FOUND
+    );
+
+    // Its work: in its project only.
+    let issues = format!("{ws}/issues");
+    made(&issues, json!({"title": "Secret shop", "projectId": game})).await;
+    let around = chat.does("get_workspace", json!({})).await;
+    assert_eq!(names(&around["projects"], "name"), ["Site"]);
+    let status = around["statuses"][1]["name"].clone();
+    let new = json!({"title": "Shop window", "text": "Big", "status": status, "priority": 2, "add_label": ["ui"]});
+    let new = chat.does("create_issue", new).await;
+    assert_eq!(new["project"], "Site");
+    assert_eq!(new["labels"], json!(["ui"]));
+    let id = new["id"].clone();
+    let name = id.as_str().unwrap();
+    assert_eq!(new["url"], format!("{SITE}/w/{slug}/issue/{name}"));
+    let changed =
+        json!({"id": id, "title": "Shop door", "remove_label": ["UI"], "due": "2027-01-10"});
+    let changed = chat.does("update_issue", changed).await;
+    assert_eq!(changed["labels"], json!([]));
+    assert_eq!(changed["dueDate"], "2027-01-10");
+    let said = chat
+        .does("add_comment", json!({"id": id, "text": "Done?"}))
+        .await;
+    chat.does("edit_comment", json!({"id": said["id"], "text": "Done."}))
+        .await;
+    let read = chat.does("get_issue", json!({ "id": id })).await;
+    assert_eq!(read["description"], "Big");
+    assert_eq!(read["comments"][0]["body"], "Done.");
+    assert_eq!(read["comments"][0]["author"], "Chat");
+    let found = chat.does("search", json!({"query": "shop"})).await;
+    assert_eq!(names(&found["results"], "title"), ["Shop door"]);
+    let whole = chat.does("fetch", json!({ "id": id })).await;
+    assert!(whole["text"].as_str().unwrap().contains("Done."));
+    let listed = chat.does("list_issues", json!({"project": "site"})).await;
+    assert_eq!(listed.as_array().unwrap().len(), 1);
+    for (tool, arguments) in [
+        ("get_issue", json!({"id": "MCP-1"})),
+        ("fetch", json!({"id": "MCP-1"})),
+        ("add_comment", json!({"id": "MCP-1", "text": "x"})),
+        ("update_issue", json!({"id": id, "project": "Game"})),
+        ("update_issue", json!({ "id": id })),
+        ("update_issue", json!({"id": id, "status": "Nowhere"})),
+        ("create_issue", json!({"title": "x", "project": "Game"})),
+        ("get_issue", json!({"id": "../agents"})),
+        ("get_issue", json!({})),
+    ] {
+        assert!(
+            chat.call(tool, arguments.clone()).await.is_err(),
+            "{tool} {arguments}"
+        );
+    }
+
+    // The rest of what it can look at and write down.
+    let me = api.ok(M::GET, "/api/v1/me", &owner, None).await["id"].clone();
+    let article = json!({"topic": "How to pick a chair", "language": "en"});
+    let article = chat.does("create_article", article).await["id"].clone();
+    let text = json!({"id": article, "title": "Chairs", "slug": "chairs", "description": "About chairs", "text": "Sit."});
+    chat.does("add_article_version", text).await;
+    let read = chat.does("get_article", json!({ "id": article })).await;
+    assert_eq!(read["text"]["text"], "Sit.");
+    let stages = json!([{"stage": "brief", "enabled": true, "assigneeId": me}, {"stage": "publication", "enabled": true, "assigneeId": me}]);
+    let workflow = json!({"platforms": ["youtube"], "stages": stages});
+    let path = format!("{ws}/video-workflows/{}", site.as_str().unwrap());
+    api.ok(M::PUT, &path, &owner, Some(workflow)).await;
+    let video = chat.does("create_video", json!({"title": "Clip"})).await["id"].clone();
+    let contact =
+        json!({"name": "Anna", "email": "anna@example.com", "add_link": ["telegram=@anna"]});
+    let contact = chat.does("create_contact", contact).await["id"].clone();
+    let deal = json!({"title": "A bakery", "contact": contact, "amount": "1500 USD"});
+    let deal = chat.does("create_deal", deal).await["id"].clone();
+    let talk =
+        json!({"deal": deal, "channel": "email", "message": "Hello", "message_status": "draft"});
+    let talk = chat.does("start_conversation", talk).await["id"].clone();
+    let reply = json!({"id": talk, "message": "Hi", "from": "contact"});
+    chat.does("add_message", reply).await;
+    let talk = chat.does("get_conversation", json!({ "id": talk })).await;
+    assert_eq!(talk["messages"].as_array().unwrap().len(), 2);
+    let first = &talk["messages"][0]["id"];
+    chat.does("update_message", json!({"id": first, "message": "Hello!"}))
+        .await;
+    let ended = json!({"id": talk["id"], "result": "agreed"});
+    chat.does("update_conversation", ended).await;
+    let links = json!({"id": contact, "add_link": ["x=anna"], "remove_link": ["telegram=@anna"]});
+    let links = chat.does("update_contact", links).await["links"].clone();
+    assert_eq!(links.as_array().unwrap().len(), 1);
+    chat.does("update_deal", json!({"id": deal, "text": "Bread"}))
+        .await;
+    let read = chat.does("get_deal", json!({ "id": deal })).await;
+    assert_eq!(read["amount"], "1500 USD");
+    assert_eq!(read["contact"]["name"], "Anna");
+    let post = json!({"post_text": "News", "project": "Site"});
+    let post = chat.does("create_post", post).await["id"].clone();
+    chat.does(
+        "update_post",
+        json!({"id": post, "post_text": "Fresh news"}),
+    )
+    .await;
+    let read = chat.does("get_post", json!({ "id": post })).await;
+    assert_eq!(read["text"], "Fresh news");
+    let again = chat.does("repeat_post", json!({ "id": post })).await;
+    chat.does("delete_post", json!({"id": again["id"]})).await;
+    let full = chat.does("list_posts", json!({"full": true})).await;
+    assert_eq!(full.as_array().unwrap().len(), 1);
+    for (tool, arguments) in [
+        ("get_video", json!({ "id": video })),
+        ("fetch", json!({ "id": article })),
+        ("fetch", json!({ "id": video })),
+        ("fetch", json!({ "id": deal })),
+        ("list_articles", json!({})),
+        ("list_videos", json!({"project": "Site"})),
+        ("list_models", json!({})),
+        ("list_deals", json!({"stage": "sorted"})),
+        ("list_contacts", json!({"query": "anna"})),
+        ("get_contact", json!({ "id": contact })),
+        ("list_conversations", json!({ "deal": deal })),
+        ("list_telegram_channels", json!({})),
+        ("list_post_comments", json!({ "id": post })),
+    ] {
+        chat.does(tool, arguments).await;
+    }
+
+    // Files come as a text or from an address, and are looked at.
+    if s3.is_some() {
+        let note = json!({"id": id, "text": "# Plan", "file_name": "plan.md"});
+        let note = chat.does("add_file", note).await;
+        let shown = json!({"id": id, "attachment": note["attachment"]});
+        assert_eq!(chat.does("open_file", shown).await, "# Plan");
+        let mut dot = Vec::new();
+        {
+            let mut encoder = png::Encoder::new(&mut dot, 1, 1);
+            encoder.set_color(png::ColorType::Grayscale);
+            let mut writer = encoder.write_header().unwrap();
+            writer.write_image_data(&[0]).unwrap();
+        }
+        let shelf = dot.clone();
+        let picture = move || async move { ([("content-type", "image/png")], shelf.clone()) };
+        let shelf = Router::new().route("/dot", axum::routing::get(picture));
+        let file = json!({"download_url": format!("{}/dot", serve(shelf).await), "file_id": "f"});
+        let file = chat.does("add_file", json!({"id": id, "file": file})).await;
+        assert_eq!(file["file"], "dot.png");
+        assert!(file["markdown"].as_str().unwrap().starts_with("!["));
+        let look =
+            json!({"name": "open_file", "arguments": {"id": id, "attachment": file["attachment"]}});
+        let look = chat.rpc("tools/call", look).await["result"]["content"][0].clone();
+        assert_eq!(look["mimeType"], "image/png");
+        assert_eq!(look["data"], STANDARD.encode(&dot));
+        let cover = json!({"id": article, "text": "x", "file_name": "x.txt"});
+        chat.does("add_file", cover).await;
+        let upload = json!({"id": id, "file_name": "a.bin", "size": 3});
+        let upload = chat.does("prepare_upload", upload).await;
+        let link = upload["parts"][0].as_str().unwrap();
+        api.http.put(link).body("abc").send().await.unwrap();
+        let end = json!({"id": id, "upload": upload["upload"]});
+        assert_eq!(chat.does("finish_upload", end).await["size"], 3);
+    }
+
+    // The tokens are renewed. The one before still works for a moment, much later it ends the whole sign-in.
+    let refresh = async |token: &Value| {
+        let fields = [
+            ("grant_type", "refresh_token"),
+            ("client_id", &client),
+            ("refresh_token", token.as_str().unwrap()),
+        ];
+        form(&api, "/oauth/token", &fields).await
+    };
+    let first = tokens["refresh_token"].clone();
+    let (_, renewed) = refresh(&first).await;
+    assert_eq!(refresh(&first).await.0, StatusCode::OK);
+    assert_eq!(
+        refresh(&tokens["access_token"]).await.0,
+        StatusCode::BAD_REQUEST
+    );
+    let second = Connector {
+        api: &api,
+        token: renewed["access_token"].as_str().unwrap().to_owned(),
+    };
+    second.does("get_workspace", json!({})).await;
+    sqlx::query(
+        "UPDATE oauth_tokens t SET replaced_at = now() - interval '1 hour' FROM oauth_grants g
+         WHERE g.id = t.grant_id AND g.client_id = $1 AND t.replaced_at IS NOT NULL",
+    )
+    .bind(&client)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (_, dead) = refresh(&first).await;
+    assert_eq!(dead["error"], "invalid_grant");
+    assert_eq!(closed(&second.token).await.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        refresh(&renewed["refresh_token"]).await.0,
+        StatusCode::BAD_REQUEST
+    );
+
+    // It signs in again and stays the same assistant, now only reading.
+    let once = code(true).await;
+    let (_, tokens) = trade(&once, VERIFIER).await;
+    assert_eq!(tokens["scope"], "read");
+    let shown = api.ok(M::GET, &list, &owner, None).await["assistants"].clone();
+    assert_eq!(shown.as_array().unwrap().len(), 1);
+    assert_eq!(shown[0]["readOnly"], true);
+    let (_, asked) = ask(request(&[])).await;
+    assert_eq!(asked["before"][0]["projectIds"], json!([site]));
+    let chat = Connector {
+        api: &api,
+        token: tokens["access_token"].as_str().unwrap().to_owned(),
+    };
+    chat.does("get_issue", json!({ "id": id })).await;
+    let refused = chat
+        .call("add_comment", json!({"id": id, "text": "x"}))
+        .await;
+    assert!(refused.unwrap_err().contains("change nothing"));
+    let tools = chat.rpc("tools/list", json!({})).await["result"]["tools"].clone();
+    assert!(!names(&tools, "name").contains(&"create_issue".to_owned()));
+    // The owner widens its access on the site without a new sign-in.
+    let wider = json!({"name": "Chat", "projectIds": [site, game], "readOnly": false});
+    api.ok(M::PUT, &it, &owner, Some(wider)).await;
+    chat.does("get_issue", json!({"id": "MCP-1"})).await;
+    chat.does("add_comment", json!({"id": id, "text": "x"}))
+        .await;
+    // A client that asks only to read gets no more, whatever the page sends.
+    let (_, reads) = ask(request(&[("scope", "read offline_access")])).await;
+    assert_eq!(reads["readOnly"], true);
+
+    // A code that comes twice ends what it has given.
+    assert_eq!(trade(&once, VERIFIER).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(closed(&chat.token).await.0, StatusCode::UNAUTHORIZED);
+
+    // The client may leave by itself, and the owner may disconnect it.
+    let (_, tokens) = trade(&code(false).await, VERIFIER).await;
+    let access = tokens["access_token"].as_str().unwrap();
+    api.ok(M::POST, "/mcp", access, Some(ping.clone())).await;
+    let leave = [("token", tokens["refresh_token"].as_str().unwrap())];
+    assert_eq!(form(&api, "/oauth/revoke", &leave).await.0, StatusCode::OK);
+    assert_eq!(closed(access).await.0, StatusCode::UNAUTHORIZED);
+    let shown = api.ok(M::GET, &list, &owner, None).await["assistants"][0].clone();
+    assert_eq!(shown["connected"], false);
+    let (_, tokens) = trade(&code(false).await, VERIFIER).await;
+    api.ok(M::DELETE, &it, &owner, None).await;
+    let access = tokens["access_token"].as_str().unwrap();
+    assert_eq!(closed(access).await.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        refresh(&tokens["refresh_token"]).await.0,
+        StatusCode::BAD_REQUEST
+    );
+
+    // A client described at an address: the description has to be of that very address.
+    let described = |own: bool| {
+        Router::new().route(
+            "/client.json",
+            axum::routing::get(move |headers: HeaderMap| async move {
+                let host = headers["host"].to_str().unwrap().to_owned();
+                let id = if own {
+                    format!("http://{host}/client.json")
+                } else {
+                    "https://claude.ai/client.json".to_owned()
+                };
+                Json(json!({"client_id": id, "client_name": "Desk", "redirect_uris": ["http://localhost/callback"]}))
+            }),
+        )
+    };
+    let local = ("redirect_uri", "http://localhost:4321/callback");
+    let id = format!("{}/client.json", serve(described(true)).await);
+    let (_, asked) = ask(request(&[("client_id", &id), local])).await;
+    assert_eq!(asked["client"], json!({"name": "Desk", "host": ""}));
+    let id = format!("{}/client.json", serve(described(false)).await);
+    let (status, _) = ask(request(&[("client_id", &id), local])).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn without_its_address_a_server_has_no_connectors() {
+    let Some(api) = start(None).await else { return };
+    for path in [
+        "/.well-known/oauth-protected-resource/mcp",
+        "/.well-known/oauth-authorization-server",
+    ] {
+        assert_eq!(
+            api.status(Method::GET, path, "", None).await,
+            StatusCode::NOT_FOUND
+        );
+    }
+    let ping = json!({"jsonrpc": "2.0", "id": 1, "method": "ping"});
+    assert_eq!(
+        api.status(Method::POST, "/mcp", "dmo_x", Some(ping)).await,
+        StatusCode::NOT_FOUND
+    );
+}

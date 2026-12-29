@@ -152,6 +152,14 @@ chosen there. That is decided only by `guard` in `backend/src/assistants.rs`: a 
 id in requests goes to `PLACES`. An assistant (`kind = 'assistant'`) is neither a member nor an agent and must not appear in lists of
 them. What to send to an assistant is `frontend/lib/assistant.ts`: change it together with the commands of `desktop/assistant/main.js`.
 
+Assistants in a browser (Claude, ChatGPT) and programs that sign in by themselves connect without an app ("Connector" in `docs/api.md`):
+`backend/src/oauth.rs` signs them in, `backend/src/connector.rs` is the MCP server at `/mcp`. Such a connector is an assistant too and goes
+through the same `guard`. Its tools are described in `backend/src/connector.json` and done in `connector_tools.rs`, only through the routes of
+the API, never with SQL: a new command of `desktop/assistant/tools.js` usually needs one there as well. Its tokens open `/mcp` and nothing else. The
+addresses are standards of OAuth and MCP and stand at the site itself: a new one goes to `connectorTarget` in
+`frontend/lib/proxy-policy.ts` and to the `matcher` of `frontend/proxy.ts`. The consent page always shows where the access goes: the name of a
+client is only its own word.
+
 Whom `@name` in a comment calls is decided only by `backend/src/mentions.rs`: the site and the tray app take the ready `mentions` and
 do not parse the text themselves. The rules are in "Mentions" in `docs/api.md`.
 

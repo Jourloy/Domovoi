@@ -602,6 +602,11 @@ The formats of the report and of the API responses are described in "YouTube cha
 - Claude Code, Codex and Antigravity that a person starts on a computer with the tray app connect to its local MCP
   server without a key: `http://127.0.0.1:13036/<claude|codex|antigravity>` ("In your own sessions" in the project's
   README).
+- An AI assistant in a browser, such as Claude or ChatGPT, is added there as a connector with the address `<origin>/mcp` and signs in
+  with OAuth. `/oauth/authorize` (`components/authorize.tsx`) is where an owner chooses its projects and access. `/mcp`,
+  `/oauth/token|register|revoke` and `/.well-known/oauth-*` are passed on to the API by `lib/connector-route.ts`; the list is
+  `connectorTarget` in `lib/proxy-policy.ts`, and `proxy.ts` must not add a language to them. `APP_ORIGIN` here and `SITE_URL` in the
+  API have to be the same address. The rules are in "Connector" in `docs/api.md`.
 - An AI assistant with a computer of its own is invited in "Settings → Assistants" (`components/assistants.tsx`): an owner
   chooses its projects and gets a one-time code and the prompt to send (`lib/assistant.ts`). The prompt without a code is
   next to the downloads, if the release has `assistant.json`. The rules are in "Assistants" in `docs/api.md`.

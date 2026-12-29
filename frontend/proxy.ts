@@ -24,5 +24,5 @@ export function proxy(request: NextRequest) {
 	return response;
 }
 
-/** Not the API, the start of a sign-in with a provider, and pictures. */
-export const config = {matcher: ["/((?!api/|auth/|_next/|desktop/|[\\w-]+\\.(?:ico|png|svg)$).*)"]};
+/** Not the API, the start of a sign-in with a provider, what assistants connect through (`connector-route.ts`), and pictures. */
+export const config = {matcher: ["/((?!api/|auth/|mcp$|oauth/(?:token|register|revoke)$|\\.well-known/|_next/|desktop/|[\\w-]+\\.(?:ico|png|svg)$).*)"]};
