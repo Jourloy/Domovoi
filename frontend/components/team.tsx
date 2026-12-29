@@ -181,7 +181,7 @@ export function TeamSettings() {
 								projectId={projectId}
 								team={team}
 								standards={roles.standards}
-								modelsOf={agentId => commonReport(computersOf(state), agentId)?.models ?? []}
+								reportOf={agentId => commonReport(computersOf(state), agentId)}
 								onSaved={async () => {
 									await load();
 									close();
@@ -271,7 +271,7 @@ function RoleEditor({
 	projectId,
 	team,
 	standards,
-	modelsOf,
+	reportOf,
 	onSaved,
 	onClose,
 }: {
@@ -281,7 +281,7 @@ function RoleEditor({
 	projectId: string | null;
 	team: TeamRole[];
 	standards: Roles["standards"];
-	modelsOf: (agentId: string) => string[];
+	reportOf: (agentId: string) => ReturnType<typeof commonReport>;
 	onSaved: () => Promise<void>;
 	onClose: () => void;
 }) {
@@ -385,7 +385,7 @@ function RoleEditor({
 								options={agents.map(agent => ({value: agent.id, label: `${agent.name}${able(agent.id) ? "" : t(" (cannot draw)")}`, disabled: !able(agent.id)}))}
 							/>
 							<ModelSelect
-								models={modelsOf(hand.agentId)}
+								models={reportOf(hand.agentId)?.models ?? []}
 								name={t("Agent {n}", {n: index + 1})}
 								value={hand.model}
 								onChange={model => setHand(index, {...hand, model})}
@@ -415,6 +415,9 @@ function RoleEditor({
 								? t("Writes issues up, gives them to roles and does the ones no role fits.")
 								: t("Several agents take turns, work side by side and stand in for each other. The same agent can be added more than once.")}
 					</FieldDescription>
+					{draft.hands.some(hand => reportOf(hand.agentId)?.efforts.length) ? (
+						<FieldDescription>{t("The reasoning level is set on the agent’s card and is the same in all its roles.")}</FieldDescription>
+					) : null}
 				</fieldset>
 				<Field>
 					<FieldLabel htmlFor={`${id}-instructions`}>{t("Your instructions")}</FieldLabel>

@@ -3937,6 +3937,7 @@
 	"The reason a metric is missing takes 1 to 300 characters.": "缺少指标的原因长度须为 1 到 300 个字符。",
 	"The reason for a new scenario takes 1 to 300 characters.": "更换场景的原因长度须为 1 到 300 个字符。",
 	"The reason is under “On the blog”. Once it is fixed, send the article again.": "原因见“博客上的情况”。问题解决后，请重新发送文章。",
+	"The reasoning level is set on the agent’s card and is the same in all its roles.": "推理强度在智能体的卡片上设置，在其所有角色中都相同。",
 	"The recurring issue is paused": "重复任务已暂停",
 	"The reference is ready": "参考图已完成",
 	"The references will come back to you for review.": "参考图会重新交给你审核。",
