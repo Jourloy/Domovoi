@@ -89,6 +89,13 @@ async fn main() -> anyhow::Result<()> {
     }
     let pool = sqlx::postgres::PgPoolOptions::new()
         .max_connections(10)
+        // PostgreSQL would compile the long queries of lists anew at every request, which takes far longer than running them.
+        .after_connect(|connection, _| {
+            Box::pin(async move {
+                sqlx::query("SET jit = off").execute(connection).await?;
+                Ok(())
+            })
+        })
         .connect(&env::var("DATABASE_DSN")?)
         .await?;
     migrate(&pool).await?;
