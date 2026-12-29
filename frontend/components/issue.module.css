@@ -248,8 +248,11 @@
 	font-size: 13px;
 	line-height: 1.6;
 }
+.download,
 .danger {
 	justify-self: start;
+}
+.danger {
 	color: var(--a00-danger);
 }
 

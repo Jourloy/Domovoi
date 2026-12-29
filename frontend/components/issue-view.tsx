@@ -1,6 +1,6 @@
 "use client";
 
-import {CheckIcon, Maximize2Icon, PencilIcon, PlusIcon, RotateCcwIcon, Trash2Icon, XIcon} from "lucide-react";
+import {CheckIcon, DownloadIcon, Maximize2Icon, PencilIcon, PlusIcon, RotateCcwIcon, Trash2Icon, XIcon} from "lucide-react";
 import {Fragment, useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode} from "react";
 import {Button, OnFoil} from "@jourloy/00/cast/button";
 import {atmosphereCastProps} from "@jourloy/00/components/AtmosphereCast";
@@ -45,7 +45,7 @@ import {DraftFiles, useDraftFiles} from "./draft-files";
 import {ReportCards} from "./evaluation-report";
 import {ArchiveNotice} from "./archive";
 import {GoalSteps, IssueMark, LightMark} from "./issue-kind";
-import {ConfirmDeleteIssue} from "./issue-menu";
+import {ConfirmDeleteIssue, downloadIssue} from "./issue-menu";
 import {Markdown} from "./markdown";
 import {MentionTextarea} from "./mention-textarea";
 import {AssigneePicker, DueDatePicker, LabelsPicker, PriorityPicker, ProjectPicker, StatusPicker} from "./pickers";
@@ -200,6 +200,20 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 		/>
 	);
 
+	const download = (
+		<Button
+			variant="ghost"
+			size={panel ? "icon-sm" : "sm"}
+			className={styles.download}
+			aria-label={t("Download Markdown")}
+			title={t("Download Markdown")}
+			onClick={() => void downloadIssue(ws.slug, issue.identifier)}
+		>
+			<DownloadIcon aria-hidden="true" strokeWidth={1.5} />
+			{panel ? null : t("Download Markdown")}
+		</Button>
+	);
+
 	const crumbs = (
 		<nav className={styles.crumbs} aria-label={t("Breadcrumbs")}>
 			<Link href={`/w/${ws.slug}/issues`}>{t("Issues")}</Link>
@@ -335,6 +349,7 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 						{crumbs}
 						<div className={styles.panelActions}>
 							{remove}
+							{download}
 							<Button
 								variant="ghost"
 								size="icon-sm"
@@ -467,6 +482,7 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 					<p className={styles.facts}>
 						{issue.creator.kind === "app" ? rich("Created by {name} (agent) <time>{ago}</time>, updated <time2>{ago2}</time2>.", {name: issue.creator.name || t("a member"), time: text => <time dateTime={issue.createdAt} title={formatDateTime(issue.createdAt)}>{text}</time>, ago: ago(issue.createdAt), time2: text => <time dateTime={issue.updatedAt} title={formatDateTime(issue.updatedAt)}>{text}</time>, ago2: ago(issue.updatedAt)}) : rich("Created by {name} <time>{ago}</time>, updated <time2>{ago2}</time2>.", {name: issue.creator.name || t("a member"), time: text => <time dateTime={issue.createdAt} title={formatDateTime(issue.createdAt)}>{text}</time>, ago: ago(issue.createdAt), time2: text => <time dateTime={issue.updatedAt} title={formatDateTime(issue.updatedAt)}>{text}</time>, ago2: ago(issue.updatedAt)})}
 					</p>
+					{download}
 					{remove}
 				</aside>
 			)}

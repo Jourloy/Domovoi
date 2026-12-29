@@ -2,6 +2,7 @@
 
 import {
 	CircleDashedIcon,
+	DownloadIcon,
 	ExternalLinkIcon,
 	FolderIcon,
 	HashIcon,
@@ -27,8 +28,9 @@ import {
 import {DropdownMenuCheckboxItem, DropdownMenuLinkItem} from "@jourloy/00/cast/dropdown-menu";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
-import {errorText, type Issue, type IssuePatch} from "@/lib/api";
+import {api, errorText, type Issue, type IssuePatch} from "@/lib/api";
 import {statusesFor} from "@/lib/format";
+import {issueMarkdown} from "@/lib/issue-markdown";
 import {issuePage} from "@/lib/issues";
 import {t} from "@/lib/language";
 import {PauseDialog} from "./agent-pauses";
@@ -51,6 +53,21 @@ async function copy(text: string, done: string) {
 		toast.add({title: done});
 	} catch {
 		toast.add({title: t("The browser did not allow copying the text."), type: "error"});
+	}
+}
+
+/** Saves an issue with its comments as a Markdown file. */
+export async function downloadIssue(slug: string, identifier: string) {
+	try {
+		const [loaded, {comments}] = await Promise.all([api.issue(slug, identifier), api.comments(slug, identifier)]);
+		const text = issueMarkdown({...loaded, comments, url: `${window.location.origin}/w/${slug}/issue/${identifier}`});
+		const link = document.createElement("a");
+		link.href = URL.createObjectURL(new Blob([text], {type: "text/markdown;charset=utf-8"}));
+		link.download = `${identifier}.md`;
+		link.click();
+		window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+	} catch (cause) {
+		toast.add({title: errorText(cause, t("Could not load the issue")), type: "error"});
 	}
 }
 
@@ -100,6 +117,13 @@ export function IssueMenu({
 						<HashIcon {...icon} />
 						{t("Copy issue number")}
 					</ContextMenuItem>
+					{/* What a video, a model, an article or a deal consists of is not in the issue itself. */}
+					{staged ? null : (
+						<ContextMenuItem onClick={() => void downloadIssue(ws.slug, issue.identifier)}>
+							<DownloadIcon {...icon} />
+							{t("Download Markdown")}
+						</ContextMenuItem>
+					)}
 					<ContextMenuSeparator />
 					{staged ? null : (
 						<ContextMenuSub>
