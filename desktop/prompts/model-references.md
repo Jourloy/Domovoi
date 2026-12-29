@@ -13,7 +13,7 @@ Read it with `domovoi model {{id}}`: the owner's description, the instructions o
 Settle before you draw, from the owner's words first, the instructions second, the project third:
 - what the thing is, what it is for in the project, from which side and how far away it is seen;
 - the style in terms that can be drawn: how realistic, how the proportions are exaggerated, how round the edges are, flat colours or painted or photographed surfaces, how worn it is, how it is lit;
-- its real size in metres;
+- its real size in metres, and what of it is fixed. If the owner or the project fixes width, depth and height (a slot, a mount, a hitbox), their ratio is the proportions of the whole object with everything that sticks out of it: write it into every request, because a picture with other proportions cannot be built to that size. If they do not, settle one of the three, and take the other two from the finished sheet;
 - which parts move, open, come off or change, and how;
 - the limits: polygons, textures, the engine, the file format.
 
@@ -28,7 +28,7 @@ Use your own image generation tool, not a drawing made with code, and not pictur
 Draw one after another, each in its own request, and give the key art as a reference picture to every request after the first: otherwise every picture shows a different object. With Codex, open a local picture first, so that the tool sees it; with Antigravity, pass its path to the tool.
 
 1. `key-art.png`: the whole model in a three-quarter view from slightly above, in its style, materials and light, on a plain light grey background. It settles the look. Go on only when it is right.
-2. `model-sheet.png`: the model card the modeller measures by, in landscape. Front, right side, back and top of the same object in one row or a strict grid: orthographic, with no perspective, all in one scale, standing on one ground line, the same height in each view, not overlapping and not cropped. Neutral even light without cast shadows, plain background. A character stands in an A-pose, with arms away from the body, fingers apart and a calm face; a thing is closed and at rest.
+2. `model-sheet.png`: the model card the modeller measures by, in landscape. Front, side, back and top of the same object in one row or a strict grid, the side view with the front of the object pointing to the right and the top view with the front at the bottom: orthographic, with no perspective, all in one scale, standing on one ground line, the same height in each view, not overlapping and not cropped. Neutral even light without cast shadows, plain background. A character stands in an A-pose, with arms away from the body, fingers apart and a calm face; a thing is closed and at rest.
 3. `details.png`, only if the first two leave something the modeller cannot make out: close-ups of what the sheet is too small for: joints, fasteners, edges, the face and hands of a character, the inside of what opens, the underside if it is ever seen. Show each material as a sample next to the part that has it.
 4. `surfaces.png`: what is painted on the model rather than built, drawn flat and from straight ahead for the modeller to take as textures: each material as an even square patch, and each detail that belongs to the surface (the nostrils, the inside of an ear, the eyes, the mouth, a stain, a seam, a label) with a margin of its material around it. No light, no shadows, no highlights, no perspective, the colours of the key art. Draw it only if there is such a drawn detail or a patterned material: plain colours and simple finishes go into the table of parts in words.
 5. `states.png`, only if something moves or changes: the key poses of each animation or each state (closed and open, whole and broken), with the same camera for all of them.
@@ -53,10 +53,16 @@ Sizes and names go into your text, not into the pictures: drawn letters come out
 ## Check each picture before it is shown
 
 Open every picture and compare it with the key art and the description, part by part:
-- the same parts, in the same number and places, in every view; what is on the left of the front view is on the right of the back one;
+- the same parts, in the same number and places, in every view and in the key art; what is on the left of the front view is on the right of the back one. Count them: legs, bolts, handles, straps;
 - the views on the sheet really are orthographic, of equal height and on one line;
 - nothing is cropped, melted together or impossible to build; every part that moves has room to;
 - the style and the colours are those of the description, and nobody's logo or text has got in.
+
+Then measure the sheet, because the eye passes over a tenth of the height. `{{match}}` compares its views with each other, with the size and with the key art; how to write its `match.json` is said at the top of the file. Give it the three sizes if they are fixed, a box around each view and 8 to 12 corners of the main body that are seen both in the key art and in two views of the sheet, each found in an enlarged piece of the picture. Run it in your folder, outside the command sandbox, since Blender needs the graphics card:
+
+`domovoi heavy -- blender --background --factory-startup --python-exit-code 1 --python "{{match}}" -- match.json`
+
+If `blender` is not in PATH, look where programs are usually installed (`/Applications/Blender.app/Contents/MacOS/Blender` on a Mac). Each line that begins with OFF is a contradiction the modeller would have to guess about. Draw the sheet again with the right ratio in the request until the lines `size:` and `key art:` are within the limit. Without Blender take the same measures from the pictures yourself.
 
 Correct what is wrong with an edit that names only the fault, or draw the picture again. After two tries at one picture take the best and write in the text what in it is not to be copied. A modeller follows the sheet to the millimetre, so never pass over a contradiction in silence: say which picture is right.
 
@@ -65,7 +71,7 @@ Correct what is wrong with an edit that names only the fault, or draw the pictur
 Write the model card in Markdown, in the language of the description, short enough to check in two minutes:
 1. what it is and the style, in two sentences;
 2. each picture under its own heading, as `![what it shows](PATH)`, the key art first;
-3. the size: width, depth and height in metres, and where the origin is;
+3. the size: width, depth and height in metres, in the proportions the sheet has, which of them the owner or the project has fixed, and where the origin is;
 4. the parts as a table: part, shape and size, material, colour as hex, separate object or not, what it turns around or slides along;
 5. the details as a second table: detail, how it is made, which picture shows it. How it is made is one of: geometry (it changes the outline or catches light from the side), the form of the mesh itself (a hollow or a swelling of a continuous surface: a nostril, an eye socket, the bowl of an ear), a texture (colour and drawing), a normal map (fine relief). Many need two of them: a nostril is a hollow in the snout with dark paint in it. Nothing that grows out of a living surface is a separate solid stuck onto it;
 6. the animations the modeller has to make: name, what moves, length in seconds, loop or not. Take those the owner asked for; if none were named, propose the two or three this thing cannot do without in the project, or say that it has none;

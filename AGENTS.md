@@ -174,6 +174,8 @@ out anew, and the site draws the same way in `modelRoute` and `stageRole` (`fron
 Antigravity draws. A person accepts the pictures and the model unless the role has `autoAccept`; only `models::takes` decides that. With
 several modelers the lead splits the work into parts (`model_parts`) and they do them in parallel. A part is a separate run in the tray
 app with a number like `DOM-12#2` and a session of its own.
+Proportions are measured, not judged by eye: `desktop/prompts/match.py` runs in Blender and compares the size in the card, the model
+sheet, the key art and the model. The artist, the modeler and the checker run it, the prompts give them its path as `{{match}}`.
 A reference (`is_reference`) is the same row that ends with accepted drawings, with its own section on the site. A person can turn it
 into an issue, a model, a set or an animation (`models::turn`): the number and the files stay, and an issue no longer has a row in
 `models`.

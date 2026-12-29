@@ -447,7 +447,7 @@ class Runner extends EventEmitter {
   }
 
   task(job, projectType) {
-    const vars = { ...job.vars };
+    const vars = { ...job.vars, match: path.join(this.promptsDir, 'match.py') };
     if (['check', 'groom', 'comment'].includes(job.kind)) vars.light = this.template('light', {});
     if (job.staged === 'build') {
       vars.scope = this.template('build-scope', {});
