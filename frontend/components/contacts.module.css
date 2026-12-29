@@ -195,19 +195,12 @@
 	gap: 12px;
 	min-width: 0;
 	padding: 16px;
-	border: 1px solid var(--a00-border);
-	background: var(--a00-surface);
 }
 .out {
 	margin-left: 48px;
 }
 .in {
 	margin-right: 48px;
-	background: var(--a00-soft);
-}
-.unsent {
-	border-style: dashed;
-	border-color: var(--a00-ink);
 }
 .messageHead,
 .messageFoot {

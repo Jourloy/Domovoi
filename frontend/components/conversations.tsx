@@ -717,7 +717,7 @@ function MessageItem({message, contact, onChanged}: {message: Message; contact: 
 
 	if (draft) {
 		return (
-			<li className={`${styles.message} ${out ? styles.out : styles.in}`}>
+			<li {...sheet} className={`${styles.message} ${out ? styles.out : styles.in}`}>
 				<form
 					className={styles.newMessage}
 					noValidate
@@ -741,7 +741,7 @@ function MessageItem({message, contact, onChanged}: {message: Message; contact: 
 	}
 
 	return (
-		<li className={`${styles.message} ${out ? styles.out : styles.in} ${unsent ? styles.unsent : ""}`}>
+		<li {...sheet} className={`${styles.message} ${out ? styles.out : styles.in}`}>
 			<div className={styles.messageHead}>
 				<strong>{out ? t("Us") : contact.name}</strong>
 				{message.sentAt ? <span className={styles.quiet}>{formatDateTime(message.sentAt)}</span> : null}

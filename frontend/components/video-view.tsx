@@ -1116,7 +1116,7 @@ function Post({
 	};
 
 	return (
-		<li className={styles.post}>
+		<li {...sheet} className={styles.post}>
 			<div className={styles.postHead}>
 				<h4 className={styles.postName}>{name}</h4>
 				{post.scheduledAt ? <span className={styles.out}>{t("Scheduled for {dateTime}", {dateTime: formatDateTime(post.scheduledAt)})}</span> : null}
