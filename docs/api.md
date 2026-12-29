@@ -2069,7 +2069,9 @@ a blog is connected has the same text.
 type Blog = { address: string | null; languages: string[]; works: boolean | null; error: string; checkedAt: string | null; issue: string | null };
 ```
 
-- The address is `https://`, open to the internet and without redirects. The key is encrypted with `SECRETS_KEY`: without it 409.
+- The address is `https://`, open to the internet and without redirects. A blog next to the API, whose name leads from there into its
+  own network, needs its hosts in `TRUSTED_HOSTS` of the API (`blog.example.com,example.com`: the one that takes articles and the one
+  of the pages); only port 443 of them is open. The key is encrypted with `SECRETS_KEY`: without it 409.
 - A language that failed is sent again in 1, 5, 30, 120 and 720 minutes after `5xx`, `408`, `429` and silence; after other answers it
   waits for a person.
 - Half a minute after sending the API opens the page the blog has named and writes down in `live` what search engines find there.

@@ -975,9 +975,13 @@ async fn fetched(address: &str) -> Result<(Vec<u8>, String), Fail> {
     let mut address = address.to_owned();
     // Each step is checked like the first one: a redirect must not lead inside either.
     for _ in 0..4 {
-        let (http, url) = outside::client(&address, Duration::from_secs(40))
+        let (http, url) = outside::client(&address, Duration::from_secs(40), &[])
             .await
-            .map_err(fail)?;
+            // Only blogs may be inside: the advice about TRUSTED_HOSTS would not help here.
+            .map_err(|error| match error {
+                outside::INSIDE => fail(outside::NOT_PUBLIC),
+                error => fail(error),
+            })?;
         let mut answer = http
             .get(url.clone())
             .send()

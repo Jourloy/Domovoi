@@ -102,6 +102,12 @@ async fn main() -> anyhow::Result<()> {
     let mut app = App::new(pool, cfg)?;
     app.s3 = storage;
     app.site = optional("SITE_URL").map(|site| site.trim_end_matches('/').into());
+    app.trusted = optional("TRUSTED_HOSTS")
+        .unwrap_or_default()
+        .split(',')
+        .map(|host| host.trim().to_lowercase())
+        .filter(|host| !host.is_empty())
+        .collect();
     app.services.tripo.redirect = optional("TRIPO_REDIRECT_URI");
     app.services.meshy.redirect = optional("MESHY_REDIRECT_URI");
     app.secrets = optional("SECRETS_KEY")

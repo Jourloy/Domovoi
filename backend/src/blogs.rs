@@ -157,7 +157,9 @@ pub async fn put(
 ) -> R<Json<Value>> {
     let ws = owned(&app, &viewer, &slug, project).await?;
     let address = text(&input.address, 500, outside::NOT_PUBLIC)?;
-    outside::client(&address, PATIENCE).await.map_err(E::Bad)?;
+    outside::client(&address, PATIENCE, &app.trusted)
+        .await
+        .map_err(E::Bad)?;
     let saved = sqlx::query("UPDATE blogs SET address = $2 WHERE project_id = $1")
         .bind(project)
         .bind(&address)
@@ -273,10 +275,10 @@ async fn send(app: &App, project: Uuid, id: &str, message: &Value) -> Result<Val
         .ok_or(Fail::lasting(
             "The key of the blog cannot be read. Make a new one.",
         ))?;
-    let (client, url) = outside::client(&address, PATIENCE)
+    let (client, url) = outside::client(&address, PATIENCE, &app.trusted)
         .await
         .map_err(|error| Fail {
-            lasting: error == outside::NOT_PUBLIC,
+            lasting: error != outside::SILENT,
             ..Fail::passing(error)
         })?;
     let body = message.to_string();
@@ -702,8 +704,8 @@ fn seen(html: &str, url: &Url, others: &[(String, String)]) -> Vec<(&'static str
 const PAGE: usize = 3 * 1024 * 1024;
 
 /// The page at an address: `None` if it does not open; and whether its headers keep search engines away.
-async fn read(address: &str) -> Option<(String, bool)> {
-    let (client, url) = outside::client(address, Duration::from_secs(20))
+async fn read(app: &App, address: &str) -> Option<(String, bool)> {
+    let (client, url) = outside::client(address, Duration::from_secs(20), &app.trusted)
         .await
         .ok()?;
     let response = client.get(url).send().await.ok()?;
@@ -719,11 +721,11 @@ async fn read(address: &str) -> Option<(String, bool)> {
 }
 
 /// Whether the map of the site names the page; a map of maps is followed one step down.
-async fn mapped(url: &Url) -> bool {
+async fn mapped(app: &App, url: &Url) -> bool {
     let Ok(root) = url.join("/sitemap.xml") else {
         return false;
     };
-    let Some((map, _)) = read(root.as_str()).await else {
+    let Some((map, _)) = read(app, root.as_str()).await else {
         return false;
     };
     let places = |map: &str| -> Vec<String> {
@@ -742,7 +744,7 @@ async fn mapped(url: &Url) -> bool {
     }
     if map.contains("<sitemapindex") {
         for child in list.iter().take(20) {
-            if let Some((map, _)) = read(child).await
+            if let Some((map, _)) = read(app, child).await
                 && has(&places(&map))
             {
                 return true;
@@ -761,13 +763,13 @@ async fn look(app: &App, issue: Uuid, language: &str, address: &str) -> R<()> {
     .bind(language)
     .fetch_all(&app.pool)
     .await?;
-    let page = read(address).await;
+    let page = read(app, address).await;
     let mut list = vec![("opens", page.is_some())];
     if let (Some((html, hidden)), Ok(url)) = (&page, Url::parse(address)) {
         for (name, ok) in seen(html, &url, &others) {
             list.push((name, ok && !(name == "indexed" && *hidden)));
         }
-        list.push(("sitemap", mapped(&url).await));
+        list.push(("sitemap", mapped(app, &url).await));
     }
     let list: Value = list
         .iter()

@@ -1762,6 +1762,7 @@
 	"For review": "待审核",
 	"For the check, the key needs access to the subscription details. The key is saved after you choose agents. The server stores it encrypted. Agents never see it.": "检查时，密钥需要有权读取订阅信息。选择智能体后密钥才会保存。服务器加密存储密钥，智能体看不到它。",
 	"For the deal {deal}": "用于交易 {deal}",
+	"For the server of Domovoi this address is inside its own network. If the server is yours, add the host to TRUSTED_HOSTS in its settings.": "对 Domovoi 服务器来说，这个地址位于它自己的内部网络中。如果服务器是你的，请在服务器设置中把该主机加入 TRUSTED_HOSTS。",
 	"For you": "等你处理",
 	"For your AI assistant": "供您的 AI 助手使用",
 	"For {name}": "客户：{name}",

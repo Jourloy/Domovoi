@@ -203,7 +203,8 @@ Whose a stage is, only `article_hand` in the database decides, and the site draw
 owner's private knowledge, and a stage that gets it has no web (`READS_WEB` in `desktop/src/runner.js`, `backend/src/knowledge.rs`):
 keep it so. Each stage is a conversation of its own, its prompt is `desktop/prompts/article-*.md`. Only a person accepts.
 The API sends articles to blogs by itself (`backend/src/blogs.rs`). The contract of the blog is `backend/src/blog.md`: people's sites
-already follow it, so only add to it. Requests to addresses people have typed go through `backend/src/outside.rs`. The key of a
+already follow it, so only add to it. Requests to addresses people have typed go through `backend/src/outside.rs`; only
+those to blogs may go to the hosts in `TRUSTED_HOSTS`, which stand next to the server. The key of a
 blog is shown once and never gets into the issue, a log or an answer.
 A person chooses whether readers see the sources (`show_sources`): agents mark the facts either way, only what goes out has no marks.
 Pictures are asked for too (`pictures`: `drawn`, `found` or both). Whose a found picture is and on what terms the app takes from the

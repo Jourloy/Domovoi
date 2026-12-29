@@ -118,6 +118,8 @@ pub struct App {
     pub updates: Option<Arc<updates::Updates>>,
     /// The address of the site, without a slash at the end: assistants in a browser connect to it (`oauth.rs`).
     pub site: Option<Arc<str>>,
+    /// Hosts of blogs that may be next to the server, in its own network (`outside.rs`).
+    pub trusted: Arc<[String]>,
 }
 
 pub struct Cfg {
@@ -152,6 +154,7 @@ impl App {
             telemetry: None,
             updates: None,
             site: None,
+            trusted: Arc::default(),
         })
     }
 

@@ -9,6 +9,7 @@ use std::{
 
 pub(crate) const NOT_PUBLIC: &str =
     "The address must begin with https:// and be open to the internet.";
+pub(crate) const INSIDE: &str = "For the server of Domovoi this address is inside its own network. If the server is yours, add the host to TRUSTED_HOSTS in its settings.";
 pub(crate) const SILENT: &str = "The address does not answer.";
 
 /// A development build also talks to the computer it runs on.
@@ -42,10 +43,12 @@ fn public(ip: IpAddr) -> bool {
 }
 
 /// A client that goes only to the address and does not follow redirects. The name is looked up once, here, so it cannot
-/// change its mind between the check and the request.
+/// change its mind between the check and the request. `trusted` are hosts that may be next to the server: only their usual
+/// port, the others belong to something else.
 pub(crate) async fn client(
     address: &str,
     timeout: Duration,
+    trusted: &[String],
 ) -> Result<(Client, Url), &'static str> {
     let url = Url::parse(address.trim()).map_err(|_| NOT_PUBLIC)?;
     let host = url.host_str().ok_or(NOT_PUBLIC)?.to_owned();
@@ -60,9 +63,13 @@ pub(crate) async fn client(
         .collect();
     let home = |ip: IpAddr| ip.is_loopback() || ip == IpAddr::V6(Ipv6Addr::LOCALHOST);
     let local = LOCAL && !found.is_empty() && found.iter().all(|a| home(a.ip()));
-    let open = url.scheme() == "https" && found.iter().all(|a| public(a.ip()));
-    if !url.username().is_empty() || url.password().is_some() || !(local || open) {
+    let secure = url.scheme() == "https";
+    if !url.username().is_empty() || url.password().is_some() || !(local || secure) {
         return Err(NOT_PUBLIC);
+    }
+    let known = port == 443 && trusted.contains(&host);
+    if !(local || known || found.iter().all(|a| public(a.ip()))) {
+        return Err(INSIDE);
     }
     let client = Client::builder()
         .no_proxy()
@@ -130,9 +137,19 @@ mod tests {
             "blog",
         ] {
             assert!(
-                client(address, Duration::from_secs(1)).await.is_err(),
+                client(address, Duration::from_secs(1), &[]).await.is_err(),
                 "{address}"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn a_trusted_host_may_be_inside() {
+        let trusted = ["10.0.0.1".to_owned()];
+        let ask = |address| client(address, Duration::from_secs(1), &trusted);
+        assert!(ask("https://10.0.0.1/x").await.is_ok());
+        assert_eq!(ask("https://10.0.0.1:8443/x").await.err(), Some(INSIDE));
+        assert_eq!(ask("https://10.0.0.2/x").await.err(), Some(INSIDE));
+        assert_eq!(ask("http://10.0.0.1/x").await.err(), Some(NOT_PUBLIC));
     }
 }

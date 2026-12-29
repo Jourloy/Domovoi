@@ -298,7 +298,7 @@ async fn client(id: &str) -> R<Client> {
     if !own {
         return Err(broken());
     }
-    let (http, url) = outside::client(id, Duration::from_secs(5))
+    let (http, url) = outside::client(id, Duration::from_secs(5), &[])
         .await
         .map_err(|_| unknown())?;
     let answer = http

@@ -1762,6 +1762,7 @@
 	"For review": "На проверку",
 	"For the check, the key needs access to the subscription details. The key is saved after you choose agents. The server stores it encrypted. Agents never see it.": "Для проверки ключу нужен доступ к данным подписки. Ключ сохранится, когда вы выберете агентов. Сервер хранит его в зашифрованном виде, агенты его не видят.",
 	"For the deal {deal}": "По сделке {deal}",
+	"For the server of Domovoi this address is inside its own network. If the server is yours, add the host to TRUSTED_HOSTS in its settings.": "Для сервера Domovoi этот адрес находится в его внутренней сети. Если сервер ваш, добавьте этот хост в TRUSTED_HOSTS в его настройках.",
 	"For you": "Для вас",
 	"For your AI assistant": "Для вашего ИИ-ассистента",
 	"For {name}": "Клиент: {name}",

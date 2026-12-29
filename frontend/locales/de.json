@@ -1762,6 +1762,7 @@
 	"For review": "Zum Review",
 	"For the check, the key needs access to the subscription details. The key is saved after you choose agents. The server stores it encrypted. Agents never see it.": "Für die Prüfung braucht der Schlüssel Zugriff auf die Abo-Daten. Gespeichert wird er, nachdem du Agenten gewählt hast. Der Server speichert ihn verschlüsselt. Agenten sehen ihn nie.",
 	"For the deal {deal}": "Für den Deal {deal}",
+	"For the server of Domovoi this address is inside its own network. If the server is yours, add the host to TRUSTED_HOSTS in its settings.": "Für den Server von Domovoi liegt diese Adresse in seinem eigenen Netzwerk. Wenn es dein Server ist, füge den Host in seinen Einstellungen zu TRUSTED_HOSTS hinzu.",
 	"For you": "Für dich",
 	"For your AI assistant": "Für deinen KI-Assistenten",
 	"For {name}": "Für {name}",
