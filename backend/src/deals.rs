@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use sqlx::{FromRow, PgConnection};
 use uuid::Uuid;
 
-const MISSING: &str = "Deal not found.";
+pub(crate) const MISSING: &str = "Deal not found.";
 const LIST_LIMIT: i64 = 500;
 
 /// Where a deal is, as the issue `i` of a query shows it, and whom it waits for.

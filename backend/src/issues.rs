@@ -7,8 +7,8 @@ use crate::{
     articles::{self, article_json},
     attachments,
     auth::{Role, Viewer, Ws, access},
-    billing, computers,
-    deals::DEAL_JSON,
+    billing, computers, contacts,
+    deals::{self, DEAL_JSON},
     labels::{self, Label},
     models::MODEL_JSON,
     present,
@@ -85,6 +85,8 @@ pub struct Issue {
     pub project: Option<ProjectRef>,
     #[sqlx(json(nullable))]
     pub parent: Option<IssueBrief>,
+    /// Whom it is for: `{contact, deal}`. With a deal the contact is the one of the deal.
+    pub client: Option<Value>,
     /// What the issue waits for: agents do not take it until each of these is completed or canceled.
     #[sqlx(json)]
     pub blocked_by: Vec<IssueBrief>,
@@ -144,6 +146,15 @@ pub(crate) const BLOCKED_JSON: &str =
      ORDER BY x.number)
      FROM issue_blockers b JOIN issues x ON x.id = b.blocker_id JOIN statuses xs ON xs.id = x.status_id
      WHERE b.issue_id = i.id), '[]'::json)";
+
+/// Whom the issue `i` is for, for a query with its workspace `t`.
+const CLIENT_JSON: &str =
+    "CASE WHEN i.contact_id IS NOT NULL OR i.deal_id IS NOT NULL THEN json_build_object(
+         'contact', (SELECT json_build_object('id', k.id, 'name', k.name) FROM contacts k
+                     WHERE k.id = COALESCE(i.contact_id, (SELECT x.contact_id FROM deals x WHERE x.issue_id = i.deal_id))),
+         'deal', (SELECT json_build_object('id', x.id, 'identifier', t.key || '-' || x.number, 'title', x.title,
+                                           'projectId', x.project_id)
+                  FROM issues x WHERE x.id = i.deal_id)) END";
 
 /// What the issue `i` is, for a query with its row `vid` of `videos` and `md` of `models`.
 pub(crate) const KIND: &str =
@@ -210,7 +221,7 @@ fn issue_select(full: bool, performers: bool) -> String {
                                                 'type', xs.type, 'position', xs.position))
              FROM issues x JOIN workspaces xt ON xt.id = x.workspace_id JOIN statuses xs ON xs.id = x.status_id
              WHERE x.id = i.parent_id) AS parent,
-            {BLOCKED_JSON} AS blocked_by,
+            {CLIENT_JSON} AS client, {BLOCKED_JSON} AS blocked_by,
             (SELECT count(*) FROM issues x WHERE x.parent_id = i.id) AS child_count,
             i.due_date, i.sort_order, i.created_at, i.updated_at, i.completed_at, i.canceled_at,
             (SELECT count(*) FROM comments m WHERE m.issue_id = i.id) AS comment_count,
@@ -340,6 +351,9 @@ pub struct Filter {
     pub priority: Vec<String>,
     #[serde(default)]
     pub parent: Vec<String>,
+    /// Issues for this contact, through its deals too.
+    pub contact: Option<Uuid>,
+    pub deal: Option<Uuid>,
     pub q: Option<String>,
     pub limit: Option<String>,
     #[serde(default)]
@@ -448,6 +462,9 @@ pub async fn query_issues(
                 WHERE x.workspace_id = $1 AND xt.key || '-' || x.number = ANY($18)))
            AND ($19::text IS NULL OR strpos(lower(i.title), lower($19)) > 0
                 OR t.key || '-' || i.number = $20::text)
+           AND ($26::uuid IS NULL OR i.contact_id = $26
+                OR EXISTS (SELECT 1 FROM deals x WHERE x.issue_id = i.deal_id AND x.contact_id = $26))
+           AND ($27::uuid IS NULL OR i.deal_id = $27)
          {ORDER} LIMIT $21 OFFSET $23",
         issue_select(false, !filter.include_board_items)
     );
@@ -477,11 +494,36 @@ pub async fn query_issues(
         .bind(i64::from(filter.offset))
         .bind(filter.measurements)
         .bind(viewer)
+        .bind(filter.contact)
+        .bind(filter.deal)
         .fetch_all(pool)
         .await?)
 }
 
 /* ---------- Writes ---------- */
+
+/// Whom an issue is for.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Client {
+    Contact(Uuid),
+    /// A deal, and through it its contact.
+    Deal(Uuid),
+}
+
+impl Client {
+    pub(crate) fn of(contact: Option<Uuid>, deal: Option<Uuid>) -> Option<Self> {
+        contact.map(Self::Contact).or(deal.map(Self::Deal))
+    }
+
+    /// `(contact_id, deal_id)`.
+    pub(crate) fn columns(client: Option<Self>) -> (Option<Uuid>, Option<Uuid>) {
+        match client {
+            Some(Self::Contact(id)) => (Some(id), None),
+            Some(Self::Deal(id)) => (None, Some(id)),
+            None => (None, None),
+        }
+    }
+}
 
 /// Fields to set; `None` leaves a field as it is, `Some(None)` clears it.
 #[derive(Default)]
@@ -502,6 +544,7 @@ pub struct Changes {
     pub label_ids: Option<Vec<Uuid>>,
     pub project_id: Option<Option<Uuid>>,
     pub parent_id: Option<Option<Uuid>>,
+    pub client: Option<Option<Client>>,
     pub blocker_ids: Option<Vec<Uuid>>,
     pub due_date: Option<Option<NaiveDate>>,
     pub sort_order: Option<f64>,
@@ -795,6 +838,36 @@ async fn set_blockers(conn: &mut PgConnection, issue: Uuid, ids: &[Uuid]) -> R<(
     Ok(())
 }
 
+/// The name of the contact or the number of the deal, for the history.
+pub(crate) async fn client_name(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+    client: Option<Client>,
+) -> R<Option<String>> {
+    match client {
+        Some(Client::Contact(id)) => {
+            sqlx::query_scalar("SELECT name FROM contacts WHERE id = $1 AND workspace_id = $2")
+                .bind(id)
+                .bind(workspace)
+                .fetch_optional(conn)
+                .await?
+                .map(Some)
+                .ok_or(E::NotFound(contacts::MISSING))
+        }
+        Some(Client::Deal(id)) => sqlx::query_scalar(
+            "SELECT t.key || '-' || i.number FROM deals d JOIN issues i ON i.id = d.issue_id
+             JOIN workspaces t ON t.id = i.workspace_id WHERE i.id = $1 AND t.id = $2",
+        )
+        .bind(id)
+        .bind(workspace)
+        .fetch_optional(conn)
+        .await?
+        .map(Some)
+        .ok_or(E::NotFound(deals::MISSING)),
+        None => Ok(None),
+    }
+}
+
 async fn set_labels(conn: &mut PgConnection, issue: Uuid, ids: &[Uuid]) -> R<()> {
     sqlx::query("DELETE FROM issue_labels WHERE issue_id = $1")
         .bind(issue)
@@ -836,6 +909,16 @@ pub async fn create_issue(
     let mut tx = app.pool.begin().await?;
     if let Some(tags) = changes.requires {
         changes.requires = Some(computers::requirements(&mut tx, workspace, tags, &[]).await?);
+    }
+    // Work on a deal goes to its project unless another one is named.
+    if let (None, Some(Some(Client::Deal(deal)))) = (changes.project_id, changes.client) {
+        changes.project_id = sqlx::query_scalar(
+            "SELECT i.project_id FROM deals d JOIN issues i ON i.id = d.issue_id WHERE i.id = $1 AND i.workspace_id = $2",
+        )
+        .bind(deal)
+        .bind(workspace)
+        .fetch_optional(&mut *tx)
+        .await?;
     }
     let (status, project) = (changes.status_id, changes.project_id.flatten());
     let id = insert_issue(&mut tx, workspace, actor, changes).await?;
@@ -936,16 +1019,20 @@ async fn insert(
     if let Some(parent) = parent {
         check_parent(conn, workspace, None, parent).await?;
     }
+    let client = changes.client.flatten();
+    client_name(conn, workspace, client).await?;
+    let (contact, deal) = Client::columns(client);
     let blockers = distinct(changes.blocker_ids.unwrap_or_default());
     blocker_names(conn, workspace, &blockers).await?;
     let (id,): (Uuid,) = sqlx::query_as(
         "INSERT INTO issues (workspace_id, number, title, description, status_id, priority,
                              assignee_id, creator_id, project_id, parent_id, due_date, sort_order,
-                             completed_at, canceled_at, evaluate_project, is_goal, light, measure, requires, role_id)
+                             completed_at, canceled_at, evaluate_project, is_goal, light, measure, requires, role_id,
+                             contact_id, deal_id)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
                  COALESCE((SELECT min(sort_order) - 1 FROM issues WHERE status_id = $5), 0),
                  CASE WHEN $12 = 'completed' THEN now() END,
-                 CASE WHEN $12 = 'canceled' THEN now() END, $13, $14, $15, $16, $17, $18)
+                 CASE WHEN $12 = 'canceled' THEN now() END, $13, $14, $15, $16, $17, $18, $19, $20)
          RETURNING id",
     )
     .bind(workspace)
@@ -966,6 +1053,8 @@ async fn insert(
     .bind(changes.measure)
     .bind(changes.requires.unwrap_or_default())
     .bind(role)
+    .bind(contact)
+    .bind(deal)
     .fetch_one(&mut *conn)
     .await?;
     set_labels(conn, id, &labels).await?;
@@ -1022,10 +1111,13 @@ struct Current {
     role_name: Option<String>,
     project_id: Option<Uuid>,
     parent_id: Option<Uuid>,
+    contact_id: Option<Uuid>,
+    deal_id: Option<Uuid>,
     due_date: Option<NaiveDate>,
     sort_order: f64,
     /// A video or a 3D model.
     staged: bool,
+    is_deal: bool,
 }
 
 async fn by_app(conn: &mut PgConnection, user: Uuid) -> R<bool> {
@@ -1077,7 +1169,8 @@ pub(crate) async fn apply_changes(
     let current: Current = sqlx::query_as(
         "SELECT i.title, i.description, i.status_id, s.name AS status_name,
                 s.type AS status_type, i.priority, i.light, i.requires, i.assignee_id, i.project_id, i.parent_id,
-                i.due_date, i.sort_order, i.role_id,
+                i.contact_id, i.deal_id, i.due_date, i.sort_order, i.role_id,
+                EXISTS (SELECT 1 FROM deals x WHERE x.issue_id = i.id) AS is_deal,
                 EXISTS (SELECT 1 FROM users u WHERE u.id = i.assignee_id AND u.kind = 'app') AS by_agent,
                 (SELECT t.name FROM team(i.workspace_id, i.project_id) t
                  WHERE COALESCE(t.base_id, t.id) = i.role_id) AS role_name,
@@ -1240,6 +1333,17 @@ pub(crate) async fn apply_changes(
         let from = identifier_of(tx, current.parent_id).await?;
         log.push(("parent", from, to));
     }
+    let before = Client::of(current.contact_id, current.deal_id);
+    let client = changes.client.unwrap_or(before);
+    if client != before {
+        if current.is_deal {
+            return Err(E::Bad("A deal has a contact of its own."));
+        }
+        let to = client_name(tx, workspace, client).await?;
+        let from = client_name(tx, workspace, before).await?;
+        log.push(("client", from, to));
+    }
+    let (contact, deal) = Client::columns(client);
     if let Some(ids) = changes.blocker_ids {
         let ids = distinct(ids);
         let before = blocker_ids(tx, id).await?;
@@ -1269,7 +1373,7 @@ pub(crate) async fn apply_changes(
     sqlx::query(&format!(
         "UPDATE issues SET title = $2, description = $3, status_id = $4, priority = $5,
                 assignee_id = $6, project_id = $7, parent_id = $8, due_date = $9, sort_order = $10,
-                light = $12, requires = $13, role_id = $14, {}, updated_at = now()
+                light = $12, requires = $13, role_id = $14, contact_id = $15, deal_id = $16, {}, updated_at = now()
          WHERE id = $1",
         stamps("$11")
     ))
@@ -1287,6 +1391,8 @@ pub(crate) async fn apply_changes(
     .bind(light)
     .bind(&requires)
     .bind(role)
+    .bind(contact)
+    .bind(deal)
     .execute(&mut *tx)
     .await?;
     // A person who moves the issue on has decided what the agent asked about.
@@ -1460,6 +1566,11 @@ pub struct IssueInput {
     /// An id or an identifier.
     #[serde(default, deserialize_with = "present")]
     parent_id: Option<Option<String>>,
+    /// Whom it is for: a contact, or a deal by its id or identifier. `null` in either takes the client off.
+    #[serde(default, deserialize_with = "present")]
+    contact_id: Option<Option<Uuid>>,
+    #[serde(default, deserialize_with = "present")]
+    deal_id: Option<Option<String>>,
     /// Ids or identifiers; replace the whole set.
     #[serde(default, deserialize_with = "present")]
     blocked_by_ids: Option<Option<Vec<String>>>,
@@ -1481,6 +1592,30 @@ pub async fn find_blockers(pool: &PgPool, workspace: Uuid, references: &[String]
     Ok(ids)
 }
 
+/// Whom an issue is for by the two fields that say it.
+pub(crate) async fn find_client(
+    pool: &PgPool,
+    workspace: Uuid,
+    contact: Option<Option<Uuid>>,
+    deal: Option<Option<String>>,
+) -> R<Option<Option<Client>>> {
+    Ok(match (contact, deal) {
+        (Some(Some(_)), Some(Some(_))) => {
+            return Err(E::Bad(
+                "Name a contact or a deal: with a deal the issue is for its contact.",
+            ));
+        }
+        (Some(Some(contact)), _) => Some(Some(Client::Contact(contact))),
+        (_, Some(Some(deal))) => Some(Some(Client::Deal(
+            find_id(pool, workspace, &deal)
+                .await?
+                .ok_or(E::NotFound(deals::MISSING))?,
+        ))),
+        (None, None) => None,
+        _ => Some(None),
+    })
+}
+
 async fn changes(pool: &PgPool, workspace: Uuid, input: IssueInput) -> R<Changes> {
     let parent_id = match input.parent_id {
         Some(Some(reference)) => Some(Some(
@@ -1497,6 +1632,7 @@ async fn changes(pool: &PgPool, workspace: Uuid, input: IssueInput) -> R<Changes
         }
         None => None,
     };
+    let client = find_client(pool, workspace, input.contact_id, input.deal_id).await?;
     Ok(Changes {
         goal: input.goal,
         evaluate_project: input.evaluate_project,
@@ -1512,6 +1648,7 @@ async fn changes(pool: &PgPool, workspace: Uuid, input: IssueInput) -> R<Changes
         label_ids: input.label_ids.map(Option::unwrap_or_default),
         project_id: input.project_id,
         parent_id,
+        client,
         blocker_ids,
         due_date: input.due_date,
         sort_order: input.sort_order,

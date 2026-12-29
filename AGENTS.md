@@ -238,6 +238,8 @@ out, a person leads the deal; who sorts is decided only by `deal_hand` in the da
 attachments of the issue) nobody changes. Strangers write it, so the run
 that reads it is `untrusted`: it has the strictest mode its agent can work in (`desktop/src/agents.js`; only Claude cannot change files)
 and in `desktop/src/commands.js` only the commands in `SORTS`. Give a new command to such runs only if a stranger's text could not do harm with it.
+Work for a client is an ordinary issue that names a contact or a deal (`contact_id`, `deal_id`, "Whom an issue is for" in
+`docs/api.md`), never both: with a deal the client is the contact of the deal.
 
 Bugs from a project's game or site come by an intake link (`backend/src/intake.rs`, "Bug intake" in `docs/api.md`). A person chooses
 the status and labels of the bug on the site, the application sends only text, fields and screenshots. The author of such issues is a

@@ -107,6 +107,8 @@ const ARGS = {
   days: { type: 'integer', minimum: 1, maximum: 365, description: 'How many last days, 30 when absent.' },
 };
 
+// Whom an issue is for.
+const CLIENT = { contact: { description: 'ID of the contact the issue is for, or none. Not together with deal.' }, deal: { description: 'ID of the deal the issue is for, like DOM-12, or none: the contact of the deal is its client.' } };
 const VIDEO = { id: { description: 'Video ID, like DOM-12.' } };
 const ARTICLE = { id: { description: 'Article ID, like DOM-12.' } };
 const MODEL = { id: { description: '3D model ID, like DOM-12.' } };
@@ -127,8 +129,8 @@ const TOOLS = {
   get_workspace: { command: 'workspace', reads: true, about: 'Who you are here, the issue key, statuses, projects, labels, members, computers with their tags and roles of the team.' },
   list_issues: { command: 'issues', reads: true, about: 'Issues without their descriptions.' },
   get_issue: { command: 'issue', reads: true, about: 'An issue with its description, labels, sub-issues, comments and attached files.' },
-  create_issue: { command: 'create', needs: ['title'], args: { text: { description: 'Description, Markdown.' } }, about: 'Create an issue.' },
-  update_issue: { command: 'update', args: { text: { description: 'New description, Markdown: replaces the old one.' } }, about: 'Change the given fields of an issue: its status, assignee, description and others.' },
+  create_issue: { command: 'create', needs: ['title'], args: { ...CLIENT, text: { description: 'Description, Markdown.' } }, about: 'Create an issue.' },
+  update_issue: { command: 'update', args: { ...CLIENT, text: { description: 'New description, Markdown: replaces the old one.' } }, about: 'Change the given fields of an issue: its status, assignee, description and others.' },
   add_comment: { command: 'comment', needs: ['text'], about: 'Comment on an issue, a video or a 3D model, or reply in a thread.' },
   edit_comment: { command: 'edit-comment', needs: ['text'], args: { id: { description: 'Comment ID.' } }, about: 'Replace the text of your own comment.' },
   get_video: { command: 'video', reads: true, args: VIDEO, about: "A video: its idea, brief, stage with the project's instructions and files, texts, versions and comments. The files are put on this computer: read each at its path." },

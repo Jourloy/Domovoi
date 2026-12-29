@@ -287,6 +287,8 @@ fn tools() -> Value {
                     "labels": {"type": ["array", "null"], "items": {"type": "string"}, "description": "Label names; replace the whole set. Unknown names are created."},
                     "project": nullable("Project name or id; null removes the project."),
                     "parentId": nullable("Identifier of the parent issue; null removes the parent."),
+                    "contactId": nullable("Id of the contact the issue is for; null takes the client off. Not together with dealId."),
+                    "dealId": nullable("Identifier (DOM-12) or id of the deal the issue is for: its contact is the client, and a new issue without a project goes to the deal's. null takes the client off."),
                     "blockedBy": {"type": ["array", "null"], "items": {"type": "string"}, "description": "Identifiers of the issues this one waits for; replace the whole set. The app starts no agent on it until each of them is completed or canceled."},
                     "dueDate": nullable("YYYY-MM-DD."),
                 },
@@ -709,6 +711,10 @@ struct SaveIssueArgs {
     #[serde(default, deserialize_with = "present")]
     parent_id: Option<Option<String>>,
     #[serde(default, deserialize_with = "present")]
+    contact_id: Option<Option<Uuid>>,
+    #[serde(default, deserialize_with = "present")]
+    deal_id: Option<Option<String>>,
+    #[serde(default, deserialize_with = "present")]
     blocked_by: Option<Option<Vec<String>>>,
     #[serde(default, deserialize_with = "present")]
     due_date: Option<Option<NaiveDate>>,
@@ -1032,6 +1038,7 @@ async fn save_issue(ctx: &Ctx<'_>, input: Value) -> Tool {
         label_ids,
         project_id,
         parent_id,
+        client: issues::find_client(pool, ws, input.contact_id, input.deal_id).await?,
         blocker_ids,
         due_date: input.due_date,
         sort_order: None,

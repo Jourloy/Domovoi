@@ -20,7 +20,7 @@ export function issueMarkdown({issue, children, comments, url}: {
 	// Outside the site nothing opens "attachment:<id>", and signed links expire: a file leads to the issue.
 	const body = (text: string) =>
 		text.trim().replace(/!?\[((?:\\.|[^\]\\\n])*)\]\(attachment:[^\s)]+\)/g, (_, caption: string) => `[${caption || issue.identifier}](${url})`);
-	const {assignee, role, labels, project, parent, blockedBy, dueDate} = issue;
+	const {assignee, role, labels, project, client, parent, blockedBy, dueDate} = issue;
 	const properties: [string, string | false | null | undefined][] = [
 		[t("Status"), plain(issue.status.name)],
 		[t("Priority"), issue.priority !== 0 && priorityNames[issue.priority]],
@@ -28,6 +28,7 @@ export function issueMarkdown({issue, children, comments, url}: {
 		[t("Role"), role && plain(role.name)],
 		[t("Labels"), labels.map(label => plain(label.name)).join(", ")],
 		[t("Project"), project && plain(project.name)],
+		[t("Client"), client && [client.contact?.name, client.deal && `${client.deal.identifier} ${client.deal.title}`].filter(part => typeof part === "string").map(plain).join(", ")],
 		[t("Waits for"), blockedBy?.map(brief).join(", ")],
 		// A day without a time is read as UTC and may become the day before.
 		[t("Due date"), dueDate && formatDate(`${dueDate}T00:00`)],

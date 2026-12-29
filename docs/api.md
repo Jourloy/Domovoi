@@ -107,6 +107,8 @@ type Issue = {
   // rules — there too, if the project has any: "Rules for agents"
   project: { id: string; name: string; stack?: ProjectStack; rules?: string } | null;
   parent: IssueBrief | null; childCount: number;
+  client: { contact: { id: string; name: string } | null; // whom it is for; null: nobody, see "Whom an issue is for"
+            deal: { id: string; identifier: string; title: string; projectId: string } | null } | null;
   blockedBy: IssueBrief[]; // the issues it waits for, by number, closed ones too; see "Dependencies"
   requests?: RoleRequest[] | null; // only on a single issue: what its agents have asked other roles for, see "Requests between roles"
   dueDate: string | null; sortOrder: number;
@@ -156,6 +158,7 @@ type Activity = {
       | "light" // load: "light" or "usual", from: null — before the first check
       | "requires" // systems and tags of computers, separated by commas
       | "role" // the role of the team
+      | "client" // the name of the contact or the number of the deal
       | "stage" | "version"; // the stage and version number of a video or a 3D model, the stage of a deal
   from: string | null; to: string | null; // names for display: status, assignee, project…
 };
@@ -848,6 +851,8 @@ different ones are AND:
 | `label` | id or name of a label |
 | `priority` | 0–4 |
 | `parent` | identifier of the parent (`DOM-12`) |
+| `contact` | id of a contact, one; issues for its deals too |
+| `deal` | id of a deal, one |
 | `q` | a part of the title, ignoring case, or an identifier |
 | `limit` | 250 by default, 500 at most |
 | `offset` | how many issues to skip, 0 by default |
@@ -867,9 +872,9 @@ The order is the position of the status, then the priority (1, 2, 3, 4, then 0),
 
 | Method and path | Body | Response |
 | --- | --- | --- |
-| `POST /workspaces/{slug}/issues` | `{ title, description?, statusId?, priority?, light?, assigneeId?, role?, labelIds?, projectId?, parentId?, blockedByIds?, requires?, dueDate?, goal?, evaluateProject?, measure? }` | `{ issue }` |
+| `POST /workspaces/{slug}/issues` | `{ title, description?, statusId?, priority?, light?, assigneeId?, role?, labelIds?, projectId?, parentId?, contactId?, dealId?, blockedByIds?, requires?, dueDate?, goal?, evaluateProject?, measure? }` | `{ issue }` |
 | `GET /workspaces/{slug}/issues/{identifier}` | | `{ issue, children: IssueBrief[] }` |
-| `PATCH /workspaces/{slug}/issues/{identifier}` | `{ title?, description?, statusId?, priority?, light?, assigneeId?, role?, labelIds?, projectId?, parentId?, blockedByIds?, requires?, dueDate?, sortOrder? }`; `null` clears a field | `{ issue }` |
+| `PATCH /workspaces/{slug}/issues/{identifier}` | `{ title?, description?, statusId?, priority?, light?, assigneeId?, role?, labelIds?, projectId?, parentId?, contactId?, dealId?, blockedByIds?, requires?, dueDate?, sortOrder? }`; `null` clears a field | `{ issue }` |
 | `DELETE /workspaces/{slug}/issues/{identifier}` | | 204; sub-issues lose their parent, files are deleted from the storage |
 | `POST /workspaces/{slug}/issues/{identifier}/labels` | `{ name }` | `{ issue }`; a label that does not exist is created |
 | `DELETE /workspaces/{slug}/issues/{identifier}/labels/{labelId}` | | `{ issue }` |
@@ -885,6 +890,7 @@ A member and an agent can do everything in this table. The rules:
   parents is not allowed (400).
 - `role` — the id or the name of a role in the team of the issue's project, `null` for none; an unknown one gives 400.
 - `blockedByIds` — ids or numbers of the issues that this one waits for; it replaces the whole list, see "Dependencies".
+- `contactId`, `dealId` — see "Whom an issue is for".
 - `requires` — systems and tags of computers; it replaces the whole list, see "What an issue requires".
 - A title has 1–255 characters, a description up to 100,000, a comment 1–50,000.
 - Every change except `questionId` writes an `Activity` (one entry per field). `updatedAt` changes when the issue is
@@ -936,6 +942,18 @@ team.
 - The API does not prevent changing the status and the assignee of a waiting issue. Apps that do not know `blockedBy`
   take it at once.
 
+### Whom an issue is for
+
+Work for a client, a demo for example, names the client: a contact, or a deal, and then the client is the contact of that deal.
+The site shows such issues on the pages of the contact, the deal and its conversations.
+
+- `contactId` is the id of a contact, `dealId` the id or the number of a deal; both at once give 400. `null` in either takes the
+  client off. The CLI has `domovoi create --contact ID` and `--deal ID`, `none` clears.
+- A new issue with `dealId` and without `projectId` goes to the project of the deal.
+- The contact gets into the project of its issue. A contact removed from a project leaves its issues there, and after a contact
+  or a deal is deleted its issues stay without a client.
+- A deal has a contact of its own and cannot be for somebody else (400).
+
 ### What an issue requires
 
 Some issues cannot be done on just any computer: one needs macOS, another a certain version of a game engine. `requires` of an
@@ -985,6 +1003,7 @@ type RecurrenceInput = {
   assigneeId?: string | null; labelIds?: string[]; projectId?: string | null;
   roleId?: string | null;   // see "Team"
   requires?: string[];      // see "What an issue requires"
+  contactId?: string | null; dealId?: string | null; // whom each issue is for, one of the two; dealId in the response is an id
   schedule: Schedule; paused?: boolean;
 };
 type Recurrence = Required<RecurrenceInput> & {
@@ -2110,6 +2129,7 @@ type Deal = {
 - **Amount.** A number from 0 to 999,999,999,999, kept to a cent, always with its currency. There are no exchange rates: the site
   adds up the deals of a stage for each currency by itself. Members and agents may set it at any stage.
 - A contact given to a deal gets into its project. A contact removed from the project leaves its deals there.
+- The work on a deal is ordinary issues with its `dealId`, see "Whom an issue is for".
 - Deals are deleted as issues, `DELETE /workspaces/{slug}/issues/{identifier}`; the contact and the conversations stay.
 
 ### Request form
@@ -3529,7 +3549,7 @@ and the text of the error.
 | `list_users` | | members and agents |
 | `list_issues` | `project?`, `state?`, `assignee?`, `label?`, `query?`, `limit?` | like `GET …/issues` |
 | `get_issue` | `id` (identifier) | an issue with its description, sub-issues, labels and attachments |
-| `save_issue` | `id?`, `title?`, `description?`, `state?` (a status name), `priority?`, `light?`, `assignee?` (a name, id, `me`, `null`), `labels?` (names, replace the set; unknown ones are created), `project?` (a name or `null`), `parentId?` (an identifier or `null`), `blockedBy?` (identifiers, replace the set), `requires?` (systems and tags of computers, replace the set), `dueDate?` | without `id` creates (`title` is required), with `id` changes |
+| `save_issue` | `id?`, `title?`, `description?`, `state?` (a status name), `priority?`, `light?`, `assignee?` (a name, id, `me`, `null`), `labels?` (names, replace the set; unknown ones are created), `project?` (a name or `null`), `parentId?` (an identifier or `null`), `contactId?`, `dealId?` (whom it is for, one of the two or `null`), `blockedBy?` (identifiers, replace the set), `requires?` (systems and tags of computers, replace the set), `dueDate?` | without `id` creates (`title` is required), with `id` changes |
 | `list_comments` | `issueId` | comments |
 | `save_comment` | `issueId?`, `body`, `parentId?`, `question?`, `id?` | without `id` creates one on the issue, with `id` edits your own; `question` means a person's answer is needed, see "Questions" |
 | `prepare_attachment_upload` | `issueId`, `fileName`, `size` | start uploading a file, like `POST …/attachments` |

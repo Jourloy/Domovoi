@@ -214,6 +214,9 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 		</Button>
 	);
 
+	const client = issue.client;
+	/** The page of a contact is opened in a project. */
+	const clientProject = client?.deal?.projectId ?? issue.project?.id;
 	const crumbs = (
 		<nav className={styles.crumbs} aria-label={t("Breadcrumbs")}>
 			<Link href={`/w/${ws.slug}/issues`}>{t("Issues")}</Link>
@@ -301,6 +304,26 @@ export function IssueView({identifier, onClose}: {identifier: string; onClose?: 
 			<dd>
 				<ProjectPicker projects={ws.projects} value={project} onChange={projectId => void patch({projectId})} />
 			</dd>
+			{client ? (
+				<>
+					<dt>{t("Client")}</dt>
+					<dd className={styles.client}>
+						{client.contact && clientProject ? (
+							<Link href={`/w/${ws.slug}/contacts/${client.contact.id}?project=${clientProject}`}>{client.contact.name}</Link>
+						) : (
+							client.contact?.name
+						)}
+						{client.deal ? (
+							<Link href={`/w/${ws.slug}/deal/${client.deal.identifier}`}>
+								{client.deal.identifier} {client.deal.title}
+							</Link>
+						) : null}
+						<Button variant="ghost" size="sm" onClick={() => void patch({contactId: null})}>
+							{t("Remove client")}
+						</Button>
+					</dd>
+				</>
+			) : null}
 			{goal ? null : (
 				<>
 					<dt>{t("Waits for")}</dt>
@@ -811,6 +834,8 @@ function activityText(entry: Activity, created: string): string {
 			return entry.to === "light" ? t("load: light") : t("load: normal");
 		case "blockers":
 			return entry.to ? t("blocked by {to}", {to: entry.to}) : t("no longer blocked by other issues");
+		case "client":
+			return entry.to ? t("client: {to}", {to: entry.to}) : t("client removed");
 		case "requires":
 			return entry.to ? t("computer: {to}", {to: entry.to}) : t("computer: any");
 	}

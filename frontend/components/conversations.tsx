@@ -34,6 +34,7 @@ import {ago, formatDateTime} from "@/lib/format";
 import {t} from "@/lib/language";
 import {fromLocalInput, toLocalInput} from "@/lib/videos";
 import {ChannelAddress, ChannelMark} from "./channel";
+import {ClientIssues} from "./client-issues";
 import {Confirm} from "./confirm";
 import {announceIssuesChanged, useIssuesChanged} from "./create-issue";
 import {TitleEditor} from "./issue-view";
@@ -562,6 +563,7 @@ export function ConversationPage({id}: {id: string}) {
 					<p className={issue.muted}>{t("No messages.")}</p>
 				)}
 				<NewMessage conversationId={conversation.id} onChanged={load} />
+				<ClientIssues client={{contact, deal: conversation.deal ?? null}} projectId={projectId ?? null} />
 			</article>
 
 			<aside id="properties" className={issue.side} aria-label={t("Conversation details")}>

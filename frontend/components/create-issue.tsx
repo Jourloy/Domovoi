@@ -11,7 +11,7 @@ import {Switch} from "@jourloy/00/ui/switch";
 import {Textarea} from "@jourloy/00/ui/textarea";
 import {toast} from "@jourloy/00/ui/toast";
 import {Link} from "@/components/navigation";
-import {ApiError, api, errorText, type IssueBrief, type IssueKind, type Label, type Priority, type Recurrence, type Status} from "@/lib/api";
+import {ApiError, api, errorText, type Client, type IssueBrief, type IssueKind, type Label, type Priority, type Recurrence, type Status} from "@/lib/api";
 import {agentTrouble} from "@/lib/automation";
 import {givable, roleKey, teamOf, writerOf} from "@/lib/roles";
 import {formatDay, statusesFor, today} from "@/lib/format";
@@ -68,6 +68,8 @@ const draftKinds: Record<DraftKind, {title: string; placeholder: string; label?:
 
 /** What can come again on a schedule. */
 const repeatableKinds: DraftKind[] = ["task", "measurement"];
+/** What can be for a client. */
+const clientKinds: DraftKind[] = ["task", "goal"];
 
 export type IssueDraftDefaults = {
 	kind?: DraftKind;
@@ -75,6 +77,8 @@ export type IssueDraftDefaults = {
 	assigneeId?: string | null;
 	projectId?: string | null;
 	parent?: {id: string; identifier: string} | null;
+	/** Whom the issue is for. */
+	client?: Client;
 	/** The issue comes again on a schedule. */
 	repeat?: RepeatUnit;
 	title?: string;
@@ -204,6 +208,9 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 	const [repeat, setRepeat] = useState<Schedule | null>(
 		saved?.schedule ?? (defaults.repeat ? newSchedule(defaults.repeat, today()) : null)
 	);
+	const {client} = defaults;
+	/** The deal brings its contact itself. */
+	const clientIds = client ? (client.deal ? {dealId: client.deal.id} : {contactId: client.contact?.id}) : null;
 	const repeatable = repeatableKinds.includes(kind) && !defaults.parent;
 	const schedule = repeatable ? repeat : null;
 	// A file belongs to one issue, and a recurring one makes many.
@@ -315,6 +322,7 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 				const input = {
 					title: name, description: text, statusId: measure ? null : status.id, measure, priority,
 					assigneeId: measure ? selected.id : assigneeId, roleId: measure || !role ? null : roleKey(role), labelIds, requires: measure ? [] : requires, projectId, schedule,
+					...(saved ? {contactId: saved.contactId, dealId: saved.dealId} : clientIds),
 					paused: saved?.paused ?? false,
 				};
 				const {recurrence} = saved
@@ -380,6 +388,7 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 					blockedByIds: goal ? undefined : blockedBy.map(item => item.id),
 					requires: goal || measure ? undefined : requires,
 					dueDate,
+					...clientIds,
 				});
 				identifier = issue.identifier;
 			}
@@ -411,6 +420,11 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 				<DialogTitle>{saved ? t("Edit recurring issue") : schedule ? t("New recurring issue") : draftKinds[kind].title}</DialogTitle>
 				{saved ? <DialogDescription>{t("Changes apply to upcoming issues. Existing ones stay as they are.")}</DialogDescription> : null}
 				{defaults.parent ? <DialogDescription>{t("Sub-issue of {identifier}", {identifier: defaults.parent.identifier})}</DialogDescription> : null}
+				{client ? (
+					<DialogDescription>
+						{client.deal ? t("For the deal {deal}", {deal: `${client.deal.identifier} ${client.deal.title}`}) : t("For {name}", {name: client.contact?.name})}
+					</DialogDescription>
+				) : null}
 				{evaluate ? (
 					<DialogDescription>
 						{t("The evaluator picks 3 to 8 criteria and starts one agent for each. Scores and explanations appear in the issue. A good result is every score above 8 out of 10.")}
@@ -440,6 +454,7 @@ function CreateIssueForm({defaults, onDone}: {defaults: IssueDraftDefaults; onDo
 						options={(Object.keys(draftKinds) as DraftKind[])
 							.filter(key => !(
 								(defaults.parent && key !== "task" && key !== "evaluation") ||
+								(client && !clientKinds.includes(key)) ||
 								(recurring && !repeatableKinds.includes(key)) ||
 								(key === "post" && !channels.length && kind !== "post")
 							))

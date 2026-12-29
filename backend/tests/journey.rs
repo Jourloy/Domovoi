@@ -5583,6 +5583,135 @@ async fn contacts_and_what_was_said_to_them() {
 }
 
 #[tokio::test]
+async fn an_issue_is_for_a_contact_or_a_deal_of_it() {
+    let Some(api) = start(None).await else { return };
+    use Method as M;
+    let run = Uuid::new_v4().simple().to_string();
+    let owner = format!("human-owner-{run}");
+    let slug = format!("cl-{}", &run[..12]);
+    let ws = format!("/api/v1/workspaces/{slug}");
+    let made = async |path: &str, body: Value| api.ok(M::POST, path, &owner, Some(body)).await;
+    let input = json!({"name": "Studio", "slug": slug, "key": "CLI"});
+    made("/api/v1/workspaces", input).await;
+    let project = async |name: &str| {
+        made(&format!("{ws}/projects"), json!({ "name": name })).await["project"]["id"].clone()
+    };
+    let (sales, demos) = (project("Sales").await, project("Demos").await);
+    let contacts = format!("{ws}/contacts");
+    let contact = async |name: &str| {
+        made(&contacts, json!({"name": name, "projectId": sales})).await["contact"]["id"].clone()
+    };
+    let (anna, boris) = (contact("Anna").await, contact("Boris").await);
+    let deal = json!({"projectId": sales, "title": "A shop", "contactId": boris});
+    let deal = made(&format!("{ws}/deals"), deal).await["deal"].clone();
+    let issues = format!("{ws}/issues");
+    let bad = async |method: M, path: &str, body: Value| {
+        api.status(method, path, &owner, Some(body)).await
+    };
+
+    // An issue for a contact brings the contact into its project.
+    let demo = json!({"title": "Demo", "projectId": demos, "contactId": anna});
+    let demo = made(&issues, demo).await["issue"].clone();
+    assert_eq!(
+        demo["client"],
+        json!({"contact": {"id": anna, "name": "Anna"}, "deal": null})
+    );
+    let known = format!("{contacts}?project={}", demos.as_str().unwrap());
+    let known = api.ok(M::GET, &known, &owner, None).await;
+    assert_eq!(names(&known["contacts"], "name"), ["Anna"]);
+
+    // Work on a deal goes to its project unless another is named, and its client is the contact of the deal.
+    let shop = json!({"title": "Shop demo", "dealId": deal["identifier"]});
+    let shop = made(&issues, shop).await["issue"].clone();
+    assert_eq!(shop["project"]["id"], sales);
+    assert_eq!(shop["client"]["contact"]["name"], "Boris");
+    assert_eq!(shop["client"]["deal"]["identifier"], deal["identifier"]);
+    assert_eq!(shop["client"]["deal"]["projectId"], sales);
+    let loose = json!({"title": "Loose", "dealId": deal["id"], "projectId": null});
+    let loose = made(&issues, loose).await["issue"].clone();
+    assert_eq!(loose["project"], Value::Null);
+
+    let found = async |filter: String| {
+        let list = api
+            .ok(M::GET, &format!("{issues}?{filter}"), &owner, None)
+            .await;
+        let mut found = names(&list["issues"], "title");
+        found.sort();
+        found
+    };
+    let id = |value: &Value| value.as_str().unwrap().to_owned();
+    assert_eq!(found(format!("contact={}", id(&anna))).await, ["Demo"]);
+    let of_boris = ["Loose", "Shop demo"];
+    assert_eq!(found(format!("contact={}", id(&boris))).await, of_boris);
+    assert_eq!(found(format!("deal={}", id(&deal["id"]))).await, of_boris);
+
+    // One client at a time, a real one, and a deal has its own.
+    let at = |issue: &Value| format!("{issues}/{}", issue["identifier"].as_str().unwrap());
+    let both = json!({"contactId": anna, "dealId": deal["id"]});
+    assert_eq!(
+        bad(M::PATCH, &at(&demo), both).await,
+        StatusCode::BAD_REQUEST
+    );
+    for wrong in [
+        json!({"contactId": Uuid::new_v4()}),
+        json!({"dealId": demo["identifier"]}),
+    ] {
+        assert_eq!(
+            bad(M::PATCH, &at(&demo), wrong).await,
+            StatusCode::NOT_FOUND
+        );
+    }
+    assert_eq!(
+        bad(M::PATCH, &at(&deal), json!({"contactId": anna})).await,
+        StatusCode::BAD_REQUEST
+    );
+
+    // The history names both, and null takes the client off.
+    let patch = async |body: Value| {
+        api.ok(M::PATCH, &at(&demo), &owner, Some(body)).await["issue"]["client"].clone()
+    };
+    let client = patch(json!({"dealId": deal["identifier"]})).await;
+    assert_eq!(client["contact"]["name"], "Boris");
+    assert_eq!(patch(json!({"title": "The demo"})).await, client);
+    assert_eq!(patch(json!({"contactId": null})).await, Value::Null);
+    let history = api
+        .ok(M::GET, &format!("{}/activity", at(&demo)), &owner, None)
+        .await;
+    let history: Vec<_> = history["activity"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|a| a["kind"] == "client")
+        .map(|a| (a["from"].clone(), a["to"].clone()))
+        .collect();
+    let number = &deal["identifier"];
+    assert_eq!(history.len(), 2);
+    assert!(history.contains(&(json!("Anna"), number.clone())));
+    assert!(history.contains(&(number.clone(), Value::Null)));
+
+    // A recurring issue is for the same client each time.
+    let today = chrono::Utc::now().date_naive();
+    let status = shop["status"]["id"].clone();
+    let weekly = made(
+        &format!("{ws}/recurrences"),
+        json!({"title": "Report", "statusId": status, "projectId": demos, "contactId": anna,
+            "schedule": {"unit": "day", "every": 1, "startsOn": today, "timeZone": "UTC"}}),
+    )
+    .await["recurrence"]
+        .clone();
+    assert_eq!(weekly["contactId"], anna);
+    assert_eq!(found(format!("contact={}", id(&anna))).await, ["Report"]);
+
+    // Out of the project, the contact leaves its issues there; without the deal its issues stay.
+    let gone = format!("{ws}/projects/{}/contacts/{}", id(&demos), id(&anna));
+    api.ok(M::DELETE, &gone, &owner, None).await;
+    assert!(found(format!("contact={}", id(&anna))).await.is_empty());
+    api.ok(M::DELETE, &at(&deal), &owner, None).await;
+    let left = api.ok(M::GET, &at(&shop), &owner, None).await;
+    assert_eq!(left["issue"]["client"], Value::Null);
+}
+
+#[tokio::test]
 async fn description_to_saved_model() {
     let s3 = minio().await;
     let files = s3.is_some();
@@ -16413,6 +16542,21 @@ async fn an_assistant_works_only_in_its_projects_and_takes_no_work() {
         .await["deal"]
         .clone();
     assert_eq!(deal["stage"], "sorted");
+    let work = json!({"title": "A demo", "dealId": deal["identifier"]});
+    let work = api.ok(M::POST, &issues, &dot, Some(work)).await["issue"].clone();
+    assert_eq!(work["project"]["id"], site);
+    assert_eq!(work["client"]["contact"]["id"], anna);
+    let hidden = json!({"title": "A game", "projectId": game});
+    let hidden = made(&format!("{ws}/deals"), hidden).await["deal"]["identifier"].clone();
+    for strange in [json!({"contactId": bob}), json!({"dealId": hidden})] {
+        let mut strange = strange;
+        strange["title"] = json!("A demo");
+        strange["projectId"] = site.clone();
+        assert_eq!(
+            api.status(M::POST, &issues, &dot, Some(strange)).await,
+            StatusCode::NOT_FOUND
+        );
+    }
 
     // A post for the channel of its project; the other channel is not there for it.
     let number = 100_000_000 + u32::from_str_radix(&run[..6], 16).unwrap() as i64;

@@ -18,6 +18,7 @@ import {channelNames, linkChannels, type Channel} from "@/lib/channels";
 import {ago, count, formatDateTime} from "@/lib/format";
 import {rich, t} from "@/lib/language";
 import {ChannelAddress, ChannelMark} from "./channel";
+import {ClientIssues} from "./client-issues";
 import {Confirm} from "./confirm";
 import {ConversationList, NewConversation} from "./conversations";
 import {DealRows} from "./deals";
@@ -412,6 +413,7 @@ export function ContactPage({id, project}: {id: string; project: Project}) {
 						{conversations => <ConversationList conversations={conversations} withContact={false} />}
 					</PagedList>
 				</section>
+				<ClientIssues client={{contact, deal: null}} projectId={projectId} />
 			</article>
 
 			<aside id="properties" className={issue.side} aria-label={t("How to reach them")}>

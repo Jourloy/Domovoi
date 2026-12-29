@@ -14,6 +14,7 @@ import {dealStageNames, dealStages, dealWaitsFor, isDue, isLed, reminderOn} from
 import {ago, formatDateTime, today} from "@/lib/format";
 import {rich, t} from "@/lib/language";
 import {AttachmentView} from "./attachments";
+import {ClientIssues} from "./client-issues";
 import {Confirm} from "./confirm";
 import {ContactPicker, ConversationList, NewConversation} from "./conversations";
 import {announceIssuesChanged, deleteIssue, useIssuesChanged} from "./create-issue";
@@ -180,6 +181,7 @@ export function DealView({identifier}: {identifier: string}) {
 						<p className={issueStyles.muted}>{t("Choose the contact of the deal to keep the correspondence here.")}</p>
 					)}
 				</section>
+				<ClientIssues client={{contact: deal.contact, deal}} projectId={projectId} />
 				<Discussion issue={deal} comments={comments} activity={activity} onChanged={load} created={t("deal created")} />
 			</article>
 

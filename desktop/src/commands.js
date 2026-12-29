@@ -35,7 +35,7 @@ ${services.usage}`;
 
 const USAGE = `domovoi issue <ID>                 the issue with its description, labels, sub-issues, comments and attached files
 domovoi issues [filters]           issues without descriptions
-    --project NAME --status NAME --assignee NAME|me|none --label NAME --query TEXT --limit N
+    --project NAME --status NAME --assignee NAME|me|none --label NAME --contact CONTACT_ID --deal ID --query TEXT --limit N
 domovoi workspace                  the issue key, statuses, projects, labels, members, computers and roles of the team
 domovoi comment <ID> --file -      post a comment; --reply-to COMMENT_ID answers in that comment's thread;
                                    --question marks the issue as waiting for the owner until they reply
@@ -52,6 +52,8 @@ domovoi create --title TEXT [fields] [--goal | --evaluate-project --project NAME
                                   Only the agents of a computer that has it work on the issue. Repeat it for more, the list
                                   replaces the one before
             --project NAME|none --parent ID|none --due YYYY-MM-DD|none --add-label NAME --remove-label NAME
+            --contact CONTACT_ID | --deal ID | --contact none  whom the issue is for: a contact, or a deal with its contact.
+                                  \`client\` of an issue says it: read the letters with \`domovoi contact\` or \`domovoi deal\`
             --file -  the new description
 --attach PATH with comment, update or create puts a file (a screenshot, a recording, a log) into the comment or the
     description; repeat it for more files. Where the text has ![caption](PATH) with the same PATH, the file is shown
@@ -208,14 +210,14 @@ Long text (a comment, a description) is Markdown: --file - reads it from stdin, 
 const text = { type: 'string' };
 const many = { type: 'string', multiple: true };
 const TEXT = { text };
-const FIELDS = { ...TEXT, title: text, status: text, priority: text, light: text, assignee: text, role: text, project: text, parent: text, 'blocked-by': many, requires: many, due: text, 'add-label': many, 'remove-label': many };
+const FIELDS = { ...TEXT, title: text, status: text, priority: text, light: text, assignee: text, role: text, project: text, parent: text, 'blocked-by': many, requires: many, contact: text, deal: text, due: text, 'add-label': many, 'remove-label': many };
 const CONTACT = { ...TEXT, name: text, organization: text, email: text, 'add-link': many, 'remove-link': many };
 const MESSAGE = { ...TEXT, from: text, status: text, at: text };
 const POST = { ...TEXT, channel: many, media: many, spoiler: many, poll: text, buttons: text, silent: text, protect: text, pin: text, 'caption-above': text, 'link-preview': text, 'publish-at': text };
 const COMMANDS = {
   ...services.commands,
   issue: { run: showIssue, id: true, options: {} },
-  issues: { run: listIssues, options: { project: text, status: text, assignee: text, label: text, query: text, limit: text } },
+  issues: { run: listIssues, options: { project: text, status: text, assignee: text, label: text, contact: text, deal: text, query: text, limit: text } },
   workspace: { run: showWorkspace, options: {} },
   comment: { run: addComment, id: true, attach: true, options: { ...TEXT, 'reply-to': text, question: { type: 'boolean' } } },
   'edit-comment': { run: editComment, id: true, options: TEXT },
@@ -342,6 +344,7 @@ const brief = (i) => ({
   labels: i.labels.map((l) => l.name),
   project: i.project?.name ?? null,
   parent: i.parent?.identifier ?? null,
+  ...(i.client && { client: { contact: i.client.contact, deal: i.client.deal && { id: i.client.deal.identifier, title: i.client.deal.title } } }),
   ...(i.blockedBy?.length && { blockedBy: i.blockedBy.map((b) => ({ id: b.identifier, title: b.title, status: b.status.name })) }),
   ...(i.requires?.length && { requires: i.requires }),
   dueDate: i.dueDate,
@@ -377,7 +380,8 @@ async function showIssue(app, _, id) {
 
 async function listIssues(app, v) {
   const query = new URLSearchParams({ measurements: true });
-  for (const [option, param] of [['project', 'project'], ['status', 'status'], ['label', 'label'], ['query', 'q'], ['limit', 'limit']]) if (v[option]) query.set(param, v[option]);
+  for (const [option, param] of [['project', 'project'], ['status', 'status'], ['label', 'label'], ['contact', 'contact'], ['query', 'q'], ['limit', 'limit']]) if (v[option]) query.set(param, v[option]);
+  if (v.deal) query.set('deal', (await call(app, 'GET', at('deals', v.deal))).deal.id);
   if (v.assignee) query.set('assignee', ['me', 'none'].includes(v.assignee) ? v.assignee : byName((await bootstrap(app)).members, v.assignee, 'member').id);
   return (await call(app, 'GET', `/issues?${query}`)).issues.map(brief);
 }
@@ -443,6 +447,8 @@ function changes(v, b) {
   if (v.project !== undefined) out.projectId = or(v.project, (name) => byName(b.projects, name, 'project').id);
   if (v.parent !== undefined) out.parentId = or(v.parent, (id) => id);
   if (v['blocked-by'] !== undefined) out.blockedByIds = v['blocked-by'].filter((id) => id !== 'none');
+  if (v.contact !== undefined) out.contactId = contactId(v.contact);
+  if (v.deal !== undefined) out.dealId = or(v.deal, (id) => id);
   if (v.requires !== undefined) out.requires = v.requires.filter((name) => name !== 'none');
   if (v.due !== undefined) out.dueDate = or(v.due, (date) => date);
   return out;

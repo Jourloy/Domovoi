@@ -369,6 +369,15 @@ pub async fn unlink(
     .bind(id)
     .execute(&mut *tx)
     .await?;
+    for table in ["issues", "recurrences"] {
+        sqlx::query(&format!(
+            "UPDATE {table} SET contact_id = NULL WHERE project_id = $1 AND contact_id = $2"
+        ))
+        .bind(project)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    }
     sqlx::query("UPDATE contacts SET updated_at = now() WHERE id = $1")
         .bind(id)
         .execute(&mut *tx)

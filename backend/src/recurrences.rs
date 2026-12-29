@@ -5,7 +5,7 @@ use crate::{
     App, E, J, P, R,
     auth::{Viewer, access},
     computers,
-    issues::{self, Changes, IssueBrief, STATUS_JSON},
+    issues::{self, Changes, Client, IssueBrief, STATUS_JSON},
     measurements, roles, unique,
 };
 use axum::{Json, extract::State, http::StatusCode};
@@ -112,6 +112,9 @@ pub struct Recurrence {
     /// What a computer has to have for each issue (`computers.rs`).
     requires: Vec<String>,
     project_id: Option<Uuid>,
+    /// Whom each issue is for: a contact or a deal.
+    contact_id: Option<Uuid>,
+    deal_id: Option<Uuid>,
     #[sqlx(flatten)]
     schedule: Schedule,
     paused: bool,
@@ -239,6 +242,7 @@ async fn fire(conn: &mut PgConnection, id: Uuid) -> R<()> {
             label_ids: Some(template.label_ids),
             requires: Some(template.requires),
             project_id: Some(template.project_id),
+            client: Some(Client::of(template.contact_id, template.deal_id)),
             ..Changes::default()
         };
         let issue = issues::insert_issue(conn, workspace, creator, changes).await?;
@@ -277,6 +281,8 @@ pub struct Input {
     #[serde(default)]
     requires: Vec<String>,
     project_id: Option<Uuid>,
+    contact_id: Option<Uuid>,
+    deal_id: Option<Uuid>,
     schedule: Schedule,
     #[serde(default)]
     paused: bool,
@@ -334,6 +340,9 @@ async fn save(
     }
     issues::label_names(&mut tx, workspace, &labels).await?;
     issues::project_name(&mut tx, workspace, input.project_id).await?;
+    let client = Client::of(input.contact_id, input.deal_id);
+    issues::client_name(&mut tx, workspace, client).await?;
+    let (contact, deal) = Client::columns(client);
     // A day that was handled does not come twice, whatever changes in the schedule.
     let today = schedule.today()?;
     let next = schedule.from(match last {
@@ -343,11 +352,12 @@ async fn save(
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO recurrences (id, workspace_id, creator_id, title, description, status_id, priority,
                                   assignee_id, project_id, unit, every, weekdays, starts_on, time_zone, paused, next_on,
-                                  measure, requires, role_id)
-         VALUES (COALESCE($1, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+                                  measure, requires, role_id, contact_id, deal_id)
+         VALUES (COALESCE($1, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
          ON CONFLICT (id) DO UPDATE SET title = $4, description = $5, status_id = $6, priority = $7,
              assignee_id = $8, project_id = $9, unit = $10, every = $11, weekdays = $12, starts_on = $13,
-             time_zone = $14, paused = $15, next_on = $16, measure = $17, requires = $18, role_id = $19
+             time_zone = $14, paused = $15, next_on = $16, measure = $17, requires = $18, role_id = $19,
+             contact_id = $20, deal_id = $21
          RETURNING id",
     )
     .bind(id)
@@ -369,6 +379,8 @@ async fn save(
     .bind(input.measure)
     .bind(requires)
     .bind(input.role_id)
+    .bind(contact)
+    .bind(deal)
     .fetch_one(&mut *tx)
     .await
     .map_err(|error| unique(error, "The project already has a measurement schedule."))?;

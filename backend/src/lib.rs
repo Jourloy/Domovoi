@@ -1,6 +1,9 @@
 //! Domovoi API: a Linear-like issue tracker for people (`accounts`) and agents (API keys).
 //! The contract is `docs/api.md` at the repository root.
 
+// The list of the tools in `mcp.rs` is one `json!`.
+#![recursion_limit = "256"]
+
 pub mod accounts;
 pub mod admin;
 pub mod agents;

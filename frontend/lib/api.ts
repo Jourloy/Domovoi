@@ -394,12 +394,20 @@ export type Issue = {
 	article?: {stage: ArticleStage} | null;
 	/** The same for a deal with a client. */
 	deal?: {stage: DealStage} | null;
+	/** Whom the issue is for. Absent from older APIs. */
+	client?: (Client & {deal: {projectId: string} | null}) | null;
 	/** What made the issue by its schedule. */
 	recurrence?: {id: string; schedule: Schedule} | null;
 	/** Only for an archived issue: when it is deleted. */
 	deletesAt?: string | null;
 	/** Only in a list: somebody else has finished it, and the viewer has not opened it since. */
 	unseen?: boolean;
+};
+
+/** The client of an issue: a contact, or a deal with the contact it has. */
+export type Client = {
+	contact: {id: string; name: string} | null;
+	deal: {id: string; identifier: string; title: string} | null;
 };
 
 /** A recurring issue: what to create and when. Every save sends all of it. */
@@ -418,6 +426,9 @@ export type RecurrenceInput = {
 	/** What a computer has to have for each issue. Absent from older APIs. */
 	requires?: string[];
 	projectId: string | null;
+	/** Whom each issue is for: a contact or a deal, not both. Absent from older APIs. */
+	contactId?: string | null;
+	dealId?: string | null;
 	schedule: Schedule;
 	paused: boolean;
 };
@@ -870,7 +881,8 @@ export type ActivityKind =
 	| "light"
 	| "blockers"
 	| "requires"
-	| "role";
+	| "role"
+	| "client";
 export type Activity = {
 	id: string;
 	actor: User;
@@ -1540,6 +1552,9 @@ export type IssueFilter = {
 	label?: string[];
 	priority?: number[];
 	parent?: string;
+	/** Whom the issues are for; those of its deals too. */
+	contact?: string;
+	deal?: string;
 	q?: string;
 	limit?: number;
 };
@@ -1563,6 +1578,9 @@ export type IssueInput = {
 	/** Systems and tags of computers; replaces the whole list. */
 	requires?: string[];
 	dueDate?: string | null;
+	/** Whom it is for: one of the two; null in either takes the client off. */
+	contactId?: string | null;
+	dealId?: string | null;
 };
 /** An issue a batch could not change or delete, with the message of the same error for that issue alone. */
 export type BatchFailure = {identifier: string; code: string; message: string};

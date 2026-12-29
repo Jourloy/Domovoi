@@ -76,6 +76,20 @@ test('the agent sees the request as it came with the client’s card and other d
   assert.deepEqual(shown.contactDeals.map((d) => [d.id, d.stage]), [['DOM-3', 'won']]);
 });
 
+test('an issue says whom it is for, and is made for a contact or a deal', async () => {
+  const issue = { identifier: 'DOM-9', title: 'A demo', status: { name: 'Todo' }, priority: 0, labels: [], client: { contact: { id: 'k1', name: 'Ann' }, deal: { id: 'uuid-1', identifier: 'DOM-7', title: 'A site', projectId: 'p1' } } };
+  const app = site();
+  const { request } = app;
+  app.request = async (method, at, body) => (at.includes('/issues') ? (app.calls.push([method, at.split('/ws')[1], body]), { issue, issues: [issue] }) : request(method, at, body));
+  const made = await run(app, ['create', '--title', 'A demo', '--deal', 'DOM-7']);
+  assert.deepEqual(made.client, { contact: { id: 'k1', name: 'Ann' }, deal: { id: 'DOM-7', title: 'A site' } });
+  assert.equal(app.calls.find(([method]) => method === 'POST')[2].dealId, 'DOM-7');
+  await run(app, ['update', 'DOM-9', '--contact', 'none']);
+  assert.deepEqual(app.calls.find(([method]) => method === 'PATCH')[2], { contactId: null });
+  await run(app, ['issues', '--deal', 'DOM-7']);
+  assert.match(app.calls.at(-1)[1], /[?&]deal=uuid-1/);
+});
+
 test('a run that sorts a request out can do nothing else', async () => {
   const app = Object.assign(site(), { sorts: 'DOM-7' });
   await run(app, ['update-deal', 'DOM-7', '--title', 'A site for Acme'], 'They want a site.');

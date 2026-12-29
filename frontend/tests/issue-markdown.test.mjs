@@ -21,7 +21,7 @@ test("an issue without anything set has only what is known about it", () => {
 test("properties, sub-issues and replies under their comments go to the file", () => {
 	const issue = {
 		...bare, description: "## Why\n\nIt breaks.", priority: 2, assignee: agent, role: {name: "Developer"},
-		labels: [{name: "bug"}, {name: "ui"}], project: {name: "Site"}, dueDate: "2026-04-01",
+		labels: [{name: "bug"}, {name: "ui"}], project: {name: "Site"}, client: {contact: {name: "Boris"}, deal: {identifier: "DOM-7", title: "A shop"}}, dueDate: "2026-04-01",
 		parent: {identifier: "DOM-1", title: "Launch", status}, blockedBy: [{identifier: "DOM-3", title: "Design", status}],
 	};
 	const children = [
@@ -44,6 +44,7 @@ Sub-issue of DOM-1 Launch
 - **Role:** Developer
 - **Labels:** bug, ui
 - **Project:** Site
+- **Client:** Boris, DOM-7 A shop
 - **Waits for:** DOM-3 Design
 - **Due date:** Apr 1, 2026
 - **Created:** Mar 5, 2026, Ann
