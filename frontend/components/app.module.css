@@ -33,8 +33,10 @@
 	width: 44px;
 	padding-inline: 0;
 }
-/* The rows keep the measures of 00: only the colour under the open one is a figure. */
+/* The rows keep the measures of 00: only the colour under the open one is a figure. In a menu longer than the window
+   it must not shrink: nothing is painted below its edge. */
 .menuCast {
+	flex-shrink: 0;
 	min-height: 100%;
 	background: transparent;
 }
