@@ -2889,7 +2889,7 @@ type RoleInput = {
   craft?: string | null;          // how it works, up to 10,000 characters; null: the standard text of its skill
   instructions?: string;          // what the owner adds, up to 10,000 characters
   enabled?: boolean;
-  hands?: { agentId: string; model: string }[]; // who does the work, up to 6; an empty model: the one from the settings
+  hands?: { agentId: string }[];  // who does the work, up to 6, each on the model of its own settings
   autoAccept?: AutoAccept | null; // null: a person accepts its work on 3D models; only for artist, modeller, animator, checker
   files?: string[];               // ids of files its agents get with every 3D model, up to 20; for lead, checker and those three
   asks?: AskRule[];               // whom it may ask, where that is not the standard; left out, it stays
@@ -2916,10 +2916,11 @@ type Role = Omit<Required<RoleInput>, "files"> & {
   until the owner edits them, and a text saved word for word counts as unedited.
 - In a project a version (`baseId`) replaces the role of the workspace, and the lead of the project replaces the lead. The
   role of an issue is always the id of the role of the workspace: its version is found by the project of the issue.
-- Work starts only from the status of an agent, and that agent does it, with the model of its hand in the role of the issue if
-  it has one. In the other statuses `performers` only says whose the issue would be: a person's is that person's, an
-  agent's is that agent's, otherwise the hands of the role by turns, by the number of the issue, or the lead. The API
-  goes by it when it gives an issue out itself ("Requests between roles").
+- Work starts only from the status of an agent, and that agent does it. In the other statuses `performers` only says whose
+  the issue would be: a person's is that person's, an agent's is that agent's, otherwise the hands of the role by turns, by
+  the number of the issue, or the lead. The API goes by it when it gives an issue out itself ("Requests between roles").
+- A role does not choose a model: `model` of `performers`, of the workers and parts of a 3D model and `agentModel` are empty,
+  except for what began on another model before that. The app then takes the model from the settings of the agent.
 - Where a step is for the `checker` and there is none, no agent takes issues from that status: a person looks at them.
 - What a person has chosen, a role or an assignee, stays: the lead only fills in what is empty.
 - An agent that is disconnected leaves its roles.

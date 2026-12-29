@@ -5,7 +5,7 @@
 use crate::{
     App, E, J, P, R, articles,
     auth::{Viewer, access},
-    automation::{announce, plain},
+    automation::announce,
     models, requests, rules,
     stage_files::{self, StageFile},
     storage, text, unique,
@@ -56,9 +56,6 @@ pub(crate) const ROLE_JSON: &str = "CASE WHEN i.role_id IS NOT NULL THEN (
 #[serde(rename_all = "camelCase")]
 pub struct Hand {
     agent_id: Uuid,
-    /// Which model the agent does this work on; empty — its own.
-    #[serde(default)]
-    model: String,
 }
 
 #[derive(Serialize, FromRow)]
@@ -304,9 +301,6 @@ async fn checked(
         }
         input.enabled = true;
     }
-    if !input.hands.iter().all(|h| plain(&h.model)) {
-        return Err(E::Bad("The model, reasoning effort or mode is not valid."));
-    }
     input.auto_accept = accepts(skill, input.auto_accept)?;
     if let Some(asks) = input.asks.take() {
         input.asks = Some(requests::checked(conn, workspace, asks).await?);
@@ -398,7 +392,7 @@ pub async fn list(viewer: Viewer, State(app): State<App>, P(slug): P<String>) ->
 pub(crate) async fn first_lead(conn: &mut PgConnection, workspace: Uuid, agent: Uuid) -> R<()> {
     sqlx::query(
         "INSERT INTO roles (workspace_id, skill, name, hands)
-         VALUES ($1, 'lead', 'Lead', jsonb_build_array(jsonb_build_object('agentId', $2::uuid, 'model', '')))
+         VALUES ($1, 'lead', 'Lead', jsonb_build_array(jsonb_build_object('agentId', $2::uuid)))
          ON CONFLICT DO NOTHING",
     )
     .bind(workspace)

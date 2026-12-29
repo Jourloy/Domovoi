@@ -3,7 +3,7 @@ import test from "node:test";
 import {articleConversation, articleStartTab, articleSteps, articleWaitsFor, publicationState, readingMinutes, withCredits, withoutSources, withSources, wordCount} from "../lib/articles.ts";
 import {articleQuality, articleRole, articleRoute} from "../lib/roles.ts";
 
-const role = skill => ({id: skill, skill, name: skill, projectId: null, baseId: null, summary: "", craft: null, instructions: "", enabled: true, hands: [{agentId: "claude", model: ""}], autoAccept: null, files: []});
+const role = skill => ({id: skill, skill, name: skill, projectId: null, baseId: null, summary: "", craft: null, instructions: "", enabled: true, hands: [{agentId: "claude"}], autoAccept: null, files: []});
 const article = {stage: "writing", reviewPlan: true, languages: ["ru"]};
 
 test("an article shows only the stages somebody does", () => {

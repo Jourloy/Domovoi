@@ -194,7 +194,7 @@ function AgentDialog({
 				<form className={own.dialogForm} onSubmit={event => void submit(event)}>
 					<DialogHeader>
 						<DialogTitle>{user.name}</DialogTitle>
-						<DialogDescription>{t("What the agent works with in every project. A role may name a model of its own.")}</DialogDescription>
+						<DialogDescription>{t("What the agent works with in every project and every role.")}</DialogDescription>
 					</DialogHeader>
 					<Choice
 						label={t("Model")}

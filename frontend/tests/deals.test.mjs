@@ -37,7 +37,7 @@ test("a deal has a page of its own", () => {
 });
 
 test("requests go to sales, then to the lead", () => {
-	const role = (skill, extra = {}) => ({id: skill, skill, enabled: true, hands: [{agentId: "agent", model: ""}], ...extra});
+	const role = (skill, extra = {}) => ({id: skill, skill, enabled: true, hands: [{agentId: "agent"}], ...extra});
 	assert.equal(sorterOf([role("lead"), role("sales")]).id, "sales");
 	assert.equal(sorterOf([role("lead"), role("sales", {enabled: false})]).id, "lead");
 	assert.equal(sorterOf([role("sales", {hands: []})]), undefined);

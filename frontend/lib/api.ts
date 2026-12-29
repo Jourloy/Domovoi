@@ -1321,7 +1321,7 @@ export type Automation = {
 };
 export type Skill = "lead" | "artist" | "modeller" | "animator" | "checker" | "developer" | "sound" | "writer" | "researcher" | "sales" | "custom";
 /** Who does the work of a role: the agent and the model it does it on; an empty one is its own. */
-export type Hand = {agentId: string; model: string};
+export type Hand = {agentId: string};
 export type RoleInput = {
 	name: string;
 	/** When to give work to it: the lead chooses by these words. */

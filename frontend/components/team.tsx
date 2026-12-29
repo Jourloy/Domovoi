@@ -17,7 +17,6 @@ import {card, main, sheet} from "@jourloy/00/cast/figures";
 import {atmosphereCastProps} from "@jourloy/00/components/AtmosphereCast";
 import {Link} from "@/components/navigation";
 import {api, errorText, type Automation, type Hand, type StageFile, type TeamRole, type RoleInput, type Roles, type Skill} from "@/lib/api";
-import {commonReport, computersOf} from "@/lib/automation";
 import {t} from "@/lib/language";
 import {canDraw} from "@/lib/models";
 import {
@@ -48,7 +47,6 @@ import {Asks} from "./asks";
 import {useAutomation} from "./automation";
 import {Confirm} from "./confirm";
 import {UserAvatar} from "./icons";
-import {ModelSelect} from "./model-select";
 import {Panel, Shelf} from "./settings-panel";
 import {SkillIcon} from "./skill-icon";
 import {StageFiles, useStageUploads} from "./stage";
@@ -181,7 +179,6 @@ export function TeamSettings() {
 								projectId={projectId}
 								team={team}
 								standards={roles.standards}
-								reportOf={agentId => commonReport(computersOf(state), agentId)}
 								onSaved={async () => {
 									await load();
 									close();
@@ -271,7 +268,6 @@ function RoleEditor({
 	projectId,
 	team,
 	standards,
-	reportOf,
 	onSaved,
 	onClose,
 }: {
@@ -281,7 +277,6 @@ function RoleEditor({
 	projectId: string | null;
 	team: TeamRole[];
 	standards: Roles["standards"];
-	reportOf: (agentId: string) => ReturnType<typeof commonReport>;
 	onSaved: () => Promise<void>;
 	onClose: () => void;
 }) {
@@ -301,7 +296,7 @@ function RoleEditor({
 					craft: null,
 					instructions: "",
 					enabled: true,
-					hands: first ? [{agentId: first.id, model: ""}] : [],
+					hands: first ? [{agentId: first.id}] : [],
 					autoAccept: null,
 					files: [],
 				}
@@ -361,7 +356,7 @@ function RoleEditor({
 			</DialogHeader>
 			<div className={styles.fields}>
 				{lead ? null : (
-					<Field>
+					<Field className={skill === "checker" ? styles.wide : undefined}>
 						<FieldLabel htmlFor={`${id}-name`}>{t("Name##of a thing")}</FieldLabel>
 						<Input id={`${id}-name`} value={draft.name} maxLength={40} required autoFocus={!role} onChange={event => change({name: event.target.value})} />
 					</Field>
@@ -381,14 +376,8 @@ function RoleEditor({
 							<SelectBox
 								aria-label={t("Agent {n}", {n: index + 1})}
 								value={hand.agentId}
-								onChange={next => setHand(index, {agentId: next, model: ""})}
+								onChange={next => setHand(index, {agentId: next})}
 								options={agents.map(agent => ({value: agent.id, label: `${agent.name}${able(agent.id) ? "" : t(" (cannot draw)")}`, disabled: !able(agent.id)}))}
-							/>
-							<ModelSelect
-								models={reportOf(hand.agentId)?.models ?? []}
-								name={t("Agent {n}", {n: index + 1})}
-								value={hand.model}
-								onChange={model => setHand(index, {...hand, model})}
 							/>
 							{lead ? null : (
 								<Button type="button" variant="ghost" size="icon-sm" aria-label={t("Remove agent {n}", {n: index + 1})} onClick={() => setHand(index, null)}>
@@ -402,7 +391,7 @@ function RoleEditor({
 							type="button"
 							variant="outline"
 							size="sm"
-							onClick={() => change({hands: [...draft.hands, {agentId: draft.hands.at(-1)?.agentId ?? first.id, model: ""}]})}
+							onClick={() => change({hands: [...draft.hands, {agentId: draft.hands.at(-1)?.agentId ?? first.id}]})}
 						>
 							<PlusIcon aria-hidden="true" strokeWidth={1.5} />
 							{draft.hands.length ? t("One more agent") : t("Add an agent")}
@@ -415,8 +404,8 @@ function RoleEditor({
 								? t("Writes issues up, gives them to roles and does the ones no role fits.")
 								: t("Several agents take turns, work side by side and stand in for each other. The same agent can be added more than once.")}
 					</FieldDescription>
-					{draft.hands.some(hand => reportOf(hand.agentId)?.efforts.length) ? (
-						<FieldDescription>{t("The reasoning level is set on the agent’s card and is the same in all its roles.")}</FieldDescription>
+					{draft.hands.length ? (
+						<FieldDescription>{t("The model and the reasoning level are set on the agent’s card and are the same in all its roles.")}</FieldDescription>
 					) : null}
 				</fieldset>
 				<Field>

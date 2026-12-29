@@ -135,12 +135,9 @@ async fn role(api: &Api, ws: &str, key: &str, project: &Value, skill: &str, inpu
     api.ok(method, &path, key, Some(body)).await["role"].clone()
 }
 
-/// Agents of a role, each on its own model.
+/// Agents of a role.
 fn hands(agents: &[&Value]) -> Value {
-    let list: Vec<Value> = agents
-        .iter()
-        .map(|id| json!({"agentId": id, "model": ""}))
-        .collect();
+    let list: Vec<Value> = agents.iter().map(|id| json!({"agentId": id})).collect();
     json!({ "hands": list })
 }
 
@@ -3147,7 +3144,7 @@ async fn the_checker_sends_work_below_its_bar_back() {
 
     // The bar is the checker's, and no role but the ones whose work is scored has one.
     let roles = format!("{ws}/roles");
-    let checker = |bar: Value| json!({"skill": "checker", "name": "Checker", "hands": [{"agentId": codex, "model": ""}], "autoAccept": bar});
+    let checker = |bar: Value| json!({"skill": "checker", "name": "Checker", "hands": [{"agentId": codex}], "autoAccept": bar});
     for wrong in [
         json!({"rule": "average", "threshold": 0}),
         json!({"rule": "average", "threshold": 10.5}),
@@ -3652,7 +3649,7 @@ async fn evaluations_compare_agents_and_models() {
     }))).await;
     make(
         "roles",
-        json!({"skill": "checker", "name": "Checker", "hands": [{"agentId": codex["agent"]["id"], "model": ""}]}),
+        json!({"skill": "checker", "name": "Checker", "hands": [{"agentId": codex["agent"]["id"]}]}),
     )
     .await;
 
@@ -5914,7 +5911,7 @@ async fn description_to_saved_model() {
     // Now the lead splits the work, two of the role on one agent make the parts, and another agent checks the model.
     let two = |accept: Value| {
         json!({"instructions": "Under 2000 triangles.", "autoAccept": accept,
-        "hands": [{"agentId": claude_id, "model": "opus"}, {"agentId": claude_id, "model": "sonnet"}]})
+        "hands": [{"agentId": claude_id}, {"agentId": claude_id}]})
     };
     let maker = format!("{roles}/{}", modeller["id"].as_str().unwrap());
     let changed = |accept: Value| {
@@ -5922,22 +5919,15 @@ async fn description_to_saved_model() {
         body["name"] = json!("Modeler");
         Some(body)
     };
-    let mut odd = changed(Value::Null);
-    odd.as_mut().unwrap()["hands"][0]["model"] = json!("--help");
-    assert_eq!(
-        api.status(M::PUT, &maker, &owner, odd).await,
-        StatusCode::BAD_REQUEST
-    );
     team("modeller", two(Value::Null)).await;
-    let lead = json!({"instructions": "Split by body.", "hands": [{"agentId": codex_id, "model": "gpt-big"}]});
+    let lead = json!({"instructions": "Split by body.", "hands": [{"agentId": codex_id}]});
     team("lead", lead).await;
     team("checker", hands(&[codex_id])).await;
     let split = made(&back, json!({"comment": "The lid is flat."})).await["model"].clone();
     assert_eq!(split["stage"], "planning");
     assert_eq!(split["assignee"]["id"], *codex_id);
-    assert_eq!(split["agentModel"], "gpt-big");
     assert_eq!(split["instructions"], "Split by body.");
-    assert_eq!(names(&split["workers"], "model"), ["opus", "sonnet"]);
+    assert_eq!(split["workers"].as_array().unwrap().len(), 2);
     let plan = format!("{model}/plan");
     let part =
         |worker: i32, title: &str| json!({"worker": worker, "title": title, "task": "Make it."});
@@ -5955,7 +5945,6 @@ async fn description_to_saved_model() {
     let list = json!([part(1, "Lid"), part(2, "Hoops")]);
     let given = api.ok(M::POST, &plan, codex, parts(list)).await["model"].clone();
     assert_eq!(given["stage"], "parts");
-    assert_eq!(names(&given["parts"], "model"), ["opus", "sonnet"]);
     assert_eq!(given["parts"][1]["assignee"]["id"], *claude_id);
     let work = api
         .ok(M::GET, &format!("{models}?stage=parts"), claude, None)
@@ -14095,25 +14084,22 @@ async fn the_team_decides_who_takes_an_issue() {
     let roles = format!("{ws}/roles");
     let listed = api.ok(M::GET, &roles, key, None).await;
     assert_eq!(listed["roles"][0]["skill"], "lead");
-    assert_eq!(
-        listed["roles"][0]["hands"],
-        json!([{"agentId": claude, "model": ""}])
-    );
+    assert_eq!(listed["roles"][0]["hands"], json!([{"agentId": claude}]));
     assert!(
         listed["standards"]["artist"]
             .as_str()
             .unwrap()
             .contains("pictures")
     );
-    let hands = |list: &[(&Value, &str)]| {
+    let hands = |list: &[&Value]| {
         json!(
             list.iter()
-                .map(|(id, model)| json!({"agentId": id, "model": model}))
+                .map(|id| json!({"agentId": id}))
                 .collect::<Vec<_>>()
         )
     };
     let artist = json!({"skill": "artist", "name": "Artist", "summary": "Anything drawn.",
-        "instructions": "Low poly.", "hands": hands(&[(codex, "gpt-a"), (claude, "")])});
+        "instructions": "Low poly.", "hands": hands(&[codex, claude])});
     assert_eq!(
         api.status(M::POST, &roles, key, Some(artist.clone())).await,
         StatusCode::FORBIDDEN
@@ -14129,15 +14115,11 @@ async fn the_team_decides_who_takes_an_issue() {
             StatusCode::BAD_REQUEST,
         ),
         (
-            json!({"skill": "lead", "name": "Second", "hands": hands(&[(codex, "")])}),
+            json!({"skill": "lead", "name": "Second", "hands": hands(&[codex])}),
             StatusCode::CONFLICT,
         ),
         (
-            json!({"skill": "sound", "name": "Sound", "hands": hands(&[(&person, "")])}),
-            StatusCode::BAD_REQUEST,
-        ),
-        (
-            json!({"skill": "sound", "name": "Sound", "hands": hands(&[(codex, "--yolo")])}),
+            json!({"skill": "sound", "name": "Sound", "hands": hands(&[&person])}),
             StatusCode::BAD_REQUEST,
         ),
     ] {
@@ -14186,7 +14168,7 @@ async fn the_team_decides_who_takes_an_issue() {
     let named = create(json!({"assigneeId": codex, "role": "Artist"})).await;
     assert_eq!(
         who(&named)[0],
-        (codex.clone(), json!("gpt-a"), artist["id"].clone())
+        (codex.clone(), json!(""), artist["id"].clone())
     );
     assert_eq!(
         who(&create(json!({"assigneeId": person, "role": "Artist"})).await),
@@ -14198,7 +14180,7 @@ async fn the_team_decides_who_takes_an_issue() {
     assert_eq!(put["assignee"]["id"], *codex);
     assert_eq!(
         who(&put),
-        [(codex.clone(), json!("gpt-a"), artist["id"].clone())]
+        [(codex.clone(), json!(""), artist["id"].clone())]
     );
     let mut gone = json!({"title": "x", "projectId": farm, "role": "Cook"});
     assert_eq!(
@@ -14245,12 +14227,16 @@ async fn the_team_decides_who_takes_an_issue() {
     let own = made(
         &roles,
         json!({"projectId": site, "baseId": artist["id"], "name": "Illustrator",
-        "summary": "Pictures for pages.", "hands": hands(&[(claude, "opus")])}),
+        "summary": "Pictures for pages.", "hands": hands(&[claude])}),
     )
     .await["role"]
         .clone();
     assert_eq!(own["skill"], "artist");
-    made(&roles, json!({"projectId": site, "skill": "writer", "name": "Writer", "hands": hands(&[(codex, "")])})).await;
+    made(
+        &roles,
+        json!({"projectId": site, "skill": "writer", "name": "Writer", "hands": hands(&[codex])}),
+    )
+    .await;
     let moved = patch(json!({"projectId": site})).await;
     assert_eq!(
         moved["role"],
@@ -14258,7 +14244,7 @@ async fn the_team_decides_who_takes_an_issue() {
     );
     assert_eq!(
         who(&moved),
-        [(claude.clone(), json!("opus"), artist["id"].clone())]
+        [(claude.clone(), json!(""), artist["id"].clone())]
     );
     patch(json!({"role": "Writer"})).await;
     let back = patch(json!({"projectId": farm})).await;
@@ -14307,8 +14293,12 @@ async fn the_team_decides_who_takes_an_issue() {
     );
 
     // A checker of the project takes the reviews there.
-    made(&roles, json!({"projectId": farm, "skill": "checker", "name": "Checker", "hands": hands(&[(codex, "")]),
-        "autoAccept": {"rule": "average", "threshold": 7}})).await;
+    made(
+        &roles,
+        json!({"projectId": farm, "skill": "checker", "name": "Checker", "hands": hands(&[codex]),
+        "autoAccept": {"rule": "average", "threshold": 7}}),
+    )
+    .await;
     let paths = api.ok(M::GET, &automation, key, None).await["automation"]["projectPaths"].clone();
     assert_eq!(paths[farm.as_str().unwrap()][3]["agentId"], *codex);
     assert_eq!(
@@ -14337,7 +14327,7 @@ async fn the_team_decides_who_takes_an_issue() {
 
     // The switched off role and the removed one leave the issue to the lead; a removed agent leaves its roles.
     let role = format!("{roles}/{}", artist["id"].as_str().unwrap());
-    let off = json!({"name": "Artist", "enabled": false, "hands": hands(&[(codex, "")])});
+    let off = json!({"name": "Artist", "enabled": false, "hands": hands(&[codex])});
     api.ok(M::PUT, &role, &owner, Some(off.clone())).await;
     let one = format!("{issues}/{}", drawn[0]["identifier"].as_str().unwrap());
     assert_eq!(
@@ -15879,7 +15869,7 @@ async fn a_request_from_a_site_becomes_a_deal_that_a_person_leads() {
         &owner,
         &Value::Null,
         "sales",
-        json!({"hands": [{"agentId": codex, "model": "gpt-a"}]}),
+        json!({"hands": [{"agentId": codex}]}),
     )
     .await;
     let queued = api
@@ -15891,7 +15881,6 @@ async fn a_request_from_a_site_becomes_a_deal_that_a_person_leads() {
         )
         .await;
     assert_eq!(queued["deals"][0]["assignee"]["id"], *codex);
-    assert_eq!(queued["deals"][0]["agentModel"], "gpt-a");
     assert_eq!(queued["deals"][0]["request"], Value::Null);
     assert_eq!(waiting().await, Value::Null, "it is the agent's turn");
 

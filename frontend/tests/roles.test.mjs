@@ -6,13 +6,13 @@ import {
 } from "../lib/roles.ts";
 
 const role = (id, skill, extra = {}) => ({
-	id, skill, name: id, projectId: null, baseId: null, summary: "", craft: null, instructions: "", enabled: true, hands: [{agentId: "claude", model: ""}],
+	id, skill, name: id, projectId: null, baseId: null, summary: "", craft: null, instructions: "", enabled: true, hands: [{agentId: "claude"}],
 	autoAccept: null, files: [], createdAt: "2026-12-01T00:00:00Z", ...extra,
 });
 const lead = role("lead", "lead", {name: "Lead"});
-const artist = role("artist", "artist", {hands: [{agentId: "codex", model: ""}, {agentId: "claude", model: ""}], instructions: "Warm."});
+const artist = role("artist", "artist", {hands: [{agentId: "codex"}, {agentId: "claude"}], instructions: "Warm."});
 const checker = role("checker", "checker");
-const modeller = role("modeller", "modeller", {hands: [{agentId: "codex", model: ""}]});
+const modeller = role("modeller", "modeller", {hands: [{agentId: "codex"}]});
 const step = (kind, who) => ({kind, who, agentId: "claude", statusId: kind, toId: "next", progressId: null, returnId: null});
 const path = [step("groom", "lead"), step("work", "performer"), step("review", "checker")];
 const kinds = stops => stops.map(stop => [stop.key, stop.who, stop.role?.id ?? null]);
@@ -56,7 +56,7 @@ test("an issue needs no title of its own only where the lead of the project will
 	assert.equal(writerOf([lead], automation, "shop", "groom"), null, "agents do not work in the project");
 	assert.equal(writerOf([lead], automation, null, "groom"), null);
 	assert.equal(writerOf([checker], automation, "farm", "groom"), null, "nobody leads");
-	assert.equal(writerOf([{...lead, hands: [{agentId: "codex", model: ""}]}], automation, "farm", "groom"), null, "the agent is off");
+	assert.equal(writerOf([{...lead, hands: [{agentId: "codex"}]}], automation, "farm", "groom"), null, "the agent is off");
 	assert.equal(writerOf([lead], {...automation, path: path.slice(1)}, "farm", "groom"), null, "issues are not written up");
 	assert.equal(writerOf([lead], null, "farm", "groom"), null);
 });
