@@ -26,6 +26,9 @@ the router come from `components/navigation.tsx`. An address without a language 
 and the guides are in English only.
 
 The API contract is `docs/api.md`. It changes in one commit with both sides: the backend and the site or the tray app.
+The public documentation for AI agents is `frontend/public/llms.txt` and `frontend/public/docs/`: the guides there are written by hand,
+`docs/tools/` and `docs/api/` in it are made by `npm run guides` in `frontend/` from the lists of tools and `docs/api.md`. Run it after
+changing either, `npm test` fails while they differ; what starts agents or how to connect is also in the guides by hand.
 Before changing the API, check the routes in `backend/src/lib.rs` and the client of the site.
 
 The repository is public: no keys, server addresses, personal data or internal notes in it.

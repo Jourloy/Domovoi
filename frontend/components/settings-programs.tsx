@@ -121,6 +121,16 @@ export function ProgramsSettings() {
 					<dt className={styles.rowName}>{t("Request header")}</dt>
 					<dd className={styles.muted}>{t("Authorization: Bearer and the agent key")}</dd>
 				</div>
+				<div>
+					<dt className={styles.rowName}>{t("Docs for AI agents")}</dt>
+					<dd className={styles.inline}>
+						<code className={styles.secret}>{origin}/llms.txt</code>
+						<Button variant="outline" onClick={() => void copy(`${origin}/llms.txt`, t("Address"))}>
+							<CopyIcon aria-hidden="true" strokeWidth={1.5} />
+							{t("Copy")}
+						</Button>
+					</dd>
+				</div>
 			</dl>
 			<p className={styles.muted}>
 				{t("Claude Code, Codex and Antigravity on a computer with the Domovoi app connect to MCP without a key. The command for each agent is in the app, on the Agents page.")}

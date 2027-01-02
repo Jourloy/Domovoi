@@ -40,6 +40,13 @@ longer used. `npm test` checks that nothing is left empty and that values, eleme
 A page loads only the texts of its own language. To add a language, extend `lib/language/list.ts` and `translate.ts`, add its file
 to `locales/`, to `translated` in `scripts/texts.mjs` and a component to `components/languages/`.
 
+## Documentation for AI agents
+
+`public/llms.txt` and `public/docs/` tell AI agents how to work with Domovoi: the connector, the apps, the API. Every server gives
+them out at `/llms.txt` and `/docs/…`, in English only. The guides are written by hand. `public/docs/tools/` and `public/docs/api/` are
+made from the lists of tools in `backend/` and `desktop/` and from `docs/api.md` of the repository: run `npm run guides` after
+changing those. `npm test` checks that they match and that no link is broken.
+
 ## Design system
 
 The site builds from a committed copy of `@jourloy/00` in `packages/00`.

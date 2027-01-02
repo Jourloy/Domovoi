@@ -76,6 +76,7 @@ export function LandingFooter({release}: {release: Release | null}) {
 						{href: "/#faq", label: t("Questions")},
 						{href: "/#own-server", label: t("Your own server")},
 						outside(REPOSITORY, "GitHub"),
+						outside("/llms.txt", t("Docs for AI agents")),
 						outside("https://code.claude.com/docs", t("Claude Code docs")),
 						outside("https://developers.openai.com/codex", t("Codex docs")),
 						outside("https://antigravity.google/docs", t("Antigravity docs")),

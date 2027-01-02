@@ -3565,6 +3565,11 @@ and the text of the error.
 | `get_telegram_post` | `issueId` | the issue's post |
 | `save_telegram_post` | `issueId?`, `title?`, `project?`, `text?`, `media?`, `poll?`, `buttons?`, `silent?`, `protect?`, `pin?`, `captionAbove?`, `linkPreview?`, `channels?` (an id, `@username` or name), `publishAt?` | without `issueId` creates an issue with a post, with it edits the post of a post issue |
 | `submit_telegram_post` | `issueId` | send for review or, if allowed, straight to the schedule |
+| `move_telegram_post` | `issueId`, `action` | only with `selfPublish`: `unpublish`, `return` to draft or `retry` a failed one |
+| `delete_telegram_post` | `issueId` | delete the post, the issue stays; once approved, only with `selfPublish` |
+| `repeat_telegram_post` | `issueId`, `title?`, `project?`, `channels?`, `publishAt?` | a new issue with a draft of the same post |
+| `list_telegram_post_comments` | `issueId` | what subscribers wrote under the post |
+| `get_telegram_channel_members` | `channel`, `days?` | subscribers of a channel by day |
 
 ## Archive
 

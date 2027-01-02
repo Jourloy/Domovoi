@@ -24,5 +24,6 @@ export function proxy(request: NextRequest) {
 	return response;
 }
 
-/** Not the API, the start of a sign-in with a provider, what assistants connect through (`connector-route.ts`), and pictures. */
-export const config = {matcher: ["/((?!api/|auth/|mcp$|oauth/(?:token|register|revoke)$|\\.well-known/|_next/|desktop/|[\\w-]+\\.(?:ico|png|svg)$).*)"]};
+/** Not the API, the start of a sign-in with a provider, what assistants connect through (`connector-route.ts`), pictures and the
+ * documentation for AI agents (`public/llms.txt`, `public/docs`). */
+export const config = {matcher: ["/((?!api/|auth/|mcp$|oauth/(?:token|register|revoke)$|\\.well-known/|_next/|desktop/|docs/|llms\\.txt$|[\\w-]+\\.(?:ico|png|svg)$).*)"]};

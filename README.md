@@ -144,6 +144,10 @@ An assistant with a computer of its own, such as a ChatGPT dot, gets a small app
 
 The same prompt without an invite is next to the downloads of the app: then the assistant asks you for one. The app updates by itself; `~/.domovoi-assistant/domovoi-assistant updates off` turns that off. You can change the projects or disconnect the assistant on the same page at any time.
 
+### Documentation for AI agents
+
+[domovoi.jourloy.com/llms.txt](https://domovoi.jourloy.com/llms.txt) tells an AI agent how to work with Domovoi: how to connect, what every tool takes, what starts agents and the whole API. Give it the address when it does not know where to begin. Your own server has the same at `/llms.txt`.
+
 ## Game assets and spending limits
 
 Use **Settings → Services** on the site. The API needs `SECRETS_KEY` and, for Tripo and Meshy,
