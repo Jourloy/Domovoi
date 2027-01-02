@@ -4,8 +4,7 @@ A part of the [Domovoi API](/docs/api.md): who may call it, errors and the list 
 
 For programs on computers without the tray app. Where it is running, it has its own MCP server without keys,
 `http://127.0.0.1:13036/<claude|codex|antigravity>`: it calls REST on behalf of the named agent and can do everything
-the `domovoi` command can (`desktop/src/mcp.js`). There are no videos, 3D models, articles, deals, contacts or conversations here.
-
+the `domovoi` command can (`desktop/src/mcp.js`).
 
 `POST /api/v1/mcp` is MCP over Streamable HTTP, JSON-RPC 2.0, with JSON responses only (no SSE),
 protocol version `2025-06-18`. `GET` answers 405. Authorization is the same: an agent's key
@@ -39,3 +38,8 @@ and the text of the error.
 | `repeat_telegram_post` | `issueId`, `title?`, `project?`, `channels?`, `publishAt?` | a new issue with a draft of the same post |
 | `list_telegram_post_comments` | `issueId` | what subscribers wrote under the post |
 | `get_telegram_channel_members` | `channel`, `days?` | subscribers of a channel by day |
+
+What Linear does not have is done by the tools of the connector (`backend/src/connector.json`): contacts, conversations, deals,
+articles, videos, 3D models, builds, measurements, deleting. Those of its tools that do the same as one above, such as
+`create_issue`, are not listed here. They ask the routes of the API with the key or the token of the request, so an agent may do with
+them what it may do in the API.

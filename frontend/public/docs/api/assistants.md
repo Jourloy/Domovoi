@@ -37,8 +37,9 @@ A code looks like `ABCD-EFGH-JKLM`, is read in any case and with any spaces or h
 its SHA-256 and that of the key are stored.
 
 A key `dma_…` gets only through `guard` in `backend/src/assistants.rs`. Everything that is not in its list `OPEN` answers 403:
-members, settings, statuses, projects themselves, runs, leases, releases, paid services, the event stream, MCP, deleting
-issues and contacts. For the rest:
+members, settings, statuses, projects themselves, runs, leases, releases, paid services, the event stream, MCP. It may delete
+issues, conversations and messages, but a contact only out of a project of its own
+(`DELETE /workspaces/{slug}/projects/{projectId}/contacts/{contactId}`): the card may belong to others too. For the rest:
 
 - everything the address, the parameters and the body name (projects, issues, comments, files, contacts, conversations,
   messages, channels) must be in the projects of the assistant, otherwise 404;
@@ -51,5 +52,5 @@ With `readOnly` every request that changes something is refused with 409.
 The title and the number of an issue from another project may still be seen where an issue of its own is linked to it: as the
 parent or in dependencies.
 
-An assistant writes issues, comments, contacts, deals and conversations, starts videos and 3D models, writes articles and
-Telegram posts. Accepting stays with people, as with agents.
+An assistant writes issues, comments, contacts, deals and conversations, moves deals from stage to stage, starts videos and 3D
+models, writes articles and Telegram posts. Accepting those stays with people, as with agents.

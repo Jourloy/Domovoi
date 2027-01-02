@@ -74,7 +74,7 @@ export function DealsPage({projectId}: {projectId: string}) {
 		<>
 			<PageHeader
 				title={t("Deals")}
-				description={t("Requests of clients from the first message to the result. An agent sorts a new request out, and you lead the deal from there.")}
+				description={t("Requests of clients from the first message to the result. An agent sorts a new request out, and from there you lead the deal, yourself or through an agent.")}
 				actions={
 					<>
 						<Button variant="outline" onClick={() => setForm(true)}>

@@ -2114,12 +2114,13 @@ type Deal = {
 | `PATCH /workspaces/{slug}/deals/{identifier}` | `{ title?, description?, contactId? \| null, ownerId? \| null, remindAt? \| null, amount? \| null, stage? }` | `{ deal }` |
 
 - **Stages.** `new`: a request nobody has looked into. `sorted`: it says what the client wants and waits for a person. `talks`,
-  `offer`: a person leads it. `won`, `lost`: closed. A person moves a deal from any stage to any other. The status of the issue
-  follows by its type, as with videos; a change of the stage goes to the history as `stage`.
+  `offer`: it is being led. `won`, `lost`: closed. Members, agents and assistants move a deal from any stage to any other. The
+  status of the issue follows by its type, as with videos; a change of the stage goes to the history as `stage`.
 - **Who sorts requests out** is decided by `deal_hand` in the database: the role with the skill `sales`, without one the lead, if its
   agent works on the project. Without such an agent the request waits for its owner right away.
-- An agent does only that: it moves its own request from `new` to `sorted`, anything else is 409. It cannot set the owner (403).
-  Letters, contacts, the title and the description are open to it at any stage.
+- Agents and assistants may change all a person may, the stage and the owner too; the owner of a deal is always a person. What a
+  stranger wrote must not lead a deal: runs of the app that read requests by themselves only sort them out, which
+  `desktop/src/commands.js` sees to. They move no deal any further and delete nothing.
 - A deal a person writes down starts in `talks` and is led by that person. One from an agent starts in `sorted` without an owner.
 - `request` never changes, whoever asks. The description is separate and may be edited.
 - `new` and `sorted` wait for a person ("Waiting for you"), except while an agent sorts the request out. So does a deal whose
@@ -3466,8 +3467,9 @@ A code looks like `ABCD-EFGH-JKLM`, is read in any case and with any spaces or h
 its SHA-256 and that of the key are stored.
 
 A key `dma_…` gets only through `guard` in `backend/src/assistants.rs`. Everything that is not in its list `OPEN` answers 403:
-members, settings, statuses, projects themselves, runs, leases, releases, paid services, the event stream, MCP, deleting
-issues and contacts. For the rest:
+members, settings, statuses, projects themselves, runs, leases, releases, paid services, the event stream, MCP. It may delete
+issues, conversations and messages, but a contact only out of a project of its own
+(`DELETE /workspaces/{slug}/projects/{projectId}/contacts/{contactId}`): the card may belong to others too. For the rest:
 
 - everything the address, the parameters and the body name (projects, issues, comments, files, contacts, conversations,
   messages, channels) must be in the projects of the assistant, otherwise 404;
@@ -3480,8 +3482,8 @@ With `readOnly` every request that changes something is refused with 409.
 The title and the number of an issue from another project may still be seen where an issue of its own is linked to it: as the
 parent or in dependencies.
 
-An assistant writes issues, comments, contacts, deals and conversations, starts videos and 3D models, writes articles and
-Telegram posts. Accepting stays with people, as with agents.
+An assistant writes issues, comments, contacts, deals and conversations, moves deals from stage to stage, starts videos and 3D
+models, writes articles and Telegram posts. Accepting those stays with people, as with agents.
 
 ## Connector
 
@@ -3535,8 +3537,7 @@ takes only files of issues, `open_file` opens its files by the id of the convers
 
 For programs on computers without the tray app. Where it is running, it has its own MCP server without keys,
 `http://127.0.0.1:13036/<claude|codex|antigravity>`: it calls REST on behalf of the named agent and can do everything
-the `domovoi` command can (`desktop/src/mcp.js`). There are no videos, 3D models, articles, deals, contacts or conversations here.
-
+the `domovoi` command can (`desktop/src/mcp.js`).
 
 `POST /api/v1/mcp` is MCP over Streamable HTTP, JSON-RPC 2.0, with JSON responses only (no SSE),
 protocol version `2025-06-18`. `GET` answers 405. Authorization is the same: an agent's key
@@ -3570,6 +3571,11 @@ and the text of the error.
 | `repeat_telegram_post` | `issueId`, `title?`, `project?`, `channels?`, `publishAt?` | a new issue with a draft of the same post |
 | `list_telegram_post_comments` | `issueId` | what subscribers wrote under the post |
 | `get_telegram_channel_members` | `channel`, `days?` | subscribers of a channel by day |
+
+What Linear does not have is done by the tools of the connector (`backend/src/connector.json`): contacts, conversations, deals,
+articles, videos, 3D models, builds, measurements, deleting. Those of its tools that do the same as one above, such as
+`create_issue`, are not listed here. They ask the routes of the API with the key or the token of the request, so an agent may do with
+them what it may do in the API.
 
 ## Archive
 

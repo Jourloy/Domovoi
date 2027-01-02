@@ -61,7 +61,7 @@ export function AssistantAccess({
 				<FieldDescription>
 					{readOnly
 						? t("It looks at issues, articles, contacts and everything else in these projects, and changes nothing.")
-						: t("It also writes issues, comments, articles and posts, keeps contacts and correspondence. Articles and posts still wait for you to accept them.")}
+						: t("It also writes issues, comments, articles and posts, keeps contacts and correspondence, leads deals, and can delete issues, deals, letters and contacts. Articles and posts still wait for you to accept them.")}
 				</FieldDescription>
 			</Field>
 		</>

@@ -82,6 +82,7 @@ const THEIRS = {
   get_issue: {},
   create_issue: {},
   update_issue: {},
+  delete_issue: {},
   add_comment: { without: ['question'] }, // marks an issue as waiting for the owner, which only agents at work need
   edit_comment: {},
   get_measurement: {},
@@ -113,6 +114,7 @@ const THEIRS = {
   get_contact: {},
   create_contact: {},
   update_contact: {},
+  delete_contact: {},
   list_deals: {},
   get_deal: {},
   create_deal: {},
@@ -123,7 +125,9 @@ const THEIRS = {
   start_conversation: { without: ['attach'] },
   add_message: { without: ['attach'] },
   update_message: { without: ['attach'] },
+  delete_message: {},
   update_conversation: {},
+  delete_conversation: {},
 };
 
 // Name → { tool: as MCP lists it, command: what carries it out }.

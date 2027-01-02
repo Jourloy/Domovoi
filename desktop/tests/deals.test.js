@@ -122,9 +122,41 @@ test('a run that sorts a request out can do nothing else', async () => {
   const app = Object.assign(site(), { sorts: 'DOM-7' });
   await run(app, ['update-deal', 'DOM-7', '--title', 'A site for Acme'], 'They want a site.');
   await run(app, ['deal-submit', 'dom-7']);
-  assert.deepEqual(app.calls.map(([method, , body]) => [method, body]), [['PATCH', { title: 'A site for Acme', description: 'They want a site.', contactId: undefined, amount: undefined, remindAt: undefined }], ['PATCH', { stage: 'sorted' }]]);
+  assert.deepEqual(app.calls.filter(([method]) => method === 'PATCH').map(([, , body]) => JSON.parse(JSON.stringify(body))), [{ title: 'A site for Acme', description: 'They want a site.' }, { stage: 'sorted' }]);
   await assert.rejects(runCommand(app, ['update-deal', 'DOM-8', '--title', 'x'], undefined, []), /only sorts out DOM-7/);
   for (const args of [['create', '--title', 'x'], ['update', 'DOM-7', '--status', 'Done'], ['start-conversation', '--deal', 'DOM-7']]) await assert.rejects(runCommand(app, args, undefined, []), /only sorts out DOM-7/, args[0]);
+});
+
+test('an agent the owner talks to moves deals on, says who leads them and deletes', async () => {
+  const app = site({ ...deal, stage: 'offer' });
+  const answer = app.request;
+  app.request = async (method, at, body) => (at === '/workspaces/ws' ? { members: [{ id: 'u1', name: 'Ann' }], projects: [{ id: 'p1', name: 'Farm' }, { id: 'p2', name: 'Shop' }] } : answer(method, at, body));
+  const sent = () => JSON.parse(JSON.stringify(app.calls.at(-1).slice(0, 3)));
+  await run(app, ['update-deal', 'DOM-7', '--stage', 'offer', '--leader', 'ann']);
+  assert.deepEqual(sent(), ['PATCH', '/deals/DOM-7', { stage: 'offer', ownerId: 'u1' }]);
+  await run(app, ['update-deal', 'DOM-7', '--leader', 'none']);
+  assert.equal(sent()[2].ownerId, null);
+  await assert.rejects(runCommand(app, ['update-deal', 'DOM-7', '--leader', 'Bob'], undefined, []), /no member "Bob"/);
+  await assert.rejects(runCommand(app, ['deal-submit', 'DOM-7'], undefined, []), /sorted out already/);
+  for (const [args, path] of [
+    [['delete-issue', 'DOM-7'], '/issues/DOM-7'],
+    [['delete-message', 'm1'], '/messages/m1'],
+    [['delete-conversation', 'v1'], '/conversations/v1'],
+    [['delete-contact', 'k1'], '/contacts/k1'],
+    [['delete-contact', 'k1', '--project', 'shop'], '/projects/p2/contacts/k1'],
+  ]) {
+    assert.deepEqual(await run(app, args), { deleted: args[1] });
+    assert.deepEqual(sent().slice(0, 2), ['DELETE', path]);
+  }
+  app.assistant = true;
+  await assert.rejects(runCommand(app, ['delete-contact', 'k1'], undefined, []), /which project/);
+});
+
+test('a run deletes nothing, and one that reads a client moves no deal', async () => {
+  const app = Object.assign(site(), { serviceIssue: 'DOM-7', untrusted: true });
+  for (const name of ['issue', 'contact', 'message', 'conversation']) await assert.rejects(runCommand(app, [`delete-${name}`, 'x'], undefined, []), /deletes nothing/, name);
+  for (const change of [['--stage', 'won'], ['--leader', 'none']]) await assert.rejects(runCommand(app, ['update-deal', 'DOM-7', ...change], undefined, []), /Only a person moves/);
+  assert.deepEqual(app.calls, []);
 });
 
 test('a run that sorts a request out gets no links to the files of letters', async () => {

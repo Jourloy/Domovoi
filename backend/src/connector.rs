@@ -9,7 +9,7 @@ use crate::{
     App, E, R,
     assistants::{self, BY_TOKEN, ONLY_READS, Pass},
     auth::{self, bearer},
-    connector_tools::{self as tools, Reach},
+    connector_tools::{self as tools, Reach, Who},
     oauth, private_headers,
 };
 use axum::{
@@ -40,6 +40,8 @@ const MANNERS: &str = "You help the owner run their projects: look things up, wr
 issues and nobody can assign one to you: the owner's agents do them. An issue moved to the status of an agent, an article \
 handed on without a text and a new 3D model start the work of these agents, which costs the owner money, so do that only \
 when the owner asks for it.
+You lead contacts, correspondence and deals like a colleague of theirs: write contacts and letters down, move deals from \
+stage to stage. What you delete is gone for good, so delete only what the owner has asked to.
 Articles and posts you hand on wait until the owner accepts them, unless they let posts of the project go out by \
 themselves. Domovoi only records correspondence and sends nothing: record a message as sent only once it really was, as a \
 draft when the owner is to send it.
@@ -187,7 +189,9 @@ async fn handle(
         api,
         base: format!("/api/v1/workspaces/{}", workspace.slug),
         page: format!("{site}/w/{}", workspace.slug),
-        pass,
+        name: pass.viewer.name.clone(),
+        read_only: pass.read_only,
+        who: Who::Assistant(pass),
     };
     match answer(&reach, &workspace.name, method, &message["params"], modern).await {
         Ok(mut result) => {
@@ -285,7 +289,7 @@ async fn answer(
         })),
         "ping" if !modern => Ok(json!({})),
         "tools/list" => {
-            let mut result = json!({"tools": tools::list(reach.pass.read_only)});
+            let mut result = json!({"tools": tools::list(reach.read_only)});
             if modern {
                 result["ttlMs"] = json!(60_000);
                 result["cacheScope"] = json!("private");
@@ -301,7 +305,7 @@ async fn answer(
                     format!("There is no tool \"{name}\""),
                 )
             })?;
-            let done = if reach.pass.read_only && !tool.reads {
+            let done = if reach.read_only && !tool.reads {
                 Err(tools::Fail(ONLY_READS.into()))
             } else {
                 tools::call(reach, tool, &params["arguments"]).await
@@ -326,8 +330,8 @@ async fn answer(
 
 /// What the assistant is told once, with the owner's rules. Without them it works all the same.
 async fn instructions(reach: &Reach<'_>, workspace: &str) -> String {
-    let name = &reach.pass.viewer.name;
-    let access = if reach.pass.read_only {
+    let name = &reach.name;
+    let access = if reach.read_only {
         format!("\n{ONLY_READS}")
     } else {
         String::new()

@@ -1,6 +1,6 @@
 //! Deals with clients ("Deals" in `docs/api.md`): issues that go through fixed stages instead of statuses. A request from
-//! the form of a site (`deal_forms.rs`) begins as `new`: an agent sorts it out, and from there on a person leads the deal.
-//! Who sorts requests out says the team, through `deal_hand` in the database.
+//! the form of a site (`deal_forms.rs`) begins as `new`: an agent sorts it out, and from there on a person leads the deal, by
+//! themselves or through an agent they have asked. Who sorts requests out says the team, through `deal_hand` in the database.
 
 use crate::{
     App, E, J, P, Q, R, User,
@@ -328,7 +328,8 @@ pub struct PatchInput {
     stage: Option<String>,
 }
 
-/// A person moves a deal as they like. An agent only hands on a request it has been given to sort out.
+/// Agents and assistants move a deal as a person does. What a stranger has written must not: the app keeps the runs that
+/// read requests from that (`desktop/src/commands.js`).
 pub async fn patch(
     viewer: Viewer,
     State(app): State<App>,
@@ -338,25 +339,11 @@ pub async fn patch(
     let ws = access(&app, &viewer, &slug).await?;
     let id = deal_id(&app, &ws, &identifier).await?;
     let mut tx = app.pool.begin().await?;
-    let (now, agent): (String, Option<Uuid>) = sqlx::query_as(
-        "SELECT d.stage, (SELECT h.agent FROM deal_hand(d.issue_id) h) FROM deals d WHERE d.issue_id = $1 FOR UPDATE",
-    )
-    .bind(id)
-    .fetch_optional(&mut *tx)
-    .await?
-    .ok_or(E::NotFound(MISSING))?;
-    if ws.role == Role::App {
-        if input.owner_id.is_some() {
-            return Err(E::Forbidden);
-        }
-        if let Some(stage) = &input.stage
-            && (now != "new" || stage != "sorted" || agent != Some(viewer.id))
-        {
-            return Err(E::Conflict(
-                "An agent only sorts out a new request it was given. A person moves the deal on from there.",
-            ));
-        }
-    }
+    let now: String = sqlx::query_scalar("SELECT stage FROM deals WHERE issue_id = $1 FOR UPDATE")
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(E::NotFound(MISSING))?;
     let changes = Changes {
         title: input.title,
         description: input.description,

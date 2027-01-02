@@ -90,7 +90,7 @@ To follow changes, read `GET $WS/events` ([change stream](/docs/api/change-strea
 
 ## MCP with a key
 
-`SITE/api/v1/mcp` is an MCP server over Streamable HTTP with JSON answers, for programs that send a header of their own. It works with issues, comments, labels, files and Telegram posts; names of tools follow those of Linear. The list is in [MCP](/docs/api/mcp.md) and in `tools/list`.
+`SITE/api/v1/mcp` is an MCP server over Streamable HTTP with JSON answers, for programs that send a header of their own. It works with issues, comments, labels, files and Telegram posts, where the names of tools follow those of Linear, and with contacts, letters, deals, articles, videos and 3D models, where the tools are those of the [connector](/docs/tools/connector.md). The list is in [MCP](/docs/api/mcp.md) and in `tools/list`.
 
 ```sh
 claude mcp add --transport http domovoi SITE/api/v1/mcp --header "Authorization: Bearer $DOMOVOI_KEY"

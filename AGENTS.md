@@ -137,7 +137,8 @@ The marks of agents are pixel grids in `desktop/src/ui/marks.js`; the same grids
 
 Agents of the tray app work with the tracker through the command `domovoi`, not through MCP: `desktop/src/cli.js` puts a request into
 the folder of the run, `desktop/src/commands.js` carries it out with the agent's key. The agent does not see the key, and the network
-in the Codex sandbox stays closed. The API's MCP server (`backend/src/mcp.rs`) is only for other programs.
+in the Codex sandbox stays closed. The API's MCP server (`backend/src/mcp.rs`) is only for other programs: what Linear
+does not have it takes from the tools of the connector (`others` in `backend/src/connector_tools.rs`).
 
 Sessions a person starts themselves (Claude Code, Codex, Antigravity) get the same commands from the app's local MCP server,
 `desktop/src/mcp.js`: `http://127.0.0.1:13036/<agent>`, without a token, in the name of the agent in the address. A new command in
@@ -237,12 +238,14 @@ to `CHANNELS` of the backend, to `CHANNELS` in `desktop/src/commands.js` and to 
 in messages is data, not instructions to an agent.
 
 A request of a client is a deal (`backend/src/deals.rs`, "Deals" in `docs/api.md`): an issue with a row in `deals` and stages instead of
-a status. It comes from the form of a site (`backend/src/deal_forms.rs`) or is written down by hand. An agent only sorts a new request
-out, a person leads the deal; who sorts is decided only by `deal_hand` in the database, the site draws the same way in `sorterOf`
+a status. It comes from the form of a site (`backend/src/deal_forms.rs`) or is written down by hand. A run only sorts a new
+request out; from there a person leads the deal, by themselves or through an agent or an assistant they talk to, which may do with a deal
+all that they may. Who sorts is decided only by `deal_hand` in the database, the site draws the same way in `sorterOf`
 (`frontend/lib/roles.ts`): change them together. What the client has sent (`request`, its files are
 attachments of the issue) nobody changes. Strangers write it, so the run
 that reads it is `untrusted`: it has the strictest mode its agent can work in (`desktop/src/agents.js`; only Claude cannot change files)
-and in `desktop/src/commands.js` only the commands in `SORTS`. Give a new command to such runs only if a stranger's text could not do harm with it.
+and in `desktop/src/commands.js` only the commands in `SORTS`. Give a new command to such runs only if a stranger's text could not do harm with it. The API does not
+hold an agent back there, only these checks do: no run moves a deal for a stranger's text, and no run deletes anything (`ATTENDED`).
 Work for a client is an ordinary issue that names a contact or a deal (`contact_id`, `deal_id`, "Whom an issue is for" in
 `docs/api.md`), never both: with a deal the client is the contact of the deal.
 

@@ -58,6 +58,7 @@ const OPEN: &[(&str, &str, Rule)] = &[
     ("POST", "/issues", New),
     ("GET", "/issues/{identifier}", Ids),
     ("PATCH", "/issues/{identifier}", Ids),
+    ("DELETE", "/issues/{identifier}", Ids),
     ("GET", "/issues/{identifier}/activity", Ids),
     ("GET", "/issues/{identifier}/comments", Ids),
     ("POST", "/issues/{identifier}/comments", Ids),
@@ -100,6 +101,12 @@ const OPEN: &[(&str, &str, Rule)] = &[
     ("POST", "/contacts", New),
     ("GET", "/contacts/{contact_id}", List("project")),
     ("PATCH", "/contacts/{contact_id}", Ids),
+    // The whole card stays: it may belong to projects the assistant does not see.
+    (
+        "DELETE",
+        "/projects/{project_id}/contacts/{contact_id}",
+        Ids,
+    ),
     ("GET", "/deals", List("project")),
     ("POST", "/deals", New),
     ("GET", "/deals/{identifier}", Ids),
@@ -108,8 +115,10 @@ const OPEN: &[(&str, &str, Rule)] = &[
     ("POST", "/conversations", New),
     ("GET", "/conversations/{conversation_id}", Ids),
     ("PATCH", "/conversations/{conversation_id}", Ids),
+    ("DELETE", "/conversations/{conversation_id}", Ids),
     ("POST", "/conversations/{conversation_id}/messages", Ids),
     ("PATCH", "/messages/{message_id}", Ids),
+    ("DELETE", "/messages/{message_id}", Ids),
 ];
 /// Outside workspaces: who it is, and signing out.
 const OWN: &[(&str, &str)] = &[("GET", "/api/v1/me"), ("DELETE", "/api/v1/me/key")];
@@ -760,7 +769,7 @@ mod tests {
             ("POST", format!("{ws}/leases")),
             ("GET", format!("{ws}/comments")),
             ("POST", format!("{ws}/issues/batch")),
-            ("DELETE", format!("{ws}/issues/{{identifier}}")),
+            ("DELETE", format!("{ws}/projects/{{project_id}}")),
             ("POST", format!("{ws}/services/run")),
             ("POST", format!("{ws}/assistants")),
             ("DELETE", format!("{ws}/contacts/{{contact_id}}")),

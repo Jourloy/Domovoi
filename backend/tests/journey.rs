@@ -916,6 +916,48 @@ async fn workspace_to_agent_comment() {
         mcp(json!({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "nope"}}))
             .await;
     assert_eq!(unknown["error"]["code"], -32602);
+    // What Linear does not have: the agent keeps contacts and letters and leads deals like a colleague.
+    let listed = mcp(json!({"jsonrpc": "2.0", "id": 6, "method": "tools/list"})).await;
+    assert!(names(&listed["result"]["tools"], "name").contains(&"update_deal".to_owned()));
+    let does = async |name: &str, arguments: Value| -> Value {
+        let done = mcp(json!({"jsonrpc": "2.0", "id": 7, "method": "tools/call",
+            "params": {"name": name, "arguments": arguments}}))
+        .await;
+        assert!(done["result"]["isError"].is_null(), "{name}: {done}");
+        serde_json::from_str(done["result"]["content"][0]["text"].as_str().unwrap()).unwrap()
+    };
+    assert_eq!(does("get_workspace", json!({})).await["you"], "Codex");
+    let nowhere = mcp(json!({"jsonrpc": "2.0", "id": 7, "method": "tools/call",
+        "params": {"name": "create_deal", "arguments": {"title": "x"}}}))
+    .await;
+    let why = nowhere["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(why.contains("Say which project"), "{why}");
+    let bakeries = json!({"name": "Bakeries"});
+    let bakeries = api
+        .ok(M::POST, &format!("{ws}/projects"), &owner, Some(bakeries))
+        .await["project"]["id"]
+        .clone();
+    let client = json!({"name": "Anna", "email": "anna@example.com", "project": "Bakeries"});
+    let client = does("create_contact", client).await["id"].clone();
+    let sale = json!({"title": "A bakery", "contact": client});
+    let sale = does("create_deal", sale).await["id"].clone();
+    let letter =
+        json!({"deal": sale, "channel": "email", "message": "Hello", "message_status": "draft"});
+    let letter = does("start_conversation", letter).await;
+    assert_eq!(letter["state"], "draft");
+    let read = does("get_conversation", json!({"id": letter["id"]})).await;
+    let sent = json!({"id": read["messages"][0]["id"], "message_status": "sent"});
+    assert_eq!(does("update_message", sent).await["status"], "sent");
+    let won = does("update_deal", json!({"id": sale, "stage": "won"})).await;
+    assert_eq!(won["stage"], "won");
+    does("delete_contact", json!({ "id": client })).await;
+    does("delete_issue", json!({ "id": sale })).await;
+    let missing = mcp(json!({"jsonrpc": "2.0", "id": 8, "method": "tools/call",
+        "params": {"name": "get_deal", "arguments": {"id": sale}}}))
+    .await;
+    assert_eq!(missing["result"]["isError"], true);
+    let path = format!("{ws}/projects/{}", bakeries.as_str().unwrap());
+    api.ok(M::DELETE, &path, &owner, None).await;
     let note = api
         .http
         .post(format!("{}/api/v1/mcp", api.base))
@@ -16160,35 +16202,29 @@ async fn a_request_from_a_site_becomes_a_deal_that_a_person_leads() {
     assert_eq!(queued["deals"][0]["request"], Value::Null);
     assert_eq!(waiting().await, Value::Null, "it is the agent's turn");
 
-    // Only the agent it was given to hands it on, and only to people. The words of the client stay.
+    // It is sorted out. The words of the client stay.
     let path = format!("{deals}/CRM-1");
     let sorted =
         json!({"title": "Site for a cafe", "description": "Wants two pages.", "stage": "sorted"});
-    for (key, body) in [
-        (lead, sorted.clone()),
-        (seller, json!({"stage": "won"})),
-        (seller, json!({"stage": "talks"})),
-    ] {
-        assert_eq!(
-            api.status(M::PATCH, &path, key, Some(body)).await,
-            StatusCode::CONFLICT
-        );
-    }
-    assert_eq!(
-        api.status(M::PATCH, &path, seller, Some(json!({"ownerId": null})))
-            .await,
-        StatusCode::FORBIDDEN
-    );
     let done = api.ok(M::PATCH, &path, seller, Some(sorted)).await["deal"].clone();
     assert_eq!(done["title"], "Site for a cafe");
     assert_eq!(done["assignee"]["id"], me);
     assert_eq!(done["request"], first["request"]);
     assert_eq!(waiting().await, 1);
+
+    // An agent leads a deal on like a person: any stage, and who of the people it belongs to.
+    let moved = json!({"stage": "offer", "ownerId": null});
+    let moved = api.ok(M::PATCH, &path, lead, Some(moved)).await["deal"].clone();
+    assert_eq!(moved["stage"], "offer");
+    assert_eq!(moved["owner"], Value::Null);
     assert_eq!(
-        api.status(M::PATCH, &path, seller, Some(json!({"stage": "talks"})))
+        api.status(M::PATCH, &path, seller, Some(json!({"ownerId": codex})))
             .await,
-        StatusCode::CONFLICT
+        StatusCode::BAD_REQUEST
     );
+    let back = json!({"stage": "sorted", "ownerId": me});
+    let back = api.ok(M::PATCH, &path, seller, Some(back)).await["deal"].clone();
+    assert_eq!(back["owner"]["id"], me);
 
     // The status of the issue follows the stage and cannot be set past it.
     let issue = format!("{ws}/issues/CRM-1");
@@ -16607,7 +16643,8 @@ async fn an_assistant_works_only_in_its_projects_and_takes_no_work() {
             404,
         ),
         // What is not listed is closed, whatever an agent may do there.
-        (M::DELETE, format!("{issues}/DOT-3"), None, 403),
+        (M::DELETE, format!("{ws}/projects/{game_id}"), None, 403),
+        (M::DELETE, format!("{issues}/DOT-1"), None, 404),
         (M::GET, format!("{ws}/comments"), None, 403),
         (M::GET, format!("{ws}/leases"), None, 403),
         (M::GET, format!("{ws}/events"), None, 403),
@@ -16657,6 +16694,11 @@ async fn an_assistant_works_only_in_its_projects_and_takes_no_work() {
         api.status(M::GET, &bobs, &dot, None).await,
         StatusCode::NOT_FOUND
     );
+    let out_of_game = format!("{ws}/projects/{game_id}/contacts/{}", bob.as_str().unwrap());
+    for (path, status) in [(&bobs, 403), (&out_of_game, 404)] {
+        let got = api.status(M::DELETE, path, &dot, None).await;
+        assert_eq!(got.as_u16(), status, "{path}");
+    }
     let letter = json!({"direction": "out", "body": "Hello", "sentAt": "2026-12-01T10:00:00Z"});
     let talks = format!("{ws}/conversations");
     let talk = json!({"contactId": anna, "channel": "email", "projectId": site, "message": letter});
@@ -17296,6 +17338,57 @@ async fn a_connector_signs_in_by_oauth_and_works_only_where_the_owner_lets_it() 
     let read = chat.does("get_deal", json!({ "id": deal })).await;
     assert_eq!(read["amount"], "1500 USD");
     assert_eq!(read["contact"]["name"], "Anna");
+    let person = api.ok(M::GET, &ws, &owner, None).await["viewer"]["name"].clone();
+    let on = json!({"id": deal, "stage": "offer", "leader": person, "remind": "2027-03-05"});
+    let on = chat.does("update_deal", on).await;
+    assert_eq!(
+        (&on["stage"], &on["leader"]),
+        (&json!("offer"), &person),
+        "{on}"
+    );
+    let nobody = json!({"id": deal, "stage": "sorted", "leader": "none"});
+    let nobody = chat.does("update_deal", nobody).await;
+    assert_eq!(nobody["leader"], Value::Null);
+
+    // What it deletes is of its projects only, and a contact leaves only them.
+    let spare = json!({"name": "Boris", "email": "boris@example.com"});
+    let spare = chat.does("create_contact", spare).await["id"].clone();
+    made(
+        &format!("{ws}/contacts"),
+        json!({"name": "Boris", "email": "boris@example.com", "projectId": game}),
+    )
+    .await;
+    let talk_of = json!({"contact": spare, "channel": "email", "message": "Hi"});
+    let gone = chat.does("start_conversation", talk_of.clone()).await["id"].clone();
+    let more = json!({"id": gone, "message": "Oops", "message_status": "draft"});
+    let more = chat.does("add_message", more).await["id"].clone();
+    chat.does("delete_message", json!({ "id": more })).await;
+    let left = chat.does("get_conversation", json!({ "id": gone })).await;
+    assert_eq!(left["messages"].as_array().unwrap().len(), 1);
+    chat.does("delete_conversation", json!({ "id": gone }))
+        .await;
+    assert!(
+        chat.call("get_conversation", json!({ "id": gone }))
+            .await
+            .is_err()
+    );
+    chat.does("delete_contact", json!({ "id": spare })).await;
+    assert!(
+        chat.call("get_contact", json!({ "id": spare }))
+            .await
+            .is_err()
+    );
+    let card = format!("{ws}/contacts/{}", spare.as_str().unwrap());
+    api.ok(M::GET, &card, &owner, None).await;
+    let wrong = chat.does("create_deal", json!({"title": "Spam"})).await["id"].clone();
+    chat.does("delete_issue", json!({ "id": wrong })).await;
+    assert!(chat.call("get_deal", json!({ "id": wrong })).await.is_err());
+    assert!(
+        chat.call("delete_issue", json!({"id": "MCP-1"}))
+            .await
+            .is_err()
+    );
+
     let post = json!({"post_text": "News", "project": "Site"});
     let post = chat.does("create_post", post).await["id"].clone();
     chat.does(

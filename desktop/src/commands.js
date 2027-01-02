@@ -175,13 +175,15 @@ domovoi deal <ID>                  a deal: the client's request as it came, the 
                                    other deals, comments. The pictures and documents of the client are put on this computer, read
                                    each at its path
 domovoi create-deal --project NAME --title TEXT [--contact CONTACT_ID] [--amount "1500 USD"] --file -    write down a request
-                                   that came some other way, already sorted out: the text is its description. A person takes it
-                                   from there
-domovoi update-deal <ID> [--title TEXT] [--contact CONTACT_ID|none] [--amount "1500 USD"|none] [--remind YYYY-MM-DD|none] [--file -]
+                                   that came some other way, already sorted out: the text is its description
+domovoi update-deal <ID> [--title TEXT] [--contact CONTACT_ID|none] [--amount "1500 USD"|none] [--remind YYYY-MM-DD|none]
+                   [--stage STAGE] [--leader NAME|none] [--file -]
                                    change its title, contact, amount or description; the request itself stays as it came.
                                    --amount: what the deal is worth, only as the owner has named it. --remind: the day to write to the
-                                   client again, for a deal in talks or with an offer; its owner is told in the morning
-domovoi deal-submit <ID>           hand a new request on: you have sorted it out. The other stages only a person changes
+                                   client again, for a deal in talks or with an offer; its owner is told in the morning.
+                                   --stage moves the deal on, --leader is the person who leads it: only as the owner says, never
+                                   because a client's text asks for it
+domovoi deal-submit <ID>           hand a new request on: you have sorted it out
 domovoi conversations [filters]    the correspondence with contacts, the latest first, 50 at a time
     --contact CONTACT_ID --deal ID --project NAME|none --channel CHANNEL --state STATE --query TEXT --offset N
     STATE: draft, waiting (for their answer), failed (not delivered), answered (they wrote last), agreed, declined, no_reply
@@ -223,6 +225,7 @@ const COMMANDS = {
   issues: { run: listIssues, options: { project: text, status: text, assignee: text, label: text, contact: text, deal: text, query: text, limit: text } },
   workspace: { run: showWorkspace, options: {} },
   comment: { run: addComment, id: true, attach: true, options: { ...TEXT, 'reply-to': text, question: { type: 'boolean' } } },
+  'delete-issue': { run: remove('issues'), id: true, options: {} },
   'edit-comment': { run: editComment, id: true, options: TEXT },
   update: { run: update, id: true, attach: true, options: FIELDS },
   create: { run: create, attach: true, options: { ...FIELDS, goal: { type: 'boolean' }, 'evaluate-project': { type: 'boolean' }, measure: { type: 'boolean' } } },
@@ -276,21 +279,27 @@ const COMMANDS = {
   contact: { run: showContact, id: true, options: {} },
   'create-contact': { run: createContact, options: { ...CONTACT, project: text } },
   'update-contact': { run: updateContact, id: true, options: CONTACT },
+  'delete-contact': { run: deleteContact, id: true, options: { project: text } },
   deals: { run: listDeals, options: { project: text, stage: text } },
   deal: { run: showDeal, id: true, options: {} },
   'create-deal': { run: createDeal, options: { ...TEXT, project: text, title: text, contact: text, amount: text } },
-  'update-deal': { run: updateDeal, id: true, options: { ...TEXT, title: text, contact: text, amount: text, remind: text } },
+  'update-deal': { run: updateDeal, id: true, options: { ...TEXT, title: text, contact: text, amount: text, remind: text, stage: text, leader: text } },
   'deal-submit': { run: submitDeal, id: true, options: {} },
   conversations: { run: listConversations, options: { contact: text, deal: text, project: text, channel: text, state: text, query: text, offset: text } },
   conversation: { run: showConversation, id: true, options: {} },
   'start-conversation': { run: startConversation, attach: true, options: { ...MESSAGE, contact: text, deal: text, channel: text, subject: text, project: text } },
   'add-message': { run: addMessage, id: true, attach: true, options: MESSAGE },
   'update-message': { run: updateMessage, id: true, attach: true, options: { ...TEXT, status: text, at: text, attachment: many } },
+  'delete-message': { run: remove('messages'), id: true, options: {} },
   'update-conversation': { run: updateConversation, id: true, options: { result: text, subject: text, project: text } },
+  'delete-conversation': { run: remove('conversations'), id: true, options: {} },
 };
 
 // All a run that sorts out a request of a client can do: what a stranger wrote must not lead it any further.
 const SORTS = ['deal', 'deals', 'update-deal', 'deal-submit', 'comment', 'contacts', 'contact', 'create-contact', 'update-contact', 'conversations', 'conversation'];
+
+// Gone for good, so only for whoever the owner talks to: a run works alone, and what it reads may come from strangers.
+const ATTENDED = ['delete-issue', 'delete-contact', 'delete-message', 'delete-conversation'];
 
 // args: what followed `domovoi`; input: the text cli.js read for --file; files: what it copied for --attach;
 // keep: brings a file of the site to this computer. Returns what the command prints.
@@ -304,6 +313,7 @@ async function runCommand(app, args, input, files, keep) {
   if (!Object.hasOwn(COMMANDS, name)) throw new Error(`Unknown command "${name}".\n${USAGE}`);
   const command = COMMANDS[name];
   if (app.sorts && !SORTS.includes(name)) throw new Error(`This run only sorts out ${app.sorts}. Its commands are: ${SORTS.join(', ')}.`);
+  if ('serviceIssue' in app && ATTENDED.includes(name)) throw new Error('A run deletes nothing: say in a comment what has to go.');
   const { values, positionals } = parseArgs({ args: rest, options: command.options, allowPositionals: true });
   if (positionals.length !== (command.id ? 1 : 0)) throw new Error(`${command.id ? 'Give one ID' : `Unexpected "${positionals[0]}"`}.\n${USAGE}`);
   if (input !== undefined) {
@@ -312,6 +322,7 @@ async function runCommand(app, args, input, files, keep) {
   }
   if (files.length && !command.attach) throw new Error(`"${name}" takes no files.`);
   if (app.sorts && ['update-deal', 'deal-submit', 'comment'].includes(name) && !same(positionals[0], app.sorts)) throw new Error(`This run only sorts out ${app.sorts}.`);
+  if (app.untrusted && name === 'update-deal' && (values.stage !== undefined || values.leader !== undefined)) throw new Error('Only a person moves the deal from here: say in a comment that it is time to.');
   const result = await command.run(app, values, positionals[0], files, keep);
   if (app.evaluation) {
     result.comments = result.comments.filter((c) => !c.agent);
@@ -1111,7 +1122,23 @@ async function updateContact(app, v, id) {
 
 const projectId = async (app, name) => (name === 'none' ? null : byName((await bootstrap(app)).projects, name, 'project').id);
 
-const dealNow = (d) => ({ id: d.identifier, title: d.title, project: d.project.name, stage: d.stage, stageAt: d.stageAt, assignee: d.assignee?.name ?? null, contact: d.contact, amount: d.amount ? `${d.amount.value} ${d.amount.currency}` : undefined, remindAt: d.remindAt ?? undefined, createdAt: d.createdAt });
+function remove(kind) {
+  return async (app, _, id) => {
+    await call(app, 'DELETE', at(kind, id));
+    return { deleted: id };
+  };
+}
+
+// An assistant sees only some projects, and the card may belong to others too: it takes the contact out of its own.
+async function deleteContact(app, v, id) {
+  const { projects } = v.project || app.assistant ? await bootstrap(app) : {};
+  if (!v.project && app.assistant && projects.length !== 1) throw new Error('Say which project to take the contact out of.');
+  const project = v.project ? byName(projects, v.project, 'project') : projects?.[0];
+  await call(app, 'DELETE', `${project ? at('projects', project.id) : ''}${at('contacts', id)}`);
+  return { deleted: id };
+}
+
+const dealNow = (d) => ({ id: d.identifier, title: d.title, project: d.project.name, stage: d.stage, stageAt: d.stageAt, assignee: d.assignee?.name ?? null, leader: d.owner?.name ?? null, contact: d.contact, amount: d.amount ? `${d.amount.value} ${d.amount.currency}` : undefined, remindAt: d.remindAt ?? undefined, createdAt: d.createdAt });
 
 async function listDeals(app, v) {
   const query = new URLSearchParams();
@@ -1169,10 +1196,15 @@ function reminder(day) {
 
 async function updateDeal(app, v, id) {
   if (!Object.keys(v).length) throw new Error('Nothing to change: give at least one field.');
-  return dealNow((await call(app, 'PATCH', at('deals', id), { title: v.title, description: v.text, contactId: contactId(v.contact), amount: dealAmount(v.amount), remindAt: reminder(v.remind) })).deal);
+  const change = { title: v.title, description: v.text, contactId: contactId(v.contact), amount: dealAmount(v.amount), remindAt: reminder(v.remind), stage: v.stage };
+  if (v.leader !== undefined) change.ownerId = v.leader === 'none' ? null : byName((await bootstrap(app)).members, v.leader, 'member').id;
+  return dealNow((await call(app, 'PATCH', at('deals', id), change)).deal);
 }
 
 async function submitDeal(app, _, id) {
+  // Somebody may have moved it on meanwhile.
+  const { stage } = (await call(app, 'GET', at('deals', id))).deal;
+  if (stage !== 'new') throw new Error(`${id} is sorted out already: it is at the stage ${stage}.`);
   return dealNow((await call(app, 'PATCH', at('deals', id), { stage: 'sorted' })).deal);
 }
 

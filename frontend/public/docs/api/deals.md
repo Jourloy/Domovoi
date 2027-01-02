@@ -38,12 +38,13 @@ type Deal = {
 | `PATCH /workspaces/{slug}/deals/{identifier}` | `{ title?, description?, contactId? \| null, ownerId? \| null, remindAt? \| null, amount? \| null, stage? }` | `{ deal }` |
 
 - **Stages.** `new`: a request nobody has looked into. `sorted`: it says what the client wants and waits for a person. `talks`,
-  `offer`: a person leads it. `won`, `lost`: closed. A person moves a deal from any stage to any other. The status of the issue
-  follows by its type, as with videos; a change of the stage goes to the history as `stage`.
+  `offer`: it is being led. `won`, `lost`: closed. Members, agents and assistants move a deal from any stage to any other. The
+  status of the issue follows by its type, as with videos; a change of the stage goes to the history as `stage`.
 - **Who sorts requests out** is decided by `deal_hand` in the database: the role with the skill `sales`, without one the lead, if its
   agent works on the project. Without such an agent the request waits for its owner right away.
-- An agent does only that: it moves its own request from `new` to `sorted`, anything else is 409. It cannot set the owner (403).
-  Letters, contacts, the title and the description are open to it at any stage.
+- Agents and assistants may change all a person may, the stage and the owner too; the owner of a deal is always a person. What a
+  stranger wrote must not lead a deal: runs of the app that read requests by themselves only sort them out, which
+  `desktop/src/commands.js` sees to. They move no deal any further and delete nothing.
 - A deal a person writes down starts in `talks` and is led by that person. One from an agent starts in `sorted` without an owner.
 - `request` never changes, whoever asks. The description is separate and may be edited.
 - `new` and `sorted` wait for a person ("Waiting for you"), except while an agent sorts the request out. So does a deal whose

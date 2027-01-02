@@ -1,4 +1,5 @@
-//! The tools of `connector.rs`: what an assistant without an app of its own can do. Their names, descriptions and arguments
+//! The tools of `connector.rs`: what an assistant without an app of its own can do. Agents and people get them at
+//! `/api/v1/mcp` too, next to the tools of `mcp.rs`. Their names, descriptions and arguments
 //! are in `connector.json`, and each does here what the same command does in `desktop/src/commands.js`, but without a folder
 //! on a computer: files come and go by links or as they are.
 //!
@@ -8,7 +9,10 @@ use crate::{App, assistants::Pass, outside};
 use axum::{
     Router,
     body::{Body, to_bytes},
-    http::{Method, Request, StatusCode, header::CONTENT_TYPE},
+    http::{
+        HeaderValue, Method, Request, StatusCode,
+        header::{AUTHORIZATION, CONTENT_TYPE},
+    },
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use chrono::{DateTime, NaiveDate, SecondsFormat, Utc};
@@ -137,6 +141,50 @@ pub fn list(read_only: bool) -> Vec<&'static Value> {
         .filter(|tool| tool.reads || !read_only)
         .map(|tool| &tool.described)
         .collect()
+}
+
+/// Tools `mcp.rs` has under names of its own, and `fetch`, which only ChatGPT looks for.
+const TWINS: &[&str] = &[
+    "fetch",
+    "list_issues",
+    "get_issue",
+    "create_issue",
+    "update_issue",
+    "add_comment",
+    "edit_comment",
+    "prepare_upload",
+    "finish_upload",
+    "list_telegram_channels",
+    "get_telegram_members",
+    "list_posts",
+    "get_post",
+    "list_post_comments",
+    "create_post",
+    "update_post",
+    "submit_post",
+    "unpublish_post",
+    "return_post",
+    "retry_post",
+    "delete_post",
+    "repeat_post",
+];
+
+/// What agents and people get at `/api/v1/mcp` besides the tools of `mcp.rs`. They do not sign in with OAuth there.
+pub fn others() -> impl Iterator<Item = Value> {
+    TOOLS
+        .iter()
+        .filter(|tool| !TWINS.contains(&tool.name.as_str()))
+        .map(|tool| {
+            let mut described = tool.described.clone();
+            if let Value::Object(fields) = &mut described {
+                fields.retain(|name, _| !["securitySchemes", "_meta"].contains(&name.as_str()));
+            }
+            described
+        })
+}
+
+pub fn other(name: &str) -> Option<&'static Tool> {
+    find(name).filter(|_| !TWINS.contains(&name))
 }
 
 pub fn find(name: &str) -> Option<&'static Tool> {
@@ -287,7 +335,18 @@ pub struct Reach<'a> {
     pub base: String,
     /// The same on the site.
     pub page: String,
-    pub pass: Pass,
+    /// The name of whoever asks.
+    pub name: String,
+    pub read_only: bool,
+    pub who: Who,
+}
+
+/// In whose name the tools ask the API.
+pub enum Who {
+    /// An assistant that `connector.rs` has let in.
+    Assistant(Pass),
+    /// An agent or a person, by what they have signed in with themselves.
+    Key(HeaderValue),
 }
 
 /// One part of an address, whatever the assistant has sent for it.
@@ -322,7 +381,14 @@ impl Reach<'_> {
             .header(CONTENT_TYPE, "application/json")
             .body(body.map_or_else(Body::empty, |body| Body::from(body.to_string())))
             .map_err(|_| fail("Invalid request."))?;
-        request.extensions_mut().insert(self.pass.clone());
+        match &self.who {
+            Who::Assistant(pass) => {
+                request.extensions_mut().insert(pass.clone());
+            }
+            Who::Key(key) => {
+                request.headers_mut().insert(AUTHORIZATION, key.clone());
+            }
+        }
         let Ok(answer) = self.api.clone().oneshot(request).await;
         let status = answer.status();
         let bytes = to_bytes(answer.into_body(), MAX_ANSWER)
@@ -353,6 +419,11 @@ impl Reach<'_> {
         self.ask(Method::PATCH, path, Some(body.into())).await
     }
 
+    async fn delete(&self, path: &str, id: &str) -> Result<Value, Fail> {
+        self.ask(Method::DELETE, path, None).await?;
+        Ok(json!({ "deleted": id }))
+    }
+
     async fn workspace(&self) -> Result<Value, Fail> {
         self.get("").await
     }
@@ -365,6 +436,21 @@ impl Reach<'_> {
                 Ok(Some(by_name(&workspace["projects"], name, "project")?))
             }
             None => Ok(None),
+        }
+    }
+
+    /// The project of what cannot be without one: the only one there is, when it is not named.
+    async fn place(&self, args: &Args) -> Result<Value, Fail> {
+        if let Some(project) = self.project(args).await? {
+            return Ok(project);
+        }
+        let projects = self.workspace().await?["projects"].take();
+        match projects.as_array().map(Vec::as_slice) {
+            Some([only]) => Ok(only["id"].clone()),
+            _ => Err(fail(format!(
+                "Say which project it is. Choose from: {}.",
+                names(&projects).join(", ")
+            ))),
         }
     }
 
@@ -570,7 +656,7 @@ fn deal_now(reach: &Reach, d: &Value) -> Value {
         .map(|currency| format!("{} {currency}", d["amount"]["value"]));
     merged(
         staged(reach, d),
-        json!({"stageAt": d["stageAt"], "contact": d["contact"], "amount": amount, "remindAt": d["remindAt"], "createdAt": d["createdAt"]}),
+        json!({"stageAt": d["stageAt"], "leader": d["owner"]["name"], "contact": d["contact"], "amount": amount, "remindAt": d["remindAt"], "createdAt": d["createdAt"]}),
     )
 }
 
@@ -602,6 +688,7 @@ async fn run(reach: &Reach<'_>, name: &str, args: &Args) -> Result<Value, Fail> 
         "get_issue" => get_issue(reach, args.need("id")).await,
         "create_issue" => create_issue(reach, args).await,
         "update_issue" => update_issue(reach, args).await,
+        "delete_issue" => delete(reach, args, "issues").await,
         "add_comment" => add_comment(reach, args).await,
         "edit_comment" => edit_comment(reach, args).await,
         "add_file" => add_file(reach, args).await,
@@ -645,6 +732,7 @@ async fn run(reach: &Reach<'_>, name: &str, args: &Args) -> Result<Value, Fail> 
         "get_contact" => get_contact(reach, args.need("id")).await,
         "create_contact" => create_contact(reach, args).await,
         "update_contact" => update_contact(reach, args).await,
+        "delete_contact" => delete_contact(reach, args).await,
         "list_deals" => list_deals(reach, args).await,
         "get_deal" => get_deal(reach, args.need("id")).await,
         "create_deal" => create_deal(reach, args).await,
@@ -654,9 +742,17 @@ async fn run(reach: &Reach<'_>, name: &str, args: &Args) -> Result<Value, Fail> 
         "start_conversation" => start_conversation(reach, args).await,
         "add_message" => add_message(reach, args).await,
         "update_message" => update_message(reach, args).await,
+        "delete_message" => delete(reach, args, "messages").await,
         "update_conversation" => update_conversation(reach, args).await,
+        "delete_conversation" => delete(reach, args, "conversations").await,
         _ => Err(fail(format!("There is no tool \"{name}\""))),
     }
+}
+
+/// For good: the tools say so, and clients ask the owner before a tool that destroys.
+async fn delete(reach: &Reach<'_>, args: &Args, kind: &str) -> Result<Value, Fail> {
+    let id = args.need("id");
+    reach.delete(&format!("/{kind}/{}", part(id)), id).await
 }
 
 async fn get_workspace(reach: &Reach<'_>) -> Result<Value, Fail> {
@@ -675,8 +771,8 @@ async fn get_workspace(reach: &Reach<'_>) -> Result<Value, Fail> {
         .map(|r| json!({"name": r["name"], "project": project(&r["projectId"]), "summary": r["summary"]}))
         .collect();
     Ok(json!({
-        "you": reach.pass.viewer.name,
-        "readOnly": reach.pass.read_only,
+        "you": reach.name,
+        "readOnly": reach.read_only,
         "workspace": b["workspace"]["name"],
         "url": reach.page,
         "key": b["workspace"]["key"],
@@ -1171,7 +1267,7 @@ async fn get_article(reach: &Reach<'_>, id: &str, language: Option<&str>) -> Res
 
 async fn create_article(reach: &Reach<'_>, args: &Args) -> Result<Value, Fail> {
     let mut body = fields([
-        ("projectId", reach.project(args).await?),
+        ("projectId", Some(reach.place(args).await?)),
         ("topic", args.value("topic")),
         ("minutes", args.value("minutes").or(Some(json!(5)))),
         ("language", args.value("language")),
@@ -1239,7 +1335,7 @@ async fn get_video(reach: &Reach<'_>, id: &str) -> Result<Value, Fail> {
 
 async fn create_video(reach: &Reach<'_>, args: &Args) -> Result<Value, Fail> {
     let body = fields([
-        ("projectId", reach.project(args).await?),
+        ("projectId", Some(reach.place(args).await?)),
         ("title", args.value("title")),
         ("idea", args.value("text")),
         ("format", args.value("format")),
@@ -1281,7 +1377,7 @@ async fn get_model(reach: &Reach<'_>, id: &str) -> Result<Value, Fail> {
 
 async fn create_model(reach: &Reach<'_>, args: &Args) -> Result<Value, Fail> {
     let body = fields([
-        ("projectId", reach.project(args).await?),
+        ("projectId", Some(reach.place(args).await?)),
         ("title", args.value("title")),
         ("description", args.value("text")),
         ("isAnimation", args.value("animation")),
@@ -1446,9 +1542,9 @@ async fn post_action(reach: &Reach<'_>, args: &Args, action: &str) -> Result<Val
 
 async fn delete_post(reach: &Reach<'_>, args: &Args) -> Result<Value, Fail> {
     let id = args.need("id");
-    let path = format!("/issues/{}/post", part(id));
-    reach.ask(Method::DELETE, &path, None).await?;
-    Ok(json!({ "deleted": id }))
+    reach
+        .delete(&format!("/issues/{}/post", part(id)), id)
+        .await
 }
 
 async fn repeat_post(reach: &Reach<'_>, args: &Args) -> Result<Value, Fail> {
@@ -1542,6 +1638,21 @@ async fn update_contact(reach: &Reach<'_>, args: &Args) -> Result<Value, Fail> {
     Ok(contact_now(&done["contact"]))
 }
 
+async fn delete_contact(reach: &Reach<'_>, args: &Args) -> Result<Value, Fail> {
+    let project = match &reach.who {
+        Who::Assistant(_) => Some(reach.place(args).await?),
+        Who::Key(_) => reach.project(args).await?,
+    };
+    match project.as_ref().and_then(Value::as_str) {
+        Some(project) => {
+            let id = args.need("id");
+            let path = format!("/projects/{project}/contacts/{}", part(id));
+            reach.delete(&path, id).await
+        }
+        None => delete(reach, args, "contacts").await,
+    }
+}
+
 async fn list_deals(reach: &Reach<'_>, args: &Args) -> Result<Value, Fail> {
     let path = with_query(
         "/deals",
@@ -1615,7 +1726,7 @@ fn reminder(args: &Args) -> Result<Option<Value>, Fail> {
 
 async fn create_deal(reach: &Reach<'_>, args: &Args) -> Result<Value, Fail> {
     let body = fields([
-        ("projectId", reach.project(args).await?),
+        ("projectId", Some(reach.place(args).await?)),
         ("title", args.value("title")),
         ("description", args.value("text")),
         ("contactId", args.or_none("contact")),
@@ -1625,6 +1736,14 @@ async fn create_deal(reach: &Reach<'_>, args: &Args) -> Result<Value, Fail> {
 }
 
 async fn update_deal(reach: &Reach<'_>, args: &Args) -> Result<Value, Fail> {
+    let leader = match args.or_none("leader") {
+        Some(Value::String(name)) => Some(by_name(
+            &reach.workspace().await?["members"],
+            &name,
+            "member",
+        )?),
+        other => other,
+    };
     let path = format!("/deals/{}", part(args.need("id")));
     let body = something(fields([
         ("title", args.value("title")),
@@ -1632,6 +1751,8 @@ async fn update_deal(reach: &Reach<'_>, args: &Args) -> Result<Value, Fail> {
         ("contactId", args.or_none("contact")),
         ("amount", amount(args)?),
         ("remindAt", reminder(args)?),
+        ("stage", args.value("stage")),
+        ("ownerId", leader),
     ]))?;
     Ok(deal_now(reach, &reach.patch(&path, body).await?["deal"]))
 }
@@ -1783,6 +1904,7 @@ mod tests {
             }
         }
         assert!(list(true).len() < list(false).len());
+        assert!(TWINS.iter().all(|name| find(name).is_some()));
         assert!(
             list(true)
                 .iter()

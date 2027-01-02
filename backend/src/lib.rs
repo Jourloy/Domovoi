@@ -72,7 +72,7 @@ pub mod workspaces;
 pub mod youtube;
 
 use axum::{
-    Json, Router,
+    Extension, Json, Router,
     body::Body,
     extract::{DefaultBodyLimit, FromRequest, FromRequestParts, Path, Request},
     http::{HeaderValue, StatusCode, request::Parts},
@@ -1053,8 +1053,9 @@ pub fn build_router(app: App) -> Router {
             Duration::from_secs(60),
         ))
         .with_state(app.clone());
-    // A connector does its work through the routes above.
-    connector::router(app, api.clone()).merge(api)
+    // A connector and the tools of MCP do their work through the routes above.
+    let mcp = Extension(mcp::Api(api.clone()));
+    connector::router(app, api.clone()).merge(api.layer(mcp))
 }
 
 #[cfg(test)]
