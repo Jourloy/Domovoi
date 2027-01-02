@@ -9,7 +9,7 @@ import {selfHosted} from "@/lib/proxy-policy";
 
 export async function generateMetadata({params}: {params: Promise<{lang: string}>}): Promise<Metadata> {
 	speakOnServer((await params).lang as Language);
-	return {title: {absolute: `${t("Sign in")} · ${PRODUCT_NAME}`}, robots: {index: false, follow: false}};
+	return {title: {absolute: `${t("Sign in")} · ${PRODUCT_NAME}`}};
 }
 // The project code and the kind of the server are read from the environment at run time, not at build.
 export const dynamic = "force-dynamic";

@@ -24,7 +24,6 @@ export async function generateMetadata({params}: Props): Promise<Metadata> {
 	return {
 		description: t("An issue tracker where coding agents work alongside people."),
 		applicationName: PRODUCT_NAME,
-		robots: {index: false, follow: false, noarchive: true},
 	};
 }
 
